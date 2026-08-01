@@ -1,0 +1,76 @@
+/**
+ * The one place a flush is described.
+ *
+ * This record was previously redeclared across the app under two incompatible
+ * field conventions — `authorDid`/`createdAt` on the client, `did`/`created_at`
+ * on the server and profile pages — which is why the byte-identical edit and
+ * delete handlers on two different pages still needed a one-word change
+ * between them, and why a value copied from one surface to another silently
+ * arrived as undefined.
+ *
+ * Three shapes, one direction of travel:
+ *
+ *   FlushRecord  what lives in the user's repo (the lexicon)
+ *   FlushRow     what the firehose worker writes to Supabase
+ *   FlushEntry   what the API returns and the UI renders
+ */
+
+/**
+ * The on-wire lexicon record: im.flushing.right.now.
+ * Mirrors lexicons/im/flushing/right/now.json.
+ */
+export interface FlushRecord {
+  $type: 'im.flushing.right.now';
+  text: string;
+  emoji: string;
+  createdAt: string;
+}
+
+/** A row in the Supabase `flushing_records` table. */
+export interface FlushRow {
+  id: string | number;
+  uri: string;
+  cid: string;
+  did: string;
+  text: string;
+  emoji: string;
+  created_at: string;
+  /** Denormalised onto the row by the firehose worker; may be 'unknown'. */
+  handle?: string;
+}
+
+/** The shape the API hands to the client, and the one the UI renders. */
+export interface FlushEntry {
+  id: string | number;
+  uri: string;
+  cid: string;
+  authorDid: string;
+  authorHandle: string;
+  text: string;
+  emoji: string;
+  createdAt: string;
+}
+
+/** Map a stored row onto the client shape. */
+export function toFlushEntry(row: FlushRow): FlushEntry {
+  return {
+    id: row.id,
+    uri: row.uri,
+    cid: row.cid,
+    authorDid: row.did,
+    authorHandle: row.handle || 'unknown',
+    text: row.text,
+    emoji: row.emoji,
+    createdAt: row.created_at,
+  };
+}
+
+/** Parse an at:// URI into its parts, or null if it isn't one. */
+export function parseAtUri(
+  uri: string,
+): { repo: string; collection: string; rkey: string } | null {
+  if (!uri.startsWith('at://')) return null;
+  const parts = uri.slice('at://'.length).split('/');
+  if (parts.length !== 3 || parts.some((p) => !p)) return null;
+  return { repo: parts[0], collection: parts[1], rkey: parts[2] };
+}

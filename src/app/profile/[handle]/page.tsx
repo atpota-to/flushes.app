@@ -9,18 +9,7 @@ import { formatRelativeTime } from '@/lib/time-utils';
 import { useAuth } from '@/lib/auth-context';
 import EditFlushModal from '@/components/EditFlushModal';
 import { isAllowedEmoji } from '@/lib/flush-emoji';
-
-
-// Types for feed entries
-interface FlushingEntry {
-  id: string;
-  uri: string;
-  cid: string;
-  did: string;
-  text: string;
-  emoji: string;
-  created_at: string;
-}
+import type { FlushEntry } from '@/lib/types/flush';
 
 // Interface for emoji statistics
 interface EmojiStat {
@@ -33,7 +22,7 @@ export default function ProfilePage() {
   const handle = params.handle as string;
   const { session, isAuthenticated } = useAuth();
   
-  const [entries, setEntries] = useState<FlushingEntry[]>([]);
+  const [entries, setEntries] = useState<FlushEntry[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(true);
@@ -53,7 +42,7 @@ export default function ProfilePage() {
     avgStatusLength: number;
     mostFrequentTime: string;
   } | null>(null);
-  const [editingFlush, setEditingFlush] = useState<FlushingEntry | null>(null);
+  const [editingFlush, setEditingFlush] = useState<FlushEntry | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   // Match Bluesky's API response format
@@ -198,17 +187,18 @@ export default function ProfilePage() {
             id: record.uri,
             uri: record.uri,
             cid: record.cid,
-            did: did,
+            authorDid: did,
+            authorHandle: handle,
             text: sanitizeText(text),
             emoji: record.value.emoji || '🚽',
-            created_at: record.value.createdAt
+            createdAt: record.value.createdAt
           };
         })
-        .filter((entry: FlushingEntry | null): entry is FlushingEntry => entry !== null);
+        .filter((entry: FlushEntry | null): entry is FlushEntry => entry !== null);
       
       // Filter entries for 2025 for Wrapped stats
-      const entries2025 = userEntries.filter((entry: FlushingEntry) => {
-        const year = new Date(entry.created_at).getFullYear();
+      const entries2025 = userEntries.filter((entry: FlushEntry) => {
+        const year = new Date(entry.createdAt).getFullYear();
         return year === 2025;
       });
       
@@ -222,8 +212,8 @@ export default function ProfilePage() {
         const emojiCounts2025 = new Map<string, number>();
         let totalStatusLength = 0;
         
-        entries2025.forEach((entry: FlushingEntry) => {
-          const date = new Date(entry.created_at);
+        entries2025.forEach((entry: FlushEntry) => {
+          const date = new Date(entry.createdAt);
           const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
           const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
           const hour = date.getHours();
@@ -339,7 +329,7 @@ export default function ProfilePage() {
       
       // Calculate emoji statistics
       const emojiCounts = new Map<string, number>();
-      userEntries.forEach((entry: FlushingEntry) => {
+      userEntries.forEach((entry: FlushEntry) => {
         const emoji = entry.emoji?.trim() || '🚽';
         if (isAllowedEmoji(emoji)) {
           emojiCounts.set(emoji, (emojiCounts.get(emoji) || 0) + 1);
@@ -360,8 +350,8 @@ export default function ProfilePage() {
       if (userEntries.length > 0) {
         // Calculate actual active days count (days with at least one flush)
         const dateSet = new Set<string>();
-        userEntries.forEach((entry: FlushingEntry) => {
-          const date = new Date(entry.created_at);
+        userEntries.forEach((entry: FlushEntry) => {
+          const date = new Date(entry.createdAt);
           const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
           dateSet.add(dateKey);
         });
@@ -375,8 +365,8 @@ export default function ProfilePage() {
         const chartDataMap = new Map<string, number>();
         
         // Filter entries to only include 2025 and later
-        const entries2025Plus = userEntries.filter((entry: FlushingEntry) => {
-          const year = new Date(entry.created_at).getFullYear();
+        const entries2025Plus = userEntries.filter((entry: FlushEntry) => {
+          const year = new Date(entry.createdAt).getFullYear();
           return year >= 2025;
         });
         
@@ -402,8 +392,8 @@ export default function ProfilePage() {
         
         // Group entries by month
         if (entries2025Plus.length > 0) {
-          entries2025Plus.forEach((entry: FlushingEntry) => {
-            const date = new Date(entry.created_at);
+          entries2025Plus.forEach((entry: FlushEntry) => {
+            const date = new Date(entry.createdAt);
             const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
             
             if (chartDataMap.has(monthKey)) {
@@ -456,7 +446,7 @@ export default function ProfilePage() {
         editingFlush.uri,
         text,
         emoji,
-        editingFlush.created_at
+        editingFlush.createdAt
       );
 
       setActionSuccess('Flush updated successfully!');
@@ -528,7 +518,7 @@ export default function ProfilePage() {
           uri: editingFlush.uri,
           text: editingFlush.text,
           emoji: editingFlush.emoji,
-          created_at: editingFlush.created_at
+          created_at: editingFlush.createdAt
         } : null}
         onSave={handleUpdateFlush}
         onDelete={handleDeleteFlush}
@@ -763,7 +753,7 @@ export default function ProfilePage() {
                   </div>
                   <div className={styles.contentRight}>
                     <span className={styles.timestamp}>
-                      {formatRelativeTime(entry.created_at)}
+                      {formatRelativeTime(entry.createdAt)}
                     </span>
                     {isOwnProfile() && isAuthenticated && (
                       <button

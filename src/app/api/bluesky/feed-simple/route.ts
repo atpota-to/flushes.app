@@ -1,35 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { containsBannedWords, sanitizeText } from '@/lib/content-filter';
+import type { FlushRow, FlushEntry } from '@/lib/types/flush';
 
 // Configure this route as dynamic to prevent any caching
 // Make sure this route is not cached
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
 
-// Define type for our database entry
-interface FlushingRecord {
-  id: string | number;
-  uri: string;
-  cid: string;
-  did: string;
-  text: string;
-  emoji: string;
-  created_at: string;
-  handle?: string;
-}
 
-// Type for the processed entry for the client
-interface ProcessedEntry {
-  id: string | number;
-  uri: string;
-  cid: string;
-  authorDid: string;
-  authorHandle: string;
-  text: string;
-  emoji: string;
-  createdAt: string;
-}
 
 // Constants
 const MAX_ENTRIES = 20;
@@ -76,7 +55,7 @@ export async function GET(request: NextRequest) {
       
     console.log('Highest ID in database:', maxIdResult?.[0]?.id || 'unknown');
     
-    let entries: FlushingRecord[] = [];
+    let entries: FlushRow[] = [];
     
     if (beforeCursor) {
       // Pagination query: get entries older than the cursor
@@ -147,11 +126,11 @@ export async function GET(request: NextRequest) {
         text: sanitizeText(entry.text),
         emoji: entry.emoji,
         createdAt: entry.created_at
-      } as ProcessedEntry;
+      } as FlushEntry;
     });
     
     // Filter out null entries (those with banned content)
-    const filteredEntries = processedEntries.filter((entry): entry is ProcessedEntry => entry !== null);
+    const filteredEntries = processedEntries.filter((entry): entry is FlushEntry => entry !== null);
     
     // Return the processed entries
     return NextResponse.json({ 

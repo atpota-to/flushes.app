@@ -9,18 +9,8 @@ import { containsBannedWords, sanitizeText, isAllowedEmoji } from '@/lib/content
 import { formatRelativeTime } from '@/lib/time-utils';
 import EditFlushModal from '@/components/EditFlushModal';
 import { FLUSH_EMOJIS as EMOJIS } from '@/lib/flush-emoji';
+import type { FlushEntry } from '@/lib/types/flush';
 
-// Types for feed entries
-interface FlushingEntry {
-  id: string;
-  uri: string;
-  cid: string;
-  authorDid: string;
-  authorHandle: string;
-  text: string;
-  emoji: string;
-  createdAt: string;
-}
 
 export default function Home() {
   const router = useRouter();
@@ -37,11 +27,14 @@ export default function Home() {
   const [success, setSuccess] = useState<string | null>(null);
   
   // Feed state
-  const [entries, setEntries] = useState<FlushingEntry[]>([]);
+  const [entries, setEntries] = useState<FlushEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [newEntryIds, setNewEntryIds] = useState<Set<string>>(new Set());
-  const [editingFlush, setEditingFlush] = useState<FlushingEntry | null>(null);
+  // Keyed by FlushEntry['id'], which is string | number: the Supabase id is a
+  // bigint and arrives as a number. This was typed Set<string> while the API
+  // had always returned either, so the highlight silently missed new rows.
+  const [newEntryIds, setNewEntryIds] = useState<Set<FlushEntry['id']>>(new Set());
+  const [editingFlush, setEditingFlush] = useState<FlushEntry | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
@@ -212,15 +205,15 @@ export default function Home() {
       
       // Check for new entries
       if (entries.length > 0) {
-        const currentIds = new Set(entries.map((entry: FlushingEntry) => entry.id));
-        const newEntries = data.entries.filter((entry: FlushingEntry) => !currentIds.has(entry.id));
+        const currentIds = new Set(entries.map((entry: FlushEntry) => entry.id));
+        const newEntries = data.entries.filter((entry: FlushEntry) => !currentIds.has(entry.id));
         
         // Log new entries
         if (newEntries.length > 0) {
           console.log(`Found ${newEntries.length} new entries`);
           
           // Mark new entries for animation
-          setNewEntryIds(new Set(newEntries.map((entry: FlushingEntry) => entry.id)));
+          setNewEntryIds(new Set(newEntries.map((entry: FlushEntry) => entry.id)));
           
           // Clear the animation markers after animation completes
           setTimeout(() => {
