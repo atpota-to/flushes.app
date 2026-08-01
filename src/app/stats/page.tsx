@@ -41,21 +41,12 @@ export default function StatsPage() {
       setLoading(true);
       setError(null);
       
-      // Add a timestamp to ensure we bypass any browser caching
-      const timestamp = Date.now();
-      const url = `/api/bluesky/stats?_t=${timestamp}`;
-      
-      console.log(`Fetching stats from ${url}`);
-      
-      const response = await fetch(url, {
-        method: 'GET',
-        cache: 'no-store',
-        headers: {
-          'Cache-Control': 'no-cache, no-store, must-revalidate',
-          'Pragma': 'no-cache',
-          'Expires': '0'
-        }
-      });
+      // No cachebuster and no no-store. The stats endpoint recomputes its
+      // aggregates from raw rows, so the `_t=` param and the no-cache headers
+      // that used to be here forced that work to happen on every single page
+      // view, for every visitor. The data changes slowly; the route caches for
+      // five minutes and says so in its Cache-Control.
+      const response = await fetch('/api/bluesky/stats');
       
       if (!response.ok) {
         throw new Error(`Failed to fetch stats: ${response.status}`);

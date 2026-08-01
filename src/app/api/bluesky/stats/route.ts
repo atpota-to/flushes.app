@@ -1,10 +1,45 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { FLUSH_EMOJIS, isAllowedEmoji } from '@/lib/flush-emoji';
 
-// Configure this route as dynamic and disable caching 
-export const dynamic = 'force-dynamic';
-export const fetchCache = 'force-no-store';
+/**
+ * This route recomputes every aggregate on the wall from raw rows, so it must
+ * not run per visitor. It previously declared force-dynamic *and*
+ * force-no-store, and the client added a `_t=` cachebuster and `no-store` on
+ * top, so every single page view paged the entire table twice and issued up to
+ * ~1,500 outbound requests to plc.directory and third-party PDSes. One
+ * `while true; do curl; done` from a single host was enough to exhaust the
+ * function and use this deploy to hammer other people's servers.
+ *
+ * It reads no request parameters, so the response is the same for everyone and
+ * can simply be cached. Two layers: Next revalidates the route every 5 minutes,
+ * and a module-level memo covers bursts hitting the same warm instance.
+ *
+ * This is mitigation, not the fix. The real fix is to stop computing
+ * aggregates in Node: a stats_rollup table maintained by the firehose worker
+ * turns this into one indexed read. That needs a migration, so it is not in
+ * this change.
+ */
+export const revalidate = 300;
+
+const CACHE_TTL_MS = 5 * 60 * 1000;
+/** Hard ceiling on rows pulled per scan, so the work cannot grow without bound. */
+const MAX_SCAN_ROWS = 100_000;
+
+let memo: { at: number; payload: unknown } | null = null;
+
+function respond(payload: unknown, status = 200) {
+  if (status === 200) memo = { at: Date.now(), payload };
+  return NextResponse.json(payload, {
+    status,
+    headers: {
+      'Cache-Control':
+        status === 200
+          ? 'public, s-maxage=300, stale-while-revalidate=600'
+          : 'no-store',
+    },
+  });
+}
 
 // Supabase client - using environment variables
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -97,7 +132,16 @@ async function fetchTrueCountFromBluesky(did: string): Promise<number> {
   }
 }
 
-export async function GET(request: NextRequest) {
+export async function GET() {
+  if (memo && Date.now() - memo.at < CACHE_TTL_MS) {
+    return NextResponse.json(memo.payload, {
+      headers: {
+        'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+        'X-Cache': 'HIT',
+      },
+    });
+  }
+
   try {
     // Define the plumber's DID - this is the official plumber account DID
     const PLUMBER_DID = 'did:plc:fouf3svmcxzn6bpiw6iyxxg2o3rljw';
@@ -227,8 +271,11 @@ export async function GET(request: NextRequest) {
         if (!pageData || pageData.length === 0) {
           dailyHasMore = false;
         } else {
-          allDailyData = [...allDailyData, ...pageData];
-          dailyHasMore = pageData.length === dailyPageSize;
+          // push, not [...all, ...page]: the spread reallocated the whole
+          // accumulator on every page, making the scan quadratic.
+          allDailyData.push(...pageData);
+          dailyHasMore =
+            pageData.length === dailyPageSize && allDailyData.length < MAX_SCAN_ROWS;
           dailyFrom += dailyPageSize;
         }
       }
@@ -425,8 +472,9 @@ export async function GET(request: NextRequest) {
         if (!pageData || pageData.length === 0) {
           hasMore = false;
         } else {
-          allLeaderboardData = [...allLeaderboardData, ...pageData];
-          hasMore = pageData.length === pageSize; // If we got a full page, there might be more
+          allLeaderboardData.push(...pageData);
+          hasMore =
+            pageData.length === pageSize && allLeaderboardData.length < MAX_SCAN_ROWS;
           from += pageSize;
         }
       }
@@ -530,7 +578,7 @@ export async function GET(request: NextRequest) {
       console.log(`Collected stats for ${emojiStats.length} different emojis`);
       
       // Return the data
-      return NextResponse.json({
+      return respond({
         totalCount,
         flushesPerDay,
         chartData, // Return all months
@@ -543,7 +591,7 @@ export async function GET(request: NextRequest) {
       });
     } else {
       // If no Supabase credentials, return mock data
-      return NextResponse.json({
+      return respond({
         totalCount: 42,
         flushesPerDay: 3.5,
         chartData: generateMockChartData(),
@@ -557,9 +605,9 @@ export async function GET(request: NextRequest) {
     }
   } catch (error: any) {
     console.error('Error fetching stats:', error);
-    return NextResponse.json(
+    return respond(
       { error: 'Failed to fetch stats', message: error.message },
-      { status: 500 }
+      500
     );
   }
 }
