@@ -1,4 +1,4 @@
-// jetstream-consumer.js
+// firehose-worker.mjs
 // Script to consume Bluesky firehose via Jetstream and save records to Supabase
 
 import WebSocket from 'ws';
@@ -374,50 +374,48 @@ async function processEvent(event) {
       // Fall through to the normal processing below
     }
     
-    // Try different approaches to get a handle
-    
-    // Approach 1: Check if handle is already in the record
-    let handle = null;
-    if (record && record.handle) {
-      console.log(`Found handle in record: ${record.handle}`);
-      handle = record.handle;
-    }
-    
-    // Approach 2: Try to resolve via APIs
-    if (!handle) {
-      console.log(`Resolving handle for DID: ${did}`);
-      handle = await resolveDIDToHandle(did);
-      
-      if (handle) {
-        console.log(`Successfully resolved handle: ${handle}`);
-      } else {
-        console.log(`Failed to resolve handle for DID: ${did}`);
-        
-        // Check existing records in database for this DID
-        try {
-          const { data, error } = await supabase
-            .from('flushing_records')
-            .select('handle')
-            .eq('did', did)
-            .not('handle', 'is', null)
-            .not('handle', 'eq', 'unknown')
-            .order('indexed_at', { ascending: false })
-            .limit(1);
-            
-          if (!error && data && data.length > 0 && data[0].handle) {
-            handle = data[0].handle;
-            console.log(`Found handle in database for DID ${did}: ${handle}`);
-          } else {
-            console.log(`No existing handle found in database for DID: ${did}`);
-            handle = 'unknown'; // Set explicitly to unknown
-          }
-        } catch (dbError) {
-          console.error(`Error checking database for existing handle: ${dbError.message}`);
-          handle = 'unknown'; // Set explicitly if DB query fails
+    // Resolve the handle from the event's DID, never from the record body.
+    //
+    // This previously started with `if (record.handle) handle = record.handle`,
+    // taking identity straight out of the record. The lexicon declares only
+    // text, emoji and createdAt, but atproto permits extra fields, so anyone
+    // could write {"handle": "someone.else"} into a record in their own repo
+    // and the feed would render it as that person's post — and because the
+    // fallback below is guarded on `!handle`, the forged value won permanently
+    // over real resolution. Identity comes from `event.did`, which the relay
+    // authenticates; the record body is user input.
+    console.log(`Resolving handle for DID: ${did}`);
+    let handle = await resolveDIDToHandle(did);
+
+    if (handle) {
+      console.log(`Successfully resolved handle: ${handle}`);
+    } else {
+      console.log(`Failed to resolve handle for DID: ${did}`);
+
+      // Fall back to the last handle we recorded for this DID.
+      try {
+        const { data, error } = await supabase
+          .from('flushing_records')
+          .select('handle')
+          .eq('did', did)
+          .not('handle', 'is', null)
+          .not('handle', 'eq', 'unknown')
+          .order('indexed_at', { ascending: false })
+          .limit(1);
+
+        if (!error && data && data.length > 0 && data[0].handle) {
+          handle = data[0].handle;
+          console.log(`Found handle in database for DID ${did}: ${handle}`);
+        } else {
+          console.log(`No existing handle found in database for DID: ${did}`);
+          handle = 'unknown'; // Set explicitly to unknown
         }
+      } catch (dbError) {
+        console.error(`Error checking database for existing handle: ${dbError.message}`);
+        handle = 'unknown'; // Set explicitly if DB query fails
       }
     }
-    
+
     // Double-check that we have a handle, default to 'unknown' if not
     if (!handle) {
       console.log(`No handle could be resolved for DID ${did}, using 'unknown'`);
@@ -517,12 +515,15 @@ async function processIdentityEvent(event) {
           console.log(`Found ${data.length} records with DID ${did} and unknown handle. Updating to ${handle}...`);
           
           // Update all matching records with the new handle
-          const { updateData, updateError } = await supabase
+          // supabase-js resolves { data, error } — destructuring updateError
+          // here meant the error branch was unreachable and every outcome,
+          // including a failure, logged "Successfully updated handle".
+          const { error: updateError } = await supabase
             .from('flushing_records')
             .update({ handle })
             .eq('did', did)
             .eq('handle', 'unknown');
-          
+
           if (updateError) {
             console.error(`Error updating records with DID ${did}: ${updateError.message}`);
           } else {
@@ -536,6 +537,30 @@ async function processIdentityEvent(event) {
   } catch (error) {
     console.error(`Error processing identity event: ${error.message}`);
   }
+}
+
+// Reconnect state. `reconnectTimer` doubles as the guard: while a reconnect is
+// already pending, further close events are ignored rather than stacking.
+let reconnectAttempts = 0;
+let reconnectTimer = null;
+
+function scheduleReconnect() {
+  if (reconnectTimer) {
+    console.log('Reconnect already pending; ignoring.');
+    return;
+  }
+
+  // Capped exponential backoff with jitter: ~1s, 2s, 4s ... 30s max. Jitter
+  // keeps a fleet of workers from retrying in lockstep after a shared outage.
+  const base = Math.min(30000, 1000 * 2 ** reconnectAttempts);
+  const delay = Math.round(base * (0.5 + Math.random()));
+  reconnectAttempts += 1;
+
+  console.log(`Reconnecting in ${delay}ms (attempt ${reconnectAttempts})`);
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    connectToJetstream();
+  }, delay);
 }
 
 // Connect to Jetstream and process events
@@ -557,6 +582,10 @@ function connectToJetstream() {
   
   ws.on('open', () => {
     console.log('Connected to Jetstream');
+    // A connection that actually opened resets the backoff, so a long-lived
+    // worker that drops once an hour keeps reconnecting promptly instead of
+    // creeping toward the 30s ceiling.
+    reconnectAttempts = 0;
   });
   
   ws.on('message', async (data) => {
@@ -576,16 +605,27 @@ function connectToJetstream() {
     }
   });
   
+  // Reconnect from exactly one place.
+  //
+  // These two handlers used to each schedule their own reconnect. In `ws` an
+  // 'error' is always followed by 'close', so a single failed connection
+  // scheduled two reconnects, each of which registered its own pair: one
+  // network blip went 1 -> 2 -> 4 -> 8 live sockets, each independently
+  // processing every event, with no backoff and no ceiling. Recovery required
+  // a manual restart.
+  //
+  // 'error' now only logs. 'close' is the single reconnect path, guarded so
+  // that a socket which errors and then closes still schedules just once.
   ws.on('error', (error) => {
-    console.error('WebSocket error:', error);
-    setTimeout(connectToJetstream, 5000); // Reconnect after 5 seconds
+    console.error('WebSocket error:', error.message || error);
   });
-  
+
   ws.on('close', () => {
-    console.log('Connection closed. Attempting to reconnect...');
-    setTimeout(connectToJetstream, 5000); // Reconnect after 5 seconds
+    clearInterval(interval);
+    console.log('Connection closed.');
+    scheduleReconnect();
   });
-  
+
   // Heartbeat to keep the connection alive
   const interval = setInterval(() => {
     if (ws.readyState === WebSocket.OPEN) {
