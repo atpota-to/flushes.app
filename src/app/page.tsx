@@ -10,6 +10,7 @@ import EditFlushModal from '@/components/EditFlushModal';
 import { FLUSH_EMOJIS as EMOJIS } from '@/lib/flush-emoji';
 import type { FlushEntry } from '@/lib/types/flush';
 import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
+import { useFlushActions } from '@/lib/useFlushActions';
 
 
 export default function Home() {
@@ -32,9 +33,14 @@ export default function Home() {
   // bigint and arrives as a number. This was typed Set<string> while the API
   // had always returned either, so the highlight silently missed new rows.
   const [newEntryIds, setNewEntryIds] = useState<Set<FlushEntry['id']>>(new Set());
-  const [editingFlush, setEditingFlush] = useState<FlushEntry | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const {
+    editingFlush,
+    setEditingFlush,
+    actionError,
+    actionSuccess,
+    handleUpdate: handleUpdateFlush,
+    handleDelete: handleDeleteFlush,
+  } = useFlushActions({ session, setEntries });
   // One in-flight feed request at a time. Without this, double-clicking
   // Refresh (or refreshing while "load older" was still running) interleaved
   // two responses and whichever landed last won.
@@ -298,72 +304,6 @@ export default function Home() {
   };
 
   // Handle updating a flush
-  const handleUpdateFlush = async (text: string, emoji: string) => {
-    if (!session || !editingFlush) {
-      setActionError('You must be logged in to update a flush');
-      return;
-    }
-
-    try {
-      setActionError(null);
-      setActionSuccess(null);
-
-      const { updateFlushRecord } = await import('@/lib/api-client');
-      
-      await updateFlushRecord(
-        session,
-        editingFlush.uri,
-        text,
-        emoji,
-        editingFlush.createdAt
-      );
-
-      setActionSuccess('Flush updated successfully!');
-      
-      // Update the local state
-      setEntries(entries.map(entry => 
-        entry.uri === editingFlush.uri 
-          ? { ...entry, text, emoji }
-          : entry
-      ));
-
-      // Clear success message after 3 seconds
-      setTimeout(() => setActionSuccess(null), 3000);
-    } catch (error: any) {
-      console.error('Error updating flush:', error);
-      setActionError(error.message || 'Failed to update flush');
-    }
-  };
-
-  // Handle deleting a flush
-  const handleDeleteFlush = async () => {
-    if (!session || !editingFlush) {
-      setActionError('You must be logged in to delete a flush');
-      return;
-    }
-
-    try {
-      setActionError(null);
-      setActionSuccess(null);
-
-      const { deleteFlushRecord } = await import('@/lib/api-client');
-      
-      await deleteFlushRecord(session, editingFlush.uri);
-
-      setActionSuccess('Flush deleted successfully!');
-      
-      // Remove from local state
-      setEntries(entries.filter(entry => entry.uri !== editingFlush.uri));
-
-      // Clear success message after 3 seconds
-      setTimeout(() => setActionSuccess(null), 3000);
-    } catch (error: any) {
-      console.error('Error deleting flush:', error);
-      setActionError(error.message || 'Failed to delete flush');
-    }
-  };
-
-
   return (
     <div className={styles.container}>
       

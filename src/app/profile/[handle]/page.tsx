@@ -10,6 +10,7 @@ import EditFlushModal from '@/components/EditFlushModal';
 import { isAllowedEmoji } from '@/lib/flush-emoji';
 import type { FlushEntry } from '@/lib/types/flush';
 import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
+import { useFlushActions } from '@/lib/useFlushActions';
 
 /**
  * Ceiling on the profile crawl. The loop had no cap at all, so a PDS that
@@ -50,9 +51,19 @@ export default function ProfilePage() {
     avgStatusLength: number;
     mostFrequentTime: string;
   } | null>(null);
-  const [editingFlush, setEditingFlush] = useState<FlushEntry | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const {
+    editingFlush,
+    setEditingFlush,
+    actionError,
+    actionSuccess,
+    handleUpdate: handleUpdateFlush,
+    handleDelete: handleDeleteFlush,
+  } = useFlushActions({
+    session,
+    setEntries,
+    // This surface shows its own total, so it has to follow the deletion.
+    onDeleted: () => setTotalCount((n) => Math.max(0, n - 1)),
+  });
   // Match Bluesky's API response format
   interface ProfileData {
     did: string;
@@ -427,72 +438,6 @@ export default function ProfilePage() {
   };
 
   // Handle updating a flush
-  const handleUpdateFlush = async (text: string, emoji: string) => {
-    if (!session || !editingFlush) {
-      setActionError('You must be logged in to update a flush');
-      return;
-    }
-
-    try {
-      setActionError(null);
-      setActionSuccess(null);
-
-      const { updateFlushRecord } = await import('@/lib/api-client');
-      
-      await updateFlushRecord(
-        session,
-        editingFlush.uri,
-        text,
-        emoji,
-        editingFlush.createdAt
-      );
-
-      setActionSuccess('Flush updated successfully!');
-      
-      // Update the local state
-      setEntries(entries.map(entry => 
-        entry.uri === editingFlush.uri 
-          ? { ...entry, text, emoji }
-          : entry
-      ));
-
-      // Clear success message after 3 seconds
-      setTimeout(() => setActionSuccess(null), 3000);
-    } catch (error: any) {
-      console.error('Error updating flush:', error);
-      setActionError(error.message || 'Failed to update flush');
-    }
-  };
-
-  // Handle deleting a flush
-  const handleDeleteFlush = async () => {
-    if (!session || !editingFlush) {
-      setActionError('You must be logged in to delete a flush');
-      return;
-    }
-
-    try {
-      setActionError(null);
-      setActionSuccess(null);
-
-      const { deleteFlushRecord } = await import('@/lib/api-client');
-      
-      await deleteFlushRecord(session, editingFlush.uri);
-
-      setActionSuccess('Flush deleted successfully!');
-      
-      // Remove from local state
-      setEntries(entries.filter(entry => entry.uri !== editingFlush.uri));
-      setTotalCount(totalCount - 1);
-
-      // Clear success message after 3 seconds
-      setTimeout(() => setActionSuccess(null), 3000);
-    } catch (error: any) {
-      console.error('Error deleting flush:', error);
-      setActionError(error.message || 'Failed to delete flush');
-    }
-  };
-
   return (
     <div className={styles.container}>
       
