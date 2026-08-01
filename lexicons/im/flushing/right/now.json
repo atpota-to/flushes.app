@@ -1,0 +1,33 @@
+{
+  "lexicon": 1,
+  "id": "im.flushing.right.now",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A record of a user's flushing status update.",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": ["text", "emoji", "createdAt"],
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 236,
+            "maxGraphemes": 59,
+            "description": "The status text."
+          },
+          "emoji": {
+            "type": "string",
+            "maxGraphemes": 1,
+            "description": "A single emoji character representing the status."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "datetime",
+            "description": "Client-declared timestamp when this status was created."
+          }
+        }
+      }
+    }
+  }
+}
