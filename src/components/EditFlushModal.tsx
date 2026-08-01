@@ -121,7 +121,7 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
         )}
 
         <div className={styles.formGroup}>
-          <label htmlFor="flush-text">What's your status? (optional)</label>
+          <label htmlFor="flush-text">What&rsquo;s your status? (optional)</label>
           <div className={styles.inputWrapper}>
             <span className={styles.inputPrefix}>is </span>
             <input

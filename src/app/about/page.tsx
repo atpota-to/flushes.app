@@ -6,24 +6,24 @@ export default function AboutPage() {
     <div className={styles.container}>
       <div className={styles.header}>
         <h1 className={styles.title}>About Flushes</h1>
-        <p className={styles.subtitle}>The world's 1st decentralized toilet. </p>
+        <p className={styles.subtitle}>The world&rsquo;s 1st decentralized toilet. </p>
       </div>
 
       <div className={styles.section}>
         <h2>Our History</h2>
         <p>
-          Flushes was created as part of an elaborate bit over the course of a single weekend, but it soon gained a tiny cult following who we now refer to as "flushers". To learn more about what inspired Flushes, read the <a href="https://dame.is/blog/creating-a-decentralized-bathroom-at-protocol" target="_blank" rel="noopener noreferrer">Creating a Decentralized Bathroom</a> blog post on @dame.is's blog.
+          Flushes was created as part of an elaborate bit over the course of a single weekend, but it soon gained a tiny cult following who we now refer to as &ldquo;flushers&rdquo;. To learn more about what inspired Flushes, read the <a href="https://dame.is/blog/creating-a-decentralized-bathroom-at-protocol" target="_blank" rel="noopener noreferrer">Creating a Decentralized Bathroom</a> blog post on @dame.is&rsquo;s blog.
         </p>
       </div>
 
       <div className={styles.section}>
         <h2>In the Press</h2>
         <p>
-          Flushes was mentioned from the main stage at SXSW 2025 during Jay Graber's keynote.
+          Flushes was mentioned from the main stage at SXSW 2025 during Jay Graber&rsquo;s keynote.
         </p>
         <ul className={styles.pressList}>
           <li>
-            <a href="https://mashable.com/article/bluesky-jay-graber-keynote-session-sxsw-2025" target="_blank" rel="noopener noreferrer">Mashable: Mentioned in Bluesky's SXSW 2025 keynote session</a>
+            <a href="https://mashable.com/article/bluesky-jay-graber-keynote-session-sxsw-2025" target="_blank" rel="noopener noreferrer">Mashable: Mentioned in Bluesky&rsquo;s SXSW 2025 keynote session</a>
           </li>
         </ul>
         <div className={styles.videoContainer}>
@@ -44,10 +44,10 @@ export default function AboutPage() {
         <h2>How It Works</h2>
         <p>
           Flushes uses the im.flushing.right.now lexicon, a custom record type
-          on the AT Protocol. When you post a flush, you're creating a record with:
+          on the AT Protocol. When you post a flush, you&rsquo;re creating a record with:
         </p>
         <ul className={styles.featureList}>
-          <li>A descriptive text (always starting with "is...")</li>
+          <li>A descriptive text (always starting with &ldquo;is&hellip;&rdquo;)</li>
           <li>A bathroom-related emoji</li>
           <li>A timestamp</li>
         </ul>
@@ -65,7 +65,7 @@ export default function AboutPage() {
         </p>
         <p>
           Our psuedonmyous bathroom technician is <a href="https://bsky.app/profile/plumber.flushes.app" target="_blank" rel="noopener noreferrer">@plumber.flushes.app</a>, 
-          who's always ready to fix your plumbing problems.
+          who&rsquo;s always ready to fix your plumbing problems.
         </p>
         <p>
           Flushes is now an experimental social network led by <a href="https://atpota.to/" target="_blank" rel="noopener noreferrer">atpotato</a>.
