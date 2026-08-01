@@ -3,39 +3,47 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
+import ScopeSelector from '@/components/oauth/ScopeSelector';
 import styles from './login.module.css';
+
+type Step = 'handle' | 'scopes';
 
 export default function LoginPage() {
   const router = useRouter();
   const { signIn } = useAuth();
+  const [step, setStep] = useState<Step>('handle');
   const [handle, setHandle] = useState('');
+  const [pendingAccount, setPendingAccount] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleLogin = async (e: React.FormEvent) => {
+  // Step 1 → 2. No network yet: we only stash the account and show the picker.
+  const handleContinue = (e: React.FormEvent) => {
     e.preventDefault();
-    
-    if (!handle.trim()) {
+
+    const trimmed = handle.trim();
+    if (!trimmed) {
       setError('Please enter your handle or DID');
       return;
     }
 
+    setError(null);
+    setPendingAccount(trimmed);
+    setStep('scopes');
+  };
+
+  // Step 2. Redirects out to the user's PDS, so on success nothing after the
+  // await runs.
+  const handleGrant = async (scopeString: string) => {
     setIsLoading(true);
     setError(null);
 
     try {
-      console.log(`Starting OAuth flow for: ${handle}`);
-      
-      // The signIn function will redirect to the OAuth server
-      // We won't reach the code after this call
-      await signIn(handle.trim());
-      
-      // This line should never be reached due to redirect
-      console.log('This should not be logged - redirect should have occurred');
-      
-    } catch (error: any) {
-      console.error('Login error:', error);
-      setError(error.message || 'Failed to start login process');
+      await signIn(pendingAccount, scopeString);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Failed to start login process',
+      );
       setIsLoading(false);
     }
   };
@@ -43,63 +51,63 @@ export default function LoginPage() {
   return (
     <div className={styles.container}>
       <div className={styles.loginBox}>
-        <h1 className={styles.title}>Sign in to Flushes</h1>
-        <p className={styles.subtitle}>
-          Connect with your AT Protocol account
-        </p>
-
-        <form onSubmit={handleLogin} className={styles.form}>
-          <div className={styles.inputGroup}>
-            <label htmlFor="handle" className={styles.label}>
-              Handle or DID
-            </label>
-            <input
-              id="handle"
-              type="text"
-              value={handle}
-              onChange={(e) => setHandle(e.target.value)}
-              placeholder="e.g., alice.bsky.social or did:plc:..."
-              className={styles.input}
-              disabled={isLoading}
-              autoComplete="username"
-              autoFocus
-            />
-            <p className={styles.hint}>
-              Enter your Bluesky handle, custom domain, or DID identifier
+        {step === 'handle' ? (
+          <>
+            <h1 className={styles.title}>Sign in to Flushes</h1>
+            <p className={styles.subtitle}>
+              Sign in with your Bluesky account
             </p>
-          </div>
 
-          {error && (
-            <div className={styles.error} role="alert">
-              {error}
-            </div>
-          )}
+            <form onSubmit={handleContinue} className={styles.form}>
+              <div className={styles.inputGroup}>
+                <label htmlFor="handle" className={styles.label}>
+                  Handle or DID
+                </label>
+                <input
+                  id="handle"
+                  type="text"
+                  value={handle}
+                  onChange={(e) => setHandle(e.target.value)}
+                  placeholder="alice.bsky.social"
+                  className={styles.input}
+                  disabled={isLoading}
+                  autoComplete="username"
+                  autoFocus
+                />
+                <p className={styles.hint}>
+                  Next you&apos;ll pick what Flushes is allowed to do, then
+                  we&apos;ll send you to your server to approve it and bring you
+                  right back.
+                </p>
+              </div>
 
-          <button
-            type="submit"
-            disabled={isLoading || !handle.trim()}
-            className={styles.submitButton}
-          >
-            {isLoading ? (
-              <>
-                <span className={styles.spinner}></span>
-                Connecting...
-              </>
-            ) : (
-              'Sign In'
-            )}
-          </button>
-        </form>
+              {error && (
+                <div className={styles.error} role="alert">
+                  {error}
+                </div>
+              )}
 
-        <div className={styles.info}>
-          <h3>Supported Services</h3>
-          <ul>
-            <li>Bluesky (public.api.bsky.app)</li>
-            <li>Custom domains (e.g., alice.example.com)</li>
-            <li>Third-party PDS servers</li>
-            <li>Self-hosted instances</li>
-          </ul>
-        </div>
+              <button
+                type="submit"
+                disabled={isLoading || !handle.trim()}
+                className={styles.submitButton}
+              >
+                Continue
+              </button>
+            </form>
+          </>
+        ) : (
+          <ScopeSelector
+            account={pendingAccount}
+            busy={isLoading}
+            error={error}
+            onBack={() => {
+              setStep('handle');
+              setError(null);
+            }}
+            onContinue={handleGrant}
+          />
+        )}
 
         <div className={styles.footer}>
           <button onClick={() => router.push('/')} className={styles.backButton}>
@@ -109,4 +117,4 @@ export default function LoginPage() {
       </div>
     </div>
   );
-} 
+}

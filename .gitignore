@@ -4,6 +4,12 @@ node_modules
 frontend-cred-blue
 .next
 .DS_Store
+tsconfig.tsbuildinfo
+
+# Local secrets: Supabase keys and the worker's credentials live here
+.env
+.env.local
+.env*.local
 
 OAUTH_MIGRATION_GUIDE.md
 README_OAUTH_MIGRATION.md
