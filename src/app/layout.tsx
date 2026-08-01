@@ -1,13 +1,21 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { AuthProvider } from '@/lib/auth-context';
-import { ThemeProvider } from '@/lib/theme-context';
-import ClientOnly from '@/components/ClientOnly';
+import { ThemeProvider, THEME_STORAGE_KEY } from '@/lib/theme-context';
 import NavigationBar from '@/components/NavigationBar';
 import { Analytics } from "@vercel/analytics/react"
 
-// Configure this layout as having dynamic runtime to fix SSR issues with theme
-export const dynamic = 'force-dynamic';
+/**
+ * Applies the stored theme before first paint.
+ *
+ * "system" is the absence of data-theme (globals.css handles it via
+ * prefers-color-scheme), so this only sets the attribute for an explicit
+ * choice. Runs synchronously in <head>, ahead of any rendering, which is what
+ * stops the wrong-theme flash that the provider's effect could not prevent.
+ */
+const themeScript = `(function(){try{var t=localStorage.getItem(${JSON.stringify(
+  THEME_STORAGE_KEY,
+)});if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t)}}catch(e){}})()`;
 
 export const metadata: Metadata = {
   title: "Flushes",
@@ -26,7 +34,7 @@ export const metadata: Metadata = {
     siteName: 'Flushes',
     images: [
       {
-        url: 'https://flushes.app/og-image.png',
+        url: 'https://flushes.app/og-image.jpg',
         width: 1200,
         height: 630,
         alt: 'Flushes',
@@ -39,7 +47,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Flushes',
     description: 'The world\'s first decentralized social media app for sharing the most universal human experience. Post your flushes and connect with other bathroom enjoyers.',
-    images: ['https://flushes.app/og-image.png'],
+    images: ['https://flushes.app/og-image.jpg'],
   }
 };
 
@@ -49,23 +57,23 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    // suppressHydrationWarning: the script above mutates <html> before React
+    // hydrates, so the server and client markup differ by that one attribute
+    // by design.
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <link rel="stylesheet" href="https://use.typekit.net/gik3riw.css" />
       </head>
       <body>
-        <ClientOnly>
-          <AuthProvider>
-            <ThemeProvider>
-              <header>
-                <ClientOnly>
-                  <NavigationBar />
-                </ClientOnly>
-              </header>
-              <main>{children}</main>
-            </ThemeProvider>
-          </AuthProvider>
-        </ClientOnly>
+        <AuthProvider>
+          <ThemeProvider>
+            <header>
+              <NavigationBar />
+            </header>
+            <main>{children}</main>
+          </ThemeProvider>
+        </AuthProvider>
         <Analytics />
       </body>
     </html>
