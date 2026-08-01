@@ -13,9 +13,9 @@
  *
  * Development uses the loopback client id the spec provides for localhost, so
  * no tunnel is needed for the authorization server to fetch metadata. Note
- * that the loopback client id carries its scope inside the id itself, so
- * METADATA_SCOPE has to be threaded in there too or the granular scopes would
- * fail the PAR subset check on localhost only.
+ * that the loopback client id carries its scope inside the id itself, so SCOPE
+ * has to be threaded in there too or the request would fail the PAR subset
+ * check on localhost only.
  *
  * BrowserOAuthClient touches IndexedDB and crypto.subtle at module load, so
  * the package is imported dynamically at call time and the `BrowserOAuthClient`
@@ -24,7 +24,7 @@
  */
 
 import type { BrowserOAuthClient } from '@atproto/oauth-client-browser';
-import { METADATA_SCOPE } from './scopes';
+import { SCOPE } from './scopes';
 import { REDIRECT_PATH } from './config';
 
 let client: BrowserOAuthClient | null = null;
@@ -85,7 +85,7 @@ export async function getOauthClient(): Promise<BrowserOAuthClient> {
       const { hostname, port } = window.location;
       const host = hostname === 'localhost' ? '127.0.0.1' : hostname;
       const clientId = oauthTypes.buildAtprotoLoopbackClientId({
-        scope: METADATA_SCOPE,
+        scope: SCOPE,
         redirect_uris: [
           `http://${host}${port ? `:${port}` : ''}${REDIRECT_PATH}`,
         ],
@@ -104,7 +104,7 @@ export async function getOauthClient(): Promise<BrowserOAuthClient> {
           client_uri: origin,
           logo_uri: `${origin}/flushes-logo-tp.png`,
           redirect_uris: [`${origin}${REDIRECT_PATH}`],
-          scope: METADATA_SCOPE,
+          scope: SCOPE,
           grant_types: ['authorization_code', 'refresh_token'],
           response_types: ['code'],
           token_endpoint_auth_method: 'none',
@@ -150,13 +150,12 @@ export async function initializeOAuthClient() {
 }
 
 /**
- * Begin the OAuth flow. `scope` is the runtime-requested scope string, which
- * must be a subset of METADATA_SCOPE; it defaults to the full superset for
- * callers that don't pick. Resolves by navigating away.
+ * Begin the OAuth flow. Resolves by navigating away to the user's PDS, so
+ * nothing after the await runs on success.
  */
-export async function signIn(input: string, scope?: string) {
+export async function signIn(input: string) {
   const c = await getOauthClient();
-  await c.signIn(input, { scope: scope ?? METADATA_SCOPE });
+  await c.signIn(input, { scope: SCOPE });
 }
 
 export async function restoreSession(did: string) {

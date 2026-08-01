@@ -7,12 +7,7 @@ interface AuthContextType {
   session: OAuthSession | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  /**
-   * Start the OAuth flow. `scope` is the runtime-requested scope string built
-   * by the permission picker; it must be a subset of METADATA_SCOPE. Omitting
-   * it requests the full superset.
-   */
-  signIn: (handle: string, scope?: string) => Promise<void>;
+  signIn: (handle: string) => Promise<void>;
   signOut: () => Promise<void>;
   restoreSession: (did: string) => Promise<OAuthSession>;
   // Legacy compatibility properties for existing code
@@ -85,13 +80,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
     };
   }, [isClient]);
 
-  const handleSignIn = async (handle: string, scope?: string) => {
+  const handleSignIn = async (handle: string) => {
     if (!isClient) {
       throw new Error('Sign in can only be called on the client side');
     }
 
     const { signIn } = await import('./oauth/client');
-    await signIn(handle, scope);
+    await signIn(handle);
     // signIn resolves by navigating away, so nothing after this runs.
   };
 

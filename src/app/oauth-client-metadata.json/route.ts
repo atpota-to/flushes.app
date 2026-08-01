@@ -19,7 +19,7 @@
  */
 
 import { NextResponse } from 'next/server';
-import { METADATA_SCOPE } from '@/lib/oauth/scopes';
+import { SCOPE } from '@/lib/oauth/scopes';
 // Imported from `config`, not `client`: `client.ts` is a `'use client'` module,
 // and importing a value from one of those into a server route hands back a
 // client reference object rather than the string, so the redirect_uri would
@@ -52,7 +52,7 @@ export async function GET(request: Request): Promise<Response> {
     // a broken image.
     logo_uri: `${origin}/flushes-logo-tp.png`,
     redirect_uris: [`${origin}${REDIRECT_PATH}`],
-    scope: METADATA_SCOPE,
+    scope: SCOPE,
     grant_types: ['authorization_code', 'refresh_token'],
     response_types: ['code'],
     token_endpoint_auth_method: 'none',
