@@ -3,8 +3,6 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import styles from './stats.module.css';
-import { formatRelativeTime } from '@/lib/time-utils';
-import { useAuth } from '@/lib/auth-context';
 
 interface StatsData {
   totalCount: number;
@@ -19,16 +17,10 @@ interface StatsData {
 }
 
 export default function StatsPage() {
-  const { isAuthenticated, session, signOut } = useAuth();
-  const handle = null; // Will be fetched when needed
   const [statsData, setStatsData] = useState<StatsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   
-  // Function to handle logout
-  const handleLogout = async () => {
-    await signOut();
-  };
 
   useEffect(() => {
     // Fetch stats data when the component mounts

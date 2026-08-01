@@ -52,7 +52,7 @@ export function containsBannedWords(text: string): boolean {
   if (!text) return false;
   
   // Normalize text by removing common obfuscation techniques
-  let normalizedText = text.toLowerCase()
+  const normalizedText = text.toLowerCase()
     .replace(/0/g, 'o')      // Replace numbers with letters they resemble
     .replace(/1/g, 'i')
     .replace(/3/g, 'e')
@@ -67,9 +67,16 @@ export function containsBannedWords(text: string): boolean {
     .replace(/_/g, '')
     .replace(/\s+/g, ' ');   // Normalize whitespace
   
-  // Check explicit slur regexes (specialized pattern matching)
+  // Check explicit slur regexes against BOTH the raw and the normalized text.
+  //
+  // This used to test `text` only, which meant the de-obfuscation above it —
+  // digit-for-letter substitution, stripped separators — did nothing for the
+  // slur patterns. `n1gger` and `f.a.g` passed straight through while the far
+  // milder BANNED_WORDS list below was checked against the normalized form.
+  // Raw is still tested too, since normalization strips characters (`.`, `-`,
+  // `_`, `*`) that some patterns rely on for word boundaries.
   for (const regex of EXPLICIT_SLUR_REGEXES) {
-    if (regex.test(text)) {
+    if (regex.test(text) || regex.test(normalizedText)) {
       return true;
     }
   }

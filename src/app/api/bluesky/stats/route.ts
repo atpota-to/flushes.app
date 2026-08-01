@@ -250,7 +250,7 @@ export async function GET() {
 
       // 2. Get daily flush counts for the chart and emoji data - PAGINATE to get all records
       console.log('Fetching ALL flushing records for chart data...');
-      let allDailyData: any[] = [];
+      const allDailyData: any[] = [];
       let dailyFrom = 0;
       const dailyPageSize = 1000;
       let dailyHasMore = true;
@@ -320,7 +320,7 @@ export async function GET() {
         ? new Date(currentYear, currentMonthNum, 1)
         : new Date(2025, 11, 1); // December 2025
       
-      let currentMonth = new Date(startMonth);
+      const currentMonth = new Date(startMonth);
       while (currentMonth <= endMonth) {
         const monthKey = `${currentMonth.getFullYear()}-${String(currentMonth.getMonth() + 1).padStart(2, '0')}`;
         monthlyCounts.set(monthKey, 0);
@@ -452,7 +452,7 @@ export async function GET() {
       // Note: We need ALL records to get accurate counts, not just recent ones
       console.log('Fetching ALL flushing records for accurate leaderboard counts...');
       
-      let allLeaderboardData: any[] = [];
+      const allLeaderboardData: any[] = [];
       let from = 0;
       const pageSize = 1000; // Supabase's default limit
       let hasMore = true;

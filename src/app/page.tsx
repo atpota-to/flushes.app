@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import styles from './page.module.css';
 import { useAuth } from '@/lib/auth-context';
 import { containsBannedWords, sanitizeText, isAllowedEmoji } from '@/lib/content-filter';
@@ -13,10 +12,8 @@ import type { FlushEntry } from '@/lib/types/flush';
 
 
 export default function Home() {
-  const router = useRouter();
-  const { isAuthenticated, session, signOut } = useAuth();
+  const { isAuthenticated, session } = useAuth();
   const did = session?.sub;
-  const handle = null; // Will be fetched when needed
   
   // Status update state
   const [text, setText] = useState('is ');
@@ -300,11 +297,6 @@ export default function Home() {
     }
   };
 
-  // Function to handle logout
-  const handleLogout = async () => {
-    await signOut();
-  };
-
   // Check if the current user owns this flush
   const isOwnFlush = (authorDid: string) => {
     if (!session) return false;
@@ -415,7 +407,7 @@ export default function Home() {
             The Decentralized Toilet Network of Planet Earth & Simulation 12B
           </h1>
           <p className={styles.description}>
-            Share a "flush" whenever you're in the bathroom.
+            Share a &ldquo;flush&rdquo; whenever you&rsquo;re in the bathroom.
           </p>
           <p className={styles.donateText}>
             Like the app? Donate to <a href="https://ko-fi.com/dameis" target="_blank" rel="noopener noreferrer" className={styles.kofiLink}>our toilet paper fund</a>.

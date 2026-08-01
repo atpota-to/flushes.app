@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import styles from './profile.module.css';
 import { sanitizeText, containsBannedWords } from '@/lib/content-filter';
@@ -383,7 +382,7 @@ export default function ProfilePage() {
           ? new Date(currentYear, currentMonthNum, 1)
           : new Date(2025, 11, 1); // December 2025
         
-        let currentMonth = new Date(startMonth);
+        const currentMonth = new Date(startMonth);
         while (currentMonth <= endMonth) {
           const monthKey = `${currentMonth.getFullYear()}-${String(currentMonth.getMonth() + 1).padStart(2, '0')}`;
           chartDataMap.set(monthKey, 0);
