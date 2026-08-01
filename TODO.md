@@ -6,6 +6,10 @@ re-checked against the source before being included.
 Checked items are done and on this branch. Everything unchecked is still open,
 with the file to start from.
 
+All four criticals and every high are closed except one (`FlushCard`, noted
+below). Several items were found by the fixes rather than by the audit — those
+are marked where they appear.
+
 ---
 
 ## Critical
@@ -17,8 +21,8 @@ with the file to start from.
 
 ### Follow-up the code fix cannot cover
 
-- [ ] **Re-resolve handles for every distinct DID in `flushing_records`.** Rows written before the spoofing fix keep whatever handle was stored, because the resolver only ran when the field was absent. Needs a one-off pass against the database.
-- [ ] **Check whether the spoofing hole was ever exploited.** One query comparing each row's stored `handle` against what its `did` actually resolves to.
+- [x] **Re-resolved handles for every distinct DID.** 378 rows across 48 DIDs repaired against the network; pre-repair snapshot kept in `flushing_records_handle_backup_20260801` (service-role only). The worker now verifies bidirectionally, so claims that fail don't get stored.
+- [x] **Checked whether the spoofing hole was ever exploited — it was not.** All 2,799 records still present across the 230 repos were fetched and inspected; none carries any field beyond the lexicon's three, let alone a `handle`.
 
 ---
 
@@ -35,12 +39,13 @@ with the file to start from.
 - [x] **`/api/bluesky/stats` recomputed everything per visitor** — two full table scans plus up to ~1,500 outbound requests, uncacheable by declaration. Now prerendered with a 5-minute revalidate.
 - [x] **The worker's module type was ambiguous.** Renamed to `.mjs` with an `engines` pin. (The audit claimed it could not run at all; that is only true on Node 18 and Node 20 before 20.19 — newer Node detects module syntax and reparses.)
 
-### Still open
+### Larger high-priority work
 
-- [ ] **Materialize the stats aggregates.** `src/app/api/bluesky/stats/route.ts` — the caching above is mitigation. The fix is a `stats_rollup` table maintained by the firehose worker, turning the route into one indexed read, with the true-count crawl moved onto a schedule. Needs a migration.
-- [ ] **Extract `FlushCard` and `useFlushActions`.** `src/app/page.tsx`, `src/app/profile/[handle]/page.tsx` — the feed row and its edit/delete handlers are still duplicated across the two remaining pages. Deleting `/feed` and `/dashboard` removed two of the four copies; these two are left.
-- [ ] **Add a shared fetch layer with `AbortController`.** There is still no cancellation anywhere in the app, so typing "da" then "dame" can land the slower response last, and double-clicking Refresh interleaves two responses.
-- [ ] **Add ESLint, a typecheck script and CI.** `"lint": "next lint"` is declared but eslint is not installed and no config exists, so the script opens Next's setup wizard instead of linting. This is the root cause behind most of the findings above — `no-unused-vars` alone would have caught four unimported files.
+- [x] **Materialized the stats aggregates.** `get_flushing_stats()` does it in one grouped scan; the route is 123 lines instead of 620. The per-user PDS crawl is off the request path — re-adding it as a scheduled job is below.
+- [x] **Extracted `useFlushActions`.** The edit/delete handlers and modal state are shared, and the stale-closure `setEntries(entries.map(...))` is fixed.
+- [ ] **Extract `FlushCard`.** The feed-row JSX is still duplicated across the home and profile pages. Blocked on unifying `page.module.css` and `profile.module.css`, whose class names have diverged — worth doing as its own change rather than bolted onto the hook extraction.
+- [x] **Added a shared fetch layer with `AbortController`.** `src/lib/fetch-json.ts`; every caller converted.
+- [x] **Added ESLint, a typecheck script and CI.** Turning it on immediately found the slur-filter bug below.
 
 ---
 
@@ -48,12 +53,15 @@ with the file to start from.
 
 ### Data and correctness
 
+- [x] **The slur filter was bypassed by its own obfuscation handling.** `containsBannedWords` built a `normalizedText` (digit-for-letter substitution, stripped separators) and then tested the explicit slur regexes against the *raw* text, so `n1gger` and `f.a.g` passed while the far milder word list was checked correctly. Found by enabling ESLint.
+- [x] **`createdAt` was accepted unvalidated from the record body.** One live row claims 0001-01-01, which stretched the stats date span to 739,828 days and drove "flushes per day" to 0.0. The worker now falls back to ingest time for implausible values, and the SQL does the same for existing rows.
+- [x] **The stats page re-resolved handles the server already had.** A `Promise.all` hitting plc.directory once per leaderboard row, inside the loading window that gated the whole page render.
 - [x] **`createPost` guessed the emoji by scanning the text**, iterating the list sorted by string length rather than position. Picking 💩 with 🚽 in the text stored 🚽. Now passed as a parameter.
 - [ ] **Records are written with no lexicon validation.** Nothing loads `lexicons/im/flushing/right/now.json` — not imported, not codegen'd — and the two writers build the record independently, so they can drift. The only length check is `text.length > 59`, which counts UTF-16 code units, not graphemes.
 - [ ] **The profile page reimplements a deleted server route in the browser**, minus every fallback it had, with no page cap on the crawl and no virtualization on render. `src/app/profile/[handle]/page.tsx`
 - [ ] **Write-path controls are client-side only.** On atproto you cannot prevent the write, so enforce at ingest: drop lexicon-invalid records in the worker and apply a per-DID insert budget.
-- [ ] **Add a unique index on `uri` and upsert**, to close the check-then-insert race in the worker.
-- [ ] **Enable RLS and switch the read routes to the anon key.** Two routes still read `SUPABASE_SERVICE_ROLE_KEY`.
+- [ ] **Use upsert in the worker** to close the check-then-insert race. (`uri` already carries a unique constraint, so the index half of this is done.)
+- [ ] **Reconsider the service-role key in the two read routes.** RLS is already enabled on `flushing_records` and the anon key returns nothing, so switching the read routes to anon needs a select policy written first — it is not a drop-in swap.
 
 ### Frontend
 
@@ -68,7 +76,7 @@ with the file to start from.
 - [ ] **60 `: any` against `strict: true`**, including `.filter((entry: any): entry is any => …)` — a type guard narrowing `any` to `any`.
 - [ ] **`cbor-web` is a phantom dependency.** The only mention outside `node_modules` is `package.json` itself. `ws` and `dotenv` are app dependencies whose only importer is the worker.
 - [ ] **The README documents four things that don't exist** — `.env.example`, `sql/setup.sql`, the wrong domain, and an MIT licence with no LICENSE file. The app and worker also use different env var names for the same credentials.
-- [ ] **`next.config.js` has a misplaced `serverActions` key** (a sibling of `experimental`, so it is ignored) and uses `images.domains`, which is removed in Next 16 and will block the upgrade.
+- [x] **Fixed `next.config.js`**: the misplaced `serverActions` key is gone and `images.domains` is now `remotePatterns`, unblocking the Next 16 upgrade.
 
 ---
 
@@ -82,7 +90,7 @@ with the file to start from.
 - [ ] No `:focus-visible` rule anywhere, and `outline: none` on six inputs.
 - [ ] No `prefers-reduced-motion` block, despite an infinite spinner and hover transforms on 28 emoji buttons.
 - [ ] `/stats` and `/profile` have no `<h1>`, and heading order skips levels.
-- [ ] `"target": "es5"` in tsconfig, so `for...of` over a Set is rejected for no runtime benefit.
+- [x] **tsconfig target es5 → ES2017.**
 - [ ] The OAuth success screen references two CSS classes that do not exist in its stylesheet.
 
 ---
