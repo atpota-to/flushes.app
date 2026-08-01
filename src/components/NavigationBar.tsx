@@ -8,6 +8,7 @@ import styles from './NavigationBar.module.css';
 import ProfileSearch from './ProfileSearch';
 import ThemeToggle from './ThemeToggle';
 import { useAuth } from '@/lib/auth-context';
+import { isAbortError } from '@/lib/fetch-json';
 
 export default function NavigationBar() {
   const pathname = usePathname();
@@ -16,9 +17,11 @@ export default function NavigationBar() {
 
   // Fetch user's handle when authenticated
   useEffect(() => {
-    if (isAuthenticated && session?.sub && !handle) {
-      fetchUserHandle(session.sub);
-    }
+    if (!isAuthenticated || !session?.sub || handle) return;
+    const controller = new AbortController();
+    fetchUserHandle(session.sub, controller.signal);
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, session?.sub, handle]);
 
   // Resolve the signed-in DID to a handle for display.
@@ -30,12 +33,13 @@ export default function NavigationBar() {
   // controls the DID, so it is a claim rather than proof. One round trip to
   // our own origin is also more reliable than a cross-origin read of
   // plc.directory, which is subject to CORS and doesn't cover did:web at all.
-  const fetchUserHandle = async (did: string) => {
+  const fetchUserHandle = async (did: string, signal?: AbortSignal) => {
     try {
       const response = await fetch('/api/bluesky/profile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ did }),
+        signal,
       });
 
       if (response.ok) {
@@ -43,6 +47,7 @@ export default function NavigationBar() {
         if (data.handle) setHandle(data.handle);
       }
     } catch (error) {
+      if (isAbortError(error)) return;
       console.warn('Failed to resolve handle:', error);
     }
   };

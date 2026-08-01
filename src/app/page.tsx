@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import styles from './page.module.css';
 import { useAuth } from '@/lib/auth-context';
@@ -9,6 +9,7 @@ import { formatRelativeTime } from '@/lib/time-utils';
 import EditFlushModal from '@/components/EditFlushModal';
 import { FLUSH_EMOJIS as EMOJIS } from '@/lib/flush-emoji';
 import type { FlushEntry } from '@/lib/types/flush';
+import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
 
 
 export default function Home() {
@@ -34,12 +35,16 @@ export default function Home() {
   const [editingFlush, setEditingFlush] = useState<FlushEntry | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  // One in-flight feed request at a time. Without this, double-clicking
+  // Refresh (or refreshing while "load older" was still running) interleaved
+  // two responses and whichever landed last won.
+  const feedRequest = useRef<AbortController | null>(null);
 
   useEffect(() => {
     // Fetch the latest entries when the component mounts
     fetchLatestEntries(true); // Force refresh on initial load
-    
-    // Removed auto-refresh to avoid excessive API calls
+    return () => feedRequest.current?.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Toggle status update form
@@ -174,28 +179,22 @@ export default function Home() {
         
       console.log(`Fetching feed from ${url} at ${new Date().toISOString()}`);
       
-      const response = await fetch(url, {
-        method: 'GET',
-        cache: 'no-store',
-        headers: {
-          'Cache-Control': 'no-cache, no-store, must-revalidate',
-          'Pragma': 'no-cache',
-          'Expires': '0'
-        }
+      feedRequest.current?.abort();
+      const controller = new AbortController();
+      feedRequest.current = controller;
+
+      const data = await fetchJson<{ entries?: FlushEntry[] }>(url, {
+        signal: controller.signal,
+        noStore: true,
       });
-      
-      if (!response.ok) {
-        throw new Error(`Failed to fetch feed: ${response.status}`);
-      }
-      
-      const data = await response.json();
-      console.log(`Received ${data.entries?.length || 0} entries from API`);
+      const received = data.entries ?? [];
+      console.log(`Received ${received.length} entries from API`);
       
       // Debug: Log the most recent entries we received
-      if (data.entries && data.entries.length > 0) {
+      if (received.length > 0) {
         console.log('Latest entries from API:');
-        for (let i = 0; i < Math.min(3, data.entries.length); i++) {
-          const entry = data.entries[i];
+        for (let i = 0; i < Math.min(3, received.length); i++) {
+          const entry = received[i];
           console.log(`  ${i+1}. ID: ${entry.id}, Handle: @${entry.authorHandle}, Text: "${entry.text.substring(0, 20)}..."`);
         }
       }
@@ -203,7 +202,7 @@ export default function Home() {
       // Check for new entries
       if (entries.length > 0) {
         const currentIds = new Set(entries.map((entry: FlushEntry) => entry.id));
-        const newEntries = data.entries.filter((entry: FlushEntry) => !currentIds.has(entry.id));
+        const newEntries = received.filter((entry) => !currentIds.has(entry.id));
         
         // Log new entries
         if (newEntries.length > 0) {
@@ -221,10 +220,11 @@ export default function Home() {
         }
       }
       
-      setEntries(data.entries);
-    } catch (err: any) {
+      setEntries(received);
+    } catch (err) {
+      if (isAbortError(err)) return;
       console.error('Error fetching feed:', err);
-      setError(err.message || 'Failed to load feed');
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -251,20 +251,14 @@ export default function Home() {
       // Use our simple API for reliable pagination
       const url = `/api/bluesky/feed-simple?before=${oldestEntry.id}&_t=${Date.now()}`;
       
-      const response = await fetch(url, {
-        cache: 'no-store',
-        headers: {
-          'Cache-Control': 'no-cache, no-store, must-revalidate',
-          'Pragma': 'no-cache',
-          'Expires': '0'
-        }
+      feedRequest.current?.abort();
+      const controller = new AbortController();
+      feedRequest.current = controller;
+
+      const data = await fetchJson<{ entries?: FlushEntry[] }>(url, {
+        signal: controller.signal,
+        noStore: true,
       });
-      
-      if (!response.ok) {
-        throw new Error(`Failed to fetch older entries: ${response.status}`);
-      }
-      
-      const data = await response.json();
       
       if (data.entries && data.entries.length > 0) {
         console.log(`Loaded ${data.entries.length} older entries`);
@@ -503,73 +497,7 @@ export default function Home() {
             </p>
           </div>
           <button 
-            onClick={async () => {
-              try {
-                setLoading(true);
-                setError(null);
-                
-                // Use the simple API endpoint with a refresh parameter and timestamp
-                const timestamp = Date.now();
-                const url = `/api/bluesky/feed-simple?refresh=true&_t=${timestamp}`;
-                console.log(`🔄 MANUAL REFRESH @ ${new Date().toISOString()}`);
-                console.log(`Using simple API URL: ${url}`);
-                
-                // Use strong no-cache headers to ensure browsers don't use cached responses
-                const response = await fetch(url, {
-                  method: 'GET',
-                  cache: 'no-store',
-                  headers: {
-                    'Cache-Control': 'no-cache, no-store, must-revalidate',
-                    'Pragma': 'no-cache',
-                    'Expires': '0',
-                    'X-Force-Fresh-Data': 'true' // Custom header to signal intent
-                  }
-                });
-                
-                if (!response.ok) {
-                  console.error(`API error: ${response.status}, ${response.statusText}`);
-                  throw new Error(`API error: ${response.status}`);
-                }
-                
-                // Attempt to extract response headers for debugging
-                console.log('Response headers:', Object.fromEntries(response.headers.entries()));
-                
-                const data = await response.json();
-                console.log(`Refresh received ${data.entries?.length || 0} entries`);
-                
-                if (data.entries && data.entries.length > 0) {
-                  console.log(`🔍 Highest ID from refresh: ${data.entries[0].id}`);
-                  for (let i = 0; i < Math.min(5, data.entries.length); i++) {
-                    console.log(`  ${i+1}. ID: ${data.entries[i].id}, Handle: @${data.entries[i].authorHandle}, Text: "${data.entries[i].text.substring(0, 20)}..."`);
-                  }
-                  
-                  // Compare with current entries
-                  if (entries.length > 0) {
-                    const currentHighestId = entries[0].id;
-                    const newHighestId = data.entries[0].id;
-                    console.log(`📊 Comparison - Current highest ID: ${currentHighestId}, New highest ID: ${newHighestId}`);
-                    
-                    if (newHighestId > currentHighestId) {
-                      console.log('✅ Refresh successful! New entries are more recent.');
-                    } else if (newHighestId === currentHighestId) {
-                      console.log('⚠️ Refresh returned same highest ID - no newer entries available.');
-                    } else {
-                      console.warn('❌ WARNING: New entries have lower IDs than existing ones!');
-                    }
-                  }
-                } else {
-                  console.log('No entries returned from refresh');
-                }
-                
-                // Update the entries with the new data
-                setEntries(data.entries || []);
-              } catch (err) {
-                console.error('Manual refresh error:', err);
-                setError('Failed to refresh. Try again.');
-              } finally {
-                setLoading(false);
-              }
-            }}
+            onClick={() => fetchLatestEntries(true)}
             className={styles.refreshButton}
             disabled={loading}
           >

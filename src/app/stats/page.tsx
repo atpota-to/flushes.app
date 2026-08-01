@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import styles from './stats.module.css';
+import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
 
 interface StatsData {
   totalCount: number;
@@ -23,12 +24,15 @@ export default function StatsPage() {
   
 
   useEffect(() => {
-    // Fetch stats data when the component mounts
-    fetchStatsData();
+    // Abort on unmount so a slow stats response can't land on a dead component.
+    const controller = new AbortController();
+    fetchStatsData(controller.signal);
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Function to fetch stats data
-  const fetchStatsData = async () => {
+  const fetchStatsData = async (signal?: AbortSignal) => {
     try {
       setLoading(true);
       setError(null);
@@ -38,20 +42,14 @@ export default function StatsPage() {
       // that used to be here forced that work to happen on every single page
       // view, for every visitor. The data changes slowly; the route caches for
       // five minutes and says so in its Cache-Control.
-      const response = await fetch('/api/bluesky/stats');
-      
-      if (!response.ok) {
-        throw new Error(`Failed to fetch stats: ${response.status}`);
-      }
-      
-      const data = await response.json();
+      const data = await fetchJson<StatsData>('/api/bluesky/stats', { signal });
       
       // Process leaderboard data - resolve handles when possible
       const leaderboardWithHandles = await Promise.all(
         data.leaderboard.map(async (item: { did: string; count: number }) => {
           // Try to resolve the DID to a handle
           try {
-            const handleResponse = await fetch(`https://plc.directory/${item.did}/data`);
+            const handleResponse = await fetch(`https://plc.directory/${item.did}/data`, { signal });
             if (handleResponse.ok) {
               const didDoc = await handleResponse.json();
               // Extract handle from alsoKnownAs
@@ -73,9 +71,11 @@ export default function StatsPage() {
         ...data,
         leaderboard: leaderboardWithHandles
       });
-    } catch (err: any) {
+    } catch (err) {
+      // A superseded or unmounted request is not a failure to report.
+      if (isAbortError(err)) return;
       console.error('Error fetching stats:', err);
-      setError(err.message || 'Failed to load stats');
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }

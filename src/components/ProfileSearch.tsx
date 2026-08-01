@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import styles from './ProfileSearch.module.css';
+import { fetchJson, isAbortError } from '@/lib/fetch-json';
 
 type UserSuggestion = {
   did: string;
@@ -16,32 +17,11 @@ export default function ProfileSearch() {
   const [suggestions, setSuggestions] = useState<UserSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [placeholder, setPlaceholder] = useState('Search user @handle');
   const suggestionsRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
   
-  // Update placeholder text based on screen width
-  useEffect(() => {
-    const updatePlaceholder = () => {
-      if (window.innerWidth <= 480) {
-        setPlaceholder('Search handle');
-      } else {
-        setPlaceholder('Search handle');
-      }
-    };
-    
-    // Initial check
-    updatePlaceholder();
-    
-    // Listen for resize events
-    window.addEventListener('resize', updatePlaceholder);
-    
-    // Cleanup
-    return () => window.removeEventListener('resize', updatePlaceholder);
-  }, []);
-
   // Close suggestions when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -74,47 +54,52 @@ export default function ProfileSearch() {
       return;
     }
     
-    // Set a debounce timer to avoid too many requests
+    // One controller per keystroke. The debounce alone was not enough: it
+    // only stopped requests being *made* less often, and once two were in
+    // flight the slower one still won. Typing "da" then "dame" could leave
+    // the suggestions for "da" on screen.
+    const controller = new AbortController();
+
     debounceTimerRef.current = setTimeout(async () => {
       try {
         setLoading(true);
-        
+
         // Format the query - remove @ if it exists
-        const searchQuery = query.trim().startsWith('@') 
-          ? query.trim().substring(1) 
+        const searchQuery = query.trim().startsWith('@')
+          ? query.trim().substring(1)
           : query.trim();
-          
-        // Call the Bluesky API for typeahead suggestions
-        const response = await fetch(
-          `https://public.api.bsky.app/xrpc/app.bsky.actor.searchActorsTypeahead?q=${encodeURIComponent(searchQuery)}&limit=5`
+
+        const data = await fetchJson<{ actors?: UserSuggestion[] }>(
+          `https://public.api.bsky.app/xrpc/app.bsky.actor.searchActorsTypeahead?q=${encodeURIComponent(searchQuery)}&limit=5`,
+          { signal: controller.signal },
         );
-        
-        if (response.ok) {
-          const data = await response.json();
-          if (data.actors && Array.isArray(data.actors)) {
-            // Map to our UserSuggestion type
-            setSuggestions(data.actors.map((actor: any) => ({
+
+        if (Array.isArray(data.actors)) {
+          setSuggestions(
+            data.actors.map((actor) => ({
               did: actor.did,
               handle: actor.handle,
               displayName: actor.displayName,
-              avatar: actor.avatar
-            })));
-            setShowSuggestions(true);
-          }
-        } else {
-          console.error('Failed to fetch suggestions:', await response.text());
+              avatar: actor.avatar,
+            })),
+          );
+          setShowSuggestions(true);
         }
       } catch (error) {
+        // A superseded keystroke is not a failure.
+        if (isAbortError(error)) return;
         console.error('Error fetching suggestions:', error);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }, 300); // 300ms debounce delay
-    
+
     return () => {
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
       }
+      // Cancel the request too, not just the timer.
+      controller.abort();
     };
   }, [query]);
 
@@ -146,7 +131,7 @@ export default function ProfileSearch() {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder={placeholder}
+          placeholder="Search handle"
           className={`${styles.searchInput} font-regular`}
           aria-label="Search for a user profile"
         />

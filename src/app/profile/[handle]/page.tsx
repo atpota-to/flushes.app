@@ -9,6 +9,15 @@ import { useAuth } from '@/lib/auth-context';
 import EditFlushModal from '@/components/EditFlushModal';
 import { isAllowedEmoji } from '@/lib/flush-emoji';
 import type { FlushEntry } from '@/lib/types/flush';
+import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
+
+/**
+ * Ceiling on the profile crawl. The loop had no cap at all, so a PDS that
+ * returns a non-advancing cursor spins the tab forever, and an account with
+ * thousands of flushes made the page do that many sequential round trips
+ * before rendering anything.
+ */
+const MAX_PROFILE_RECORDS = 2000;
 
 // Interface for emoji statistics
 interface EmojiStat {
@@ -61,13 +70,17 @@ export default function ProfilePage() {
   const [profileData, setProfileData] = useState<ProfileData | null>(null);
 
   useEffect(() => {
-    // Fetch the user's statuses and profile data when the component mounts
-    fetchUserStatuses();
-    fetchProfileData();
+    // Abort both on unmount or when the handle changes, so navigating between
+    // profiles can't let a slow earlier crawl overwrite the newer one.
+    const controller = new AbortController();
+    fetchUserStatuses(controller.signal);
+    fetchProfileData(controller.signal);
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [handle]);
   
   // Function to fetch the user's profile data directly
-  const fetchProfileData = async () => {
+  const fetchProfileData = async (signal?: AbortSignal) => {
     try {
       setProfileLoading(true);
       setProfileError(null);
@@ -77,46 +90,38 @@ export default function ProfilePage() {
       const actor = handle;
       
       // Fetch profile data directly from Bluesky API
-      const profileResponse = await fetch(`https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(actor)}`);
-      
-      if (profileResponse.ok) {
-        const profileData = await profileResponse.json();
-        setProfileData(profileData);
-        console.log("Fetched profile data:", profileData);
-      } else {
-        const errorText = await profileResponse.text();
-        console.warn(`Failed to fetch profile data: ${profileResponse.statusText}`, errorText);
-        setProfileError(`Failed to fetch profile: ${profileResponse.status}`);
-      }
-    } catch (error: any) {
+      const profile = await fetchJson<ProfileData>(
+        `https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(actor)}`,
+        { signal },
+      );
+      setProfileData(profile);
+    } catch (error) {
+      if (isAbortError(error)) return;
       console.error("Error fetching profile:", error);
-      setProfileError(error.message || "Failed to fetch profile data");
+      setProfileError(errorMessage(error));
     } finally {
       setProfileLoading(false);
     }
   };
 
   // Function to fetch the user's statuses
-  const fetchUserStatuses = async () => {
+  const fetchUserStatuses = async (signal?: AbortSignal) => {
     try {
       setLoading(true);
       setError(null);
       
       // Step 1: Resolve handle to DID
       console.log(`Resolving handle ${handle} to DID...`);
-      const resolveResponse = await fetch(`https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(handle)}`);
-      
-      if (!resolveResponse.ok) {
-        throw new Error(`Failed to resolve handle: ${resolveResponse.statusText}`);
-      }
-      
-      const resolveData = await resolveResponse.json();
+      const resolveData = await fetchJson<{ did: string }>(
+        `https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(handle)}`,
+        { signal },
+      );
       const did = resolveData.did;
       console.log(`Resolved handle ${handle} to DID: ${did}`);
       
       // Step 2: Get PDS endpoint from PLC directory
       console.log(`Getting PDS endpoint for DID ${did}...`);
-      const plcResponse = await fetch(`https://plc.directory/${did}/data`);
+      const plcResponse = await fetch(`https://plc.directory/${did}/data`, { signal });
       
       if (!plcResponse.ok) {
         throw new Error(`Failed to get PDS endpoint: ${plcResponse.statusText}`);
@@ -139,7 +144,7 @@ export default function ProfilePage() {
       console.log(`Using PDS endpoint: ${serviceEndpoint}`);
       
       // Step 3: Fetch records from PDS
-      let allRecords: any[] = [];
+      const allRecords: any[] = [];
       let cursor: string | undefined;
       let hasMore = true;
       
@@ -147,25 +152,19 @@ export default function ProfilePage() {
         const listRecordsUrl = `${serviceEndpoint}/xrpc/com.atproto.repo.listRecords?repo=${encodeURIComponent(did)}&collection=im.flushing.right.now&limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
         console.log(`Fetching records from: ${listRecordsUrl}`);
         
-        const recordsResponse = await fetch(listRecordsUrl, {
-          headers: {
-            'Accept': 'application/json'
-          }
-        });
-        
-        if (!recordsResponse.ok) {
-          throw new Error(`Failed to fetch records: ${recordsResponse.statusText}`);
-        }
-        
-        const recordsData = await recordsResponse.json();
+        const recordsData = await fetchJson<{ records: any[]; cursor?: string }>(
+          listRecordsUrl,
+          { signal },
+        );
         console.log(`Fetched ${recordsData.records.length} records${cursor ? ' (next page)' : ''}`);
         
         // Add records to our collection
-        allRecords = [...allRecords, ...recordsData.records];
+        allRecords.push(...recordsData.records);
         
         // Check if we have more pages
         cursor = recordsData.cursor;
-        hasMore = !!cursor && recordsData.records.length === 100;
+        hasMore =
+          !!cursor && recordsData.records.length === 100 && allRecords.length < MAX_PROFILE_RECORDS;
         
         if (hasMore) {
           console.log(`More records available, cursor: ${cursor}`);
