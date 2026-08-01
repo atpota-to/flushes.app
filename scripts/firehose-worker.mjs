@@ -60,19 +60,54 @@ function getRequestOptions(url) {
 }
 
 // Resolve a DID to a handle using multiple methods
+/**
+ * Confirm a handle actually belongs to a DID.
+ *
+ * A DID document's `alsoKnownAs` is written by whoever controls the DID, so on
+ * its own it is a claim rather than proof — and handles get recycled, so a
+ * handle that was genuinely theirs last year can belong to someone else today.
+ * Resolving the handle independently and checking it points back at the same
+ * DID is what makes it trustworthy. Without this, a stale or false claim gets
+ * denormalised onto every row and the feed attributes posts to the wrong
+ * person. A one-off repair in Aug 2026 corrected 378 such rows.
+ */
+async function handleBelongsToDid(handle, did) {
+  try {
+    const res = await fetch(
+      `https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(handle)}`,
+      { signal: AbortSignal.timeout(5000) },
+    );
+    if (!res.ok) return false;
+    const data = await res.json();
+    return data?.did === did;
+  } catch {
+    return false;
+  }
+}
+
 async function resolveDIDToHandle(did) {
   console.log(`Attempting to resolve DID: ${did}`);
-  
+
   // Make sure the DID is properly formatted
   if (!did || !did.startsWith('did:')) {
     console.error(`Invalid DID format: ${did}`);
     return null;
   }
-  
+
+  // Each method below produces a *claimed* handle; verify before trusting it.
+  const verified = async (handle, method) => {
+    if (!handle) return null;
+    if (await handleBelongsToDid(handle, did)) return handle;
+    console.warn(
+      `${method} claimed ${handle} for ${did}, but that handle does not resolve back to it — discarding`,
+    );
+    return null;
+  };
+
   // Method 1: Try the Bluesky API (most reliable)
   try {
     console.log(`Trying Bluesky API method for ${did}`);
-    const handle = await resolveDIDWithBskyAPI(did);
+    const handle = await verified(await resolveDIDWithBskyAPI(did), 'Bluesky API');
     if (handle) {
       console.log(`Bluesky API resolved ${did} to ${handle}`);
       return handle;
@@ -84,7 +119,7 @@ async function resolveDIDToHandle(did) {
   // Method 2: Try the PLC directory
   try {
     console.log(`Trying PLC directory method for ${did}`);
-    const handle = await resolveDIDWithPLC(did);
+    const handle = await verified(await resolveDIDWithPLC(did), 'PLC directory');
     if (handle) {
       console.log(`PLC directory resolved ${did} to ${handle}`);
       return handle;
@@ -96,7 +131,7 @@ async function resolveDIDToHandle(did) {
   // Method 3: Try handle resolver (unlikely to work for DIDs, but worth a try)
   try {
     console.log(`Trying handle resolver method for ${did}`);
-    const handle = await resolveDIDWithHandleResolver(did);
+    const handle = await verified(await resolveDIDWithHandleResolver(did), 'Handle resolver');
     if (handle) {
       console.log(`Handle resolver resolved ${did} to ${handle}`);
       return handle;
