@@ -21,50 +21,29 @@ export default function NavigationBar() {
     }
   }, [isAuthenticated, session?.sub, handle]);
 
+  // Resolve the signed-in DID to a handle for display.
+  //
+  // /api/bluesky/profile does the resolution server-side and verifies the
+  // handle points back at this DID before returning it. Reading the DID
+  // document straight from the browser was the previous first attempt, but it
+  // took `alsoKnownAs[0]` at face value — that field is written by whoever
+  // controls the DID, so it is a claim rather than proof. One round trip to
+  // our own origin is also more reliable than a cross-origin read of
+  // plc.directory, which is subject to CORS and doesn't cover did:web at all.
   const fetchUserHandle = async (did: string) => {
-    try {
-      // Try to resolve DID to handle using PLC directory
-      const plcResponse = await fetch(`https://plc.directory/${did}/data`);
-      
-      if (plcResponse.ok) {
-        const plcData = await plcResponse.json();
-        if (plcData.alsoKnownAs && plcData.alsoKnownAs.length > 0) {
-          const handleUrl = plcData.alsoKnownAs[0];
-          if (handleUrl.startsWith('at://')) {
-            const userHandle = handleUrl.substring(5); // Remove 'at://'
-            console.log(`Resolved DID ${did} to handle ${userHandle}`);
-            setHandle(userHandle);
-            return;
-          }
-        }
-      }
-    } catch (error) {
-      console.warn('Failed to resolve handle from PLC directory:', error);
-    }
-
-    // Fallback: try using the profile API
     try {
       const response = await fetch('/api/bluesky/profile', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          accessToken: 'placeholder', // OAuth session handles auth internally
-          dpopToken: 'placeholder',   // OAuth session handles auth internally
-          handle: did,
-          pdsEndpoint: null
-        })
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ did }),
       });
 
       if (response.ok) {
         const data = await response.json();
-        if (data.handle && data.handle !== 'unknown') {
-          setHandle(data.handle);
-        }
+        if (data.handle) setHandle(data.handle);
       }
     } catch (error) {
-      console.warn('Failed to fetch handle from profile API:', error);
+      console.warn('Failed to resolve handle:', error);
     }
   };
 
