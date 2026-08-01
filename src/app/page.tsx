@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/auth-context';
 import { containsBannedWords, sanitizeText, isAllowedEmoji } from '@/lib/content-filter';
 import { formatRelativeTime } from '@/lib/time-utils';
 import EditFlushModal from '@/components/EditFlushModal';
+import { FLUSH_EMOJIS as EMOJIS } from '@/lib/flush-emoji';
 
 // Types for feed entries
 interface FlushingEntry {
@@ -137,7 +138,8 @@ export default function Home() {
       // Create the status update with the simplified API
       // Just send the formatted text with emoji - no need to add handle/name since OAuth session handles user identity
       const result = await createPost(session, {
-        text: `${formattedText} ${selectedEmoji}`,
+        text: formattedText,
+        emoji: selectedEmoji,
         langs: ['en']
       });
       
@@ -382,12 +384,6 @@ export default function Home() {
     }
   };
 
-  // List of emojis for status selection
-  const EMOJIS = [
-    '🚽', '🧻', '💩', '💨', '🚾', '🧼', '🪠', '🚻', '🩸', '💧', '💦', '😌', 
-    '😣', '🤢', '🤮', '🥴', '😮‍💨', '😳', '😵', '🌾', '🍦', '📱', '📖', '💭',
-    '1️⃣', '2️⃣', '🟡', '🟤'
-  ];
 
   return (
     <div className={styles.container}>

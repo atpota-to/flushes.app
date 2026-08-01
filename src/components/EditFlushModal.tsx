@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import styles from './EditFlushModal.module.css';
 import { containsBannedWords, sanitizeText, isAllowedEmoji } from '@/lib/content-filter';
+import { FLUSH_EMOJIS as APPROVED_EMOJIS } from '@/lib/flush-emoji';
 
 interface EditFlushModalProps {
   isOpen: boolean;
@@ -17,12 +18,6 @@ interface EditFlushModalProps {
   onClose: () => void;
 }
 
-// Define approved emojis list
-const APPROVED_EMOJIS = [
-  '🚽', '🧻', '💩', '💨', '🚾', '🧼', '🪠', '🚻', '🩸', '💧', '💦', '😌', 
-  '😣', '🤢', '🤮', '🥴', '😮‍💨', '😳', '😵', '🌾', '🍦', '📱', '📖', '💭',
-  '1️⃣', '2️⃣', '🟡', '🟤'
-];
 
 export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, onClose }: EditFlushModalProps) {
   const [text, setText] = useState('');

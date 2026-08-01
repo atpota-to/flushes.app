@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { FLUSH_EMOJIS, isAllowedEmoji } from '@/lib/flush-emoji';
 
 // Configure this route as dynamic and disable caching 
 export const dynamic = 'force-dynamic';
@@ -9,12 +10,6 @@ export const fetchCache = 'force-no-store';
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
-// Define approved emojis list - shared across the route
-const APPROVED_EMOJIS = [
-  '🚽', '🧻', '💩', '💨', '🚾', '🧼', '🪠', '🚻', '🩸', '💧', '💦', '😌', 
-  '😣', '🤢', '🤮', '🥴', '😮‍💨', '😳', '😵', '🌾', '🍦', '📱', '📖', '💭',
-  '1️⃣', '2️⃣', '🟡', '🟤'
-];
 
 // Function to fetch true count from Bluesky API for a specific DID
 async function fetchTrueCountFromBluesky(did: string): Promise<number> {
@@ -515,7 +510,7 @@ export async function GET(request: NextRequest) {
           // Default to toilet emoji if empty
           const emoji = entry.emoji.trim() || '🚽';
           // Only count approved emojis
-          if (APPROVED_EMOJIS.includes(emoji)) {
+          if (isAllowedEmoji(emoji)) {
             emojiCounts.set(emoji, (emojiCounts.get(emoji) || 0) + 1);
           } else {
             // Count as default toilet emoji if not approved
@@ -612,7 +607,7 @@ function generateMockLeaderboard() {
 // Generate mock emoji stats
 function generateMockEmojiStats() {
   // Use the first 20 approved emojis for mock data
-  const popularEmojis = APPROVED_EMOJIS.slice(0, 20);
+  const popularEmojis = FLUSH_EMOJIS.slice(0, 20);
   
   return popularEmojis.map((emoji, index) => {
     // Generate counts with descending values

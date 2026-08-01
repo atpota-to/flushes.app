@@ -1,3 +1,5 @@
+import { isAllowedEmoji as isAllowedFlushEmoji } from './flush-emoji';
+
 // List of banned terms (this is a sample list that can be modified as needed)
 // These words will be filtered from all posts in the application
 const BANNED_WORDS: string[] = [
@@ -150,11 +152,7 @@ export function containsExplicitSlurs(text: string): boolean {
  * @returns True if the emoji is in our allowed list
  */
 export function isAllowedEmoji(emoji: string): boolean {
-  const ALLOWED_EMOJIS = [
-    '🚽', '🧻', '💩', '💨', '🚾', '🧼', '🪠', '🚻', '🩸', '💧', '💦', '😌', 
-    '😣', '🤢', '🤮', '🥴', '😮‍💨', '😳', '😵', '🌾', '🍦', '📱', '📖', '💭',
-    '1️⃣', '2️⃣', '🟡', '🟤'
-  ];
-  
-  return ALLOWED_EMOJIS.includes(emoji);
+  // The list lives in flush-emoji.ts. It used to be declared inline here —
+  // function-local, so it was also re-allocated on every call.
+  return isAllowedFlushEmoji(emoji);
 }

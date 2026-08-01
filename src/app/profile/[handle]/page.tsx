@@ -8,13 +8,8 @@ import { sanitizeText, containsBannedWords } from '@/lib/content-filter';
 import { formatRelativeTime } from '@/lib/time-utils';
 import { useAuth } from '@/lib/auth-context';
 import EditFlushModal from '@/components/EditFlushModal';
+import { isAllowedEmoji } from '@/lib/flush-emoji';
 
-// Define approved emojis list - keep in sync with API route
-const APPROVED_EMOJIS = [
-  '🚽', '🧻', '💩', '💨', '🚾', '🧼', '🪠', '🚻', '🩸', '💧', '💦', '😌', 
-  '😣', '🤢', '🤮', '🥴', '😮‍💨', '😳', '😵', '🌾', '🍦', '📱', '📖', '💭',
-  '1️⃣', '2️⃣', '🟡', '🟤'
-];
 
 // Types for feed entries
 interface FlushingEntry {
@@ -246,7 +241,7 @@ export default function ProfilePage() {
           
           // Track emoji usage
           const emoji = entry.emoji?.trim() || '🚽';
-          if (APPROVED_EMOJIS.includes(emoji)) {
+          if (isAllowedEmoji(emoji)) {
             emojiCounts2025.set(emoji, (emojiCounts2025.get(emoji) || 0) + 1);
           } else {
             emojiCounts2025.set('🚽', (emojiCounts2025.get('🚽') || 0) + 1);
@@ -346,7 +341,7 @@ export default function ProfilePage() {
       const emojiCounts = new Map<string, number>();
       userEntries.forEach((entry: FlushingEntry) => {
         const emoji = entry.emoji?.trim() || '🚽';
-        if (APPROVED_EMOJIS.includes(emoji)) {
+        if (isAllowedEmoji(emoji)) {
           emojiCounts.set(emoji, (emojiCounts.get(emoji) || 0) + 1);
         } else {
           emojiCounts.set('🚽', (emojiCounts.get('🚽') || 0) + 1);
