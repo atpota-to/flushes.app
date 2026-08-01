@@ -42,35 +42,16 @@ export default function StatsPage() {
       // that used to be here forced that work to happen on every single page
       // view, for every visitor. The data changes slowly; the route caches for
       // five minutes and says so in its Cache-Control.
+      // The leaderboard arrives with handles already attached.
+      //
+      // This used to run a Promise.all fetching plc.directory once per row
+      // *inside the loading window that gates the whole page render*, so every
+      // visitor blocked on ten cross-origin round trips and put their IP in
+      // front of plc.directory — to recover a handle that was already sitting
+      // in the flushing_records row the count came from. It also read
+      // alsoKnownAs[0] unverified, the same trust bug fixed elsewhere.
       const data = await fetchJson<StatsData>('/api/bluesky/stats', { signal });
-      
-      // Process leaderboard data - resolve handles when possible
-      const leaderboardWithHandles = await Promise.all(
-        data.leaderboard.map(async (item: { did: string; count: number }) => {
-          // Try to resolve the DID to a handle
-          try {
-            const handleResponse = await fetch(`https://plc.directory/${item.did}/data`, { signal });
-            if (handleResponse.ok) {
-              const didDoc = await handleResponse.json();
-              // Extract handle from alsoKnownAs
-              const handleUrl = didDoc.alsoKnownAs?.[0];
-              if (handleUrl && handleUrl.startsWith('at://')) {
-                const handle = handleUrl.substring(5); // Remove 'at://'
-                return { ...item, handle };
-              }
-            }
-          } catch (e) {
-            console.error(`Failed to resolve handle for DID ${item.did}`, e);
-          }
-          // Return original item if handle resolution fails
-          return item;
-        })
-      );
-      
-      setStatsData({
-        ...data,
-        leaderboard: leaderboardWithHandles
-      });
+      setStatsData(data);
     } catch (err) {
       // A superseded or unmounted request is not a failure to report.
       if (isAbortError(err)) return;

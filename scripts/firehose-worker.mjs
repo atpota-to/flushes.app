@@ -61,6 +61,31 @@ function getRequestOptions(url) {
 
 // Resolve a DID to a handle using multiple methods
 /**
+ * Accept a record's claimed creation time only if it is plausible.
+ *
+ * `createdAt` is part of the record body, so it is whatever the author's client
+ * wrote — nothing validates it. One row in the live table claims 0001-01-01,
+ * which stretched the reporting date span to 739,828 days and drove the
+ * "flushes per day" figure on the stats page to 0.0, as well as producing a
+ * year-1 bucket in the monthly chart. A timestamp that is unparseable, far in
+ * the past, or in the future falls back to now (when we saw it), which is the
+ * only time we can actually vouch for.
+ */
+function sanitizeCreatedAt(value) {
+  const now = Date.now();
+  const parsed = value ? Date.parse(value) : NaN;
+  if (Number.isNaN(parsed)) return new Date(now).toISOString();
+
+  const oneYearAgo = now - 365 * 24 * 60 * 60 * 1000;
+  const oneDayAhead = now + 24 * 60 * 60 * 1000;
+  if (parsed < oneYearAgo || parsed > oneDayAhead) {
+    console.warn(`Implausible createdAt "${value}"; using ingest time instead`);
+    return new Date(now).toISOString();
+  }
+  return new Date(parsed).toISOString();
+}
+
+/**
  * Confirm a handle actually belongs to a DID.
  *
  * A DID document's `alsoKnownAs` is written by whoever controls the DID, so on
@@ -462,7 +487,7 @@ async function processEvent(event) {
       did,
       collection,
       type: record?.$type,
-      created_at: record?.createdAt || new Date().toISOString(),
+      created_at: sanitizeCreatedAt(record?.createdAt),
       emoji: record?.emoji,
       text: record?.text,
       cid,
