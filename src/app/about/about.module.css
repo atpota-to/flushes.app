@@ -50,6 +50,7 @@
    ========================================================================== */
 .section {
   background-color: var(--panel);
+  background-image: var(--sheen);
   border-radius: var(--r-lg);
   padding: var(--space-5) var(--space-4);
   box-shadow: var(--sh-2);
@@ -196,6 +197,7 @@
 }
 
 .actionLink {
+  background-image: var(--cap);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -208,7 +210,7 @@
   font-weight: 700;
   text-align: center;
   text-decoration: none;
-  box-shadow: 0 var(--squish) 0 var(--sky-shadow);
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
   transition:
     transform var(--dur-1) var(--spring),
     box-shadow var(--dur-1) var(--spring);

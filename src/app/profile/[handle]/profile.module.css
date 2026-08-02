@@ -107,6 +107,7 @@
 /* Stands in when the account has no avatar, at the same size as the image and
    as the loading skeleton, so the heading sits in the same place in all three. */
 .avatarFallback {
+  background-image: var(--cap-well);
   width: 64px;
   height: 64px;
   border-radius: var(--r-pill);
@@ -162,6 +163,7 @@
   padding: var(--space-2) var(--space-4);
   border-radius: var(--r-pill);
   background-color: var(--panel);
+  background-image: var(--sheen);
   box-shadow: var(--sh-1);
   font-size: var(--text-sm);
   font-weight: 700;
@@ -177,6 +179,7 @@
   padding: var(--space-2) var(--space-4);
   border-radius: var(--r-pill);
   background-color: var(--panel);
+  background-image: var(--sheen);
   color: var(--sky-text);
   font-size: var(--text-sm);
   font-weight: 700;
@@ -205,6 +208,7 @@
 
 .statsSection {
   background-color: var(--panel);
+  background-image: var(--sheen);
   border-radius: var(--r-xl);
   padding: var(--space-5);
   margin-bottom: var(--space-6);
@@ -292,7 +296,7 @@
 .shareStatsButton:hover:not(:disabled),
 .shareWrappedButton:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 calc(var(--squish) * 2) 0 var(--sky-shadow);
+  box-shadow: 0 calc(var(--squish) * 2) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
 }
 
 .shareStatsButton:active:not(:disabled),
@@ -364,6 +368,7 @@
 /* The same coloured disc the feed rows use. Candy accents are fills only and
    carry no text. */
 .emojiDisplay {
+  background-image: var(--cap-well);
   width: 44px;
   height: 44px;
   display: flex;
@@ -415,7 +420,7 @@
   color: var(--on-sky);
   font-size: var(--text-base);
   font-weight: 700;
-  box-shadow: 0 var(--squish) 0 var(--sky-shadow);
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
   transition:
     transform var(--dur-1) var(--spring),
     box-shadow var(--dur-1) var(--spring);
@@ -425,7 +430,7 @@
   color: var(--on-sky);
   text-decoration: none;
   transform: translateY(-2px);
-  box-shadow: 0 calc(var(--squish) * 2) 0 var(--sky-shadow);
+  box-shadow: 0 calc(var(--squish) * 2) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
 }
 
 .backButton:active {
@@ -507,6 +512,7 @@
    transform and the hover lift below would never apply. */
 .feedItem {
   background-color: var(--panel);
+  background-image: var(--sheen);
   border-radius: var(--r-pill);
   /* The horizontal padding is generous because the corner radius is: at a
      stadium radius, anything nearer the end than the padding gets clipped by
@@ -576,6 +582,7 @@
 /* The loudest thing in the row. The fill cycles by row position so the feed
    has rhythm; these are fills only and never carry text. */
 .emoji {
+  background-image: var(--cap-well);
   grid-column: 1;
   grid-row: 1 / span 2;
   width: 44px;
@@ -696,6 +703,7 @@
   gap: var(--space-2);
   border-radius: var(--r-pill);
   background-color: var(--panel);
+  background-image: var(--sheen);
   color: var(--sky-text);
   font-size: var(--text-base);
   box-shadow: var(--sh-2);
@@ -703,6 +711,7 @@
 
 .loadMoreButton:hover:not(:disabled) {
   background-color: var(--panel);
+  background-image: var(--sheen);
   color: var(--sky-text-hover);
   transform: translateY(-2px);
   box-shadow: var(--sh-3);
@@ -717,6 +726,7 @@
   text-align: center;
   padding: var(--space-7) var(--space-5);
   background-color: var(--panel);
+  background-image: var(--sheen);
   border-radius: var(--r-xl);
   box-shadow: var(--sh-2);
   color: var(--ink);
@@ -772,6 +782,7 @@
   padding: var(--space-4) var(--space-3);
   text-align: center;
   background-color: var(--panel);
+  background-image: var(--sheen);
   border-radius: var(--r-lg);
   box-shadow: var(--sh-2);
   animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;

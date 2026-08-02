@@ -56,6 +56,7 @@
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   background-color: var(--panel);
+  background-image: var(--sheen);
   /* Rounded at the top only: it is anchored to the bottom edge on a phone, and
      rounding corners that sit off-screen just wastes them. */
   border-radius: var(--r-xl) var(--r-xl) 0 0;
@@ -176,6 +177,7 @@
   line-height: 1;
   border-radius: var(--r-pill);
   background-color: var(--panel);
+  background-image: var(--cap-well);
   color: var(--ink);
   box-shadow: var(--sh-2);
 }
@@ -184,6 +186,7 @@
    drop an unselected emoji onto a sky ground for no reason. */
 .emojiButton:hover:not(:disabled) {
   background-color: var(--panel);
+  background-image: var(--cap-well);
   transform: translateY(-2px);
   box-shadow: var(--sh-3);
 }
@@ -210,7 +213,7 @@
   background-color: var(--sky);
   color: var(--on-sky);
   transform: none;
-  box-shadow: 0 var(--squish) 0 var(--sky-shadow), var(--halo);
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel), var(--halo);
 }
 
 .selectedEmoji:active:not(:disabled) {

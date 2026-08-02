@@ -412,15 +412,23 @@ export default function Home() {
     return session.sub === authorDid;
   };
 
-  // True for the single paint in which the placeholder rows are replaced by
-  // real ones, and false from the next render onwards. Read during render and
-  // written from an effect on purpose: an effect runs after the paint, and by
-  // then the rows would already have started their entrance — which is the
-  // whole thing this is here to swap out. See .feedListSettle.
+  // True for the render in which the placeholder rows are replaced by real
+  // ones. Read during render and written from an effect on purpose: an effect
+  // runs after the paint, and by then the rows would already have started the
+  // entrance this exists to swap out. Rows on screen during that render go
+  // into settledUris and KEEP their marker on every later render — see the
+  // note on .settleItem for why the class must never come back off.
   const settleFromSkeleton = !loading && !revealedRef.current;
   useEffect(() => {
     if (!loading) revealedRef.current = true;
   }, [loading]);
+  const settledUris = useRef<Set<string>>(new Set());
+  const isSettled = (uri: string) => {
+    // A render-time ref write, safe because it is idempotent: re-rendering
+    // (Strict Mode included) re-adds the same uris to the same Set.
+    if (settleFromSkeleton) settledUris.current.add(uri);
+    return settledUris.current.has(uri);
+  };
 
   const feedStatus = loading
     ? 'Loading flushes'
@@ -557,11 +565,7 @@ export default function Home() {
               ))}
             </div>
           ) : (
-            <div
-              className={`${styles.feedList} ${
-                settleFromSkeleton ? styles.feedListSettle : ''
-              }`}
-            >
+            <div className={styles.feedList}>
               {visibleEntries.length > 0 ? (
                 <>
                   {visibleEntries.map(({ entry, pending }) => (
@@ -569,6 +573,8 @@ export default function Home() {
                       key={entry.uri}
                       aria-busy={pending || undefined}
                       className={`${styles.feedItem} ${
+                        isSettled(entry.uri) ? styles.settleItem : ''
+                      } ${
                         newEntryUris.has(entry.uri) ? styles.newFeedItem : ''
                       } ${pending ? styles.pendingItem : ''}`}
                     >

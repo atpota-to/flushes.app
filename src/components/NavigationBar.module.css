@@ -31,6 +31,7 @@
   margin: 0 var(--space-3) var(--space-5);
   padding: var(--space-2) var(--space-3);
   background-color: var(--panel);
+  background-image: var(--sheen);
   border-radius: var(--r-xl);
   box-shadow: var(--sh-2);
 }
@@ -91,6 +92,7 @@
    in; the roll itself is the image, held slightly under the disc's width so it
    reads as sitting inside rather than filling it. */
 .menuButton {
+  background-image: var(--cap-well);
   flex: 0 0 auto;
   width: 52px;
   height: 52px;
@@ -154,6 +156,7 @@
   margin-top: var(--space-2);
   padding: var(--space-4);
   background-color: var(--panel);
+  background-image: var(--sheen);
   border-radius: var(--r-xl);
   box-shadow: var(--sh-float);
   opacity: 0;
@@ -214,6 +217,7 @@
    Destinations
    ========================================================================== */
 .navLink {
+  background-image: var(--cap);
   /* inline-flex + min-height rather than padding alone: padding that reached
      44px would have moved the label off centre. */
   display: inline-flex;
@@ -275,13 +279,13 @@
   background-color: var(--sky);
   color: var(--on-sky);
   font-weight: 700;
-  box-shadow: 0 var(--squish) 0 var(--sky-shadow);
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
 }
 
 .navLink.active:hover {
   background-color: var(--sky);
   color: var(--on-sky);
-  box-shadow: 0 calc(var(--squish) + 2px) 0 var(--sky-shadow);
+  box-shadow: 0 calc(var(--squish) + 2px) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
 }
 
 .navLink.active:active {
@@ -297,6 +301,7 @@
    here rather than left to the bare-<button> rule. 44px is the touch minimum;
    the label is centred by align-items rather than by hand-tuned padding. */
 .authButton {
+  background-image: var(--cap);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -316,7 +321,7 @@
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  box-shadow: 0 var(--squish) 0 var(--sky-shadow);
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
   transition:
     transform var(--dur-2) var(--spring),
     box-shadow var(--dur-2) var(--spring),
@@ -328,7 +333,7 @@
   color: var(--on-sky);
   text-decoration: none;
   transform: translateY(-2px);
-  box-shadow: 0 calc(var(--squish) + 2px) 0 var(--sky-shadow);
+  box-shadow: 0 calc(var(--squish) + 2px) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
 }
 
 .authButton:active:not(:disabled) {

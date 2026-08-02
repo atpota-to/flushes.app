@@ -119,6 +119,7 @@
   margin-top: var(--space-2);
   padding: var(--space-2);
   background-color: var(--panel);
+  background-image: var(--sheen);
   border-radius: var(--r-lg);
   box-shadow: var(--sh-float);
   max-height: 320px;

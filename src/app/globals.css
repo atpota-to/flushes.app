@@ -194,13 +194,66 @@
   /* --- Shadows. Rule 4: tinted, never grey. --------------------------- */
   --shadow-tint: rgba(27, 79, 122, 0.15);
   --shadow-tint-strong: rgba(27, 79, 122, 0.22);
-  --sh-1: 0 2px 0 var(--shadow-tint);
-  --sh-2: 0 4px 0 var(--shadow-tint);
-  --sh-3: 0 6px 0 var(--shadow-tint);
+  /* Every raised surface carries --bevel as an inset top light — folded into
+     the tokens so the whole app picks it up in one place. --sh-press stays
+     clean on purpose: a pressed face has swallowed its light. */
+  --sh-1: 0 2px 0 var(--shadow-tint), inset 0 1px 0 var(--bevel);
+  --sh-2: 0 4px 0 var(--shadow-tint), inset 0 1px 0 var(--bevel);
+  --sh-3: 0 6px 0 var(--shadow-tint), inset 0 1px 0 var(--bevel);
   --sh-press: 0 1px 0 var(--shadow-tint);
-  --sh-float: 0 10px 30px -8px var(--shadow-tint-strong);
+  --sh-float: 0 10px 30px -8px var(--shadow-tint-strong), inset 0 1px 0 var(--bevel);
   /* Rule 2: the wordmark's halo, as a system device. */
   --halo: 0 0 0 3px var(--panel);
+
+  /* --- The wet finish. -------------------------------------------------
+     Chosen from the tile mockup: diamond wall at strength 0.12 / radius 4px,
+     "Wet" gloss. Four alpha dials drive every glossy layer; the dark theme
+     re-tunes only the dials, because white light over a dark ground reads
+     about four times as loud.
+       --cap-hi   the hard-edged glass cap, ending in a shine line at 45%
+       --gloss-a  the soft sheen fading from the top edge of flat panels
+       --well-a   the porcelain highlight inside round wells
+       --sweep-a  the slow light band drifting across the wall            */
+  --cap-hi: 0.48;
+  --gloss-a: 0.15;
+  --well-a: 0.7;
+  --sweep-a: 0.11;
+  --bevel: rgba(255, 255, 255, 0.9);
+
+  /* Flat panels: a weak cap plus the soft sheen. On white light-theme panels
+     this is a near no-op by construction (white over white) — the finish
+     shows on colour and in the dark theme, exactly as in the mockup. */
+  --sheen:
+    linear-gradient(180deg,
+      rgba(255, 255, 255, calc(var(--cap-hi) * 0.55)) 0%,
+      rgba(255, 255, 255, calc(var(--cap-hi) * 0.3)) 45%,
+      rgba(255, 255, 255, 0) 46%),
+    linear-gradient(180deg,
+      rgba(255, 255, 255, var(--gloss-a)),
+      rgba(255, 255, 255, 0) 52%);
+  /* Interactive pills: the full cap. */
+  --cap:
+    linear-gradient(180deg,
+      rgba(255, 255, 255, var(--cap-hi)) 0%,
+      rgba(255, 255, 255, calc(var(--cap-hi) * 0.5)) 45%,
+      rgba(255, 255, 255, 0) 46%),
+    linear-gradient(180deg,
+      rgba(255, 255, 255, var(--gloss-a)),
+      rgba(255, 255, 255, 0) 52%);
+  /* Round wells: the cap plus an off-centre porcelain highlight. */
+  --cap-well:
+    linear-gradient(180deg,
+      rgba(255, 255, 255, var(--cap-hi)) 0%,
+      rgba(255, 255, 255, calc(var(--cap-hi) * 0.5)) 45%,
+      rgba(255, 255, 255, 0) 46%),
+    radial-gradient(130% 100% at 30% 20%,
+      rgba(255, 255, 255, var(--well-a)),
+      rgba(255, 255, 255, 0) 58%);
+
+  /* The tile wall. Two static SVG tiles (one per theme) generated from the
+     palette at the settings above — scripts/generate-wall.mjs rebuilds them
+     if the palette or the settings ever change. */
+  --wall: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'80'%20height%3D'80'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'f'%20x1%3D'0'%20y1%3D'0'%20x2%3D'0'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%23e4f2fc'%2F%3E%3Cstop%20offset%3D'0.62'%20stop-color%3D'%23dfeffb'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'80'%20height%3D'80'%20fill%3D'%23d6e9f7'%2F%3E%3Crect%20x%3D'14'%20y%3D'14'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'url(%23f)'%20transform%3D'rotate(45%2040%2040)'%2F%3E%3Crect%20x%3D'-26'%20y%3D'-26'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23ddeefb'%20transform%3D'rotate(45%200%200)'%2F%3E%3Crect%20x%3D'54'%20y%3D'-26'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23ddeefb'%20transform%3D'rotate(45%2080%200)'%2F%3E%3Crect%20x%3D'-26'%20y%3D'54'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23ddeefb'%20transform%3D'rotate(45%200%2080)'%2F%3E%3Crect%20x%3D'54'%20y%3D'54'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23ddeefb'%20transform%3D'rotate(45%2080%2080)'%2F%3E%3C%2Fsvg%3E");
 
   /* --- Semantic. Kept separate from the accent, per the usual rule. ---- */
   --ok: #1f7a5c;
@@ -337,6 +390,15 @@
 
   --dark-button-disabled: #1e3145;
   --dark-button-disabled-text: #6d8698;
+
+  /* The wet finish's dials, dark-tuned — see the light block for what each
+     drives. The gradient definitions themselves are shared; only these move. */
+  --dark-cap-hi: 0.12;
+  --dark-gloss-a: 0.045;
+  --dark-well-a: 0.24;
+  --dark-sweep-a: 0.05;
+  --dark-bevel: rgba(255, 255, 255, 0.16);
+  --dark-wall: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'80'%20height%3D'80'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'f'%20x1%3D'0'%20y1%3D'0'%20x2%3D'0'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%231c2a35'%2F%3E%3Cstop%20offset%3D'0.62'%20stop-color%3D'%2312202c'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'80'%20height%3D'80'%20fill%3D'%230d1924'%2F%3E%3Crect%20x%3D'14'%20y%3D'14'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'url(%23f)'%20transform%3D'rotate(45%2040%2040)'%2F%3E%3Crect%20x%3D'-26'%20y%3D'-26'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%200%200)'%2F%3E%3Crect%20x%3D'54'%20y%3D'-26'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%2080%200)'%2F%3E%3Crect%20x%3D'-26'%20y%3D'54'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%200%2080)'%2F%3E%3Crect%20x%3D'54'%20y%3D'54'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%2080%2080)'%2F%3E%3C%2Fsvg%3E");
 }
 
 /* The mapping is stated twice because plain CSS cannot share one declaration
@@ -378,6 +440,13 @@
   --card-rgb: 23, 41, 58;
   --button-disabled: var(--dark-button-disabled);
   --button-disabled-text: var(--dark-button-disabled-text);
+
+  --cap-hi: var(--dark-cap-hi);
+  --gloss-a: var(--dark-gloss-a);
+  --well-a: var(--dark-well-a);
+  --sweep-a: var(--dark-sweep-a);
+  --bevel: var(--dark-bevel);
+  --wall: var(--dark-wall);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -416,6 +485,13 @@
     --card-rgb: 23, 41, 58;
     --button-disabled: var(--dark-button-disabled);
     --button-disabled-text: var(--dark-button-disabled-text);
+
+    --cap-hi: var(--dark-cap-hi);
+    --gloss-a: var(--dark-gloss-a);
+    --well-a: var(--dark-well-a);
+    --sweep-a: var(--dark-sweep-a);
+    --bevel: var(--dark-bevel);
+    --wall: var(--dark-wall);
   }
 
   /* Without the guard, forcing light on a dark OS kept the palette light but
@@ -514,6 +590,70 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
+/* ==========================================================================
+   The bathroom wall
+   Three fixed layers behind everything, all at z-index -1 so in-flow content
+   paints over them without any module knowing they exist. Painting order
+   among negative layers is tree order: wall (body::before), then the glints
+   (a div in the layout), then the light sweep (body::after) on top.
+   ========================================================================== */
+
+/* The tile itself: a 40px diamond checker, drawn as an SVG cell per theme.
+   position: fixed rather than a background-attachment on body, which iOS
+   Safari repaints badly. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--wall);
+  background-size: 40px 40px;
+}
+
+/* The wet finish's slow light band. Behind the panels on purpose: light
+   moving across the tile reads as a clean wall catching the light, where
+   light moving across the content would read as screen glare. */
+body::after {
+  content: '';
+  position: fixed;
+  inset: -10%;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(115deg,
+    transparent 42%,
+    rgba(255, 255, 255, var(--sweep-a)) 50%,
+    transparent 58%);
+  transform: translateX(-60%);
+  animation: sweepDrift 16s ease-in-out infinite alternate;
+}
+
+@keyframes sweepDrift {
+  to { transform: translateX(60%); }
+}
+
+/* A few sparkle glints on the wall — rendered by layout.tsx, aria-hidden. */
+.glints {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.glints span {
+  position: absolute;
+  font-size: 15px;
+  color: #ffffff;
+  text-shadow: 0 0 7px rgba(255, 255, 255, 0.95);
+  opacity: 0;
+  animation: glintTwinkle 4.2s ease-in-out infinite;
+}
+
+@keyframes glintTwinkle {
+  0%, 78%, 100% { opacity: 0; transform: scale(0.55) rotate(0deg); }
+  88% { opacity: 0.9; transform: scale(1) rotate(20deg); }
+}
+
 html,
 body {
   font-family: var(--font-round);
@@ -524,6 +664,14 @@ body {
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* With a colour on <html>, body's own background no longer propagates to the
+   canvas — it would paint as an ordinary block background, over the negative
+   z-index wall. Standing body's down lets the wall show through; the html
+   colour above still backstops overscroll. */
+body {
+  background-color: transparent;
 }
 
 /* Rule 5: chunky. Headings are 700 and tight; the old file left everything at
@@ -636,8 +784,11 @@ button {
   padding: var(--space-3) var(--space-5);
   min-height: 44px;              /* rule 5: never a small target */
   background-color: var(--sky);
+  /* The glass cap. Modules that repaint background-color keep it for free;
+     background-image survives every colour swap. */
+  background-image: var(--cap);
   color: var(--on-sky);          /* 5.23:1 — white here would be 2.42:1 */
-  box-shadow: 0 var(--squish) 0 var(--sky-shadow);
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
   transition:
     transform var(--dur-1) var(--spring),
     box-shadow var(--dur-1) var(--spring),
@@ -658,6 +809,8 @@ button:active:not(:disabled) {
 
 button:disabled {
   background-color: var(--button-disabled);
+  /* A disabled control has no shine to catch. */
+  background-image: none;
   color: var(--button-disabled-text);
   box-shadow: none;
   cursor: not-allowed;
@@ -766,5 +919,12 @@ img {
 
   button:active:not(:disabled) {
     transform: none;
+  }
+
+  /* The ambient layers go entirely, not just still: a frozen light band is a
+     smudge, and the 0.01ms rule above would leave the sweep parked mid-wall. */
+  body::after,
+  .glints {
+    display: none;
   }
 }

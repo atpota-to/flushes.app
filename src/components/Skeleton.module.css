@@ -68,6 +68,7 @@
   flex-wrap: wrap;
   gap: var(--space-3);
   background-color: var(--panel);
+  background-image: var(--sheen);
   border-radius: var(--r-pill);
   /* Generous horizontal padding for the same reason as the real row: at a
      stadium radius anything nearer the end than the padding gets clipped. */
@@ -196,6 +197,7 @@
   text-align: center;
   gap: var(--space-4);
   background-color: var(--panel);
+  background-image: var(--sheen);
   border-radius: var(--r-xl);
   padding: var(--space-8) var(--space-5);
   color: var(--ink);
@@ -206,6 +208,7 @@
 /* The disc is a fill and the emoji is a picture, not a label, so a candy
    colour is safe here — this is the same treatment .emoji gets in the feed. */
 .statusEmoji {
+  background-image: var(--cap-well);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -271,6 +274,7 @@
    because it needs the larger target and the centred label; the sky fill and
    the hard offset are the same recipe. */
 .statusButton {
+  background-image: var(--cap);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -285,7 +289,7 @@
   text-align: center;
   text-decoration: none;
   cursor: pointer;
-  box-shadow: 0 var(--squish) 0 var(--sky-shadow);
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
   transition:
     transform var(--dur-2) var(--spring),
     box-shadow var(--dur-2) var(--spring),
@@ -297,7 +301,7 @@
 .statusButton:hover:not(:disabled) {
   background-color: var(--sky);
   transform: translateY(-2px);
-  box-shadow: 0 calc(var(--squish) + 2px) 0 var(--sky-shadow);
+  box-shadow: 0 calc(var(--squish) + 2px) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
 }
 
 .statusButton:active:not(:disabled) {
@@ -310,6 +314,7 @@
    tinted offset — same pill as .navLink, so the hierarchy against the filled
    button above is carried by fill rather than by an outline. */
 .statusLink {
+  background-image: var(--cap);
   display: inline-flex;
   align-items: center;
   justify-content: center;

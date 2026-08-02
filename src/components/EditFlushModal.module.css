@@ -52,6 +52,7 @@
   overscroll-behavior: contain;
   padding: var(--space-5);
   background-color: var(--panel);
+  background-image: var(--sheen);
   border-radius: var(--r-xl);
   /* The one place --sh-float belongs: a floating surface, not an inflated one. */
   box-shadow: var(--sh-float);
@@ -246,6 +247,7 @@
   line-height: 1;
   border-radius: var(--r-pill);
   background-color: var(--panel);
+  background-image: var(--cap-well);
   /* The fallback glyph colour where an emoji has no colour presentation. */
   color: var(--ink);
   box-shadow: var(--sh-2);
@@ -267,6 +269,7 @@
    drop an unselected emoji onto a sky ground for no reason. */
 .emojiButton:hover:not(:disabled) {
   background-color: var(--panel);
+  background-image: var(--cap-well);
   transform: translateY(-2px);
   box-shadow: var(--sh-3);
 }
@@ -301,7 +304,7 @@
   background-color: var(--sky);
   color: var(--on-sky);
   transform: none;
-  box-shadow: 0 var(--squish) 0 var(--sky-shadow), var(--halo);
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel), var(--halo);
 }
 
 .emojiButton.selected:active:not(:disabled) {
@@ -414,7 +417,7 @@
   color: var(--on-sky);
   font-size: var(--text-base);
   font-weight: 700;
-  box-shadow: 0 var(--squish) 0 var(--sky-shadow);
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
 }
 
 .saveButton:hover:not(:disabled) {
@@ -462,6 +465,7 @@
 .confirmButtons .cancelButton,
 .confirmButtons .cancelButton:hover:not(:disabled) {
   background-color: var(--panel);
+  background-image: var(--sheen);
 }
 
 /* The one irreversible button in the app: filled rather than tinted, heavier

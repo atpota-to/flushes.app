@@ -88,6 +88,15 @@ export default function RootLayout({
         <link rel="stylesheet" href="https://use.typekit.net/gik3riw.css" />
       </head>
       <body>
+        {/* Sparkle glints on the tile wall — part of the wet finish, painted
+            at z-index -1 with the wall itself. Decorative only. */}
+        <div className="glints" aria-hidden="true">
+          <span style={{ left: '12%', top: '18%' }}>✦</span>
+          <span style={{ left: '82%', top: '12%', animationDelay: '1.3s' }}>✦</span>
+          <span style={{ left: '68%', top: '58%', animationDelay: '2.5s', fontSize: '12px' }}>✦</span>
+          <span style={{ left: '22%', top: '76%', animationDelay: '3.4s' }}>✦</span>
+          <span style={{ left: '90%', top: '40%', animationDelay: '0.6s', fontSize: '11px' }}>✦</span>
+        </div>
         <AuthProvider>
           <ThemeProvider>
             <header className="site-header">
