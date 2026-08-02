@@ -1,4 +1,44 @@
-/* Light mode variables */
+/* ==========================================================================
+   Design scales
+   Theme-independent, so they live on :root once and are never re-declared by
+   the dark palette below. Values are not invented: they are the sizes the CSS
+   modules already improvised (37 uses of 1rem, 20 of 0.9rem, 16 of 1.5rem,
+   36 of 4px radius, 21 of 8px...), collapsed into a scale so new code has
+   something to reach for instead of a 19th font-size.
+   ========================================================================== */
+:root {
+  /* Type scale */
+  --text-xs: 0.8rem;
+  --text-sm: 0.9rem;
+  --text-base: 1rem;
+  --text-lg: 1.1rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+
+  /* Space scale. Every step is a multiple of 4px. Steps 1-6 are linear;
+     7 and 8 jump to 32px/48px because that is where the modules' real
+     section spacing already sits (2rem and 3rem), and a strictly linear
+     scale would have stopped short of both. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-7: 2rem;
+  --space-8: 3rem;
+
+  /* Radii. --radius-full is a pill: on a square box it renders as the circle
+     that the `border-radius: 50%` call sites want, and on a wide box it
+     rounds the caps instead of turning it into an ellipse. */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-full: 9999px;
+}
+
+/* ==========================================================================
+   Light palette (the default)
+   ========================================================================== */
 :root {
   --primary-color: #5badf0;
   --primary-hover: #4a97d8;
@@ -18,8 +58,16 @@
   --title-color: #272727;
   --error-color: #ff5252;
   --error-background: #ffebee;
+  --error-text: #b3261e;
+  --error-border: #ff5252;
   --success-background: rgba(76, 175, 80, 0.1);
-  --success-text: #4caf50;
+  /* Was #4caf50, the same green as --success-color: 2.54:1 on the tinted
+     success background, so the "Flush updated successfully!" banner was the
+     least readable text on the page. --success-color keeps the bright green
+     for the borders and fills that only need 3:1; this is the text pair, the
+     same split --error-color/--error-text already uses. 4.68:1 on the banner,
+     5.13:1 on white. */
+  --success-text: #2e7d32;
   --notice-background: #fff3e0;
   --notice-text: #e65100;
   --notice-border: #ff9800;
@@ -34,109 +82,257 @@
   --button-disabled-text: #aaa;
   --chart-bar: #5badf0;
   --chart-background: #f8f9fa;
-  --timestamp-color: #888;
+  /* Was #888, which is 3.54:1 on a card and 3.21:1 on the page background.
+     Every feed row's relative timestamp is normal-size text in this colour,
+     so it needed 4.5:1: this is 5.41:1 and 4.89:1. Dark mode's #aaa was
+     already 7.18:1 and is unchanged. */
+  --timestamp-color: #6a6a6a;
   --shadow-color: rgba(0, 0, 0, 0.1);
   --emoji-button-bg: #f5f5f5;
   --emoji-button-border: #ddd;
   --emoji-grid-bg: #fcfcfc;
   --tile-border: rgba(0, 0, 0, 0.1);
   --hover-overlay: rgba(0, 0, 0, 0.05);
+
+  /* Text-safe accent.
+     --primary-color (#5badf0) is the brand colour and stays exactly as it is
+     for large text, borders, fills and chart bars, but it fails WCAG AA
+     wherever normal-size text meets it: 2.42:1 against white, both as a link
+     colour and under white button text. These three tokens are the accent to
+     use whenever text sits ON the accent or reads AGAINST the page.
+     Light: #1968a8 vs #ffffff = 5.85:1, vs --background-color = 5.30:1;
+            hover #155690 vs #ffffff = 7.59:1; white on #1968a8 = 5.85:1. */
+  --accent-accessible: #1968a8;
+  --accent-accessible-hover: #155690;
+  --on-accent: #ffffff;
+
+  /* Placeholder fill for loading skeletons. */
+  --skeleton: #e6ebf0;
+  /* Shimmer sweep for Skeleton.module.css, which reads it with a fallback. */
+  --skeleton-highlight: #f4f7fa;
+
+  /* Neutral modal backdrop. Replaces the 74%-opaque sky blue wash the modal
+     was painting, which tinted every dialog and read as a brand surface
+     rather than as "the page behind is out of reach". */
+  --scrim: rgba(17, 17, 17, 0.55);
 }
 
-/* Dark mode variables */
+/* ==========================================================================
+   Dark palette
+   Written once, here, as --dark-* values. The two blocks that switch the app
+   into dark mode below contain no colour literals at all, so the two arms
+   cannot drift apart in value the way the previous pair of byte-identical
+   42-line declaration lists could.
+
+   (Plain CSS cannot share one declaration list across a rule and a media
+   query, so the *mapping* is still stated twice; a single selector list would
+   need both selectors in the same @media context, which the data-theme arm
+   must not be in. `light-dark()` would collapse it further but flips
+   `color-scheme`, which would change UA form controls and scrollbars for the
+   data-theme="dark"-on-a-light-OS case — a behaviour change this refactor
+   does not want.)
+   ========================================================================== */
+:root {
+  --dark-primary-color: #5badf0;
+  --dark-primary-hover: #4a97d8;
+  --dark-secondary-color: #69c0ff;
+  --dark-secondary-hover: #5aafeb;
+  --dark-success-color: #4caf50;
+  --dark-success-hover: #43a047;
+  --dark-background-color: #121212;
+  --dark-background-start-rgb: 18, 18, 18;
+  --dark-background-end-rgb: 30, 30, 30;
+  --dark-card-background: #1e1e1e;
+  --dark-card-rgb: 30, 30, 30;
+  --dark-foreground-rgb: #dddddd;
+  --dark-secondary-foreground: #aaaaaa;
+  --dark-link-color: #5badf0;
+  --dark-text-color: #dddddd;
+  --dark-title-color: #e0e0e0;
+  --dark-error-color: #ff7070;
+  --dark-error-background: #4a161a;
+  --dark-error-text: #ff7070;
+  --dark-error-border: #ff7070;
+  --dark-success-background: rgba(76, 175, 80, 0.2);
+  --dark-success-text: #7dff83;
+  --dark-notice-background: #3d2e15;
+  --dark-notice-text: #ffae5e;
+  --dark-notice-border: #ff9800;
+  --dark-input-background: #2d2d2d;
+  --dark-input-border: #444;
+  --dark-input-focus-border: #5badf0;
+  --dark-input-prefix-background: #252525;
+  --dark-button-background: #2d2d2d;
+  --dark-button-text: #e0e0e0;
+  --dark-button-hover: #3a3a3a;
+  --dark-button-disabled: #252525;
+  --dark-button-disabled-text: #666;
+  --dark-chart-bar: #5badf0;
+  --dark-chart-background: #252525;
+  --dark-timestamp-color: #aaa;
+  --dark-shadow-color: rgba(0, 0, 0, 0.3);
+  --dark-emoji-button-bg: #2d2d2d;
+  --dark-emoji-button-border: #444;
+  --dark-emoji-grid-bg: #252525;
+  --dark-tile-border: rgba(255, 255, 255, 0.1);
+  --dark-hover-overlay: rgba(255, 255, 255, 0.05);
+
+  /* On a dark surface the brand blue is already text-safe, so the accent
+     stays bright rather than dropping to the light theme's navy:
+     #5badf0 vs --dark-card-background = 6.89:1, vs --dark-background-color
+     = 7.74:1; hover #8ecdf5 vs the card = 9.69:1. White button text on
+     #5badf0 would still be 2.42:1, so --on-accent inverts to near-black
+     instead: #06263f on #5badf0 = 6.40:1, on #8ecdf5 = 8.99:1. */
+  --dark-accent-accessible: #5badf0;
+  --dark-accent-accessible-hover: #8ecdf5;
+  --dark-on-accent: #06263f;
+
+  --dark-skeleton: #2c2c2c;
+  --dark-skeleton-highlight: #3a3a3a;
+  --dark-scrim: rgba(0, 0, 0, 0.7);
+}
+
+/* Applying the dark palette.
+   Four states, all still resolving as they did before this was deduplicated:
+     1. no data-theme + OS light -> neither rule below matches, the light
+        values on :root stand.
+     2. no data-theme + OS dark  -> the media rule matches.
+     3. data-theme="light"       -> :not([data-theme="light"]) excludes the
+        media rule and the attribute rule needs "dark", so light wins even on
+        a dark OS.
+     4. data-theme="dark"        -> the attribute rule matches on any OS. It
+        has the same specificity as :root (0,1,0) and must therefore stay
+        *after* the light block in source order, which it does. */
 [data-theme="dark"] {
-  --primary-color: #5badf0;
-  --primary-hover: #4a97d8;
-  --secondary-color: #69c0ff;
-  --secondary-hover: #5aafeb;
-  --success-color: #4caf50;
-  --success-hover: #43a047;
-  --background-color: #121212;
-  --background-start-rgb: 18, 18, 18;
-  --background-end-rgb: 30, 30, 30;
-  --card-background: #1e1e1e;
-  --card-rgb: 30, 30, 30;
-  --foreground-rgb: #dddddd;
-  --secondary-foreground: #aaaaaa;
-  --link-color: #5badf0;
-  --text-color: #dddddd;
-  --title-color: #e0e0e0;
-  --error-color: #ff7070;
-  --error-background: #4a161a;
-  --success-background: rgba(76, 175, 80, 0.2);
-  --success-text: #7dff83;
-  --notice-background: #3d2e15;
-  --notice-text: #ffae5e;
-  --notice-border: #ff9800;
-  --input-background: #2d2d2d;
-  --input-border: #444;
-  --input-focus-border: #5badf0;
-  --input-prefix-background: #252525;
-  --button-background: #2d2d2d;
-  --button-text: #e0e0e0;
-  --button-hover: #3a3a3a;
-  --button-disabled: #252525;
-  --button-disabled-text: #666;
-  --chart-bar: #5badf0;
-  --chart-background: #252525;
-  --timestamp-color: #aaa;
-  --shadow-color: rgba(0, 0, 0, 0.3);
-  --emoji-button-bg: #2d2d2d;
-  --emoji-button-border: #444;
-  --emoji-grid-bg: #252525;
-  --tile-border: rgba(255, 255, 255, 0.1);
-  --hover-overlay: rgba(255, 255, 255, 0.05);
+  --primary-color: var(--dark-primary-color);
+  --primary-hover: var(--dark-primary-hover);
+  --secondary-color: var(--dark-secondary-color);
+  --secondary-hover: var(--dark-secondary-hover);
+  --success-color: var(--dark-success-color);
+  --success-hover: var(--dark-success-hover);
+  --background-color: var(--dark-background-color);
+  --background-start-rgb: var(--dark-background-start-rgb);
+  --background-end-rgb: var(--dark-background-end-rgb);
+  --card-background: var(--dark-card-background);
+  --card-rgb: var(--dark-card-rgb);
+  --foreground-rgb: var(--dark-foreground-rgb);
+  --secondary-foreground: var(--dark-secondary-foreground);
+  --link-color: var(--dark-link-color);
+  --text-color: var(--dark-text-color);
+  --title-color: var(--dark-title-color);
+  --error-color: var(--dark-error-color);
+  --error-background: var(--dark-error-background);
+  --error-text: var(--dark-error-text);
+  --error-border: var(--dark-error-border);
+  --success-background: var(--dark-success-background);
+  --success-text: var(--dark-success-text);
+  --notice-background: var(--dark-notice-background);
+  --notice-text: var(--dark-notice-text);
+  --notice-border: var(--dark-notice-border);
+  --input-background: var(--dark-input-background);
+  --input-border: var(--dark-input-border);
+  --input-focus-border: var(--dark-input-focus-border);
+  --input-prefix-background: var(--dark-input-prefix-background);
+  --button-background: var(--dark-button-background);
+  --button-text: var(--dark-button-text);
+  --button-hover: var(--dark-button-hover);
+  --button-disabled: var(--dark-button-disabled);
+  --button-disabled-text: var(--dark-button-disabled-text);
+  --chart-bar: var(--dark-chart-bar);
+  --chart-background: var(--dark-chart-background);
+  --timestamp-color: var(--dark-timestamp-color);
+  --shadow-color: var(--dark-shadow-color);
+  --emoji-button-bg: var(--dark-emoji-button-bg);
+  --emoji-button-border: var(--dark-emoji-button-border);
+  --emoji-grid-bg: var(--dark-emoji-grid-bg);
+  --tile-border: var(--dark-tile-border);
+  --hover-overlay: var(--dark-hover-overlay);
+  --accent-accessible: var(--dark-accent-accessible);
+  --accent-accessible-hover: var(--dark-accent-accessible-hover);
+  --on-accent: var(--dark-on-accent);
+  --skeleton: var(--dark-skeleton);
+  --skeleton-highlight: var(--dark-skeleton-highlight);
+  --scrim: var(--dark-scrim);
 }
 
-/* Automatically use dark mode if user prefers it */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --primary-color: #5badf0;
-    --primary-hover: #4a97d8;
-    --secondary-color: #69c0ff;
-    --secondary-hover: #5aafeb;
-    --success-color: #4caf50;
-    --success-hover: #43a047;
-    --background-color: #121212;
-    --background-start-rgb: 18, 18, 18;
-    --background-end-rgb: 30, 30, 30;
-    --card-background: #1e1e1e;
-    --card-rgb: 30, 30, 30;
-    --foreground-rgb: #dddddd;
-    --secondary-foreground: #aaaaaa;
-    --link-color: #5badf0;
-    --text-color: #dddddd;
-    --title-color: #e0e0e0;
-    --error-color: #ff7070;
-    --error-background: #4a161a;
-    --success-background: rgba(76, 175, 80, 0.2);
-    --success-text: #7dff83;
-    --notice-background: #3d2e15;
-    --notice-text: #ffae5e;
-    --notice-border: #ff9800;
-    --input-background: #2d2d2d;
-    --input-border: #444;
-    --input-focus-border: #5badf0;
-    --input-prefix-background: #252525;
-    --button-background: #2d2d2d;
-    --button-text: #e0e0e0;
-    --button-hover: #3a3a3a;
-    --button-disabled: #252525;
-    --button-disabled-text: #666;
-    --chart-bar: #5badf0;
-    --chart-background: #252525;
-    --timestamp-color: #aaa;
-    --shadow-color: rgba(0, 0, 0, 0.3);
-    --emoji-button-bg: #2d2d2d;
-    --emoji-button-border: #444;
-    --emoji-grid-bg: #252525;
-    --tile-border: rgba(255, 255, 255, 0.1);
-    --hover-overlay: rgba(255, 255, 255, 0.05);
+    --primary-color: var(--dark-primary-color);
+    --primary-hover: var(--dark-primary-hover);
+    --secondary-color: var(--dark-secondary-color);
+    --secondary-hover: var(--dark-secondary-hover);
+    --success-color: var(--dark-success-color);
+    --success-hover: var(--dark-success-hover);
+    --background-color: var(--dark-background-color);
+    --background-start-rgb: var(--dark-background-start-rgb);
+    --background-end-rgb: var(--dark-background-end-rgb);
+    --card-background: var(--dark-card-background);
+    --card-rgb: var(--dark-card-rgb);
+    --foreground-rgb: var(--dark-foreground-rgb);
+    --secondary-foreground: var(--dark-secondary-foreground);
+    --link-color: var(--dark-link-color);
+    --text-color: var(--dark-text-color);
+    --title-color: var(--dark-title-color);
+    --error-color: var(--dark-error-color);
+    --error-background: var(--dark-error-background);
+    --error-text: var(--dark-error-text);
+    --error-border: var(--dark-error-border);
+    --success-background: var(--dark-success-background);
+    --success-text: var(--dark-success-text);
+    --notice-background: var(--dark-notice-background);
+    --notice-text: var(--dark-notice-text);
+    --notice-border: var(--dark-notice-border);
+    --input-background: var(--dark-input-background);
+    --input-border: var(--dark-input-border);
+    --input-focus-border: var(--dark-input-focus-border);
+    --input-prefix-background: var(--dark-input-prefix-background);
+    --button-background: var(--dark-button-background);
+    --button-text: var(--dark-button-text);
+    --button-hover: var(--dark-button-hover);
+    --button-disabled: var(--dark-button-disabled);
+    --button-disabled-text: var(--dark-button-disabled-text);
+    --chart-bar: var(--dark-chart-bar);
+    --chart-background: var(--dark-chart-background);
+    --timestamp-color: var(--dark-timestamp-color);
+    --shadow-color: var(--dark-shadow-color);
+    --emoji-button-bg: var(--dark-emoji-button-bg);
+    --emoji-button-border: var(--dark-emoji-button-border);
+    --emoji-grid-bg: var(--dark-emoji-grid-bg);
+    --tile-border: var(--dark-tile-border);
+    --hover-overlay: var(--dark-hover-overlay);
+    --accent-accessible: var(--dark-accent-accessible);
+    --accent-accessible-hover: var(--dark-accent-accessible-hover);
+    --on-accent: var(--dark-on-accent);
+    --skeleton: var(--dark-skeleton);
+    --skeleton-highlight: var(--dark-skeleton-highlight);
+    --scrim: var(--dark-scrim);
   }
-  
-  body {
+
+  /* Same guard as the palette rule above. Without it, forcing light on a dark
+     OS (state 3) kept the palette light but left the UA rendering scrollbars,
+     autofill and the form widgets in the modal and composer dark — the one
+     part of state 3 that did not follow the theme. */
+  :root:not([data-theme="light"]) body {
     color-scheme: dark;
   }
+}
+
+/* ==========================================================================
+   Derived tokens
+   These resolve at the point of use, so they follow whichever palette is
+   active and deliberately do NOT get restated in the dark blocks above.
+
+   The four names here were all referenced by CSS modules but defined nowhere,
+   which made those declarations invalid at computed-value time and silently
+   dropped them (profile.module.css asked for rgba(var(--primary-rgb), 0.05)
+   and got no background at all).
+   ========================================================================== */
+:root {
+  --primary: var(--primary-color);
+  --foreground: var(--text-color);
+  --border: var(--tile-border);
+  /* Channels of the brand blue, for call sites that need it at an opacity. */
+  --primary-rgb: 91, 173, 240;
 }
 
 * {
@@ -204,11 +400,13 @@ main {
   padding-bottom: 2rem;
   max-width: 800px;
   margin: 0 auto;
-  padding: 2rem 1.5rem;
+  padding: var(--space-7) var(--space-6);
 }
 
+/* Was var(--primary-color), which is 2.42:1 on white — link text is normal
+   size, so it needs the text-safe accent. */
 a {
-  color: var(--primary-color);
+  color: var(--accent-accessible);
   text-decoration: none;
 }
 
@@ -221,20 +419,24 @@ button, input, select, textarea {
     Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
 }
 
+/* Was background var(--primary-color) with hardcoded white text, i.e. 2.42:1
+   label-on-fill in both themes. */
 button {
   cursor: pointer;
-  background-color: var(--primary-color);
-  color: white;
+  background-color: var(--accent-accessible);
+  color: var(--on-accent);
   border: none;
-  border-radius: 4px;
-  padding: 0.5rem 1rem;
-  font-size: 1rem;
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-base);
   font-weight: 500;
   transition: background-color 0.2s;
 }
 
+/* Was var(--secondary-color), which is the same navy as the new resting fill
+   in light mode and so would have made the hover a no-op. */
 button:hover {
-  background-color: var(--secondary-color);
+  background-color: var(--accent-accessible-hover);
 }
 
 .container {
@@ -248,9 +450,9 @@ button:hover {
 .card {
   background-color: var(--card-background);
   border: 1px solid var(--tile-border);
-  border-radius: 8px;
-  padding: 1.5rem;
-  margin: 1rem 0;
+  border-radius: var(--radius-md);
+  padding: var(--space-6);
+  margin: var(--space-4) 0;
   width: 100%;
   /* Removed transitions */
   background-image: repeating-linear-gradient(0deg, var(--tile-border), var(--tile-border) 1px, transparent 1px, transparent 20px);
@@ -262,12 +464,12 @@ button:hover {
 }
 
 .form-group {
-  margin-bottom: 1rem;
+  margin-bottom: var(--space-4);
 }
 
 .form-group label {
   display: block;
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--space-2);
   font-weight: bold;
 }
 
@@ -275,16 +477,35 @@ button:hover {
 .form-group textarea,
 .form-group select {
   width: 100%;
-  padding: 0.5rem;
+  padding: var(--space-2);
   border: 1px solid var(--input-border);
-  border-radius: 4px;
-  font-size: 1rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-base);
   background-color: var(--input-background);
   color: var(--text-color);
 }
 
 .error {
   color: var(--error-color);
-  font-size: 0.9rem;
-  margin-top: 0.5rem;
+  font-size: var(--text-sm);
+  margin-top: var(--space-2);
+}
+
+/* Honour an OS-level request for less motion. Near-zero rather than `none` so
+   that transitionend/animationend listeners still fire and nothing waits
+   forever on a callback that never arrives. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    animation-delay: 0ms !important;
+  }
+
+  html {
+    scroll-behavior: auto !important;
+  }
 }

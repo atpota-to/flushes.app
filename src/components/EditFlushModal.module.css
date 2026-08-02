@@ -1,57 +1,85 @@
-.modalBackdrop {
+/* The element is a native <dialog> opened with showModal(), so it lives in the
+   top layer and needs no z-index. It is stretched over the viewport and paints
+   the scrim itself rather than leaving that to ::backdrop, because ::backdrop
+   did not inherit custom properties in older engines and var(--scrim) would
+   have resolved to nothing there. Stretching it also means a click that lands
+   on the dialog itself is unambiguously a click outside the card. */
+.dialog {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(135, 206, 250, 0.74);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: var(--space-5);
+  border: none;
+  /* Was rgba(135, 206, 250, 0.74): a 74%-opaque sky-blue wash that tinted the
+     page rather than dimming it. */
+  background: var(--scrim);
   backdrop-filter: blur(4px);
+  color: var(--text-color);
+  overflow: hidden;
+}
+
+.dialog[open] {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
-  padding: 20px;
+}
+
+.dialog::backdrop {
+  background: transparent;
 }
 
 .modalContent {
   background: var(--card-background);
   background-color: var(--card-background);
   border: 1px solid var(--tile-border);
-  border-radius: 8px;
-  padding: 2rem;
+  border-radius: var(--radius-md);
+  padding: var(--space-7);
   max-width: 600px;
   width: 100%;
   max-height: 90vh;
   overflow-y: auto;
-  box-shadow: 0 10px 40px rgba(135, 206, 250, 0.2);
+  /* Was a blue-tinted shadow that only read as a glow against the blue wash. */
+  box-shadow: 0 10px 40px var(--scrim);
 }
 
 .modalHeader {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
+  margin-bottom: var(--space-5);
 }
 
 .modalHeader h2 {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: var(--text-xl);
   color: var(--title-color);
 }
 
 .closeButton {
   background: none;
+  background-color: transparent;
   border: none;
-  font-size: 1.5rem;
+  font-size: var(--text-xl);
   cursor: pointer;
   color: var(--text-color);
-  padding: 5px 10px;
+  /* 44px square: this was a 5px/10px glyph, well under the minimum target. */
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
   line-height: 1;
   transition: color 0.2s;
 }
 
 .closeButton:hover {
-  color: var(--primary-color);
+  background-color: transparent;
+  color: var(--accent-accessible);
 }
 
 .closeButton:disabled {
@@ -59,44 +87,37 @@
   cursor: not-allowed;
 }
 
+/* One visible focus ring for everything in the dialog. Native <dialog> keeps
+   Tab inside, which only helps if the stop it lands on can be seen. */
+.modalContent button:focus-visible,
+.modalContent input:focus-visible {
+  outline: 2px solid var(--accent-accessible);
+  outline-offset: 2px;
+}
+
+/* Was --error-color (#ff5252) on --error-background, which is 2.9:1 in light
+   mode; --error-text is the text-safe pair in both themes. */
 .error {
   background: var(--error-background);
-  border: 1px solid var(--error-color);
-  border-radius: 4px;
-  color: var(--error-color);
-  padding: 1rem;
-  margin-bottom: 20px;
-  font-size: 0.9rem;
+  border: 1px solid var(--error-border);
+  border-radius: var(--radius-sm);
+  color: var(--error-text);
+  padding: var(--space-4);
+  margin-bottom: var(--space-5);
+  font-size: var(--text-sm);
 }
 
 .formGroup {
-  margin-bottom: 24px;
+  margin-bottom: var(--space-6);
 }
 
-.formGroup label {
+.formGroup label,
+.formGroup .groupLabel {
   display: block;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
   font-weight: 500;
   color: var(--text-color);
-  font-size: 0.95rem;
-}
-
-.textInput {
-  width: 100%;
-  padding: 0.8rem;
-  font-size: 1rem;
-  border: 1px solid var(--input-border);
-  border-radius: 4px;
-  background: var(--input-background);
-  background-color: var(--input-background);
-  color: var(--text-color);
-  font-family: inherit;
-  transition: border-color 0.2s;
-}
-
-.textInput:focus {
-  outline: none;
-  border-color: var(--primary-color);
+  font-size: var(--text-sm);
 }
 
 .inputWrapper {
@@ -105,94 +126,112 @@
   width: 100%;
   position: relative;
   border: 1px solid var(--input-border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background-color: var(--input-background);
 }
 
 .inputWrapper:focus-within {
-  border-color: var(--primary-color);
+  border-color: var(--accent-accessible);
 }
 
 .inputPrefix {
-  padding: 0.8rem 0.8rem 0.8rem 0.8rem;
-  font-size: 1rem;
+  padding: var(--space-3);
+  font-size: var(--text-base);
   color: var(--text-color);
   font-weight: 500;
   background-color: var(--input-prefix-background);
   border-right: 1px solid var(--input-border);
-  border-radius: 4px 0 0 4px;
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
 }
 
 .inputWithPrefix {
   flex: 1;
   border: none;
-  padding: 0.8rem;
-  font-size: 1rem;
+  padding: var(--space-3);
+  font-size: var(--text-base);
   background: transparent;
-  border-radius: 0 4px 4px 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   color: var(--text-color);
   font-family: inherit;
+  /* Keeps the field itself on a 44px line even though its border lives on the
+     wrapper. */
+  min-height: 44px;
 }
 
-.inputWithPrefix:focus {
-  outline: none;
-  box-shadow: none;
-}
-
-.textInput:focus {
-  outline: none;
-  border-color: var(--primary);
-}
-
-.textInput:disabled {
+.inputWithPrefix:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
 
 .charCount {
   text-align: right;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   color: var(--timestamp-color);
-  margin-top: 0.3rem;
+  margin-top: var(--space-1);
 }
 
 .emojiGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
-  gap: 0.5rem;
-  margin-top: 8px;
-  padding: 0.8rem;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: var(--space-3);
   border: 1px solid var(--input-border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background-color: var(--emoji-grid-bg);
 }
 
 .emojiButton {
+  position: relative;
   background: var(--emoji-button-bg);
   background-color: var(--emoji-button-bg);
   border: 1px solid var(--emoji-button-border);
-  border-radius: 4px;
-  padding: 0.5rem;
-  font-size: 1.3rem;
+  border-radius: var(--radius-sm);
+  padding: var(--space-2);
+  /* The global `button` rule now sets a light-on-accent colour, which is the
+     fallback glyph colour where the emoji has no colour presentation. */
+  color: var(--text-color);
+  font-size: var(--text-lg);
   cursor: pointer;
   transition: all 0.2s;
   display: flex;
   align-items: center;
   justify-content: center;
   aspect-ratio: 1/1;
-  min-width: 2rem;
-  min-height: 2rem;
+  /* Was 2rem (32px), below the 44px minimum touch target. */
+  min-width: 44px;
+  min-height: 44px;
 }
 
 .emojiButton:hover {
   background: var(--button-hover);
+  background-color: var(--button-hover);
   transform: scale(1.05);
 }
 
 .emojiButton.selected {
-  background: rgba(91, 173, 240, 0.2);
-  border-color: var(--primary-color);
-  transform: scale(1.1);
+  background: rgba(var(--primary-rgb), 0.2);
+  background-color: rgba(var(--primary-rgb), 0.2);
+  /* Border width, not just border colour, so the selected radio is still
+     identifiable without perceiving the blue. The 1px lost to the thicker
+     border comes back off the padding so nothing shifts. */
+  border: 2px solid var(--accent-accessible);
+  padding: calc(var(--space-2) - 1px);
+}
+
+/* The other half of the non-colour indicator: a check badge on the chosen
+   emoji, since scaling alone reads as a hover state. */
+.emojiButton.selected::after {
+  content: '\2713';
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  font-size: var(--text-xs);
+  line-height: 1;
+  padding: 1px 3px;
+  border-radius: var(--radius-full);
+  background-color: var(--accent-accessible);
+  color: var(--on-accent);
 }
 
 .emojiButton:disabled {
@@ -204,32 +243,36 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  margin-top: 24px;
-  padding-top: 24px;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  padding-top: var(--space-6);
   border-top: 1px solid var(--border);
 }
 
 .rightActions {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
+/* Destructive actions carry the error colour; the two safe actions next to
+   them stay neutral. Both were #c62828, which is fixed regardless of theme. */
 .deleteButton {
   background: transparent;
-  color: #c62828;
-  border: 1px solid #c62828;
-  border-radius: 4px;
-  padding: 0.8rem 1.5rem;
-  font-size: 1rem;
+  background-color: transparent;
+  color: var(--error-text);
+  border: 1px solid var(--error-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-6);
+  min-height: 44px;
+  font-size: var(--text-base);
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .deleteButton:hover {
-  background: #c62828;
-  color: white;
+  background-color: var(--error-text);
+  color: var(--on-accent);
 }
 
 .deleteButton:disabled {
@@ -241,9 +284,10 @@
   background-color: var(--button-background);
   color: var(--button-text);
   border: 1px solid var(--input-border);
-  border-radius: 4px;
-  padding: 0.8rem 1.5rem;
-  font-size: 1rem;
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-6);
+  min-height: 44px;
+  font-size: var(--text-base);
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
@@ -251,6 +295,7 @@
 
 .cancelButton:hover {
   background: var(--button-hover);
+  background-color: var(--button-hover);
 }
 
 .cancelButton:disabled {
@@ -258,20 +303,22 @@
   cursor: not-allowed;
 }
 
+/* Was --primary-color with hardcoded white text: 2.42:1. */
 .saveButton {
-  background-color: var(--primary-color);
-  color: white;
+  background-color: var(--accent-accessible);
+  color: var(--on-accent);
   border: none;
-  border-radius: 4px;
-  padding: 0.8rem 1.5rem;
-  font-size: 1rem;
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-6);
+  min-height: 44px;
+  font-size: var(--text-base);
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .saveButton:hover:not(:disabled) {
-  background-color: var(--secondary-color);
+  background-color: var(--accent-accessible-hover);
   transform: translateY(-2px);
 }
 
@@ -287,41 +334,55 @@
 }
 
 .deleteConfirmation p {
-  margin: 0 0 16px 0;
+  margin: 0 0 var(--space-4) 0;
   color: var(--text-color);
-  font-size: 0.95rem;
+  font-size: var(--text-sm);
 }
 
 .confirmButtons {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   justify-content: flex-end;
 }
 
+/* The one irreversible button in the app: filled rather than outlined, and
+   heavier than the Cancel it sits beside, so the two do not read as a pair of
+   equivalent choices. --on-accent inverts per theme; white would fail on the
+   lighter red the dark palette uses. */
 .confirmDeleteButton {
-  background: #c62828;
-  color: white;
-  border: none;
-  border-radius: 4px;
-  padding: 0.8rem 1.5rem;
-  font-size: 1rem;
-  font-weight: 500;
+  background: var(--error-text);
+  background-color: var(--error-text);
+  color: var(--on-accent);
+  border: 2px solid var(--error-text);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-6);
+  min-height: 44px;
+  font-size: var(--text-base);
+  font-weight: 700;
   cursor: pointer;
   transition: all 0.2s;
 }
 
-.confirmDeleteButton:hover {
-  background: #a02020;
+/* The hover keeps the fill and rings it instead of shifting the red: every
+   lighter red available as a token drops the label below 4.5:1 on it. */
+.confirmDeleteButton:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 2px var(--card-background), 0 0 0 4px var(--error-border);
 }
 
 .confirmDeleteButton:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+  transform: none;
 }
 
 @media (max-width: 640px) {
+  .dialog {
+    padding: var(--space-2);
+  }
+
   .modalContent {
-    padding: 20px;
+    padding: var(--space-5);
     max-height: 95vh;
   }
 
@@ -341,4 +402,3 @@
     width: 100%;
   }
 }
-
