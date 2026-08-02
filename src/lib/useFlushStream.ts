@@ -1,0 +1,175 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { createJetstreamConnection } from './jetstream';
+import { FLUSHING_NSID } from './oauth/scopes';
+import { containsBannedWords } from './content-filter';
+import { isAllowedEmoji } from './flush-emoji';
+import type { FlushEntry } from './types/flush';
+
+/**
+ * Live flushes, straight from the network into the feed.
+ *
+ * The home page used to poll: a Refresh button, a `_t=` cachebuster, and a
+ * comment reading `// Removed auto-refresh to avoid excessive API calls`. The
+ * firehose worker has always consumed this same stream server-side, so the app
+ * was polling an API for data that arrives as a push feed. The socket lives in
+ * the visitor's browser, so this costs the deployment nothing.
+ *
+ * What this is NOT: a replacement for the initial fetch. Jetstream only carries
+ * what happens from now on, so the page still loads its first page over HTTP
+ * and this layers live events on top.
+ */
+
+export type FlushStreamStatus = 'connecting' | 'live' | 'offline';
+
+/**
+ * DID -> handle, shared across mounts.
+ *
+ * Jetstream commits identify the author by DID only. Resolving goes through
+ * /api/bluesky/profile, which checks the handle resolves back to the DID rather
+ * than trusting the DID document's claim — the same verification the nav bar
+ * and the worker use. Misses are cached as null so a DID that cannot be
+ * resolved is not retried on every one of its flushes.
+ */
+const handleCache = new Map<string, string | null>();
+
+async function resolveHandle(did: string, signal: AbortSignal): Promise<string | null> {
+  const cached = handleCache.get(did);
+  if (cached !== undefined) return cached;
+
+  try {
+    const res = await fetch('/api/bluesky/profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ did }),
+      signal,
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const handle = typeof data.handle === 'string' ? data.handle : null;
+    handleCache.set(did, handle);
+    return handle;
+  } catch {
+    // Aborted or offline: don't poison the cache, so it retries next time.
+    return null;
+  }
+}
+
+type Handlers = {
+  /** A flush that is new to this client. Already filtered and handle-resolved. */
+  onCreate: (entry: FlushEntry) => void;
+  onUpdate: (uri: string, text: string, emoji: string) => void;
+  onDelete: (uri: string) => void;
+};
+
+export function useFlushStream({
+  enabled = true,
+  onCreate,
+  onUpdate,
+  onDelete,
+}: Handlers & { enabled?: boolean }): { status: FlushStreamStatus } {
+  const [status, setStatus] = useState<FlushStreamStatus>('connecting');
+
+  // Handlers change identity on every render of the calling component. Holding
+  // them in a ref means the subscription is opened once, rather than being torn
+  // down and rebuilt — which would drop events and hammer Jetstream — while the
+  // callbacks stay current.
+  const handlers = useRef<Handlers>({ onCreate, onUpdate, onDelete });
+  handlers.current = { onCreate, onUpdate, onDelete };
+
+  // Hold the socket open only while the tab is actually being looked at.
+  //
+  // Jetstream's collection filter applies to commits only: identity and account
+  // events stream unconditionally, measured at ~0.6 frames/s (~0.4 MiB per hour
+  // per open tab). That is fine for a foreground reader and pure waste for a
+  // tab left in the background for a day. On becoming visible again the feed is
+  // refetched by the caller, so nothing is missed.
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const onChange = () => setVisible(document.visibilityState === 'visible');
+    onChange();
+    document.addEventListener('visibilitychange', onChange);
+    return () => document.removeEventListener('visibilitychange', onChange);
+  }, []);
+
+  useEffect(() => {
+    if (!enabled || !visible) return;
+
+    const abort = new AbortController();
+
+    const dispose = createJetstreamConnection(
+      {
+        wantedCollections: [FLUSHING_NSID],
+        wantedOps: ['create', 'update', 'delete'],
+        // Deliberately no cursor. Passing one makes Jetstream replay from that
+        // point at roughly 90 frames/s — verified — so a tab reconnecting after
+        // an absence would firehose backfill into the browser to recover a
+        // handful of flushes. The HTTP fetch is the right tool for catching up;
+        // this socket is only for what happens from here.
+      },
+      (evt) => {
+        const { did, commit } = evt;
+        if (commit.collection !== FLUSHING_NSID) return;
+
+        const uri = `at://${did}/${commit.collection}/${commit.rkey}`;
+
+        if (commit.operation === 'delete') {
+          handlers.current.onDelete(uri);
+          return;
+        }
+
+        const record = commit.record;
+        if (!record) return;
+
+        const text = typeof record.text === 'string' ? record.text : '';
+        const emoji = typeof record.emoji === 'string' ? record.emoji : '';
+
+        // The same two gates the feed API applies server-side. Without them a
+        // live flush could show something the HTTP feed would never return, and
+        // the row would then vanish on the next fetch.
+        if (containsBannedWords(text)) return;
+        if (!isAllowedEmoji(emoji)) return;
+
+        if (commit.operation === 'update') {
+          handlers.current.onUpdate(uri, text, emoji);
+          return;
+        }
+
+        // Creates need a handle before they can render, because the row links
+        // to /profile/<handle>. Resolve first rather than showing a raw DID and
+        // patching it: if resolution fails we simply skip the live insert and
+        // the next fetch picks the flush up from the database, where the worker
+        // has already resolved it.
+        void (async () => {
+          const handle = await resolveHandle(did, abort.signal);
+          if (abort.signal.aborted || !handle) return;
+
+          handlers.current.onCreate({
+            // No database row exists yet, so the uri is the identity. FlushEntry
+            // types id as string | number precisely because both occur.
+            id: uri,
+            uri,
+            cid: commit.cid ?? '',
+            authorDid: did,
+            authorHandle: handle,
+            text,
+            emoji,
+            createdAt:
+              typeof record.createdAt === 'string'
+                ? record.createdAt
+                : new Date().toISOString(),
+          });
+        })();
+      },
+      (s) => setStatus(s === 'open' ? 'live' : s === 'closed' ? 'offline' : 'offline'),
+    );
+
+    return () => {
+      abort.abort();
+      dispose();
+    };
+  }, [enabled, visible]);
+
+  return { status };
+}

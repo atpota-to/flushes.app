@@ -17,6 +17,7 @@ import {
 import type { FlushEntry } from '@/lib/types/flush';
 import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
 import { useFlushActions } from '@/lib/useFlushActions';
+import { useFlushStream } from '@/lib/useFlushStream';
 
 /** Longest flush text we accept, counting the "is " prefix. */
 const MAX_FLUSH_LENGTH = 59;
@@ -96,6 +97,48 @@ export default function Home() {
   const [pendingEntries, setPendingEntries] = useState<FlushEntry[]>([]);
   const [newEntryUris, setNewEntryUris] = useState<Set<string>>(new Set());
 
+  // Tracks socket transitions so a *re*connect can trigger a catch-up fetch
+  // while the first connect does not (the mount effect has already fetched).
+  const hasConnected = useRef(false);
+  const wasLive = useRef(false);
+
+  // Live flushes. The feed used to be a Refresh button and a cachebuster; this
+  // is the same stream the firehose worker consumes, opened in the visitor's
+  // own browser so it costs the deployment nothing. The HTTP fetch below still
+  // loads the first page — Jetstream only carries what happens from now on.
+  const { status: streamStatus } = useFlushStream({
+    onCreate: (entry) => {
+      setEntries((current) =>
+        // A create can arrive twice (reconnect replay), and our own flush
+        // arrives here as well as via the optimistic path, so uri is the guard.
+        current.some((e) => e.uri === entry.uri) ? current : [entry, ...current],
+      );
+      setNewEntryUris((current) => {
+        const next = new Set(current);
+        next.add(entry.uri);
+        return next;
+      });
+      // Let the highlight fade rather than pinning it forever.
+      setTimeout(() => {
+        setNewEntryUris((current) => {
+          if (!current.has(entry.uri)) return current;
+          const next = new Set(current);
+          next.delete(entry.uri);
+          return next;
+        });
+      }, 4000);
+    },
+    onUpdate: (uri, text, emoji) => {
+      setEntries((current) =>
+        current.map((e) => (e.uri === uri ? { ...e, text, emoji } : e)),
+      );
+    },
+    onDelete: (uri) => {
+      setEntries((current) => current.filter((e) => e.uri !== uri));
+      setPendingEntries((current) => current.filter((e) => e.uri !== uri));
+    },
+  });
+
   const {
     editingFlush,
     setEditingFlush,
@@ -104,6 +147,22 @@ export default function Home() {
     handleUpdate: handleUpdateFlush,
     handleDelete: handleDeleteFlush,
   } = useFlushActions({ session, setEntries });
+
+  // The socket is opened without a cursor, so it carries nothing from while we
+  // were disconnected — a tab that was backgrounded, or a network blip, leaves
+  // a hole only HTTP can fill. Refetch on every reconnect, but not on the first
+  // connect, where the mount effect has already done it.
+  useEffect(() => {
+    if (streamStatus === 'live') {
+      if (wasLive.current) return;
+      if (hasConnected.current) fetchLatestEntries(true);
+      hasConnected.current = true;
+      wasLive.current = true;
+    } else {
+      wasLive.current = false;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [streamStatus]);
 
   // One in-flight feed request at a time. Without this, double-clicking
   // Refresh (or refreshing while "load older" was still running) interleaved
@@ -375,7 +434,13 @@ export default function Home() {
 
   // Append the next page of older entries.
   const loadOlderEntries = async () => {
-    const oldestEntry = entries[entries.length - 1];
+    // The cursor must be a database id, and live rows from Jetstream are keyed
+    // by uri because no row exists for them yet. They are prepended, so the
+    // last entry is normally a database row anyway — but find the last numeric
+    // id explicitly rather than depending on that.
+    const oldestEntry = [...entries]
+      .reverse()
+      .find((entry) => typeof entry.id === 'number' || /^\d+$/.test(String(entry.id)));
     if (!oldestEntry) return;
 
     setLoadingMore(true);
@@ -592,14 +657,24 @@ export default function Home() {
               Click on a username to see their flushes profile.
             </p>
           </div>
-          <button
-            onClick={() => fetchLatestEntries(true)}
-            className={styles.refreshButton}
-            disabled={loading || refreshing}
-          >
-            {refreshing && <span className={styles.buttonSpinner} aria-hidden="true" />}
-            {refreshing ? 'Refreshing...' : 'Refresh'}
-          </button>
+          {/* The Refresh button is gone: flushes arrive on their own now. It
+              stays available as a fallback while the socket is down, because a
+              feed with no way to update is worse than a button. */}
+          {streamStatus === 'live' ? (
+            <p className={styles.liveIndicator}>
+              <span className={styles.liveDot} aria-hidden="true" />
+              Live
+            </p>
+          ) : (
+            <button
+              onClick={() => fetchLatestEntries(true)}
+              className={styles.refreshButton}
+              disabled={loading || refreshing}
+            >
+              {refreshing && <span className={styles.buttonSpinner} aria-hidden="true" />}
+              {refreshing ? 'Refreshing...' : 'Refresh'}
+            </button>
+          )}
         </div>
 
         <div role="alert">
