@@ -1,60 +1,116 @@
+/* ==========================================================================
+   Theme toggle — Squish
+   The same pill as .navLink in NavigationBar.module.css: a soft well on a
+   tinted offset, sinking onto it when pressed. It sits in .navEnd, so it has
+   to read as a sibling of the destinations rather than as a control from a
+   different system.
+   ========================================================================== */
+
 .themeToggle {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  background-color: var(--button-background);
-  color: var(--button-text);
-  border: 1px solid var(--input-border);
-  border-radius: 8px;
-  padding: 0.5rem 0.8rem;
-  cursor: pointer;
-  transition: all 0.2s;
-  margin-left: auto;
+  justify-content: center;
+  flex: 0 0 auto;
+  gap: var(--space-2);
+  /* inline-flex + min-height rather than padding alone: padding that reached
+     44px would have pushed the icon off centre. */
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
   white-space: nowrap;
-  padding-top: 0.7rem;
+  cursor: pointer;
+  box-shadow: var(--sh-2);
+  transition:
+    transform var(--dur-2) var(--spring),
+    box-shadow var(--dur-2) var(--spring),
+    background-color var(--dur-2) var(--ease-out);
 }
 
-.themeToggle:hover {
-  background-color: var(--button-hover);
+/* The :not(:disabled) suffixes are load-bearing: the bare-<button> rules in
+   globals.css carry it too, and would otherwise outrank these and repaint the
+   pill sky blue on hover. */
+.themeToggle:hover:not(:disabled) {
+  background-color: var(--sky-soft);
   transform: translateY(-2px);
+  box-shadow: var(--sh-3);
 }
 
+.themeToggle:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
+  transition-duration: var(--dur-1);
+}
+
+/* globals.css draws the ring; this only pulls the radius back to a pill, since
+   the global rule assumes --r-sm. NavigationBar already does this from outside
+   for anything in .navEnd — restating it keeps the component correct if it is
+   ever mounted somewhere else. */
+.themeToggle:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 2px;
+  border-radius: var(--r-pill);
+}
+
+/* The icon is drawn with stroke="currentColor", so this recolours it. Blue
+   rather than ink, which pairs it with the magnifier next to it in .navEnd. */
 .themeToggle svg {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--sky-text);
 }
 
+/* Icon-only on a small phone: the top line of the bar is already carrying the
+   wordmark, the magnifier and the auth button at 360px. The button's own
+   aria-label states the action, so nothing is lost by hiding the label. */
 .themeLabel {
-  font-size: 0.9rem;
-  font-weight: 500;
+  display: none;
+  font-size: var(--text-sm);
+  font-weight: 700;
 }
 
-@media (max-width: 800px) {
+/* ==========================================================================
+   Large phone — room for the label
+   ========================================================================== */
+@media (min-width: 480px) {
   .themeToggle {
-    padding: 0.5rem 0.7rem;
+    padding: 0 var(--space-4);
   }
-  
+
   .themeLabel {
-    font-size: 0.8rem;
+    display: inline;
   }
 }
 
-@media (max-width: 600px) {
+/* ==========================================================================
+   Tablet — matches the step .navLink takes at the same width
+   ========================================================================== */
+@media (min-width: 768px) {
   .themeToggle {
-    padding: 0.4rem;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    width: 36px;
-    height: 36px;
+    font-size: var(--text-base);
   }
-  
-  .themeLabel {
-    display: none;
-  }
-  
+
   .themeToggle svg {
-    width: 16px;
-    height: 16px;
+    width: 22px;
+    height: 22px;
+  }
+
+  .themeLabel {
+    font-size: var(--text-base);
+  }
+}
+
+/* Rule: any module that moves a thing on :hover or :active has to stand its
+   transforms down here. globals.css only neutralises animation. */
+@media (prefers-reduced-motion: reduce) {
+  .themeToggle:hover:not(:disabled),
+  .themeToggle:active:not(:disabled) {
+    transform: none;
   }
 }

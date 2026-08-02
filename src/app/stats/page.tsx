@@ -98,31 +98,33 @@ export default function StatsPage() {
       ) : statsData ? (
         <div className={styles.statsContent}>
           {/* Overall Stats */}
+          {/* toLocaleString because the redesign sets these at --text-4xl:
+              an unseparated "184227" is genuinely hard to read that large. */}
           <section className={styles.overallStats}>
             <h2>Overall Flush Activity</h2>
             <div className={styles.statsGrid}>
               <div className={styles.statCard}>
-                <div className={styles.statValue}>{statsData.totalCount}</div>
+                <div className={styles.statValue}>{statsData.totalCount.toLocaleString()}</div>
                 <div className={styles.statLabel}>Total flushes</div>
               </div>
               <div className={styles.statCard}>
-                <div className={styles.statValue}>{statsData.flushesPerDay}</div>
+                <div className={styles.statValue}>{statsData.flushesPerDay.toLocaleString()}</div>
                 <div className={styles.statLabel}>Flushes per day</div>
               </div>
               <div className={styles.statCard}>
-                <div className={styles.statValue}>{statsData.plumberFlushCount}</div>
+                <div className={styles.statValue}>{statsData.plumberFlushCount.toLocaleString()}</div>
                 <div className={styles.statLabel}>Plumber test flushes</div>
               </div>
               <div className={styles.statCard}>
-                <div className={styles.statValue}>{statsData.totalFlushers}</div>
+                <div className={styles.statValue}>{statsData.totalFlushers.toLocaleString()}</div>
                 <div className={styles.statLabel}>Total flushers</div>
               </div>
               <div className={styles.statCard}>
-                <div className={styles.statValue}>{statsData.monthlyActiveFlushers}</div>
+                <div className={styles.statValue}>{statsData.monthlyActiveFlushers.toLocaleString()}</div>
                 <div className={styles.statLabel}>Monthly active flushers</div>
               </div>
               <div className={styles.statCard}>
-                <div className={styles.statValue}>{statsData.dailyActiveFlushers}</div>
+                <div className={styles.statValue}>{statsData.dailyActiveFlushers.toLocaleString()}</div>
                 <div className={styles.statLabel}>Daily active flushers (avg)</div>
               </div>
             </div>

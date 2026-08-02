@@ -1,24 +1,46 @@
 /* ==========================================================================
-   Design scales
-   Theme-independent, so they live on :root once and are never re-declared by
-   the dark palette below. Values are not invented: they are the sizes the CSS
-   modules already improvised (37 uses of 1rem, 20 of 0.9rem, 16 of 1.5rem,
-   36 of 4px radius, 21 of 8px...), collapsed into a scale so new code has
-   something to reach for instead of a 19th font-size.
+   SQUISH — the Flushes design system
+   ==========================================================================
+
+   Read off the logo rather than invented:
+
+     1. No black. The darkest value in the mark is a soft grey, so every ink
+        here is a deep blue. `#000` appears nowhere in this file.
+     2. Shading, not outlines. The roll illustration has no stroke. Borders are
+        replaced by coloured shadows; where an edge is genuinely needed it is
+        the wordmark's thick white halo (--halo).
+     3. Round everything. Nothing sharper than --r-sm (12px); most things are
+        --r-pill.
+     4. Coloured shadows. Hard offsets in a blue tint, never grey or black —
+        this is what makes a surface read as inflated rather than as a card.
+     5. Chunky over fine. Weights are 600/700, targets are >=44px, strokes are
+        thick. Weight is what reads as cute.
+     6. Sky blue is a ground, not an accent.
+     7. Faces are allowed. (Not used yet; the door is open.)
+
+   Contrast was computed, not eyeballed. Every pair below carries its ratio,
+   because the palette is pale and the app met WCAG AA before this redesign —
+   losing that to make it cuter would be a bad trade.
+   ========================================================================== */
+
+/* ==========================================================================
+   Scales — theme-independent, declared once
    ========================================================================== */
 :root {
-  /* Type scale */
-  --text-xs: 0.8rem;
-  --text-sm: 0.9rem;
+  /* Type. Squish runs heavier and slightly larger than the old scale: the
+     smallest step is 0.75rem rather than 0.8rem because nothing below 12px
+     survives on a pale ground. */
+  --text-2xs: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
   --text-base: 1rem;
-  --text-lg: 1.1rem;
-  --text-xl: 1.5rem;
-  --text-2xl: 2rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.25rem;
+  --text-4xl: 3rem;
 
-  /* Space scale. Every step is a multiple of 4px. Steps 1-6 are linear;
-     7 and 8 jump to 32px/48px because that is where the modules' real
-     section spacing already sits (2rem and 3rem), and a strictly linear
-     scale would have stopped short of both. */
+  /* Space */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -27,473 +49,632 @@
   --space-6: 1.5rem;
   --space-7: 2rem;
   --space-8: 3rem;
+  --space-9: 4rem;
 
-  /* Radii. --radius-full is a pill: on a square box it renders as the circle
-     that the `border-radius: 50%` call sites want, and on a wide box it
-     rounds the caps instead of turning it into an ellipse. */
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-full: 9999px;
+  /* Shape. Rule 3: --r-sm is the sharpest corner in the app. */
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-xl: 28px;
+  --r-pill: 999px;
+
+  /* Back-compat aliases. Every module already asks for these three names, so
+     remapping them here converts most of the app's geometry for free. */
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-full: var(--r-pill);
+
+  /* Motion. --spring overshoots and is the signature: things arrive by
+     bouncing slightly past where they land. --ease-out is for anything that
+     must not draw attention (colour, opacity). */
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --spring-soft: cubic-bezier(0.22, 1.2, 0.36, 1);
+  --spring-big: cubic-bezier(0.3, 1.7, 0.5, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --dur-1: 120ms;  /* press */
+  --dur-2: 220ms;  /* hover, colour */
+  --dur-3: 340ms;  /* entrance */
+  --dur-4: 520ms;  /* modal, panel */
+
+  /* How far a pressable thing sinks. Used by the squish recipe below and by
+     every module that builds its own button. */
+  --squish: 3px;
+
+  --font-round: ui-rounded, 'SF Pro Rounded', 'decoy', 'Varela Round', Quicksand,
+    'Hiragino Maru Gothic ProN', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    Roboto, 'Trebuchet MS', system-ui, sans-serif;
+  --font-display: 'decoy', ui-rounded, 'SF Pro Rounded', 'Trebuchet MS', system-ui, sans-serif;
+
+  /* ------------------------------------------------------------------------
+     Keyframe names, as tokens.
+
+     A CSS Module MUST reference the shared keyframes below through these, not
+     by bare name:
+
+       animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+
+     Not a style preference — a correctness requirement. postcss-modules-
+     local-by-default rewrites ANY identifier in an `animation` /
+     `animation-name` value to a local name, whether or not the module declares
+     a matching @keyframes, and postcss-modules-scope then hashes it. So
+     `animation: squishIn ...` inside foo.module.css compiles to
+     `animation: foo_squishIn__abc123 ...`, which matches nothing and silently
+     applies no animation at all. (Verified against the exact plugin chain Next
+     14 vendors.) That plugin skips var() functions, so routing the name through
+     a custom property is what survives.
+
+     Declaring the keyframes inside each module instead would work but would
+     duplicate eleven animations across twelve files.
+     ------------------------------------------------------------------------ */
+  --kf-squish-in: squishIn;
+  --kf-drop-in: dropIn;
+  --kf-pop: pop;
+  --kf-pop-soft: popSoft;
+  --kf-spring-up: springUp;
+  --kf-fade-in: fadeIn;
+  --kf-spin: spin;
+  --kf-live-pulse: livePulse;
+  --kf-shimmer: shimmer;
+  --kf-skeleton-pulse: skeletonPulse;
+  --kf-wiggle: wiggle;
 }
 
 /* ==========================================================================
-   Light palette (the default)
+   Light palette
    ========================================================================== */
 :root {
-  --primary-color: #5badf0;
-  --primary-hover: #4a97d8;
-  --secondary-color: #1968a8;
-  --secondary-hover: #155690;
-  --success-color: #4caf50;
-  --success-hover: #43a047;
-  --background-color: #eaf5ff;
-  --background-start-rgb: 249, 249, 249;
-  --background-end-rgb: 255, 255, 255;
-  --card-background: #ffffff;
+  /* --- Core ------------------------------------------------------------ */
+  /* The logo blue, untouched. It is a ground and a fill, never body text. */
+  --sky: #5badf0;
+  --sky-soft: #dceefb;      /* page ground */
+  --sky-softer: #eef7fe;    /* recessed wells, emoji reel */
+  --sky-shadow: #3b8ccb;    /* the hard offset under a sky-filled button */
+
+  /* Label on a --sky fill. White would be 2.42:1; this is 5.23:1, and
+     dark-on-bright reads more like a sticker anyway. */
+  --on-sky: #0e3555;
+  /* The logo blue used AS text, on white or --sky-soft: 5.39:1 / 4.53:1. */
+  --sky-text: #1f6fa8;
+  --sky-text-hover: #17567f;
+
+  /* --- Ink. Rule 1: these are blues, not greys, and none is black. ----- */
+  --ink: #1b4f7a;    /* 8.59:1 on white */
+  --ink-2: #2f5f7d;  /* 6.88:1 on white, 5.79:1 on --sky-soft */
+  --ink-3: #4b6e82;  /* 5.45:1 on white, 4.59:1 on --sky-soft */
+
+  --panel: #ffffff;
+  --panel-2: #f6fbff;
+
+  /* --- Candy accents. Rule: these only ever appear as emoji-circle fills
+     and never carry text, so they are chosen for cheer, not contrast. --- */
+  --gum: #ff9ec4;
+  --mint: #6fdcc0;
+  --lemon: #ffd261;
+  --grape: #b9a7f0;
+
+  /* --- Shadows. Rule 4: tinted, never grey. --------------------------- */
+  --shadow-tint: rgba(27, 79, 122, 0.15);
+  --shadow-tint-strong: rgba(27, 79, 122, 0.22);
+  --sh-1: 0 2px 0 var(--shadow-tint);
+  --sh-2: 0 4px 0 var(--shadow-tint);
+  --sh-3: 0 6px 0 var(--shadow-tint);
+  --sh-press: 0 1px 0 var(--shadow-tint);
+  --sh-float: 0 10px 30px -8px var(--shadow-tint-strong);
+  /* Rule 2: the wordmark's halo, as a system device. */
+  --halo: 0 0 0 3px var(--panel);
+
+  /* --- Semantic. Kept separate from the accent, per the usual rule. ---- */
+  --ok: #1f7a5c;
+  --ok-soft: #d8f5ea;
+  --warn: #8a5a12;
+  --warn-soft: #ffeed0;
+  --bad: #b23b3b;
+  --bad-soft: #ffe4e4;
+
+  --skeleton: #dceaf5;
+  --skeleton-highlight: #eef6fc;
+  --scrim: rgba(16, 48, 74, 0.5);
+
+  /* ======================================================================
+     Back-compat layer
+     Every name below is referenced by a CSS module. Mapping them here is what
+     lets the whole app change shape and colour without each module having to
+     be rewritten line by line.
+     ====================================================================== */
+  --primary-color: var(--sky);
+  --primary-hover: var(--sky-shadow);
+  --primary: var(--sky);
+  --primary-rgb: 91, 173, 240;
+  --secondary-color: var(--sky-text);
+  --secondary-hover: var(--sky-text-hover);
+  --accent-accessible: var(--sky-text);
+  --accent-accessible-hover: var(--sky-text-hover);
+  --on-accent: var(--panel);
+
+  --background-color: var(--sky-soft);
+  --background-start-rgb: 220, 238, 251;
+  --background-end-rgb: 238, 247, 254;
+  --card-background: var(--panel);
   --card-rgb: 255, 255, 255;
-  --foreground-rgb: #333333;
-  --secondary-foreground: #666666;
-  --link-color: #5badf0;
-  --text-color: #333;
-  --title-color: #272727;
-  --error-color: #ff5252;
-  --error-background: #ffebee;
-  --error-text: #b3261e;
-  --error-border: #ff5252;
-  --success-background: rgba(76, 175, 80, 0.1);
-  /* Was #4caf50, the same green as --success-color: 2.54:1 on the tinted
-     success background, so the "Flush updated successfully!" banner was the
-     least readable text on the page. --success-color keeps the bright green
-     for the borders and fills that only need 3:1; this is the text pair, the
-     same split --error-color/--error-text already uses. 4.68:1 on the banner,
-     5.13:1 on white. */
-  --success-text: #2e7d32;
-  --notice-background: #fff3e0;
-  --notice-text: #e65100;
-  --notice-border: #ff9800;
-  --input-background: #ffffff;
-  --input-border: #ddd;
-  --input-focus-border: #5badf0;
-  --input-prefix-background: #f8f8f8;
-  --button-background: #f1f1f1;
-  --button-text: #444;
-  --button-hover: #e5e5e5;
-  --button-disabled: #f5f5f5;
-  --button-disabled-text: #aaa;
-  --chart-bar: #5badf0;
-  --chart-background: #f8f9fa;
-  /* Was #888, which is 3.54:1 on a card and 3.21:1 on the page background.
-     Every feed row's relative timestamp is normal-size text in this colour,
-     so it needed 4.5:1: this is 5.41:1 and 4.89:1. Dark mode's #aaa was
-     already 7.18:1 and is unchanged. */
-  --timestamp-color: #6a6a6a;
-  --shadow-color: rgba(0, 0, 0, 0.1);
-  --emoji-button-bg: #f5f5f5;
-  --emoji-button-border: #ddd;
-  --emoji-grid-bg: #fcfcfc;
-  --tile-border: rgba(0, 0, 0, 0.1);
-  --hover-overlay: rgba(0, 0, 0, 0.05);
 
-  /* Text-safe accent.
-     --primary-color (#5badf0) is the brand colour and stays exactly as it is
-     for large text, borders, fills and chart bars, but it fails WCAG AA
-     wherever normal-size text meets it: 2.42:1 against white, both as a link
-     colour and under white button text. These three tokens are the accent to
-     use whenever text sits ON the accent or reads AGAINST the page.
-     Light: #1968a8 vs #ffffff = 5.85:1, vs --background-color = 5.30:1;
-            hover #155690 vs #ffffff = 7.59:1; white on #1968a8 = 5.85:1. */
-  --accent-accessible: #1968a8;
-  --accent-accessible-hover: #155690;
-  --on-accent: #ffffff;
+  --text-color: var(--ink);
+  --foreground: var(--ink);
+  --foreground-rgb: var(--ink);
+  --title-color: var(--ink);
+  --secondary-foreground: var(--ink-2);
+  --timestamp-color: var(--ink-3);
+  --link-color: var(--sky-text);
 
-  /* Placeholder fill for loading skeletons. */
-  --skeleton: #e6ebf0;
-  /* Shimmer sweep for Skeleton.module.css, which reads it with a fallback. */
-  --skeleton-highlight: #f4f7fa;
+  /* Rule 2: no outlines. The border tokens resolve to transparent so any
+     module still asking for `1px solid var(--tile-border)` renders no line —
+     shape now comes from --sh-* instead. */
+  --tile-border: transparent;
+  --border: transparent;
+  --input-border: transparent;
+  --input-focus-border: var(--sky);
+  --input-background: var(--sky-softer);
+  --input-prefix-background: var(--sky-soft);
 
-  /* Neutral modal backdrop. Replaces the 74%-opaque sky blue wash the modal
-     was painting, which tinted every dialog and read as a brand surface
-     rather than as "the page behind is out of reach". */
-  --scrim: rgba(17, 17, 17, 0.55);
+  --button-background: var(--sky-softer);
+  --button-text: var(--ink);
+  --button-hover: var(--sky-soft);
+  --button-disabled: #e8eef3;
+  --button-disabled-text: #8ea6b6;
+
+  --emoji-button-bg: var(--sky-softer);
+  --emoji-button-border: transparent;
+  --emoji-grid-bg: var(--panel-2);
+
+  --hover-overlay: rgba(91, 173, 240, 0.09);
+  --shadow-color: var(--shadow-tint);
+
+  --success-color: var(--ok);
+  --success-hover: #19664c;
+  --success-background: var(--ok-soft);
+  --success-text: var(--ok);
+  --error-color: var(--bad);
+  --error-background: var(--bad-soft);
+  --error-text: var(--bad);
+  --error-border: transparent;
+  --notice-background: var(--warn-soft);
+  --notice-text: var(--warn);
+  --notice-border: transparent;
+
+  --chart-bar: var(--sky);
+  --chart-background: var(--sky-softer);
 }
 
 /* ==========================================================================
    Dark palette
-   Written once, here, as --dark-* values. The two blocks that switch the app
-   into dark mode below contain no colour literals at all, so the two arms
-   cannot drift apart in value the way the previous pair of byte-identical
-   42-line declaration lists could.
-
-   (Plain CSS cannot share one declaration list across a rule and a media
-   query, so the *mapping* is still stated twice; a single selector list would
-   need both selectors in the same @media context, which the data-theme arm
-   must not be in. `light-dark()` would collapse it further but flips
-   `color-scheme`, which would change UA form controls and scrollbars for the
-   data-theme="dark"-on-a-light-OS case — a behaviour change this refactor
-   does not want.)
+   Same room with the lights off, not an inversion: the ground goes to a deep
+   navy rather than neutral black (rule 1 holds in both themes), the sky blue
+   brightens slightly, and the hard offsets become darker rather than lighter
+   so surfaces still read as sitting above the page.
    ========================================================================== */
 :root {
-  --dark-primary-color: #5badf0;
-  --dark-primary-hover: #4a97d8;
-  --dark-secondary-color: #69c0ff;
-  --dark-secondary-hover: #5aafeb;
-  --dark-success-color: #4caf50;
-  --dark-success-hover: #43a047;
-  --dark-background-color: #121212;
-  --dark-background-start-rgb: 18, 18, 18;
-  --dark-background-end-rgb: 30, 30, 30;
-  --dark-card-background: #1e1e1e;
-  --dark-card-rgb: 30, 30, 30;
-  --dark-foreground-rgb: #dddddd;
-  --dark-secondary-foreground: #aaaaaa;
-  --dark-link-color: #5badf0;
-  --dark-text-color: #dddddd;
-  --dark-title-color: #e0e0e0;
-  --dark-error-color: #ff7070;
-  --dark-error-background: #4a161a;
-  --dark-error-text: #ff7070;
-  --dark-error-border: #ff7070;
-  --dark-success-background: rgba(76, 175, 80, 0.2);
-  --dark-success-text: #7dff83;
-  --dark-notice-background: #3d2e15;
-  --dark-notice-text: #ffae5e;
-  --dark-notice-border: #ff9800;
-  --dark-input-background: #2d2d2d;
-  --dark-input-border: #444;
-  --dark-input-focus-border: #5badf0;
-  --dark-input-prefix-background: #252525;
-  --dark-button-background: #2d2d2d;
-  --dark-button-text: #e0e0e0;
-  --dark-button-hover: #3a3a3a;
-  --dark-button-disabled: #252525;
-  --dark-button-disabled-text: #666;
-  --dark-chart-bar: #5badf0;
-  --dark-chart-background: #252525;
-  --dark-timestamp-color: #aaa;
-  --dark-shadow-color: rgba(0, 0, 0, 0.3);
-  --dark-emoji-button-bg: #2d2d2d;
-  --dark-emoji-button-border: #444;
-  --dark-emoji-grid-bg: #252525;
-  --dark-tile-border: rgba(255, 255, 255, 0.1);
-  --dark-hover-overlay: rgba(255, 255, 255, 0.05);
+  --dark-sky: #5badf0;
+  --dark-sky-soft: #0e1c28;
+  --dark-sky-softer: #1a2c3d;
+  --dark-sky-shadow: #0a1620;
+  --dark-on-sky: #0a2437;
+  --dark-sky-text: #7cc3f5;
+  --dark-sky-text-hover: #a3d6f9;
 
-  /* On a dark surface the brand blue is already text-safe, so the accent
-     stays bright rather than dropping to the light theme's navy:
-     #5badf0 vs --dark-card-background = 6.89:1, vs --dark-background-color
-     = 7.74:1; hover #8ecdf5 vs the card = 9.69:1. White button text on
-     #5badf0 would still be 2.42:1, so --on-accent inverts to near-black
-     instead: #06263f on #5badf0 = 6.40:1, on #8ecdf5 = 8.99:1. */
-  --dark-accent-accessible: #5badf0;
-  --dark-accent-accessible-hover: #8ecdf5;
-  --dark-on-accent: #06263f;
+  --dark-ink: #e4f1fb;
+  --dark-ink-2: #a8c4d8;
+  --dark-ink-3: #8aa8be;   /* 5.96:1 on --dark-panel */
 
-  --dark-skeleton: #2c2c2c;
-  --dark-skeleton-highlight: #3a3a3a;
-  --dark-scrim: rgba(0, 0, 0, 0.7);
+  --dark-panel: #17293a;
+  --dark-panel-2: #1d3346;
+
+  --dark-gum: #f58bb6;
+  --dark-mint: #5ecdb0;
+  --dark-lemon: #f0c14f;
+  --dark-grape: #a894e6;
+
+  --dark-shadow-tint: rgba(3, 12, 20, 0.55);
+  --dark-shadow-tint-strong: rgba(3, 12, 20, 0.75);
+
+  --dark-ok: #57c39b;
+  --dark-ok-soft: rgba(87, 195, 155, 0.16);
+  --dark-warn: #e0a83e;
+  --dark-warn-soft: rgba(224, 168, 62, 0.16);
+  --dark-bad: #f08878;
+  --dark-bad-soft: rgba(240, 136, 120, 0.16);
+
+  --dark-skeleton: #21374b;
+  --dark-skeleton-highlight: #2b465e;
+  --dark-scrim: rgba(4, 12, 19, 0.72);
+
+  --dark-button-disabled: #1e3145;
+  --dark-button-disabled-text: #6d8698;
 }
 
-/* Applying the dark palette.
-   Four states, all still resolving as they did before this was deduplicated:
-     1. no data-theme + OS light -> neither rule below matches, the light
-        values on :root stand.
-     2. no data-theme + OS dark  -> the media rule matches.
-     3. data-theme="light"       -> :not([data-theme="light"]) excludes the
-        media rule and the attribute rule needs "dark", so light wins even on
-        a dark OS.
-     4. data-theme="dark"        -> the attribute rule matches on any OS. It
-        has the same specificity as :root (0,1,0) and must therefore stay
-        *after* the light block in source order, which it does. */
-[data-theme="dark"] {
-  --primary-color: var(--dark-primary-color);
-  --primary-hover: var(--dark-primary-hover);
-  --secondary-color: var(--dark-secondary-color);
-  --secondary-hover: var(--dark-secondary-hover);
-  --success-color: var(--dark-success-color);
-  --success-hover: var(--dark-success-hover);
-  --background-color: var(--dark-background-color);
-  --background-start-rgb: var(--dark-background-start-rgb);
-  --background-end-rgb: var(--dark-background-end-rgb);
-  --card-background: var(--dark-card-background);
-  --card-rgb: var(--dark-card-rgb);
-  --foreground-rgb: var(--dark-foreground-rgb);
-  --secondary-foreground: var(--dark-secondary-foreground);
-  --link-color: var(--dark-link-color);
-  --text-color: var(--dark-text-color);
-  --title-color: var(--dark-title-color);
-  --error-color: var(--dark-error-color);
-  --error-background: var(--dark-error-background);
-  --error-text: var(--dark-error-text);
-  --error-border: var(--dark-error-border);
-  --success-background: var(--dark-success-background);
-  --success-text: var(--dark-success-text);
-  --notice-background: var(--dark-notice-background);
-  --notice-text: var(--dark-notice-text);
-  --notice-border: var(--dark-notice-border);
-  --input-background: var(--dark-input-background);
-  --input-border: var(--dark-input-border);
-  --input-focus-border: var(--dark-input-focus-border);
-  --input-prefix-background: var(--dark-input-prefix-background);
-  --button-background: var(--dark-button-background);
-  --button-text: var(--dark-button-text);
-  --button-hover: var(--dark-button-hover);
-  --button-disabled: var(--dark-button-disabled);
-  --button-disabled-text: var(--dark-button-disabled-text);
-  --chart-bar: var(--dark-chart-bar);
-  --chart-background: var(--dark-chart-background);
-  --timestamp-color: var(--dark-timestamp-color);
-  --shadow-color: var(--dark-shadow-color);
-  --emoji-button-bg: var(--dark-emoji-button-bg);
-  --emoji-button-border: var(--dark-emoji-button-border);
-  --emoji-grid-bg: var(--dark-emoji-grid-bg);
-  --tile-border: var(--dark-tile-border);
-  --hover-overlay: var(--dark-hover-overlay);
-  --accent-accessible: var(--dark-accent-accessible);
-  --accent-accessible-hover: var(--dark-accent-accessible-hover);
-  --on-accent: var(--dark-on-accent);
+/* The mapping is stated twice because plain CSS cannot share one declaration
+   list between a rule and a media query, and the data-theme arm must not be
+   inside the media query. Values live only in the --dark-* block above, so the
+   two arms cannot drift. */
+[data-theme='dark'] {
+  --sky: var(--dark-sky);
+  --sky-soft: var(--dark-sky-soft);
+  --sky-softer: var(--dark-sky-softer);
+  --sky-shadow: var(--dark-sky-shadow);
+  --on-sky: var(--dark-on-sky);
+  --sky-text: var(--dark-sky-text);
+  --sky-text-hover: var(--dark-sky-text-hover);
+
+  --ink: var(--dark-ink);
+  --ink-2: var(--dark-ink-2);
+  --ink-3: var(--dark-ink-3);
+  --panel: var(--dark-panel);
+  --panel-2: var(--dark-panel-2);
+
+  --gum: var(--dark-gum);
+  --mint: var(--dark-mint);
+  --lemon: var(--dark-lemon);
+  --grape: var(--dark-grape);
+
+  --shadow-tint: var(--dark-shadow-tint);
+  --shadow-tint-strong: var(--dark-shadow-tint-strong);
+
+  --ok: var(--dark-ok);
+  --ok-soft: var(--dark-ok-soft);
+  --warn: var(--dark-warn);
+  --warn-soft: var(--dark-warn-soft);
+  --bad: var(--dark-bad);
+  --bad-soft: var(--dark-bad-soft);
+
   --skeleton: var(--dark-skeleton);
   --skeleton-highlight: var(--dark-skeleton-highlight);
   --scrim: var(--dark-scrim);
+
+  --background-start-rgb: 14, 28, 40;
+  --background-end-rgb: 26, 44, 61;
+  --card-rgb: 23, 41, 58;
+  --button-disabled: var(--dark-button-disabled);
+  --button-disabled-text: var(--dark-button-disabled-text);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --primary-color: var(--dark-primary-color);
-    --primary-hover: var(--dark-primary-hover);
-    --secondary-color: var(--dark-secondary-color);
-    --secondary-hover: var(--dark-secondary-hover);
-    --success-color: var(--dark-success-color);
-    --success-hover: var(--dark-success-hover);
-    --background-color: var(--dark-background-color);
-    --background-start-rgb: var(--dark-background-start-rgb);
-    --background-end-rgb: var(--dark-background-end-rgb);
-    --card-background: var(--dark-card-background);
-    --card-rgb: var(--dark-card-rgb);
-    --foreground-rgb: var(--dark-foreground-rgb);
-    --secondary-foreground: var(--dark-secondary-foreground);
-    --link-color: var(--dark-link-color);
-    --text-color: var(--dark-text-color);
-    --title-color: var(--dark-title-color);
-    --error-color: var(--dark-error-color);
-    --error-background: var(--dark-error-background);
-    --error-text: var(--dark-error-text);
-    --error-border: var(--dark-error-border);
-    --success-background: var(--dark-success-background);
-    --success-text: var(--dark-success-text);
-    --notice-background: var(--dark-notice-background);
-    --notice-text: var(--dark-notice-text);
-    --notice-border: var(--dark-notice-border);
-    --input-background: var(--dark-input-background);
-    --input-border: var(--dark-input-border);
-    --input-focus-border: var(--dark-input-focus-border);
-    --input-prefix-background: var(--dark-input-prefix-background);
-    --button-background: var(--dark-button-background);
-    --button-text: var(--dark-button-text);
-    --button-hover: var(--dark-button-hover);
-    --button-disabled: var(--dark-button-disabled);
-    --button-disabled-text: var(--dark-button-disabled-text);
-    --chart-bar: var(--dark-chart-bar);
-    --chart-background: var(--dark-chart-background);
-    --timestamp-color: var(--dark-timestamp-color);
-    --shadow-color: var(--dark-shadow-color);
-    --emoji-button-bg: var(--dark-emoji-button-bg);
-    --emoji-button-border: var(--dark-emoji-button-border);
-    --emoji-grid-bg: var(--dark-emoji-grid-bg);
-    --tile-border: var(--dark-tile-border);
-    --hover-overlay: var(--dark-hover-overlay);
-    --accent-accessible: var(--dark-accent-accessible);
-    --accent-accessible-hover: var(--dark-accent-accessible-hover);
-    --on-accent: var(--dark-on-accent);
+  :root:not([data-theme='light']) {
+    --sky: var(--dark-sky);
+    --sky-soft: var(--dark-sky-soft);
+    --sky-softer: var(--dark-sky-softer);
+    --sky-shadow: var(--dark-sky-shadow);
+    --on-sky: var(--dark-on-sky);
+    --sky-text: var(--dark-sky-text);
+    --sky-text-hover: var(--dark-sky-text-hover);
+
+    --ink: var(--dark-ink);
+    --ink-2: var(--dark-ink-2);
+    --ink-3: var(--dark-ink-3);
+    --panel: var(--dark-panel);
+    --panel-2: var(--dark-panel-2);
+
+    --gum: var(--dark-gum);
+    --mint: var(--dark-mint);
+    --lemon: var(--dark-lemon);
+    --grape: var(--dark-grape);
+
+    --shadow-tint: var(--dark-shadow-tint);
+    --shadow-tint-strong: var(--dark-shadow-tint-strong);
+
+    --ok: var(--dark-ok);
+    --ok-soft: var(--dark-ok-soft);
+    --warn: var(--dark-warn);
+    --warn-soft: var(--dark-warn-soft);
+    --bad: var(--dark-bad);
+    --bad-soft: var(--dark-bad-soft);
+
     --skeleton: var(--dark-skeleton);
     --skeleton-highlight: var(--dark-skeleton-highlight);
     --scrim: var(--dark-scrim);
+
+    --background-start-rgb: 14, 28, 40;
+    --background-end-rgb: 26, 44, 61;
+    --card-rgb: 23, 41, 58;
+    --button-disabled: var(--dark-button-disabled);
+    --button-disabled-text: var(--dark-button-disabled-text);
   }
 
-  /* Same guard as the palette rule above. Without it, forcing light on a dark
-     OS (state 3) kept the palette light but left the UA rendering scrollbars,
-     autofill and the form widgets in the modal and composer dark — the one
-     part of state 3 that did not follow the theme. */
-  :root:not([data-theme="light"]) body {
+  /* Without the guard, forcing light on a dark OS kept the palette light but
+     left the UA drawing scrollbars, autofill and form widgets dark. */
+  :root:not([data-theme='light']) body {
     color-scheme: dark;
   }
 }
 
 /* ==========================================================================
-   Derived tokens
-   These resolve at the point of use, so they follow whichever palette is
-   active and deliberately do NOT get restated in the dark blocks above.
-
-   The four names here were all referenced by CSS modules but defined nowhere,
-   which made those declarations invalid at computed-value time and silently
-   dropped them (profile.module.css asked for rgba(var(--primary-rgb), 0.05)
-   and got no background at all).
+   Shared keyframes
+   Defined here rather than in a module because CSS Modules scopes @keyframes
+   to the file that declares them; these need to be reachable by name from
+   every module.
    ========================================================================== */
-:root {
-  --primary: var(--primary-color);
-  --foreground: var(--text-color);
-  --border: var(--tile-border);
-  /* Channels of the brand blue, for call sites that need it at an opacity. */
-  --primary-rgb: 91, 173, 240;
+
+/* The signature entrance: up, past, and settle. */
+@keyframes squishIn {
+  0%   { opacity: 0; transform: translateY(14px) scale(0.94); }
+  60%  { opacity: 1; transform: translateY(-3px) scale(1.02); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-* {
+/* For a row arriving at the top of the feed while you are looking at it. */
+@keyframes dropIn {
+  0%   { opacity: 0; transform: translateY(-18px) scale(0.96); }
+  55%  { opacity: 1; transform: translateY(4px) scale(1.02); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Attention without movement, for a value that just changed. */
+@keyframes pop {
+  0%   { transform: scale(1); }
+  45%  { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+
+@keyframes popSoft {
+  0%   { transform: scale(1); }
+  45%  { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+/* Modal and panel arrival. */
+@keyframes springUp {
+  0%   { opacity: 0; transform: translateY(24px) scale(0.92); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Live dot. Scale as well as opacity so it reads at a glance. */
+@keyframes livePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.45; transform: scale(0.82); }
+}
+
+@keyframes shimmer {
+  0%   { background-position: -420px 0; }
+  100% { background-position: 420px 0; }
+}
+
+@keyframes skeletonPulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.55; }
+}
+
+/* For the composer toggle chevron and anything else that should feel loose. */
+@keyframes wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25%      { transform: rotate(-7deg); }
+  75%      { transform: rotate(7deg); }
+}
+
+/* ==========================================================================
+   Base
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
-  font-family: 'decoy', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
-    Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
 }
 
-/* Font definitions */
-.font-regular {
-  font-family: 'decoy', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
-    Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-  font-weight: 400;
-  font-style: normal;
-}
-
-.font-medium {
-  font-family: 'decoy', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
-    Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-  font-weight: 500;
-  font-style: normal;
-}
-
-.font-bold {
-  font-family: 'decoy', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
-    Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-  font-weight: 700;
-  font-style: normal;
-}
-
-.font-black {
-  font-family: 'decoy', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
-    Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-  font-weight: 900;
-  font-style: normal;
+html {
+  /* Stops iOS inflating type in landscape, which breaks the chunky scale. */
+  -webkit-text-size-adjust: 100%;
 }
 
 html,
 body {
-  font-family: 'decoy', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
-    Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-  font-weight: 400;
+  font-family: var(--font-round);
+  font-weight: 500;
   line-height: 1.6;
-  color: var(--text-color);
-  background-color: var(--background-color);
+  color: var(--ink);
+  background-color: var(--sky-soft);
   min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-h1 {
-  line-height: 2.5rem;
+/* Rule 5: chunky. Headings are 700 and tight; the old file left everything at
+   the browser default and let Decoy do body-text duty at weight 400. */
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  text-wrap: balance;
 }
 
-h2 {
-  line-height: 2rem;
-}
+h1 { font-size: var(--text-2xl); }
+h2 { font-size: var(--text-xl); }
+h3 { font-size: var(--text-lg); }
 
-h3 {
-  line-height: 2rem;
-}
+p { text-wrap: pretty; }
 
+/* Mobile first: the column is the viewport minus a comfortable gutter, and
+   only widens at the breakpoints below. */
 main {
   width: 100%;
-  padding-bottom: 2rem;
-  max-width: 800px;
+  max-width: 640px;
   margin: 0 auto;
-  padding: var(--space-7) var(--space-6);
+  padding: var(--space-5) var(--space-4) var(--space-9);
 }
 
-/* Was var(--primary-color), which is 2.42:1 on white — link text is normal
-   size, so it needs the text-safe accent. */
+@media (min-width: 768px) {
+  main {
+    max-width: 720px;
+    padding: var(--space-7) var(--space-6) var(--space-9);
+  }
+}
+
+/* Wide screens get a genuinely different layout rather than the same column
+   floating in space; pages opt in by setting their own grid. */
+@media (min-width: 1080px) {
+  main {
+    max-width: 1080px;
+    padding: var(--space-8) var(--space-7) var(--space-9);
+  }
+}
+
 a {
-  color: var(--accent-accessible);
+  color: var(--sky-text);
   text-decoration: none;
+  font-weight: 600;
+  transition: color var(--dur-2) var(--ease-out);
 }
 
 a:hover {
+  color: var(--sky-text-hover);
   text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 2px;
 }
 
-button, input, select, textarea {
-  font-family: 'decoy', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
-    Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-}
+/* ==========================================================================
+   The squish recipe
+   A pressable thing sits on a hard coloured offset, sinks onto it when
+   pressed, and springs back. This is the whole personality of the system, so
+   it lives on the bare <button> element and every module inherits it.
+   ========================================================================== */
 
-/* Was background var(--primary-color) with hardcoded white text, i.e. 2.42:1
-   label-on-fill in both themes. */
 button {
-  cursor: pointer;
-  background-color: var(--accent-accessible);
-  color: var(--on-accent);
-  border: none;
-  border-radius: var(--radius-sm);
-  padding: var(--space-2) var(--space-4);
+  font-family: var(--font-round);
   font-size: var(--text-base);
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  border-radius: var(--r-pill);
+  padding: var(--space-3) var(--space-5);
+  min-height: 44px;              /* rule 5: never a small target */
+  background-color: var(--sky);
+  color: var(--on-sky);          /* 5.23:1 — white here would be 2.42:1 */
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring),
+    background-color var(--dur-2) var(--ease-out);
+}
+
+button:hover:not(:disabled) {
+  background-color: #6fb8f2;
+}
+
+/* Sink onto the shadow. translateY and the shadow shrink by the same amount,
+   so the bottom edge stays put and only the face moves — which is what makes
+   it read as squashing rather than sliding. */
+button:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: 0 0 0 var(--sky-shadow);
+}
+
+button:disabled {
+  background-color: var(--button-disabled);
+  color: var(--button-disabled-text);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+input,
+select,
+textarea {
+  font-family: var(--font-round);
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Rule 2: fields are recessed wells, not outlined boxes. */
+input,
+textarea,
+select {
+  background-color: var(--sky-softer);
+  border: none;
+  border-radius: var(--r-md);
+  padding: var(--space-3) var(--space-4);
+  min-height: 44px;
+  width: 100%;
+  transition: box-shadow var(--dur-2) var(--ease-out);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-3);
   font-weight: 500;
-  transition: background-color 0.2s;
 }
 
-/* Was var(--secondary-color), which is the same navy as the new resting fill
-   in light mode and so would have made the hover a no-op. */
-button:hover {
-  background-color: var(--accent-accessible-hover);
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--sky);
 }
 
-.container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 80vh;
+/* Keyboard focus has to be unmistakable on a pale ground, and it must not be
+   the same treatment as :focus (which would ring on every mouse click). */
+/* No border-radius here. Setting it would reshape the element on focus — a
+   pill would square off to 12px the moment a keyboard user tabbed onto it —
+   and `outline` already follows the element's own radius, so the ring is
+   correctly round on pills and correctly soft on cards without being told. */
+:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 3px;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* ==========================================================================
+   Shared utilities
+   ========================================================================== */
+
+/* Present in the DOM from first render so live regions exist before they have
+   anything to announce. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .card {
-  background-color: var(--card-background);
-  border: 1px solid var(--tile-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-6);
-  margin: var(--space-4) 0;
-  width: 100%;
-  /* Removed transitions */
-  background-image: repeating-linear-gradient(0deg, var(--tile-border), var(--tile-border) 1px, transparent 1px, transparent 20px);
+  background-color: var(--panel);
+  border-radius: var(--r-lg);
+  padding: var(--space-5);
+  box-shadow: var(--sh-2);
 }
 
-.card:hover {
-  /* Removed transform and increased box-shadow to prevent movement */
-  border-color: var(--primary-color);
-}
+/* Legacy weight classes. Decoy is no longer set on every element at 400 — it
+   is a display face now — so these map onto the rounded UI stack. */
+.font-regular { font-weight: 500; }
+.font-medium  { font-weight: 600; }
+.font-bold    { font-weight: 700; }
+.font-black   { font-weight: 800; }
 
-.form-group {
-  margin-bottom: var(--space-4);
-}
-
-.form-group label {
-  display: block;
-  margin-bottom: var(--space-2);
-  font-weight: bold;
-}
-
-.form-group input,
-.form-group textarea,
-.form-group select {
-  width: 100%;
-  padding: var(--space-2);
-  border: 1px solid var(--input-border);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-base);
-  background-color: var(--input-background);
-  color: var(--text-color);
-}
-
-.error {
-  color: var(--error-color);
-  font-size: var(--text-sm);
-  margin-top: var(--space-2);
-}
-
-/* Honour an OS-level request for less motion. Near-zero rather than `none` so
-   that transitionend/animationend listeners still fire and nothing waits
-   forever on a callback that never arrives. */
+/* ==========================================================================
+   Reduced motion
+   Near-zero rather than `none`, so transitionend/animationend listeners still
+   fire and nothing waits forever on a callback that never arrives. Transforms
+   are additionally neutralised, because a spring that completes in 0.01ms
+   still lands wherever its final keyframe says.
+   ========================================================================== */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -503,9 +684,10 @@ button:hover {
     transition-duration: 0.01ms !important;
     transition-delay: 0ms !important;
     animation-delay: 0ms !important;
+    scroll-behavior: auto !important;
   }
 
-  html {
-    scroll-behavior: auto !important;
+  button:active:not(:disabled) {
+    transform: none;
   }
 }

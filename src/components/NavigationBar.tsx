@@ -18,14 +18,6 @@ const DESTINATIONS = [
   { href: '/about', label: 'About' },
 ];
 
-const MenuIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <line x1="3" y1="6" x2="21" y2="6"></line>
-    <line x1="3" y1="12" x2="21" y2="12"></line>
-    <line x1="3" y1="18" x2="21" y2="18"></line>
-  </svg>
-);
-
 const CloseIcon = () => (
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -45,19 +37,18 @@ export default function NavigationBar() {
   const { isAuthenticated, signOut, session } = useAuth();
   const [handle, setHandle] = useState<string | null>(null);
 
-  // Below 600px the bar collapses to a single 56px row and these two hold the
-  // parts that no longer fit: the destinations behind a menu, the search
-  // behind a magnifier. Above 600px both panels are CSS-hidden and the
-  // buttons that drive them are display:none, so neither flag is observable.
-  const [menuOpen, setMenuOpen] = useState(false);
+  // The destinations are pills now and fit on their own line at 360px, so the
+  // menu that used to hold them is gone. The search field is the one part that
+  // still cannot share a line with everything else on a phone, so below 768px
+  // it hides behind a magnifier. Above 768px the field is always on show and
+  // the button that expands it is display:none — absent from the
+  // accessibility tree — so this flag is not observable there.
   const [searchOpen, setSearchOpen] = useState(false);
 
   const navRef = useRef<HTMLElement>(null);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const searchButtonRef = useRef<HTMLButtonElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const menuId = useId();
   const searchId = useId();
 
   // Fetch user's handle when authenticated
@@ -97,51 +88,43 @@ export default function NavigationBar() {
     }
   };
 
-  // A completed navigation means whatever was expanded has done its job.
+  // A completed navigation means the expanded search has done its job.
   useEffect(() => {
-    setMenuOpen(false);
     setSearchOpen(false);
   }, [pathname]);
 
-  // Escape closes the expanded thing and hands focus back to the control that
-  // opened it, so a keyboard user is never left focused inside a panel that
-  // has just disappeared. ProfileSearch stops the event when its own
-  // suggestion list is open, so the first press closes only the list.
+  // Escape collapses the search and hands focus back to the magnifier, so a
+  // keyboard user is never left focused inside a field that has just
+  // disappeared. ProfileSearch stops the event when its own suggestion list is
+  // open, so the first press closes only the list.
   useEffect(() => {
-    if (!menuOpen && !searchOpen) return;
+    if (!searchOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      if (menuOpen) {
-        setMenuOpen(false);
-        menuButtonRef.current?.focus();
-      }
-      if (searchOpen) {
-        setSearchOpen(false);
-        searchButtonRef.current?.focus();
-      }
+      setSearchOpen(false);
+      searchButtonRef.current?.focus();
     };
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [menuOpen, searchOpen]);
+  }, [searchOpen]);
 
-  // Reaching for the feed behind an open menu or search should dismiss it,
-  // rather than costing a second trip to the button that opened it. No focus
-  // restoration here: the pointer has already said where it wants to be.
+  // Reaching for the feed behind an open search should dismiss it, rather than
+  // costing a second trip to the button that opened it. No focus restoration
+  // here: the pointer has already said where it wants to be.
   useEffect(() => {
-    if (!menuOpen && !searchOpen) return;
+    if (!searchOpen) return;
 
     const handlePointerDown = (event: MouseEvent) => {
       if (navRef.current && !navRef.current.contains(event.target as Node)) {
-        setMenuOpen(false);
         setSearchOpen(false);
       }
     };
 
     document.addEventListener('mousedown', handlePointerDown);
     return () => document.removeEventListener('mousedown', handlePointerDown);
-  }, [menuOpen, searchOpen]);
+  }, [searchOpen]);
 
   // An expanding search affordance that does not take the caret is just a
   // smaller search box.
@@ -151,18 +134,11 @@ export default function NavigationBar() {
 
   const closeSearch = useCallback(() => setSearchOpen(false), []);
 
-  const toggleMenu = () => {
-    setSearchOpen(false);
-    setMenuOpen((open) => !open);
-  };
-
   const toggleSearch = () => {
-    setMenuOpen(false);
     setSearchOpen((open) => !open);
   };
 
   const handleLogout = async () => {
-    setMenuOpen(false);
     await signOut();
     setHandle(null); // Clear handle on logout
   };
@@ -191,18 +167,6 @@ export default function NavigationBar() {
       className={`${styles.navbar} ${searchOpen ? styles.searchExpanded : ''}`}
     >
       <div className={styles.navStart}>
-        <button
-          type="button"
-          ref={menuButtonRef}
-          className={styles.iconButton}
-          onClick={toggleMenu}
-          aria-expanded={menuOpen}
-          aria-controls={menuId}
-          aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-        >
-          {menuOpen ? <CloseIcon /> : <MenuIcon />}
-        </button>
-
         <Link href="/" className={styles.logo}>
           <Image
             src="/flushes-logo-horizontal.png"
@@ -213,32 +177,6 @@ export default function NavigationBar() {
             className={styles.logoImage}
           />
         </Link>
-
-        {/* One list, two shapes: a row in the wide bar, a panel under the
-            compact one. Rendering it twice would put every destination into
-            the accessibility tree twice. */}
-        <div
-          id={menuId}
-          className={`${styles.navLinks} ${menuOpen ? styles.navLinksOpen : ''}`}
-        >
-          {destinations.map((destination) => (
-            <Link
-              key={destination.href}
-              href={destination.href}
-              className={`${styles.navLink} font-medium ${destination.active ? styles.active : ''}`}
-              // Exact match, not destination.active: the Profile item styles
-              // itself as active anywhere under /profile/, including on
-              // somebody else's page, and aria-current="page" there would be
-              // a lie.
-              aria-current={pathname === destination.href ? 'page' : undefined}
-              // Closes the panel even when the destination is the page we are
-              // already on, which produces no pathname change to react to.
-              onClick={() => setMenuOpen(false)}
-            >
-              {destination.label}
-            </Link>
-          ))}
-        </div>
       </div>
 
       <div className={styles.secondRow}>
@@ -262,15 +200,41 @@ export default function NavigationBar() {
           <ThemeToggle />
 
           {isAuthenticated ? (
-            <button onClick={handleLogout} className={`${styles.authButton} font-medium`}>
+            <button onClick={handleLogout} className={styles.authButton}>
               Logout
             </button>
           ) : (
-            <Link href="/auth/login" className={`${styles.authButton} font-medium`}>
+            <Link href="/auth/login" className={styles.authButton}>
               Login
             </Link>
           )}
         </div>
+      </div>
+
+      {/* One list, one shape: a scrolling row of pills, on its own line under
+          the wordmark on a phone and inline between the wordmark and the
+          utilities on a desktop. Rendering it twice would put every
+          destination into the accessibility tree twice.
+          It sits after .secondRow in the DOM because that is where it is
+          painted on every width below 1080px — the destinations take the line
+          under the utility cluster there, so tab order follows the eye. The
+          desktop row moves .secondRow to the end instead, which reorders
+          within a single horizontal line rather than across lines. */}
+      <div className={styles.navLinks}>
+        {destinations.map((destination) => (
+          <Link
+            key={destination.href}
+            href={destination.href}
+            className={`${styles.navLink} ${destination.active ? styles.active : ''}`}
+            // Exact match, not destination.active: the Profile item styles
+            // itself as active anywhere under /profile/, including on
+            // somebody else's page, and aria-current="page" there would be
+            // a lie.
+            aria-current={pathname === destination.href ? 'page' : undefined}
+          >
+            {destination.label}
+          </Link>
+        ))}
       </div>
     </nav>
   );

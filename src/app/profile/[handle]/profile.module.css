@@ -1,58 +1,74 @@
+/* Profile: identity header, activity statistics, the year roll-up, and the
+   account's own feed.
+   Mobile-first throughout; every breakpoint below is min-width. The feed rows
+   are deliberately identical in shape to the home feed (page.module.css) —
+   the same pill, the same 44px emoji circle, the same staggered entrance —
+   because the two lists show the same object. */
+
 .container {
-  max-width: 800px;
+  width: 100%;
 }
+
+/* ==========================================================================
+   Page header
+   Not rendered by page.tsx today; kept in the system so the masthead can come
+   back without its shape being re-derived.
+   ========================================================================== */
 
 .header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  margin-bottom: 2rem;
   flex-wrap: wrap;
-  gap: 1rem;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
 }
 
 .headerContent {
-  flex: 1 1 300px;
+  flex: 1 1 18rem;
   min-width: 0;
 }
 
 .title {
-  font-size: 2.5rem;
-  margin-bottom: 0.25rem;
-  color: var(--primary-color);
-  word-wrap: break-word;
-  hyphens: auto;
-  line-height: 1.2;
-}
-
-.subtitle {
-  font-size: 1rem;
-  color: var(--timestamp-color);
-  margin: 0 0 0.5rem 0;
-  font-weight: normal;
-  word-wrap: break-word;
-}
-
-.description {
-  font-size: 1rem;
-  color: var(--text-color);
-  margin: 0;
-  line-height: 1.5;
-  word-wrap: break-word;
-  white-space: pre-wrap;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ink);
+  margin-bottom: var(--space-1);
   overflow-wrap: break-word;
 }
 
+.subtitle {
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--ink-3);
+  margin: 0 0 var(--space-2);
+  overflow-wrap: break-word;
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* ==========================================================================
+   Identity
+   The header sits on the page ground rather than on a panel, which is what
+   lets the avatar's white --halo ring read as a ring.
+   ========================================================================== */
+
 .profileHeader {
-  margin-bottom: 2rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--tile-border);
+  margin-bottom: var(--space-6);
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
 }
 
 .profileInfo {
   display: flex;
   flex-direction: column;
-  gap: 0.8rem;
+  gap: var(--space-4);
 }
 
 /* Avatar beside the name. The API has always returned an avatar; nothing
@@ -71,293 +87,383 @@
   min-width: 0;
 }
 
+/* Rule 2: the old 1px outline is gone. The edge is the wordmark's halo, and
+   the hard offset under it is what makes the disc sit above the ground.
+   64px at every breakpoint, and deliberately not a responsive size: page.tsx
+   renders a 64px <Skeleton> in this slot while the profile is loading and asks
+   <Image> for a 64px source. Any size here that the TSX does not also declare
+   makes the whole page jump down when the profile resolves. */
 .avatar {
   width: 64px;
   height: 64px;
-  border-radius: var(--radius-full);
+  border-radius: var(--r-pill);
   /* The source is square but not guaranteed to be; crop rather than squash. */
   object-fit: cover;
-  border: 1px solid var(--tile-border);
-  background-color: var(--input-background);
+  background-color: var(--sky-softer);
+  box-shadow: var(--halo), var(--sh-3);
   flex-shrink: 0;
 }
 
-/* Stands in when the account has no avatar, at the same size so the heading
-   sits in the same place either way. */
+/* Stands in when the account has no avatar, at the same size as the image and
+   as the loading skeleton, so the heading sits in the same place in all three. */
 .avatarFallback {
   width: 64px;
   height: 64px;
-  border-radius: var(--radius-full);
+  border-radius: var(--r-pill);
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: var(--accent-accessible);
-  color: var(--on-accent);
-  font-size: var(--text-xl);
+  background-color: var(--sky);
+  /* 5.23:1. White on --sky would be 2.42:1. */
+  color: var(--on-sky);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
   font-weight: 700;
   line-height: 1;
   user-select: none;
+  box-shadow: var(--halo), var(--sh-3);
 }
 
 .profileTitle {
-  font-size: 1.8rem;
+  font-size: var(--text-2xl);
   margin: 0;
-  color: var(--title-color);
-  line-height: 1.2;
-  word-break: break-word;
+  color: var(--ink);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
 }
 
 .profileHandle {
-  font-size: var(--text-lg);
+  font-size: var(--text-base);
+  font-weight: 700;
   margin: 0;
-  color: var(--accent-accessible);
-  font-weight: 500;
+  color: var(--sky-text);
   line-height: 1.2;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
-.profileStats {
-  font-size: 1.1rem;
-  color: var(--text-color);
+.description {
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--ink-2);
   margin: 0;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
 }
 
+/* Not rendered by page.tsx today; the counts live in .statDetails instead.
+   Kept as the pill it would be. */
+.profileStats {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-pill);
+  background-color: var(--panel);
+  box-shadow: var(--sh-1);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* The two off-site links read as a row of chips under the name rather than as
+   underlined words inside a sentence. */
 .viewOnBluesky {
-  display: inline-block;
-  color: var(--accent-accessible);
-  text-decoration: none;
-  font-weight: 500;
-  margin-top: 0.5rem;
-  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-pill);
+  background-color: var(--panel);
+  color: var(--sky-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  box-shadow: var(--sh-2);
+  transition:
+    transform var(--dur-2) var(--spring),
+    box-shadow var(--dur-2) var(--spring),
+    color var(--dur-2) var(--ease-out);
 }
 
 .viewOnBluesky:hover {
-  text-decoration: underline;
-  /* Removed transform to prevent movement */
+  color: var(--sky-text-hover);
+  text-decoration: none;
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
 }
 
-/* Stats section and chart */
+.viewOnBluesky:active {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
+}
+
+/* ==========================================================================
+   Statistics card and activity chart
+   ========================================================================== */
+
 .statsSection {
-  background-color: var(--card-background);
-  border-radius: 8px;
-  padding: 1.5rem;
-  margin-bottom: 1.5rem;  
-  border: 1px solid var(--tile-border);
+  background-color: var(--panel);
+  border-radius: var(--r-xl);
+  padding: var(--space-5);
+  margin-bottom: var(--space-6);
+  box-shadow: var(--sh-3);
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
 }
 
 .statsHeader {
-  font-size: 1.5rem;
-  font-weight: 500;
-  color: var(--title-color);
+  font-size: var(--text-xl);
+  color: var(--ink);
+  margin: 0 0 var(--space-2);
 }
 
 .statDetails {
-  font-size: 1.1rem;
-  color: var(--text-color);
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--ink-2);
+  margin: 0;
 }
 
+/* Rule 2: the baseline rule is gone. The bars stand in a recessed well, which
+   is what now says where zero is. */
 .chartContainer {
-  height: 150px;
+  height: 176px;
   display: flex;
   align-items: flex-end;
-  gap: 2px;
-  border-bottom: 1px solid var(--tile-border);
-  margin-top: 1rem;
-  padding-top: 1rem;
+  gap: var(--space-1);
+  margin-top: var(--space-5);
+  padding: var(--space-3);
+  border-radius: var(--r-lg);
+  background-color: var(--sky-softer);
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
   position: relative;
 }
 
+/* Same pill bar as the stats page, so the two charts agree. A month with no
+   flushes has no bar at all rather than a stub that could be misread as one. */
 .chartBar {
-  background-color: var(--primary-color);
   flex: 1;
-  min-width: 2px;
-  border-radius: 2px 2px 0 0;
-  transition: height 0.3s ease;
+  min-width: 6px;
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+  transition: height var(--dur-3) var(--ease-out);
 }
 
+/* Not rendered today; the chart labels its ends with .chartLegend instead. */
 .chartAxis {
   display: flex;
   justify-content: space-between;
-  margin-top: 0.5rem;
-  color: var(--timestamp-color);
-  font-size: 0.8rem;
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink-3);
 }
 
 .chartLegend {
   display: flex;
   justify-content: space-between;
-  margin-top: 0.5rem;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
 }
 
 .chartLegendItem {
-  font-size: 0.75rem;
-  color: var(--timestamp-color);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-pill);
+  background-color: var(--sky-soft);
+  /* 5.79:1 on --sky-soft. */
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
 }
 
-.shareStatsButton {
+/* A bare <button>, so the sky fill, the pill and the sink come from
+   globals.css; only the size and the hover lift are set here. */
+.shareStatsButton,
+.shareWrappedButton {
   display: block;
-  /* White on --primary-color is 2.42:1; --accent-accessible is the same brand
-     blue at a ratio that passes for button-sized text. */
-  background-color: var(--accent-accessible);
-  color: var(--on-accent);
-  border: none;
-  border-radius: 4px;
-  padding: 0.8rem 1.2rem;
-  font-size: 1rem;
-  font-weight: 500;
-  cursor: pointer;
-  margin-top: 1.5rem;
-  transition: all 0.2s;
-  padding-top: 1rem;
+  width: 100%;
+  min-height: 52px;
+  margin-top: var(--space-5);
+  font-size: var(--text-base);
 }
 
-.shareStatsButton:hover {
-  background-color: var(--accent-accessible-hover);
-  /* Removed transform and box-shadow to prevent movement */
+.shareStatsButton:hover:not(:disabled),
+.shareWrappedButton:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 calc(var(--squish) * 2) 0 var(--sky-shadow);
+}
+
+.shareStatsButton:active:not(:disabled),
+.shareWrappedButton:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: 0 0 0 var(--sky-shadow);
 }
 
 .noDataMessage {
-  color: var(--timestamp-color);
+  margin-top: var(--space-5);
+  padding: var(--space-6) var(--space-4);
+  border-radius: var(--r-lg);
+  background-color: var(--sky-softer);
+  color: var(--ink-2);
+  font-weight: 600;
   text-align: center;
-  padding: 2rem 0;
-  font-style: italic;
 }
 
-/* Emoji Statistics Section */
+/* ==========================================================================
+   Favourite emoji
+   ========================================================================== */
+
+/* Rule 2: separated by space rather than by a rule across the card. */
 .emojiStatsSection {
-  margin-top: 2rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--tile-border);
+  margin-top: var(--space-7);
 }
 
 .emojiStatsHeader {
-  font-size: 1.1rem;
-  font-weight: 500;
-  margin: 0 0 1rem 0;
-  color: var(--title-color);
+  font-size: var(--text-lg);
+  color: var(--ink);
+  margin: 0 0 var(--space-4);
 }
 
 .emojiGrid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: var(--space-3);
 }
 
 .emojiCard {
   display: flex;
   flex-direction: column;
   align-items: center;
-  background-color: var(--input-background);
-  border-radius: 8px;
-  padding: 0.75rem 0.5rem;
-  border: 1px solid var(--tile-border);
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-2);
+  border-radius: var(--r-lg);
+  background-color: var(--sky-softer);
+  box-shadow: var(--sh-1);
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+  transition:
+    transform var(--dur-2) var(--spring),
+    box-shadow var(--dur-2) var(--spring);
 }
 
-.emojiDisplay {
-  font-size: 1.5rem;
-  margin-bottom: 0.5rem;
+/* Eight cards are rendered; the stagger is capped there anyway. */
+.emojiCard:nth-child(2) { animation-delay: 40ms; }
+.emojiCard:nth-child(3) { animation-delay: 80ms; }
+.emojiCard:nth-child(4) { animation-delay: 120ms; }
+.emojiCard:nth-child(5) { animation-delay: 160ms; }
+.emojiCard:nth-child(6) { animation-delay: 200ms; }
+.emojiCard:nth-child(7) { animation-delay: 240ms; }
+.emojiCard:nth-child(n + 8) { animation-delay: 280ms; }
+
+.emojiCard:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sh-2);
 }
+
+/* The same coloured disc the feed rows use, cycling by position so the grid
+   has rhythm. Candy accents are fills only and carry no text. */
+.emojiDisplay {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+  box-shadow: var(--sh-1);
+  font-size: var(--text-xl);
+  line-height: 1;
+}
+
+.emojiCard:nth-child(4n + 2) .emojiDisplay { background-color: var(--gum); }
+.emojiCard:nth-child(4n + 3) .emojiDisplay { background-color: var(--mint); }
+.emojiCard:nth-child(4n + 4) .emojiDisplay { background-color: var(--lemon); }
 
 .emojiCount {
-  font-weight: bold;
-  color: var(--accent-accessible);
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  line-height: 1;
 }
 
-@media (max-width: 600px) {
-  .emojiGrid {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.5rem;
-  }
-  
-  .emojiDisplay {
-    font-size: 1.3rem;
-  }
-  
-  .emojiCount {
-    font-size: 0.85rem;
-  }
-}
+/* ==========================================================================
+   Buttons and banners
+   ========================================================================== */
 
-.headerActions {
-  display: flex;
-  gap: 1rem;
-}
-
-@media (max-width: 600px) {
-  /* Header styles */
-  .header {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  
-  .headerContent {
-    flex: 1 1 100%;
-    text-align: left;
-  }
-  
-  .headerActions {
-    width: 100%;
-    justify-content: flex-start;
-  }
-  
-  .title {
-    font-size: 2rem;
-  }
-  
-  .profileHeader {
-    text-align: left;
-  }
-  
-  .profileInfo {
-    align-items: flex-start;
-  }
-
-  .profileText {
-    margin-left: 0px;
-  }
-  
-  /* Content alignment for feed items */
-  .contentLeft {
-    align-items: center;
-    display: block;
-  }
-}
-
+/* An <a>, so the squish recipe is spelled out rather than inherited. */
 .backButton {
-  display: inline-block;
-  background-color: var(--primary-color);
-  color: white;
-  padding: 0.6rem 1.2rem;
-  border-radius: 4px;
-  font-size: 1rem;
-  font-weight: 500;
-  transition: all 0.2s ease;
-  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-3) var(--space-6);
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+  /* Was `white`, which is 2.42:1 on the brand blue. */
+  color: var(--on-sky);
+  font-size: var(--text-base);
+  font-weight: 700;
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring);
 }
 
 .backButton:hover {
-  background-color: var(--secondary-color);
-  /* Removed transform and box-shadow to prevent movement */
+  color: var(--on-sky);
+  text-decoration: none;
+  transform: translateY(-2px);
+  box-shadow: 0 calc(var(--squish) * 2) 0 var(--sky-shadow);
+}
+
+.backButton:active {
+  transform: translateY(var(--squish));
+  box-shadow: 0 0 0 var(--sky-shadow);
 }
 
 .error {
-  background-color: var(--error-background);
+  background-color: var(--bad-soft);
   /* Was --error-color (#ff5252), which is 2.6:1 on the pale error background.
-     --error-text is the same red darkened to pass at body size. */
-  color: var(--error-text);
-  border: 1px solid var(--error-border);
+     --bad is the same red darkened to pass at body size. */
+  color: var(--bad);
   padding: var(--space-4);
-  border-radius: var(--radius-sm);
+  border-radius: var(--r-lg);
   margin-bottom: var(--space-4);
+  font-weight: 600;
+  line-height: 1.5;
 }
 
 .smallError {
-  color: var(--timestamp-color);
+  color: var(--ink-3);
   font-size: var(--text-sm);
-  font-style: italic;
-  margin-top: 0.3rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+/* These two were hardcoded pastels (#fee/#fcc/#c33 and #efe/#cfc/#363), which
+   in dark mode painted a bright slab across the top of the page. */
+.actionError {
+  background-color: var(--bad-soft);
+  color: var(--bad);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-lg);
+  margin-bottom: var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+}
+
+.actionSuccess {
+  background-color: var(--ok-soft);
+  color: var(--ok);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-lg);
+  margin-bottom: var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
 }
 
 /* Announces the loading state to screen readers while the skeletons that
@@ -373,125 +479,67 @@
   border: 0;
 }
 
-/* Shown under the rows that have already arrived while the crawl keeps
-   paging, so a partial feed doesn't read as the whole feed. */
-.feedStatus {
-  color: var(--timestamp-color);
-  font-size: var(--text-sm);
-  text-align: center;
-  padding: var(--space-2) 0;
-}
-
-.loadMoreButton {
-  align-self: center;
-  background-color: transparent;
-  border: 1px solid var(--accent-accessible);
-  color: var(--accent-accessible);
-  border-radius: var(--radius-sm);
-  padding: var(--space-3) var(--space-5);
-  font-size: var(--text-base);
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 0.2s, color 0.2s;
-}
-
-.loadMoreButton:hover {
-  background-color: var(--accent-accessible);
-  color: var(--on-accent);
-}
+/* ==========================================================================
+   Feed
+   Shape-for-shape the home feed. Changing one of these two without the other
+   is what makes the app feel like two apps.
+   ========================================================================== */
 
 .feedList {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  margin-top: 1rem;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
 }
 
+/* A row is a pill on a hard blue offset. `backwards` rather than `both` on the
+   entrance: with `both` the finished animation keeps asserting its own
+   transform and the hover lift below would never apply. */
 .feedItem {
-  background-color: var(--card-background);
-  border: 1px solid var(--tile-border);
-  border-radius: 8px;
-  padding: 1rem;
-  transition: transform 0.2s, box-shadow 0.2s;
+  background-color: var(--panel);
+  border-radius: var(--r-pill);
+  /* The horizontal padding is generous because the corner radius is: at a
+     stadium radius, anything nearer the end than the padding gets clipped by
+     the curve. */
+  padding: var(--space-3) var(--space-5);
+  box-shadow: var(--sh-2);
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+  transition:
+    transform var(--dur-2) var(--spring),
+    box-shadow var(--dur-2) var(--spring);
 }
 
-@media (max-width: 600px) {
-  .feedItem {
-    padding: 0.75rem;
-    margin-bottom: 0.5rem;
-    border-radius: 6px;
-  }
-  
-  .feedList {
-    gap: 0.5rem;
-  }
-  
-  .feedItem:hover {
-    transform: none;
-  }
-  
-  .content {
-    flex-direction: column;
-    gap: 0.25rem;
-    align-items: flex-start;
-  }
-  
-  .contentLeft {
-    display: block;
-    width: 100%;
-  }
-  
-  /* First line: emoji and username */
-  .emoji {
-    display: inline-block;
-    font-size: 1.3rem;
-    vertical-align: middle;
-    margin-right: 0.5rem;
-  }
-  
-  .author {
-    display: inline-block;
-    vertical-align: middle;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 120px; /* Smaller on mobile */
-  }
-  
-  /* Second line: status text */
-  .text {
-    display: block;
-    font-size: 0.95rem;
-    line-height: 1.3;
-    margin-top: 0.3rem;
-    margin-left: 0.5rem;
-    padding-bottom: 0.2rem;
-  }
-  
-  /* Third line: timestamp */
-  .timestamp {
-    display: block;
-    width: 100%;
-    text-align: left;
-    font-size: 0.8rem;
-    color: #888;
-    padding-left: 0.5rem;
-  }
+/* Staggered arrival, capped at eight so a long page does not crawl in. */
+.feedItem:nth-child(2) { animation-delay: 40ms; }
+.feedItem:nth-child(3) { animation-delay: 80ms; }
+.feedItem:nth-child(4) { animation-delay: 120ms; }
+.feedItem:nth-child(5) { animation-delay: 160ms; }
+.feedItem:nth-child(6) { animation-delay: 200ms; }
+.feedItem:nth-child(7) { animation-delay: 240ms; }
+.feedItem:nth-child(8) { animation-delay: 280ms; }
+.feedItem:nth-child(n + 9) { animation-delay: 320ms; }
+
+.feedItem:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
 }
 
 .content {
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
-  justify-content: space-between;
+  gap: var(--space-2);
   width: 100%;
-  flex-wrap: wrap;
 }
 
+/* Two rows against one tall emoji: handle on its own line, flush text under it.
+   The 44px track is the emoji circle; minmax(0, 1fr) is what lets the handle
+   ellipsis instead of pushing the row wider than the viewport. */
 .contentLeft {
-  display: flex;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
   align-items: center;
-  gap: 0.75rem;
   flex: 1;
   min-width: 0;
 }
@@ -499,283 +547,487 @@
 .contentRight {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-2);
+  flex-shrink: 0;
+  margin-left: auto;
+  /* Keeps the timestamp clear of the pill's curve on a row that has wrapped to
+     two or three lines. */
+  padding-top: var(--space-2);
 }
 
-.editButton {
-  background: none;
-  border: 1px solid var(--border);
-  color: var(--foreground);
-  padding: 6px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s;
-  width: 32px;
-  height: 32px;
-}
-
-.editButton svg {
-  width: 16px;
-  height: 16px;
-}
-
-/* The icon is the meaning here, so it is a graphical object needing 3:1;
-   --primary-color is 2.42:1 on the card. The identical rule on the home feed
-   (page.module.css .editButton:hover) already uses the text-safe accent —
-   this is the same button on the other surface. The border keeps the brand
-   blue: it is decoration alongside a hover background, not the affordance. */
-.editButton:hover {
-  border-color: var(--primary-color);
-  color: var(--accent-accessible);
-  background: rgba(var(--primary-rgb), 0.05);
-}
-
-/* These two were hardcoded pastels (#fee/#fcc/#c33 and #efe/#cfc/#363), which
-   in dark mode painted a bright slab across the top of the page. */
-.actionError {
-  background: var(--error-background);
-  border: 1px solid var(--error-border);
-  color: var(--error-text);
-  padding: var(--space-3);
-  margin-bottom: var(--space-4);
-  font-size: var(--text-sm);
-}
-
-.actionSuccess {
-  background: var(--success-background);
-  border: 1px solid var(--success-color);
-  color: var(--success-text);
-  padding: var(--space-3);
-  margin-bottom: var(--space-4);
-  font-size: var(--text-sm);
-}
-
+/* Not rendered today; kept so the row can regain a separate identity line
+   without its shape being re-derived. */
 .userLine {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
+/* The loudest thing in the row. The fill cycles by row position so the feed
+   has rhythm; these are fills only and never carry text. */
 .emoji {
-  font-size: 1.5rem;
-  flex-shrink: 0;
-  line-height: 1;
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
+  justify-content: center;
+  border-radius: var(--r-pill);
+  font-size: var(--text-xl);
+  line-height: 1;
+  flex-shrink: 0;
+  background-color: var(--sky);
+  box-shadow: var(--sh-1);
 }
 
+.feedItem:nth-child(4n + 2) .emoji { background-color: var(--gum); }
+.feedItem:nth-child(4n + 3) .emoji { background-color: var(--mint); }
+.feedItem:nth-child(4n + 4) .emoji { background-color: var(--lemon); }
+
+/* Every row on this page belongs to the same account, so the handle is a plain
+   label here rather than a link — it takes --ink, not the link blue. */
 .author {
-  color: var(--accent-accessible);
-  font-weight: 600;
-  text-decoration: none;
-  max-width: 180px;
+  grid-column: 2;
+  grid-row: 1;
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  display: inline-block;
 }
 
 .text {
-  font-size: 1.1rem;
-  line-height: 1.4;
-  color: var(--text-color);
-  flex: 1;
+  grid-column: 2;
+  grid-row: 2;
   min-width: 0;
-  word-wrap: break-word;
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
   overflow-wrap: break-word;
-  hyphens: auto;
 }
 
 .timestamp {
-  font-size: 0.85rem;
-  color: var(--timestamp-color);
-  margin-left: auto;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
   white-space: nowrap;
 }
 
-@media (max-width: 600px) {
-  .content {
-    flex-direction: column;
-    gap: 0.25rem;
-    align-items: flex-start;
-  }
-  
-  .contentLeft {
-    width: 100%;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    gap: 0.5rem;
-    margin-bottom: 0;
-  }
-  
-  .timestamp {
-    width: 100%;
-    text-align: left;
-    margin-top: 0;
-    padding-left: 0rem;
-    font-size: 0.8rem;
-    color: var(--timestamp-color);
-  }
-  
-  .emoji {
-    font-size: 1.3rem;
-    display: inline;
-  }
-  
-  .text {
-    font-size: 0.95rem;
-    line-height: 1.3;
-  }
+.editButton {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  color: var(--sky-text);
+  box-shadow: var(--sh-2);
+}
+
+.editButton svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* The icon is the meaning here, so it is a graphical object needing 3:1. Without
+   this rule the bare-button hover in globals.css would repaint the face --sky
+   and leave --sky-text on top of it at 1.9:1. The identical rule on the home
+   feed (page.module.css .editButton:hover) is the same button on the other
+   surface. */
+.editButton:hover:not(:disabled) {
+  background-color: var(--sky-soft);
+  color: var(--sky-text-hover);
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
+}
+
+.editButton:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
+}
+
+/* Shown under the rows that have already arrived while the crawl keeps
+   paging, so a partial feed doesn't read as the whole feed. */
+.feedStatus {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: center;
+  padding: var(--space-3) 0;
+}
+
+.loadMoreButton {
+  width: 100%;
+  min-height: 52px;
+  margin-top: var(--space-2);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2);
+  border-radius: var(--r-pill);
+  background-color: var(--panel);
+  color: var(--sky-text);
+  font-size: var(--text-base);
+  box-shadow: var(--sh-2);
+}
+
+.loadMoreButton:hover:not(:disabled) {
+  background-color: var(--panel);
+  color: var(--sky-text-hover);
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
+}
+
+.loadMoreButton:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
 }
 
 .emptyState {
   text-align: center;
-  padding: 2rem;
-  background-color: var(--background-color);
-  border-radius: 8px;
-  border: 1px dashed var(--tile-border);
+  padding: var(--space-7) var(--space-5);
+  background-color: var(--panel);
+  border-radius: var(--r-xl);
+  box-shadow: var(--sh-2);
+  color: var(--ink);
+  font-weight: 600;
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
 }
 
-/* Flushes Roll Up 2025 Section */
+.emptyState p {
+  margin: 0;
+}
+
+/* ==========================================================================
+   Flushes Roll Up
+   A tray of cards rather than a table of figures: the section is the recessed
+   well, each figure is a panel sitting in it.
+   ========================================================================== */
+
 .wrappedSection {
-  background-color: var(--card-background);
-  border-radius: 8px;
-  padding: 2rem;
-  margin-bottom: 1.5rem;
-  border: 1px solid var(--tile-border);
+  background-color: var(--sky-softer);
+  border-radius: var(--r-xl);
+  padding: var(--space-5);
+  margin-bottom: var(--space-6);
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
 }
 
 .wrappedHeader {
-  font-size: 1.5rem;
-  font-weight: 500;
-  color: var(--title-color);
-  text-align: left;
+  font-size: var(--text-xl);
+  color: var(--ink);
+  margin: 0 0 var(--space-1);
 }
 
 .wrappedSubtitle {
-  font-size: 1.1rem;
-  color: var(--text-color);
-  text-align: left;
-  margin: 0 0 1rem 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--ink-2);
+  margin: 0 0 var(--space-5);
 }
 
 .wrappedGrid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
 }
 
 .wrappedCard {
-  background-color: var(--card-background);
-  border-radius: 8px;
-  padding: 1.25rem 1rem;
-  text-align: center;
-  border: 1px solid var(--tile-border);
-  transition: all 0.2s;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 140px;
-}
-
-.wrappedCard:hover {
-  border-color: var(--primary-color);
-}
-
-.wrappedValue {
-  font-size: 1.8rem;
-  font-weight: 700;
-  color: var(--primary-color);
-  margin-bottom: 0.5rem;
-  line-height: 1.2;
-  word-wrap: break-word;
+  gap: var(--space-1);
+  min-height: 116px;
+  padding: var(--space-4) var(--space-3);
   text-align: center;
+  background-color: var(--panel);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-2);
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+  transition:
+    transform var(--dur-2) var(--spring),
+    box-shadow var(--dur-2) var(--spring);
 }
 
+/* Eight cards, so the stagger runs out exactly at the cap. */
+.wrappedCard:nth-child(2) { animation-delay: 40ms; }
+.wrappedCard:nth-child(3) { animation-delay: 80ms; }
+.wrappedCard:nth-child(4) { animation-delay: 120ms; }
+.wrappedCard:nth-child(5) { animation-delay: 160ms; }
+.wrappedCard:nth-child(6) { animation-delay: 200ms; }
+.wrappedCard:nth-child(7) { animation-delay: 240ms; }
+.wrappedCard:nth-child(n + 8) { animation-delay: 280ms; }
+
+/* Rule 2: hover was a border colour change; it is a lift now. */
+.wrappedCard:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
+}
+
+/* Was --primary-color, which is 2.42:1 on the card. --sky-text is the same
+   brand blue at 5.39:1. */
+.wrappedValue {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--sky-text);
+  overflow-wrap: break-word;
+}
+
+/* The top emoji gets the same disc the feed rows and the favourites grid use,
+   one size up because it is the card's whole subject. */
 .wrappedEmoji {
-  font-size: 2rem;
-  margin-bottom: 0.5rem;
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-pill);
+  background-color: var(--lemon);
+  box-shadow: var(--sh-1);
+  font-size: var(--text-2xl);
   line-height: 1;
 }
 
 .wrappedLabel {
-  font-size: 0.9rem;
-  color: var(--text-color);
-  font-weight: 500;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink-2);
   line-height: 1.3;
-  text-align: center;
 }
 
 /* Qualifier under a single card's label — currently only the peak hour, which
    is measured in whichever timezone the page is being read in. */
 .wrappedFootnote {
-  font-size: var(--text-xs);
-  color: var(--timestamp-color);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  color: var(--ink-3);
   line-height: 1.3;
-  text-align: center;
-  margin-top: var(--space-1);
 }
 
 .timezoneNote {
   font-size: var(--text-sm);
-  color: var(--timestamp-color);
+  font-weight: 600;
+  color: var(--ink-3);
   line-height: 1.4;
   margin: 0;
   max-width: 60ch;
 }
 
-.shareWrappedButton {
-  display: block;
-  background-color: var(--accent-accessible);
-  color: var(--on-accent);
-  border: none;
-  border-radius: 4px;
-  padding: 0.8rem 1.2rem;
-  font-size: 1rem;
-  font-weight: 500;
-  cursor: pointer;
-  margin-top: 1.5rem;
-  transition: all 0.2s;
-  padding-top: 1rem;
+/* Not rendered today; kept so the identity block can regain an indented text
+   column without its offset being re-derived. */
+.profileText {
+  margin-left: 0;
 }
 
-.shareWrappedButton:hover {
-  background-color: var(--accent-accessible-hover);
-}
+/* ==========================================================================
+   480px — large phone
+   ========================================================================== */
+@media (min-width: 480px) {
+  /* The avatar deliberately does not grow here — see .avatar. The initial does
+     not grow either, because the disc it sits in stays 64px. */
+  .profileTitle {
+    font-size: var(--text-3xl);
+  }
 
-@media (max-width: 768px) {
-  .wrappedGrid {
-    grid-template-columns: repeat(2, 1fr);
+  .content {
+    gap: var(--space-4);
   }
-  
-  .wrappedHeader {
-    font-size: 1.5rem;
+
+  .author {
+    font-size: var(--text-base);
   }
-  
-  .wrappedValue {
-    font-size: 1.5rem;
-  }
-  
-  .wrappedEmoji {
-    font-size: 2rem;
+
+  /* fit-content, not auto: these are display:block, and `width: auto` on a
+     block box fills the container instead of shrink-wrapping, which would leave
+     them full width here and make min-width unreachable. */
+  .shareStatsButton,
+  .shareWrappedButton {
+    width: fit-content;
+    min-width: 14rem;
   }
 }
 
-@media (max-width: 480px) {
+/* ==========================================================================
+   768px — tablet
+   ========================================================================== */
+@media (min-width: 768px) {
+  .profileHeader {
+    margin-bottom: var(--space-7);
+  }
+
+  .identity {
+    gap: var(--space-5);
+  }
+
+  .statsSection,
   .wrappedSection {
-    padding: 1.5rem;
+    padding: var(--space-6);
   }
-  
+
+  .statsHeader,
+  .wrappedHeader {
+    font-size: var(--text-2xl);
+  }
+
+  .chartContainer {
+    height: 216px;
+  }
+
+  .emojiGrid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+
   .wrappedGrid {
-    grid-template-columns: 1fr;
-    gap: 0.75rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-4);
   }
-  
-  .wrappedCard {
-    padding: 1rem 0.75rem;
+
+  .wrappedValue {
+    font-size: var(--text-3xl);
+  }
+
+  .wrappedEmoji {
+    width: 64px;
+    height: 64px;
+    font-size: var(--text-3xl);
+  }
+
+  .feedList {
+    gap: var(--space-4);
+  }
+
+  .feedItem {
+    padding: var(--space-4) var(--space-6);
+  }
+
+  .text {
+    font-size: var(--text-lg);
+  }
+}
+
+/* ==========================================================================
+   1080px — desktop
+   The identity runs across the top, then the numbers and the feed sit side by
+   side rather than the phone column floating in the middle of the screen.
+
+   Placement is stated explicitly for every possible child because page.tsx
+   renders several of them conditionally; auto-placement would slide the feed
+   down a row whenever a banner was absent. row-gap is 0 for the same reason —
+   an empty row still gets its gap — so the vertical rhythm comes from the
+   sections' own margins. The trailing 1fr row is where a feed taller than the
+   left column puts its overflow, which keeps the two left cards together.
+   ========================================================================== */
+@media (min-width: 1080px) {
+  .container {
+    display: grid;
+    grid-template-columns: minmax(0, 27rem) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto auto auto 1fr;
+    column-gap: var(--space-7);
+    row-gap: 0;
+    align-items: start;
+  }
+
+  .actionError   { grid-area: 1 / 1 / 2 / -1; }
+  .actionSuccess { grid-area: 2 / 1 / 3 / -1; }
+  .profileHeader { grid-area: 3 / 1 / 4 / -1; }
+  .error         { grid-area: 4 / 1 / 5 / -1; }
+  .statsSection  { grid-area: 5 / 1 / 6 / 2; }
+  .wrappedSection { grid-area: 6 / 1 / 7 / 2; }
+
+  .feedList,
+  .emptyState {
+    grid-column: 2;
+    grid-row: 5 / -1;
+    margin-top: 0;
+  }
+
+  /* The identity banner uses the full width: portrait on the left, bio in the
+     middle, off-site links on the right. A wrapping row rather than a grid,
+     because the bio and the error line are both conditional and a grid would
+     leave their empty tracks behind. */
+  .profileInfo {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-6);
+  }
+
+  /* Shrinkable (0 1), not rigid: a long display name makes .identity's
+     max-content width wider than the banner, and flex-shrink: 0 would mean the
+     item is never asked to shrink, so min-width: 0 and .profileTitle's
+     overflow-wrap could never break the name and the page would scroll
+     sideways. .description still takes the leftover width — it is the only
+     grow item. */
+  .identity {
+    flex: 0 1 auto;
+  }
+
+  .description {
+    flex: 1 1 24rem;
+    min-width: 0;
+  }
+
+  .smallError {
+    flex: 1 1 100%;
+  }
+
+  /* The "View account on …" line, which carries no class of its own. */
+  .profileInfo > div:last-child {
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+
+  /* Back in a single column at this width: the left rail is ~27rem, and four
+     tracks in it would put the roll-up figures back under 90px each. */
+  .wrappedGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .emojiGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .wrappedSection {
+    margin-bottom: 0;
+  }
+}
+
+/* ==========================================================================
+   Reduced motion
+   globals.css already collapses durations; these are the transforms, which a
+   0.01ms animation would otherwise still land on.
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .feedItem:hover,
+  .wrappedCard:hover,
+  .emojiCard:hover,
+  .viewOnBluesky:hover,
+  .viewOnBluesky:active,
+  .backButton:hover,
+  .backButton:active,
+  .editButton:hover:not(:disabled),
+  .editButton:active:not(:disabled),
+  .loadMoreButton:hover:not(:disabled),
+  .loadMoreButton:active:not(:disabled),
+  .shareStatsButton:hover:not(:disabled),
+  .shareStatsButton:active:not(:disabled),
+  .shareWrappedButton:hover:not(:disabled),
+  .shareWrappedButton:active:not(:disabled) {
+    transform: none;
   }
 }

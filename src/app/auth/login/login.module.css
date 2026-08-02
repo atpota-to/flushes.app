@@ -1,206 +1,314 @@
-/* Login page styling to match the about page card-like sections */
+/* Sign-in: one reassuring card, vertically centred, arriving with springUp.
+   The page renders inside globals' <main>, so the side gutter comes from
+   there and this container adds none of its own. */
 
 .container {
-  max-width: 600px;
-  margin: 0 auto;
-  padding: 2rem 1.5rem;
-  color: var(--foreground-rgb);
-  min-height: 70vh;
   display: flex;
   flex-direction: column;
+  align-items: center;
   justify-content: center;
+  width: 100%;
+  min-height: 70vh;
+  padding-block: var(--space-4) var(--space-7);
+  color: var(--ink);
 }
 
 .loginBox {
-  background-color: var(--card-background);
-  border-radius: 1rem;
-  padding: 2rem;
-  border: 1px solid var(--tile-border);
+  width: 100%;
+  max-width: 440px;
+  padding: var(--space-6) var(--space-5);
+  background-color: var(--panel);
+  border-radius: var(--r-xl);
+  box-shadow: var(--sh-3);
+  animation: var(--kf-spring-up) var(--dur-4) var(--spring) both;
 }
 
+/* The logo blue is a ground and a fill, never a heading colour: --sky on
+   --panel is 2.42:1. The title is ink. */
 .title {
-  font-size: 2rem;
-  font-weight: 800;
-  margin-bottom: 0.5rem;
-  color: var(--primary-color);
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--ink);
   text-align: center;
-  margin-top: 0;
 }
 
 .subtitle {
-  font-size: 1.1rem;
-  color: var(--secondary-foreground);
+  margin: 0 0 var(--space-6);
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--ink-2);
   text-align: center;
-  margin-bottom: 2rem;
-  font-style: italic;
 }
 
 .form {
-  margin-bottom: 2rem;
+  margin-bottom: var(--space-5);
 }
 
 .inputGroup {
-  margin-bottom: 1.5rem;
+  margin-bottom: var(--space-5);
 }
 
 .label {
   display: block;
-  font-weight: 600;
-  margin-bottom: 0.5rem;
-  color: var(--foreground-rgb);
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink);
 }
 
+/* Rule 2: the field is a recessed pill well, not an outlined box — the inset
+   offset is what reads as depth. If a prefix element is ever put beside it,
+   flatten the two facing corners so the pair still reads as one pill. */
 .input {
   width: 100%;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--input-border);
-  border-radius: 0.5rem;
-  font-size: 1rem;
-  background-color: var(--input-background);
-  color: var(--text-color);
-  transition: border-color 0.2s ease;
-  box-sizing: border-box;
+  min-height: 52px;
+  padding: var(--space-3) var(--space-5);
+  border: none;
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  color: var(--ink);
+  font-family: var(--font-round);
+  font-size: var(--text-base);
+  font-weight: 600;
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
+  transition: box-shadow var(--dur-2) var(--ease-out);
+}
+
+.input::placeholder {
+  color: var(--ink-3);
+  font-weight: 500;
 }
 
 .input:focus {
   outline: none;
-  border-color: var(--primary-color);
+  box-shadow: inset 0 0 0 3px var(--sky);
+}
+
+.input:disabled {
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
+
+/* globals' :focus-visible sets a --r-sm radius for its outline; these three
+   are pills and must not square off when they take keyboard focus. */
+.input:focus-visible,
+.submitButton:focus-visible,
+.backButton:focus-visible {
+  border-radius: var(--r-pill);
 }
 
 .hint {
-  margin-top: 0.5rem;
-  font-size: 0.9rem;
-  color: var(--secondary-foreground);
-  margin-bottom: 0;
+  margin: var(--space-2) 0 0;
+  padding-inline: var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ink-3);
 }
 
 .error {
-  background-color: #fee;
-  border: 1px solid #fcc;
-  color: #c33;
-  padding: 0.75rem;
-  border-radius: 0.5rem;
-  margin-bottom: 1rem;
-  font-size: 0.95rem;
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-lg);
+  background-color: var(--bad-soft);
+  color: var(--bad);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) both;
 }
 
+/* The big squish primary. Colour, hover and the sink on :active all come from
+   globals' <button> recipe; only the size and the full-width layout differ. */
 .submitButton {
-  width: 100%;
-  background-color: var(--primary-color);
-  color: white;
-  border: none;
-  border-radius: 0.5rem;
-  padding: 0.875rem 1.5rem;
-  font-size: 1rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-3) var(--space-6);
+  border-radius: var(--r-pill);
+  font-size: var(--text-lg);
+  font-weight: 700;
 }
 
-.submitButton:hover:not(:disabled) {
-  background-color: var(--secondary-color);
-  transform: translateY(-1px);
-}
-
-.submitButton:disabled {
-  background-color: #ccc;
-  cursor: not-allowed;
-  transform: none;
-}
-
+/* Named for the old rotating ring; it is now a chunky pulsing dot, because a
+   2px border ring is a hairline and rule 5 does not allow one. */
 .spinner {
-  width: 16px;
-  height: 16px;
-  border: 2px solid transparent;
-  border-top: 2px solid currentColor;
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--r-pill);
+  background-color: currentColor;
+  animation: var(--kf-live-pulse) 900ms var(--ease-out) infinite;
 }
 
-@keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-
+/* Not rendered by the page today, kept because the markup may return. */
 .info {
-  margin-bottom: 1.5rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--tile-border);
+  margin-bottom: var(--space-5);
+  padding: var(--space-5);
+  border-radius: var(--r-lg);
+  background-color: var(--sky-softer);
 }
 
 .info h3 {
-  margin: 0 0 1rem 0;
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: var(--foreground-rgb);
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--ink);
 }
 
 .info ul {
   margin: 0;
-  padding-left: 1.5rem;
-  color: var(--secondary-foreground);
+  padding-left: var(--space-6);
+  color: var(--ink-2);
 }
 
 .info li {
-  margin-bottom: 0.5rem;
-  line-height: 1.4;
+  margin-bottom: var(--space-2);
+  font-weight: 500;
+  line-height: 1.5;
 }
 
+/* Rule 2 again: the old hairline rule above this row is gone; space separates
+   it from the form instead. */
 .footer {
-  text-align: center;
-  padding-top: 1rem;
-  border-top: 1px solid var(--tile-border);
+  display: flex;
+  justify-content: center;
+  padding-top: var(--space-2);
 }
 
+/* The quiet way out: same squish, softer ground, so it never competes with
+   Sign In. The :not(:disabled) is load-bearing — without it globals' own
+   button:hover would out-specify this and repaint the pill sky blue, which
+   would leave --sky-text sitting on --sky. */
 .backButton {
-  background: none;
-  border: none;
-  color: var(--link-color);
-  cursor: pointer;
-  font-size: 0.95rem;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  color: var(--sky-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  box-shadow: var(--sh-2);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring),
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+.backButton:hover:not(:disabled) {
+  background-color: var(--sky-soft);
+  color: var(--sky-text-hover);
   text-decoration: none;
-  transition: color 0.2s ease;
-  padding: 0.5rem;
 }
 
-.backButton:hover {
-  color: var(--primary-color);
-  text-decoration: underline;
+/* Sinks by exactly the shadow it loses (4px -> 1px), so the bottom edge holds
+   still and only the face moves. */
+.backButton:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
 }
 
-/* Responsive styles */
-@media (max-width: 768px) {
+@media (prefers-reduced-motion: reduce) {
+  .backButton:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* ==========================================================================
+   Larger phone
+   ========================================================================== */
+@media (min-width: 480px) {
+  .loginBox {
+    max-width: 460px;
+    padding: var(--space-7) var(--space-6);
+  }
+}
+
+/* ==========================================================================
+   Tablet
+   ========================================================================== */
+@media (min-width: 768px) {
   .container {
-    padding: 1.5rem 1rem;
+    min-height: 76vh;
   }
 
   .loginBox {
-    padding: 1.5rem;
+    max-width: 520px;
+    padding: var(--space-8) var(--space-7);
   }
 
   .title {
-    font-size: 1.75rem;
+    font-size: var(--text-3xl);
   }
 
   .subtitle {
-    font-size: 1rem;
+    font-size: var(--text-lg);
+  }
+
+  .input,
+  .submitButton {
+    min-height: 56px;
   }
 }
 
-@media (max-width: 480px) {
+/* ==========================================================================
+   Desktop — the card stops being a tall column and splits: the greeting and
+   the way back occupy the left, the form the full height of the right.
+   ========================================================================== */
+@media (min-width: 1080px) {
   .container {
-    padding: 1rem 0.5rem;
+    min-height: 78vh;
   }
 
   .loginBox {
-    padding: 1.25rem;
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: var(--space-8);
+    max-width: 880px;
+    padding: var(--space-8);
   }
 
   .title {
-    font-size: 1.5rem;
+    grid-column: 1;
+    grid-row: 1;
+    margin-bottom: var(--space-3);
+    font-size: var(--text-4xl);
+    text-align: left;
+  }
+
+  .subtitle {
+    grid-column: 1;
+    grid-row: 2;
+    margin-bottom: 0;
+    text-align: left;
+  }
+
+  .form {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    margin-bottom: 0;
+  }
+
+  .footer {
+    grid-column: 1;
+    grid-row: 3;
+    align-self: end;
+    justify-content: flex-start;
+    padding-top: var(--space-6);
+  }
+
+  /* If the info block ever comes back it gets its own full-width row rather
+     than fighting the two columns above. */
+  .info {
+    grid-column: 1 / -1;
+    margin: var(--space-7) 0 0;
   }
 }
