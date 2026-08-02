@@ -305,12 +305,17 @@
   border: 0;
 }
 
+/* Sits under Sign In, not under the field: it describes what pressing the
+   button does. Centred and inset to the button's own curve, so it reads as a
+   footnote to the action rather than as a third form control. */
 .hint {
-  margin: var(--space-2) 0 0;
+  margin: var(--space-4) 0 0;
   padding-inline: var(--space-4);
   font-size: var(--text-sm);
   font-weight: 500;
   line-height: 1.5;
+  text-align: center;
+  text-wrap: pretty;
   color: var(--ink-3);
 }
 

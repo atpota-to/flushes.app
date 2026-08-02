@@ -25,7 +25,9 @@ export default function LoginPage() {
   const fieldRef = useRef<HTMLDivElement>(null);
 
   const listboxId = useId();
-  const hintId = useId();
+  // Describes the submit button rather than the field: it is about what
+  // pressing Sign In does, not about what to type.
+  const noteId = useId();
   const optionId = (index: number) => `${listboxId}-option-${index}`;
 
   // Suggestions are showing only when there is something to show them for.
@@ -131,13 +133,15 @@ export default function LoginPage() {
   return (
     <div className={styles.container}>
       <div className={styles.loginBox}>
-        <h1 className={styles.title}>Sign in to Flushes</h1>
-        <p className={styles.subtitle}>Sign in with your Bluesky account</p>
+        <h1 className={styles.title}>Atmosphere Login</h1>
+        <p className={styles.subtitle}>
+          Sign in using your Bluesky or Atmosphere account
+        </p>
 
         <form onSubmit={handleLogin} className={styles.form}>
           <div className={styles.inputGroup}>
             <label htmlFor="handle" className={styles.label}>
-              Handle or DID
+              Username
             </label>
 
             <div className={styles.comboField} ref={fieldRef}>
@@ -165,7 +169,6 @@ export default function LoginPage() {
                   showSuggestions && activeIndex >= 0 ? optionId(activeIndex) : undefined
                 }
                 aria-autocomplete="list"
-                aria-describedby={hintId}
                 autoComplete="username"
                 autoCapitalize="none"
                 autoCorrect="off"
@@ -230,11 +233,6 @@ export default function LoginPage() {
                 )}
               </div>
             </div>
-
-            <p id={hintId} className={styles.hint}>
-              We&apos;ll send you to your server to approve access to your
-              flushes, then bring you right back.
-            </p>
           </div>
 
           {error && (
@@ -247,6 +245,7 @@ export default function LoginPage() {
             type="submit"
             disabled={isLoading || !handle.trim()}
             className={styles.submitButton}
+            aria-describedby={noteId}
           >
             {isLoading ? (
               <>
@@ -257,6 +256,11 @@ export default function LoginPage() {
               'Sign In'
             )}
           </button>
+
+          <p id={noteId} className={styles.hint}>
+            You&apos;ll be redirected to your account host&apos;s access portal
+            to approve access using secure OAuth. We never see your credentials.
+          </p>
         </form>
 
         <div className={styles.footer}>
