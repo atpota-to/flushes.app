@@ -2,6 +2,8 @@
   "name": "im-flushing",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
+  "author": "dame",
   "engines": {
     "node": ">=20.19.0"
   },

@@ -147,5 +147,4 @@ were wrong. `TODO.md` tracks what remains.
 
 ## License
 
-The intent is MIT, but no `LICENSE` file has been committed, so no grant has
-actually been made. Adding one would fix that.
+MIT. See [`LICENSE`](LICENSE).
