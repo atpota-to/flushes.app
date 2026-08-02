@@ -28,6 +28,17 @@
   justify-content: flex-end;
 }
 
+/* The UA hides a closed <dialog> with `dialog:not([open]) { display: none }`,
+   but that is a user-agent rule and the author-origin `display: flex` above
+   beats it whatever the specificity says — origin wins first. So the closed
+   sheet was laying itself out at the end of <body>, a full viewport tall, with
+   the panel parked at the bottom of every page whether or not anyone was
+   signed in. The composer only ever opens from the "Post a flush" button above
+   the feed; the rest of the time it is not there at all. */
+.dialog:not([open]) {
+  display: none;
+}
+
 /* The literal is a var() fallback, not a separate declaration: older engines
    do not inherit custom properties into ::backdrop, and an unresolved
    var(--scrim) would be invalid at computed-value time and land on

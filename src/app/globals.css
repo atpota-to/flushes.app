@@ -572,9 +572,20 @@ main {
 
    Sticky lives here rather than on .navbar because a sticky box can only
    travel inside its containing block, and the wrapper is exactly the bar's own
-   height — so the bar had nowhere to go and scrolled away with the page. No
-   background: the bar draws its own rounded surface, and the gutter around it
-   staying transparent is what makes it read as floating.
+   height — so the bar had nowhere to go and scrolled away with the page.
+
+   The band around the bar is padding here, not margin on .navbar. A margin
+   there collapses straight out through this box, which put the gutter *above*
+   the sticky element: it looked right at rest and vanished the instant the bar
+   pinned, leaving the pill jammed against the top of the screen. Padding is
+   inside the box and travels with it. The safe-area inset resolves to 0
+   anywhere that is not an iOS notch.
+
+   The ground colour follows from the same thing. The gutter used to be
+   transparent, which is fine when nothing is behind it; once the bar pins,
+   feed rows scroll through the gap above the pill and are sliced off level
+   with its edges. An even band of page ground is what keeps it reading as a
+   pill floating over the feed rather than a window cut into it.
 
    The class matters. As a bare `header` selector this also matched the
    masthead <header> inside the home page, handing it the same sticky and the
@@ -585,6 +596,9 @@ main {
   position: sticky;
   top: 0;
   z-index: 100;
+  padding-top: calc(var(--space-3) + env(safe-area-inset-top, 0px));
+  padding-bottom: var(--space-3);
+  background-color: var(--sky-soft);
 }
 
 a {

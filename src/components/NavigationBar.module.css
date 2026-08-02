@@ -22,7 +22,11 @@
      flow — which is also what makes the pinned bar safe. An in-flow panel
      would have grown it to ~450px the moment it opened. */
   position: relative;
-  margin: var(--space-3) var(--space-3) var(--space-5);
+  /* No vertical margin: the space around the bar belongs to .site-header,
+     which is the box that pins. A margin here collapses out of that box and is
+     left behind on the page when it does — which is how the pill ended up
+     jammed against the top of the screen the moment it stuck. */
+  margin: 0 var(--space-3);
   padding: var(--space-2) var(--space-3);
   background-color: var(--panel);
   border-radius: var(--r-xl);
