@@ -2,7 +2,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.75rem 1.5rem;
+  padding: var(--space-3) var(--space-6);
   background-color: var(--card-background);
   border-bottom: 1px solid var(--tile-border);
   position: sticky;
@@ -14,12 +14,12 @@
 .navStart, .navEnd {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .navSearch {
   flex: 0 1 300px;
-  margin: 0 1rem;
+  margin: 0 var(--space-4);
 }
 
 .secondRow {
@@ -28,6 +28,28 @@
   align-items: center;
   width: 100%;
   margin-top: 0;
+}
+
+/* The two compact-bar controls. The wide bar shows everything they stand in
+   for, so they are absent from it entirely — including from the accessibility
+   tree, which is what keeps their aria-expanded from describing a menu that
+   is permanently on screen. */
+.iconButton {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: var(--space-2);
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--foreground-rgb);
+  cursor: pointer;
+}
+
+.iconButton:hover {
+  background-color: var(--hover-overlay);
 }
 
 @media (max-width: 1100px) {
@@ -44,7 +66,7 @@
   display: flex;
   align-items: center;
   text-decoration: none;
-  margin-right: 1.5rem;
+  margin-right: var(--space-6);
   width: 150px;
 }
 
@@ -59,11 +81,17 @@
 }
 
 .navLink {
+  /* inline-flex + min-height rather than padding alone: the links were about
+     37px tall, under the 44px minimum, and padding that reached 44 would have
+     changed the text position too. */
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--foreground-rgb);
   text-decoration: none;
-  font-size: 1rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
+  font-size: var(--text-base);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
   transition: background-color 0.2s ease;
 }
 
@@ -71,45 +99,63 @@
   background-color: var(--hover-overlay);
 }
 
+/* Was --link-color (#5badf0), 2.42:1 on the card — the one item in the bar
+   meant to stand out was the hardest to read. */
 .navLink.active {
   font-weight: 700;
-  color: var(--link-color);
+  color: var(--accent-accessible);
 }
 
+/* Was --primary-color under hardcoded white: 2.42:1 label-on-fill in both
+   themes. --on-accent inverts with the palette, so it must not be `white`.
+   The old `height: 36px` plus `padding-top: 0.5rem` was centring the label by
+   hand; align-items does it, and 44px is the touch minimum. */
 .authButton {
-  background-color: var(--primary-color);
-  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  background-color: var(--accent-accessible);
+  color: var(--on-accent);
   border: none;
-  padding: 0.5rem 0.8rem;
-  border-radius: 0.5rem;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
   cursor: pointer;
-  font-size: 1rem;
+  font-size: var(--text-base);
   font-weight: 500;
   transition: background-color 0.2s ease;
   text-decoration: none;
-  display: inline-block;
   white-space: nowrap;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  padding-top: 0.5rem;
 }
 
 .authButton:hover {
-  background-color: var(--primary-hover);
+  background-color: var(--accent-accessible-hover);
 }
 
-@media (max-width: 600px) {
-  .authButton {
-    font-size: 0.9rem;
-  }
+/* ThemeToggle brings its own padding; this only enforces the touch target,
+   which its own 36x36 mobile rule falls short of. Element selector so it
+   outranks that rule without reaching into another component's class names. */
+.navEnd button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* The app had no :focus-visible rule anywhere, so every control in this bar
+   fell back to whatever the browser drew — which on a filled button is often
+   nothing legible. */
+.navLink:focus-visible,
+.authButton:focus-visible,
+.iconButton:focus-visible,
+.navEnd button:focus-visible {
+  outline: 2px solid var(--accent-accessible);
+  outline-offset: 2px;
 }
 
 /* Responsive styles */
 @media (max-width: 1100px) {
   .navbar {
     flex-wrap: wrap;
-    padding: 1.0rem 1.5rem 1.7rem;
+    padding: var(--space-4) var(--space-6) 1.7rem;
     gap: 0.7rem;
   }
 
@@ -120,7 +166,7 @@
 
   .navLinks {
     white-space: nowrap;
-    gap: 0.5rem;
+    gap: var(--space-2);
     -ms-overflow-style: none;  /* IE and Edge */
     scrollbar-width: none;  /* Firefox */
   }
@@ -139,92 +185,109 @@
   }
 }
 
+/* ==========================================================================
+   Compact bar (max-width: 600px)
+   The bar used to occupy roughly 250px of a 667px phone and it is
+   position: sticky, so that was permanently parked over the feed: an
+   80%-wide wordmark centred on its own line, the four destinations wrapped
+   onto a second, then the search stacked above the toggle/auth row on a
+   third. (It also set `.navStart { display: inline }` immediately after
+   `flex-direction: column`, which cancelled the flex layout it had just
+   asked for.)
+
+   Everything now fits one 56px row — wordmark, search affordance, theme,
+   auth — and the destinations move into a panel that drops from the bar only
+   when asked for. A bottom bar was the alternative; it would have needed
+   padding at the end of <main>, which lives in a file this change does not
+   own, and would have covered the last row of every feed instead.
+   ========================================================================== */
 @media (max-width: 600px) {
-  .logo {
-    margin-right: 0rem;
+  .navbar {
+    flex-wrap: nowrap;
+    min-height: 56px;
+    padding: var(--space-1) var(--space-3);
+    gap: var(--space-1);
   }
 
-  .navLink {
-    padding: 0.5rem 0.4rem;
-    font-size: 0.9rem;
-  }
-
-  .navSearch {
-    order: 0;
+  /* The controls all carry a 44px floor, so they cannot give any width back.
+     navStart is therefore the only elastic part of the row: it takes the slack
+     at 400px and gives it up at 320px, and the wordmark inside it shrinks with
+     it rather than pushing Login off the right edge. */
+  .navStart {
+    width: auto;
+    min-width: 0;
     flex: 1 1 auto;
-    margin-right: 1.5rem;
+    justify-content: flex-start;
+    gap: var(--space-1);
+  }
+
+  .secondRow {
+    width: auto;
+    flex: 0 0 auto;
+    justify-content: flex-end;
+    gap: var(--space-1);
   }
 
   .navEnd {
-    gap: 0.25rem;
+    gap: var(--space-1);
   }
 
-  /* Put search and nav end items on same row */
-  .navbar {
-    flex-wrap: wrap;
-  }
-
-  .navStart {
-    width: 100%;
-  }
-
-  .secondRow {
-    display: flex;
-    width: 100%;
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .navSearch {
-    flex: 0 1 300px;
-    margin: 0 0;
-  }
-}
-
-/* Small mobile layout */
-@media (max-width: 520px) {
-  .navbar {
-    padding: 1rem 1.5rem 1.5rem;
-    gap: 0;
-  }
-  
-  .navStart {
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: 1rem;
-    display: inline;
-    margin-bottom: 1rem;
-  }
-  
   .logo {
-    margin: 0 auto;
-    justify-content: center;
-    width: 80%;
-    max-width: 240px;
-  }
-  
-  .logoImage {
-    margin: 0 auto;
-    width: 100%;
-  }
-  
-  .navLinks {
-    justify-content: center;
-    width: 100%;
-    overflow-x: auto;
-    gap: 0.4rem;
-    margin-top: 1rem;
-  }
-  
-  .secondRow {
-    margin-top: 0rem;
-    gap: 1rem;
-    flex-direction: column;
+    /* 110px at the asset's 200x53 ratio is a 29px-tall wordmark, which clears
+       the 56px bar. It was 80% of the viewport, i.e. a 63px-tall line of its
+       own. No min-width: shrinking is the point. */
+    width: 110px;
+    margin-right: 0;
   }
 
+  .iconButton {
+    display: inline-flex;
+  }
+
+  /* The destinations, as a sheet under the bar. */
+  .navLinks {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-2);
+    background-color: var(--card-background);
+    border-bottom: 1px solid var(--tile-border);
+    box-shadow: 0 8px 16px var(--shadow-color);
+  }
+
+  .navLinksOpen {
+    display: flex;
+  }
+
+  .navLink {
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+  }
+
+  /* Search hides behind the magnifier; opening it takes the whole bar rather
+     than squeezing a usable field in beside four other controls. */
   .navSearch {
-    flex: 0;
-    margin: 0 0;
+    display: none;
+  }
+
+  .searchExpanded .navStart,
+  .searchExpanded .navEnd {
+    display: none;
+  }
+
+  .searchExpanded .secondRow {
+    width: 100%;
+    flex: 1 1 auto;
+    gap: var(--space-2);
+  }
+
+  .searchExpanded .navSearch {
+    display: block;
+    flex: 1 1 auto;
+    margin: 0;
   }
 }

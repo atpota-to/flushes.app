@@ -1,16 +1,14 @@
 import { OAuthSession } from '@atproto/oauth-client-browser';
 import { Agent } from '@atproto/api';
+import { toFlushEmoji } from './flush-emoji';
 
 // API client for OAuth session using @atproto/api Agent
 
 // Create a post using the OAuth session with @atproto/api Agent
 export async function createPost(session: OAuthSession, options: {
+  /** The status text on its own. Do not append the emoji — pass it separately. */
   text: string;
-  reply?: {
-    root: { uri: string; cid: string };
-    parent: { uri: string; cid: string };
-  };
-  embed?: any;
+  emoji: string;
   langs?: string[];
   createdAt?: string;
 }) {
@@ -21,38 +19,28 @@ export async function createPost(session: OAuthSession, options: {
 
   try {
     console.log('Creating post with session:', session.sub);
-    console.log('Post text:', options.text);
-    
+
     // Create an Agent instance using the OAuth session
     const agent = new Agent(session);
-    
-    // Extract emoji from text if present, default to toilet
-    let emoji = '🚽';
-    let cleanText = options.text;
-    
-    // Simple emoji extraction - look for common toilet/bathroom emojis
-    const toiletEmojis = ['🚽', '🧻', '💩', '💨', '🚾', '🧼', '🪠', '🚻', '🩸', '💧', '💦', '😌', 
-      '😣', '🤢', '🤮', '🥴', '😮‍💨', '😳', '😵', '🌾', '🍦', '📱', '📖', '💭',
-      '1️⃣', '2️⃣', '🟡', '🟤'];
-    
-    // Sort emojis by length (longest first) to handle compound emojis correctly
-    const sortedEmojis = [...toiletEmojis].sort((a, b) => b.length - a.length);
-    
-    // Look for any of these emojis in the text
-    for (const testEmoji of sortedEmojis) {
-      if (options.text.includes(testEmoji)) {
-        emoji = testEmoji;
-        cleanText = options.text.replace(testEmoji, '').trim();
-        break;
-      }
-    }
-    
+
+    // The emoji is passed in, not recovered from the text.
+    //
+    // This used to concatenate `${text} ${emoji}` at the call site and then
+    // search the combined string for any known emoji, iterating the list
+    // sorted by *string length* rather than by position in the text. So a user
+    // who picked 💩 and typed text containing 🚽 got 🚽 stored as their emoji
+    // and 💩 left stranded mid-sentence, with .replace() stripping the first
+    // occurrence from wherever it appeared. Every consumer then indexed the
+    // wrong emoji.
+    const emoji = toFlushEmoji(options.emoji);
+    const cleanText = options.text.trim();
+
     // Create a record directly using the Agent, following the cred.blue pattern
     const flushRecord = {
       $type: 'im.flushing.right.now',
       text: cleanText,
       emoji: emoji,
-      createdAt: new Date().toISOString(),
+      createdAt: options.createdAt || new Date().toISOString(),
     };
     
     console.log('Creating flush record:', flushRecord);

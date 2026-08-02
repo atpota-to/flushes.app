@@ -14,8 +14,9 @@ export default function LoginPage() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    if (!handle.trim()) {
+
+    const trimmed = handle.trim();
+    if (!trimmed) {
       setError('Please enter your handle or DID');
       return;
     }
@@ -24,18 +25,12 @@ export default function LoginPage() {
     setError(null);
 
     try {
-      console.log(`Starting OAuth flow for: ${handle}`);
-      
-      // The signIn function will redirect to the OAuth server
-      // We won't reach the code after this call
-      await signIn(handle.trim());
-      
-      // This line should never be reached due to redirect
-      console.log('This should not be logged - redirect should have occurred');
-      
-    } catch (error: any) {
-      console.error('Login error:', error);
-      setError(error.message || 'Failed to start login process');
+      // Redirects out to the user's PDS, so nothing after this runs on success.
+      await signIn(trimmed);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Failed to start login process',
+      );
       setIsLoading(false);
     }
   };
@@ -44,9 +39,7 @@ export default function LoginPage() {
     <div className={styles.container}>
       <div className={styles.loginBox}>
         <h1 className={styles.title}>Sign in to Flushes</h1>
-        <p className={styles.subtitle}>
-          Connect with your AT Protocol account
-        </p>
+        <p className={styles.subtitle}>Sign in with your Bluesky account</p>
 
         <form onSubmit={handleLogin} className={styles.form}>
           <div className={styles.inputGroup}>
@@ -58,14 +51,15 @@ export default function LoginPage() {
               type="text"
               value={handle}
               onChange={(e) => setHandle(e.target.value)}
-              placeholder="e.g., alice.bsky.social or did:plc:..."
+              placeholder="alice.bsky.social"
               className={styles.input}
               disabled={isLoading}
               autoComplete="username"
               autoFocus
             />
             <p className={styles.hint}>
-              Enter your Bluesky handle, custom domain, or DID identifier
+              We&apos;ll send you to your server to approve access to your
+              flushes, then bring you right back.
             </p>
           </div>
 
@@ -91,16 +85,6 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className={styles.info}>
-          <h3>Supported Services</h3>
-          <ul>
-            <li>Bluesky (public.api.bsky.app)</li>
-            <li>Custom domains (e.g., alice.example.com)</li>
-            <li>Third-party PDS servers</li>
-            <li>Self-hosted instances</li>
-          </ul>
-        </div>
-
         <div className={styles.footer}>
           <button onClick={() => router.push('/')} className={styles.backButton}>
             ← Back to Home
@@ -109,4 +93,4 @@ export default function LoginPage() {
       </div>
     </div>
   );
-} 
+}

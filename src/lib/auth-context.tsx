@@ -34,52 +34,50 @@ export function AuthProvider({ children }: AuthProviderProps) {
     setIsClient(true);
   }, []);
 
-  // Initialize the OAuth client on mount (client-side only)
+  // Initialize the OAuth client on mount (client-side only), and subscribe to
+  // session lifecycle events. Both live in one effect so the listener is
+  // attached before init() can resolve and is torn down with the component.
   useEffect(() => {
     if (!isClient) return;
+
+    let cancelled = false;
+    let detach: (() => void) | undefined;
 
     async function initialize() {
       try {
         setIsLoading(true);
-        
+
         // Dynamic import to ensure client-side only execution
-        const { initializeOAuthClient } = await import('./oauth-client');
+        const { initializeOAuthClient, getOauthEvents } = await import('./oauth/client');
+
+        const events = getOauthEvents();
+        const onDeleted = (event: Event) => {
+          const sub = (event as CustomEvent<{ sub?: string }>).detail?.sub;
+          setSession((current) =>
+            current && current.sub === sub ? null : current,
+          );
+        };
+        events.addEventListener('deleted', onDeleted);
+        detach = () => events.removeEventListener('deleted', onDeleted);
+
         const result = await initializeOAuthClient();
-        
+        if (cancelled) return;
         if (result) {
-          console.log('Initialized with existing session:', result.session.sub);
           setSession(result.session);
         }
       } catch (error) {
         console.error('Failed to initialize OAuth client:', error);
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     }
 
     initialize();
-  }, [isClient]);
 
-  // Set up session deletion listener (client-side only)
-  useEffect(() => {
-    if (!isClient) return;
-
-    async function setupListener() {
-      try {
-        const { onSessionDeleted } = await import('./oauth-client');
-        
-        const handleSessionDeleted = ({ sub, cause }: { sub: string; cause: any }) => {
-          console.error(`Session for ${sub} was invalidated:`, cause);
-          setSession(null);
-        };
-
-        onSessionDeleted(handleSessionDeleted);
-      } catch (error) {
-        console.error('Failed to set up session listener:', error);
-      }
-    }
-
-    setupListener();
+    return () => {
+      cancelled = true;
+      detach?.();
+    };
   }, [isClient]);
 
   const handleSignIn = async (handle: string) => {
@@ -87,14 +85,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
       throw new Error('Sign in can only be called on the client side');
     }
 
-    try {
-      const { signIn } = await import('./oauth-client');
-      await signIn(handle);
-      // Note: This will redirect, so we won't reach this point
-    } catch (error) {
-      console.error('Sign in failed:', error);
-      throw error;
-    }
+    const { signIn } = await import('./oauth/client');
+    await signIn(handle);
+    // signIn resolves by navigating away, so nothing after this runs.
   };
 
   const handleSignOut = async () => {
@@ -102,13 +95,21 @@ export function AuthProvider({ children }: AuthProviderProps) {
       throw new Error('Sign out can only be called on the client side');
     }
 
+    const did = session?.sub;
+
+    // Drop local state first so the UI updates even if the network revoke
+    // fails; the stored session is still removed by revoke() below.
+    setSession(null);
+
+    if (!did) return;
+
     try {
-      const { signOut } = await import('./oauth-client');
-      await signOut();
-      setSession(null);
+      const { signOut } = await import('./oauth/client');
+      await signOut(did);
     } catch (error) {
-      console.error('Sign out failed:', error);
-      throw error;
+      // A failed revocation still leaves the user signed out locally. Surfacing
+      // it would be misleading, so log and move on.
+      console.error('Failed to revoke session:', error);
     }
   };
 
@@ -117,15 +118,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
       throw new Error('Restore session can only be called on the client side');
     }
 
-    try {
-      const { restoreSession } = await import('./oauth-client');
-      const restoredSession = await restoreSession(did);
-      setSession(restoredSession);
-      return restoredSession;
-    } catch (error) {
-      console.error('Failed to restore session:', error);
-      throw error;
-    }
+    const { restoreSession } = await import('./oauth/client');
+    const restoredSession = await restoreSession(did);
+    setSession(restoredSession);
+    return restoredSession;
   };
 
   const contextValue: AuthContextType = {
@@ -156,4 +152,4 @@ export function useAuth() {
     throw new Error('useAuth must be used within an AuthProvider');
   }
   return context;
-} 
+}

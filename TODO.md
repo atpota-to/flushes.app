@@ -1,0 +1,127 @@
+# Flushes: audit todo list
+
+From the full codebase audit (`AUDIT.md`). 89 verified findings, adversarially
+re-checked against the source before being included.
+
+Checked items are done and on this branch. Everything unchecked is still open,
+with the file to start from.
+
+All four criticals and every high are closed except one (`FlushCard`, noted
+below). Several items were found by the fixes rather than by the audit — those
+are marked where they appear.
+
+---
+
+## Critical
+
+- [x] **Firehose trusted a `handle` field in the record body, letting anyone post as anyone.** `scripts/firehose-worker.mjs` — identity now comes from `event.did`, never the record.
+- [x] **Sign-out never revoked.** `src/lib/oauth/client.ts` — now calls `revoke(did)`; the session used to survive and sign the user back in on reload.
+- [x] **Unauthenticated SSRF via caller-supplied `pdsEndpoint`.** Three dead routes deleted; the live one (`api/bluesky/profile`) rewritten to take no URL and no credentials from the caller.
+- [x] **Jetstream reconnected on both `error` and `close`, multiplying sockets.** `scripts/firehose-worker.mjs` — one reconnect path, guarded, with capped backoff and jitter.
+
+### Follow-up the code fix cannot cover
+
+- [x] **Re-resolved handles for every distinct DID.** 378 rows across 48 DIDs repaired against the network; pre-repair snapshot kept in `flushing_records_handle_backup_20260801` (service-role only). The worker now verifies bidirectionally, so claims that fail don't get stored.
+- [x] **Checked whether the spoofing hole was ever exploited — it was not.** All 2,799 records still present across the 230 repos were fetched and inspected; none carries any field beyond the lexicon's three, let alone a `handle`.
+
+---
+
+## High
+
+- [x] **`transition:generic` scope.** Granted blanket write access to the user's entire repo, including `app.bsky.feed.post` and `app.bsky.graph.block`. Now `atproto repo:im.flushing.right.now`.
+- [x] **`client_id` hardcoded to production.** OAuth was impossible on localhost and preview deploys, so the auth path could only ever be exercised by shipping. Metadata is now generated per-request from the Host header, with the loopback client id for localhost.
+- [x] **OAuth codes and PKCE verifiers written to logs in full.** Went with the deleted token route; the feed route's header logging went with that route.
+- [x] **~4,400 unreachable lines.** Four dead lib files, six dead API routes, two orphaned pages. Dead route handlers were still deploying as public endpoints, which is what made the SSRF reachable.
+- [x] **Root layout disabled server rendering for the whole app.** `ClientOnly` + `force-dynamic` meant the server shipped an empty body. Every page except `/profile/[handle]` is now statically prerendered.
+- [x] **Theme flashed on every load**, and the provider toggled a `.dark` class matching no CSS anywhere. Blocking script in `<head>`; dead class handling removed.
+- [x] **The 28-emoji allowlist existed in 8 copies**, serving three different roles, with "keep in sync" comments as the only enforcement. Now one `src/lib/flush-emoji.ts`.
+- [x] **The record type was declared 8 times under two incompatible conventions.** Now one `src/lib/types/flush.ts`.
+- [x] **`/api/bluesky/stats` recomputed everything per visitor** — two full table scans plus up to ~1,500 outbound requests, uncacheable by declaration. Now prerendered with a 5-minute revalidate.
+- [x] **The worker's module type was ambiguous.** Renamed to `.mjs` with an `engines` pin. (The audit claimed it could not run at all; that is only true on Node 18 and Node 20 before 20.19 — newer Node detects module syntax and reparses.)
+
+### Larger high-priority work
+
+- [x] **Materialized the stats aggregates.** `get_flushing_stats()` does it in one grouped scan; the route is 123 lines instead of 620. The per-user PDS crawl is off the request path — re-adding it as a scheduled job is below.
+- [x] **Extracted `useFlushActions`.** The edit/delete handlers and modal state are shared, and the stale-closure `setEntries(entries.map(...))` is fixed.
+- [ ] **Extract `FlushCard`.** The feed-row JSX is still duplicated across the home and profile pages. Blocked on unifying `page.module.css` and `profile.module.css`, whose class names have diverged — worth doing as its own change rather than bolted onto the hook extraction.
+- [x] **Added a shared fetch layer with `AbortController`.** `src/lib/fetch-json.ts`; every caller converted.
+- [x] **Added ESLint, a typecheck script and CI.** Turning it on immediately found the slur-filter bug below.
+
+---
+
+## Medium
+
+### Data and correctness
+
+- [x] **The slur filter was bypassed by its own obfuscation handling.** `containsBannedWords` built a `normalizedText` (digit-for-letter substitution, stripped separators) and then tested the explicit slur regexes against the *raw* text, so `n1gger` and `f.a.g` passed while the far milder word list was checked correctly. Found by enabling ESLint.
+- [x] **`createdAt` was accepted unvalidated from the record body.** One live row claims 0001-01-01, which stretched the stats date span to 739,828 days and drove "flushes per day" to 0.0. The worker now falls back to ingest time for implausible values, and the SQL does the same for existing rows.
+- [x] **The stats page re-resolved handles the server already had.** A `Promise.all` hitting plc.directory once per leaderboard row, inside the loading window that gated the whole page render.
+- [x] **`createPost` guessed the emoji by scanning the text**, iterating the list sorted by string length rather than position. Picking 💩 with 🚽 in the text stored 🚽. Now passed as a parameter.
+- [ ] **Records are written with no lexicon validation.** Nothing loads `lexicons/im/flushing/right/now.json` — not imported, not codegen'd — and the two writers build the record independently, so they can drift. The only length check is `text.length > 59`, which counts UTF-16 code units, not graphemes.
+- [ ] **The profile page reimplements a deleted server route in the browser**, minus every fallback it had, with no page cap on the crawl and no virtualization on render. `src/app/profile/[handle]/page.tsx`
+- [ ] **Write-path controls are client-side only.** On atproto you cannot prevent the write, so enforce at ingest: drop lexicon-invalid records in the worker and apply a per-DID insert budget.
+- [ ] **Use upsert in the worker** to close the check-then-insert race. (`uri` already carries a unique constraint, so the index half of this is done.)
+- [ ] **Reconsider the service-role key in the two read routes.** RLS is already enabled on `flushing_records` and the anon key returns nothing, so switching the read routes to anon needs a select policy written first — it is not a drop-in swap.
+
+### Frontend
+
+- [x] **Added `error.tsx`, `not-found.tsx` and `loading.tsx`.** There were none, so any render throw hit Next's unstyled default with no `reset()`.
+- [x] **`EditFlushModal` is a real dialog now** — native `<dialog>.showModal()` in a portal, so Escape, the focus trap and inertness come from the platform, with focus restored on close.
+- [x] **The edit form no longer resets mid-typing.** Keyed off `flushData.uri` rather than object identity.
+- [x] **`globals.css` no longer duplicates the dark palette.** Written once as `--dark-*`; both switching blocks contain zero colour literals. All four theme states verified.
+
+### Tooling
+
+- [ ] **Zero automated tests.** The riskiest logic is pure and trivially testable: `content-filter`, the AT-URI parse/build, the grapheme limit, `time-utils`, and the Jetstream event-to-row mapping.
+- [ ] **60 `: any` against `strict: true`**, including `.filter((entry: any): entry is any => …)` — a type guard narrowing `any` to `any`.
+- [ ] **`cbor-web` is a phantom dependency.** The only mention outside `node_modules` is `package.json` itself. `ws` and `dotenv` are app dependencies whose only importer is the worker.
+- [ ] **The README documents four things that don't exist** — `.env.example`, `sql/setup.sql`, the wrong domain, and an MIT licence with no LICENSE file. The app and worker also use different env var names for the same credentials.
+- [x] **Fixed `next.config.js`**: the misplaced `serverActions` key is gone and `images.domains` is now `remotePatterns`, unblocking the Next 16 upgrade.
+
+---
+
+## Low
+
+- [x] Dead error branch in the worker's handle backfill: `{ updateData, updateError }` where supabase-js resolves `{ data, error }`, so every outcome logged success.
+- [x] OpenGraph and Twitter images pointed at `/og-image.png` while `public/` contains `og-image.jpg`, so every social share unfurled with a missing image.
+- [x] `ThemeToggle` called `useTheme()` inside a try/catch — a conditional hook.
+- [ ] The callback page's 30-second timeout is unreachable: its effect sets `processed` in cleanup, so the re-run returns early.
+- [ ] Pagination cursor is passed to `.lt('id', …)` with no `Number()` coercion, so a non-numeric `before=` returns a raw PostgREST error to the client.
+- [ ] No `:focus-visible` rule anywhere, and `outline: none` on six inputs.
+- [ ] No `prefers-reduced-motion` block, despite an infinite spinner and hover transforms on 28 emoji buttons.
+- [ ] `/stats` and `/profile` have no `<h1>`, and heading order skips levels.
+- [x] **tsconfig target es5 → ES2017.**
+- [ ] The OAuth success screen references two CSS classes that do not exist in its stylesheet.
+
+---
+
+## UX and design
+
+- [x] **Every feed action destroys the feed.** One `loading` flag drives a hard swap, so refreshing replaces the list with a spinner and collapses the page. Split into `loading` / `refreshing` / `loadingMore` and the scroll-restore hack deletes itself. Split into loading / refreshing / loadingMore; the list stays mounted and the scroll-restore hack is gone.
+- [x] **Posting has no optimistic echo.** Banner, 2s of nothing, composer slams shut, feed vanishes into a spinner, feed returns. Insert the row immediately — the row is the confirmation. The row is inserted immediately at reduced opacity and reconciled by uri.
+- [x] **A signed-out visitor is given nothing to do.** The composer is gated behind auth, and the empty state says "Login and be the first" where "Login" is plain text, not a link. Signed-out prompt in the composer's slot; the empty-state “Login” is a real link.
+- [x] **The primary brand colour fails WCAG AA.** `#5badf0` on white is 2.42:1 against a 4.5:1 requirement — every primary button and inline link. `--secondary-color` already passes at 4.6:1. Text now sits on --accent-accessible: 5.85:1 light, 6.40:1 dark, both measured.
+- [x] **Error banners are hardcoded light-mode**, so in dark mode they are bright pastel slabs — on exactly the surfaces shown when something has gone wrong. Tokenised; four previously-undefined custom properties now resolve.
+- [x] **The mobile nav eats a third of the viewport** — roughly 250px of sticky chrome on a 667px phone. Collapsed to a 56px bar below 600px.
+- [x] **The collapsed composer keeps 30 invisible controls in the tab order.** Removed from the focus order, with aria-expanded/aria-controls on the toggle.
+- [x] **The product calls its core object four different names** across five strings, and the empty states leak the data model. It is a “flush” everywhere, and the empty states no longer leak the data model.
+- [x] **"Flushes Roll Up 2025" is hardcoded to 2025**, and Peak Flush Hour uses the viewer's timezone rather than the author's. Derived from the data; peak hour is now labelled as viewer-local.
+- [x] **Six copy-pasted spinners, four flavours of loading copy, no skeletons.** Skeleton primitives replace them; error.tsx / not-found.tsx / loading.tsx added.
+- [x] **The profile page fetches an avatar and never renders it**, and blocks on the full history before showing anything. Rendered at 64px via next/image.
+- [x] **There is no type, space or radius scale** — 30 colour tokens and nothing else, so 18 distinct font sizes are in use. Six-step type scale, 4px space scale and three radii, chosen from what the modules already used.
+- [x] **Touch targets are under 44px** on the emoji grid, where picking the wrong emoji is the easiest mistake in the app. 44px minimum at every breakpoint.
+
+---
+
+## Feature ideas
+
+Ranked by leverage per unit of work.
+
+- [x] **1. Replaced the Refresh button with a browser-side Jetstream subscription.** `src/lib/jetstream.ts` + `src/lib/useFlushStream.ts`. Verified against the live network: replaying from a cursor just before the newest database row delivered that exact record. Opened without a cursor (one makes Jetstream replay at ~90 frames/s) and closed while the tab is hidden (identity/account events stream unconditionally at ~0.4 MiB/hour/tab). Refetches on reconnect to fill the gap. The Refresh button survives as a fallback while the socket is down.
+- [ ] **2. A following-only feed from the viewer's own follow graph.** Every feed surface is global, so a new user's first screen is 20 strangers. The follow graph is public and lives in the user's repo — no new scope, no writes.
+- [ ] **3. Lexicon v2.** `langs` is passed on every flush and silently dropped; edits preserve the original `createdAt` so an edited flush is indistinguishable from an original. Optional `updatedAt`, `via`, `langs`, `facets` and `tz` are additive, so no migration — and `tz` fixes the peak-hour bug.
+- [ ] **4. Reactions as `im.flushing.reaction`, counted via Constellation backlinks.** Reusing `app.bsky.feed.like` is schema-legal but the AppView only hydrates likes whose subject is a post, so you would get zero counts *and* pollute the user's Likes tab.
+- [ ] **5. A Bluesky feed generator — of flushers' posts, not flushes.** `getFeedSkeleton` entries are hydrated as `app.bsky.feed.post`, so raw flush URIs are silently dropped. A "Flushers" feed of ordinary posts by DIDs in your table needs zero new writes.
+- [ ] **6. Make `/shortcut` a real documented write path.** `com.atproto.repo.createRecord` on the user's own PDS *is* the API — about 15 lines of curl, working from Shortcuts, Home Assistant, or a Pi wired to a bathroom door.
+- [ ] **7. "N people are flushing right now."** The app is called *I'm flushing right now* but the record has only `createdAt`, so the one thing the name promises is not computable. An optional `endedAt` plus the browser socket gives a live counter.
+- [ ] **8. Export, nuke and import your own history.** Both halves already exist in the code — the profile page crawls the collection, `api-client` deletes a record. Nobody connected them.

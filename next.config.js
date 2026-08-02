@@ -1,23 +1,30 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+
+  // `images.domains` was deprecated in Next 14 and removed in 16, so it would
+  // have blocked the upgrade. remotePatterns is the replacement and is also
+  // narrower: it pins the scheme and path rather than allowing any URL on the
+  // host.
   images: {
-    domains: ['public.api.bsky.app', 'cdn.bsky.app'],
+    remotePatterns: [
+      { protocol: 'https', hostname: 'public.api.bsky.app', pathname: '/**' },
+      { protocol: 'https', hostname: 'cdn.bsky.app', pathname: '/**' },
+    ],
   },
-  // We need to specify which pages need to be dynamic
-  // to prevent build errors with pages that use client-side features
+
   output: 'standalone',
-  
-  // Configure static generation behavior
+
   experimental: {
-    // This ensures packages with browser APIs are treated properly
+    // These packages reach for Node/browser APIs that shouldn't be bundled
+    // into the server components graph.
     serverComponentsExternalPackages: ['@supabase/supabase-js', '@atproto/api'],
   },
-  
-  // Make sure all API routes are generated with server-side functionality
-  serverActions: {
-    bodySizeLimit: '2mb',
-  }
+
+  // Removed: a `serverActions: { bodySizeLimit }` block used to sit here as a
+  // sibling of `experimental` rather than inside it, so Next logged
+  // "Unrecognized key(s)" and ignored it. It was moot regardless — there is not
+  // a single "use server" directive in this codebase.
 };
 
 module.exports = nextConfig;

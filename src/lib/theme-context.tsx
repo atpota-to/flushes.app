@@ -4,103 +4,80 @@ import React, { createContext, useContext, useState, useEffect, ReactNode } from
 
 export type Theme = 'light' | 'dark' | 'system';
 
+export const THEME_STORAGE_KEY = 'theme';
+
 export interface ThemeContextType {
   theme: Theme;
   setTheme: (theme: Theme) => void;
 }
 
-// Create default context values to avoid SSR errors
-const defaultContextValue: ThemeContextType = {
+const ThemeContext = createContext<ThemeContextType>({
   theme: 'system',
   setTheme: () => {},
-};
+});
 
-const ThemeContext = createContext<ThemeContextType>(defaultContextValue);
-
+/**
+ * How theming works here.
+ *
+ * globals.css defines the palette three ways:
+ *   :root                                     light
+ *   [data-theme="dark"]                       explicit dark
+ *   @media (prefers-color-scheme: dark)
+ *     :root:not([data-theme="light"])         system dark, unless forced light
+ *
+ * So "system" is the *absence* of the attribute and the media query does the
+ * work. This provider only has to stamp `data-theme` for the two explicit
+ * choices and remove it otherwise.
+ *
+ * The first paint is handled by a blocking script in the document head (see
+ * layout.tsx) rather than here — an effect necessarily runs after paint, so
+ * doing it here alone is what made the page flash the wrong theme on every
+ * load for anyone whose stored preference disagreed with their OS.
+ *
+ * This used to also toggle a `.dark` class on <html>, in both branches, plus
+ * a matchMedia listener whose only action was toggling that class. No CSS
+ * file in the project has ever contained a `.dark` selector, so all of it was
+ * dead; it is gone.
+ */
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>('system');
-  const [mounted, setMounted] = useState(false);
-  
-  // Get stored theme preference or use system default
+  const [theme, setThemeState] = useState<Theme>('system');
+
+  // Adopt the stored preference. The blocking script has already applied it to
+  // the DOM; this just brings React's state into agreement so the toggle shows
+  // the right icon.
   useEffect(() => {
-    // Only run in browser context
-    if (typeof window !== 'undefined') {
-      const storedTheme = localStorage.getItem('theme') as Theme | null;
-      if (storedTheme) {
-        setTheme(storedTheme);
-      }
-      setMounted(true);
+    const stored = localStorage.getItem(THEME_STORAGE_KEY) as Theme | null;
+    if (stored === 'light' || stored === 'dark' || stored === 'system') {
+      setThemeState(stored);
     }
   }, []);
-  
-  // Apply theme class to document
-  useEffect(() => {
-    if (!mounted || typeof window === 'undefined') return;
-    
-    // Save to local storage
-    localStorage.setItem('theme', theme);
-    
-    // Apply data-theme attribute
-    const root = window.document.documentElement;
-    
-    if (theme === 'system') {
-      // Check system preference
-      const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      root.removeAttribute('data-theme');
-      
-      // Only add this class if needed to override system preference
-      if (systemPrefersDark) {
-        root.classList.add('dark');
-      } else {
-        root.classList.remove('dark');
-      }
-    } else {
-      // Apply explicit preference
-      root.setAttribute('data-theme', theme);
-      if (theme === 'dark') {
-        root.classList.add('dark');
-      } else {
-        root.classList.remove('dark');
-      }
+
+  const setTheme = (next: Theme) => {
+    setThemeState(next);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, next);
+    } catch {
+      // Private mode / storage disabled: the choice just won't persist.
     }
-  }, [theme, mounted]);
-
-  // Handle system preference changes
-  useEffect(() => {
-    if (!mounted || typeof window === 'undefined') return;
-    
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    
-    const handleChange = () => {
-      if (theme === 'system') {
-        // Update the UI if we're in system mode
-        const root = window.document.documentElement;
-        if (mediaQuery.matches) {
-          root.classList.add('dark');
-        } else {
-          root.classList.remove('dark');
-        }
-      }
-    };
-    
-    mediaQuery.addEventListener('change', handleChange);
-    return () => mediaQuery.removeEventListener('change', handleChange);
-  }, [theme, mounted]);
-
-  const value = {
-    theme,
-    setTheme,
+    applyTheme(next);
   };
 
-  // Always render the provider to avoid SSR issues, but use default values until mounted
   return (
-    <ThemeContext.Provider value={mounted ? value : defaultContextValue}>
+    <ThemeContext.Provider value={{ theme, setTheme }}>
       {children}
     </ThemeContext.Provider>
   );
 }
 
-// Safe version of useTheme that won't throw during SSR
+function applyTheme(theme: Theme) {
+  const root = document.documentElement;
+  if (theme === 'system') {
+    root.removeAttribute('data-theme');
+  } else {
+    root.setAttribute('data-theme', theme);
+  }
+}
+
 export function useTheme() {
   return useContext(ThemeContext);
 }

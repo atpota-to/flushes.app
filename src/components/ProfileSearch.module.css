@@ -12,22 +12,32 @@
   overflow: hidden;
   width: 100%;
   transition: all 0.2s ease;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 
 .searchForm:focus-within {
-  border-color: var(--primary-color);
+  border-color: var(--accent-accessible);
 }
 
 .searchInput {
   flex: 1;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.875rem;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
   border: none;
   outline: none;
   background-color: transparent;
   color: var(--text-color);
   margin-top: 2px;
+}
+
+/* The border-colour change above was the only focus cue in the whole app, and
+   it is a 1px shift on a control that already has a border. The outline is
+   inset because .searchForm clips overflow, which would eat an outset one. */
+.searchInput:focus-visible {
+  outline: 2px solid var(--accent-accessible);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
 }
 
 .searchInput::placeholder {
@@ -40,14 +50,42 @@
   justify-content: center;
   background-color: transparent;
   border: none;
-  padding: 0.5rem;
-  color: var(--primary-color);
+  padding: var(--space-2);
+  /* Was --primary-color: 2.42:1 against the input, under the 3:1 that a
+     meaningful icon needs. */
+  color: var(--accent-accessible);
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .searchButton:hover {
-  background-color: rgba(91, 173, 240, 0.1);
+  background-color: rgba(var(--primary-rgb), 0.1);
+}
+
+.searchButton:focus-visible {
+  outline: 2px solid var(--accent-accessible);
+  outline-offset: -2px;
+}
+
+/* Submitting a fragment of a handle used to navigate anyway; this is what the
+   user gets instead. Positioned like the dropdown rather than placed in flow,
+   because in the compact bar an in-flow message would make the whole nav grow
+   a row. The two are mutually exclusive — showing this closes the list. */
+.searchError {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: 5px;
+  padding: var(--space-2) var(--space-3);
+  background-color: var(--card-background);
+  border: 1px solid var(--error-border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 12px var(--shadow-color);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--error-text);
+  z-index: 11;
 }
 
 /* Suggestions dropdown */
@@ -59,10 +97,11 @@
   margin-top: 5px;
   background-color: var(--card-background);
   border: 1px solid var(--tile-border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   max-height: 300px;
   overflow-y: auto;
   z-index: 10;
+  box-shadow: 0 4px 12px var(--shadow-color);
 }
 
 .suggestionsList {
@@ -71,9 +110,21 @@
   margin: 0;
 }
 
+/* Was a <li> wrapping a <button>. The options are now the list items
+   themselves, because role="option" has to be a direct child of the listbox
+   and a focusable control inside one fights aria-activedescendant for focus. */
 .suggestionItem {
-  padding: 0;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  padding: var(--space-3) var(--space-4);
   margin: 0;
+  cursor: pointer;
+  transition: background-color 0.2s;
+  color: var(--text-color);
+  gap: 10px;
   border-bottom: 1px solid var(--tile-border);
 }
 
@@ -81,29 +132,21 @@
   border-bottom: none;
 }
 
-.suggestionButton {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  text-align: left;
-  padding: 0.75rem 1rem;
-  background: none;
-  border: none;
-  cursor: pointer;
-  transition: background-color 0.2s;
-  color: var(--text-color);
-  gap: 10px;
+.suggestionItem:hover {
+  background-color: var(--button-hover);
 }
 
-.suggestionButton:hover {
+/* The keyboard-highlighted option. Same wash as hover plus an accent edge, so
+   "the arrow keys are here" reads differently from "the pointer is here". */
+.suggestionActive {
   background-color: var(--button-hover);
-  /* No transform on hover */
+  box-shadow: inset 3px 0 0 var(--accent-accessible);
 }
 
 .avatar {
   width: 28px;
   height: 28px;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   object-fit: cover;
   flex-shrink: 0;
 }
@@ -111,7 +154,7 @@
 .avatarPlaceholder {
   width: 28px;
   height: 28px;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   background-color: var(--primary-color);
   opacity: 0.3;
   flex-shrink: 0;
@@ -125,23 +168,24 @@
 
 .displayName {
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   margin-bottom: 0.2rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+/* Was --link-color (#5badf0), 2.42:1 on the card. */
 .handle {
-  font-size: 0.9rem;
-  color: var(--link-color);
+  font-size: var(--text-sm);
+  color: var(--accent-accessible);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .noResults {
-  padding: 1rem;
+  padding: var(--space-4);
   text-align: center;
   color: var(--timestamp-color);
   font-style: italic;
@@ -150,32 +194,47 @@
 .loadingContainer {
   display: flex;
   justify-content: center;
-  padding: 1rem;
+  align-items: center;
+  padding: var(--space-4);
   gap: 0.3rem;
 }
 
 .loadingDot {
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   background-color: var(--primary-color);
   animation: dotPulse 1.4s infinite ease-in-out;
 }
 
-.loadingDot:nth-child(2) {
+.loadingDot:nth-child(3) {
   animation-delay: 0.2s;
 }
 
-.loadingDot:nth-child(3) {
+.loadingDot:nth-child(4) {
   animation-delay: 0.4s;
 }
 
+/* Announced, not drawn: the dots are aria-hidden, so the status region needs
+   words in it to be worth anything. */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 @keyframes dotPulse {
-  0%, 80%, 100% { 
+  0%, 80%, 100% {
     transform: scale(0.8);
     opacity: 0.5;
   }
-  40% { 
+  40% {
     transform: scale(1.2);
     opacity: 1;
   }
@@ -185,44 +244,44 @@
   .searchContainer {
     max-width: 250px;
   }
-  
+
   .searchInput {
     font-size: 0.85rem;
-    padding: 0.4rem 0.5rem;
+    padding: 0.4rem var(--space-2);
   }
-  
+
   .searchButton {
     padding: 0.4rem;
   }
 }
 
+/* Below 600px the nav bar owns the search's width — it is hidden behind a
+   magnifier and expands to fill the whole bar — so the 200px/140px caps this
+   used to impose would just leave dead space next to an expanded field. */
 @media (max-width: 600px) {
   .searchContainer {
-    max-width: 200px;
-  }
-  
-  .searchInput {
-    font-size: 0.8rem;
-    padding: 0.4rem 0.5rem;
-  }
-}
-
-@media (max-width: 480px) {
-  .searchContainer {
-    min-width: 140px;
-    flex: 1;
     max-width: 100%;
   }
-  
-  .searchInput::placeholder {
-    font-size: 0.75rem;
-  }
-  
+
   .searchForm {
-    height: 36px;
+    min-height: 44px;
   }
-  
+
+  /* 16px exactly. Anything smaller and iOS Safari zooms the viewport on
+     focus, which on the old 0.75rem field left the user zoomed into a nav bar
+     with no way back except pinching. */
   .searchInput {
-    font-size: 0.75rem;
+    font-size: var(--text-base);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .searchInput::placeholder {
+    font-size: var(--text-sm);
+  }
+
+  .searchButton {
+    /* Touch target; the icon stays 18px. */
+    min-width: 44px;
+    min-height: 44px;
   }
 }

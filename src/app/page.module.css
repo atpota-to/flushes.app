@@ -48,8 +48,10 @@
   text-align: center;
 }
 
+/* --accent-accessible, not --primary-color: this is normal-size link text, and
+   the brand blue is 2.42:1 on white. */
 .kofiLink {
-  color: var(--primary-color);
+  color: var(--accent-accessible);
   text-decoration: none;
   transition: color 0.2s;
 }
@@ -135,10 +137,25 @@
   transform: translateY(-2px);
 }
 
+/* Composer slot.
+   Reserves the space the toggle button occupies so the feed does not jump when
+   the OAuth session finishes restoring and the signed-out prompt is swapped for
+   the composer. */
+.composerSlot {
+  min-height: 3.5rem;
+}
+
 /* Status form styles */
 .statusUpdateContainer {
   overflow: hidden;
-  transition: max-height 0.5s ease-in-out, opacity 0.3s ease-in-out, transform 0.3s ease;
+  /* visibility is the load-bearing property here. max-height/opacity/overflow
+     hide the composer's ~30 controls visually but leave every one of them in
+     the tab order; visibility:hidden takes them out of it. The 0s transition
+     delayed by the collapse duration keeps them visible while the panel is
+     animating shut. */
+  visibility: hidden;
+  transition: max-height 0.5s ease-in-out, opacity 0.3s ease-in-out,
+    transform 0.3s ease, visibility 0s linear 0.5s;
   max-height: 0;
   opacity: 0;
   transform: translateY(-20px);
@@ -146,29 +163,74 @@
 }
 
 .statusUpdateOpen {
+  visibility: visible;
+  transition: max-height 0.5s ease-in-out, opacity 0.3s ease-in-out,
+    transform 0.3s ease, visibility 0s;
   max-height: 1200px; /* Large enough to contain all content */
   opacity: 1;
   transform: translateY(0);
-  margin-bottom: 2rem;
+  margin-bottom: var(--space-7);
 }
 
+/* Was --primary-color under hardcoded white, i.e. 2.42:1 label-on-fill. */
 .toggleButton {
-  background-color: var(--primary-color);
-  color: white;
+  background-color: var(--accent-accessible);
+  color: var(--on-accent);
   border: none;
-  border-radius: 4px;
-  padding: 0.5rem 1rem;
-  margin-bottom: 1rem;
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-4);
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
   transition: background-color 0.2s, transform 0.2s;
 }
 
 .toggleButton:hover {
-  background-color: var(--secondary-color);
+  background-color: var(--accent-accessible-hover);
   transform: translateY(-2px);
+}
+
+/* Signed-out prompt, rendered in the composer's slot so a logged-out visitor
+   has something to do besides read strangers' flushes. */
+.signedOutPrompt {
+  background: var(--card-background);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-6);
+  margin-bottom: var(--space-7);
+  text-align: center;
+}
+
+.signedOutTitle {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  margin: 0 0 var(--space-2) 0;
+}
+
+.signedOutBody {
+  font-size: var(--text-sm);
+  color: var(--timestamp-color);
+  margin: 0 0 var(--space-4) 0;
+  line-height: 1.4;
+}
+
+.signedOutButton {
+  display: inline-block;
+  background-color: var(--accent-accessible);
+  color: var(--on-accent);
+  padding: var(--space-3) var(--space-6);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-base);
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.2s;
+}
+
+.signedOutButton:hover {
+  background-color: var(--accent-accessible-hover);
+  text-decoration: none;
 }
 
 .toggleButton svg {
@@ -201,9 +263,13 @@
   margin-bottom: 1.5rem;
 }
 
-.formGroup label {
+/* .groupLabel is the emoji picker's caption. It is a <span> rather than a
+   <label>, because a <label> with nothing to point htmlFor at labels nothing;
+   the radiogroup references it with aria-labelledby instead. */
+.formGroup label,
+.formGroup .groupLabel {
   display: block;
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--space-2);
   font-weight: 500;
 }
 
@@ -276,13 +342,17 @@
   margin-top: 0.3rem;
 }
 
+/* 44px is the floor at every breakpoint. The grid used to shrink its tracks to
+   2rem, then 1.8rem, giving ~29px squares on a phone — well under the minimum
+   touch target. Only the gap and the padding tighten on small screens now; the
+   buttons themselves do not. */
 .emojiGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(2.2rem, 1fr));
-  gap: 0.5rem;
-  padding: 0.8rem;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: var(--space-2);
+  padding: var(--space-3);
   border: 1px solid var(--input-border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background-color: var(--emoji-grid-bg);
   max-height: none; /* Remove height restriction */
   overflow-y: visible; /* No need for scrolling */
@@ -290,24 +360,16 @@
 
 @media (max-width: 600px) {
   .emojiGrid {
-    grid-template-columns: repeat(auto-fill, minmax(2rem, 1fr));
-    gap: 0.4rem;
-    padding: 0.6rem;
-  }
-}
-
-@media (max-width: 400px) {
-  .emojiGrid {
-    grid-template-columns: repeat(auto-fill, minmax(1.8rem, 1fr));
-    gap: 0.3rem;
-    padding: 0.5rem;
+    gap: var(--space-1);
+    padding: var(--space-2);
   }
 }
 
 .emojiButton {
+  position: relative;
   background: var(--emoji-button-bg);
   border: 1px solid var(--emoji-button-border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-size: 1.3rem;
   aspect-ratio: 1/1;
   display: flex;
@@ -315,18 +377,9 @@
   justify-content: center;
   cursor: pointer;
   transition: all 0.2s;
-  padding: 0.5rem;
-  min-width: 2rem;
-  min-height: 2rem;
-}
-
-@media (max-width: 600px) {
-  .emojiButton {
-    font-size: 1.2rem;
-    padding: 0.4rem;
-    min-width: 1.8rem;
-    min-height: 1.8rem;
-  }
+  padding: var(--space-1);
+  min-width: 44px;
+  min-height: 44px;
 }
 
 .emojiButton:hover {
@@ -334,9 +387,30 @@
   transform: scale(1.05);
 }
 
+/* Roving tabindex means arrow keys move focus between the radios, so the ring
+   has to be unmistakable as it travels. */
+.emojiButton:focus-visible {
+  outline: 2px solid var(--accent-accessible);
+  outline-offset: 2px;
+}
+
+/* The selection used to be a 20% tint and a border colour — colour alone. The
+   double border and the corner tick carry it for anyone who cannot separate the
+   two blues. */
 .selectedEmoji {
-  background: rgba(91, 173, 240, 0.2);
-  border-color: var(--primary-color);
+  background: rgba(var(--primary-rgb), 0.2);
+  border: 2px solid var(--accent-accessible);
+}
+
+.selectedEmoji::after {
+  content: '✓';
+  position: absolute;
+  right: 3px;
+  bottom: 1px;
+  font-size: var(--text-xs);
+  line-height: 1;
+  font-weight: 700;
+  color: var(--accent-accessible);
 }
 
 .preview {
@@ -363,13 +437,14 @@
   font-size: 1.5rem;
 }
 
+/* Was --primary-color under hardcoded white: 2.42:1. */
 .submitButton {
-  background-color: var(--primary-color);
-  color: white;
+  background-color: var(--accent-accessible);
+  color: var(--on-accent);
   border: none;
-  border-radius: 4px;
-  padding: 0.8rem 1.5rem;
-  font-size: 1.1rem;
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-6);
+  font-size: var(--text-lg);
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
@@ -377,7 +452,7 @@
 }
 
 .submitButton:hover:not(:disabled) {
-  background-color: var(--secondary-color);
+  background-color: var(--accent-accessible-hover);
   transform: translateY(-2px);
 }
 
@@ -446,33 +521,48 @@
 
 .statsLink {
   display: block;
-  color: var(--primary-color);
+  color: var(--accent-accessible);
   font-weight: 500;
   text-decoration: none;
   transition: color 0.2s;
-  margin-top: 0.5rem;
-  margin-bottom: 2rem;
+  margin-top: var(--space-2);
+  margin-bottom: var(--space-7);
 }
 
 .statsLink:hover {
   text-decoration: underline;
-  color: var(--secondary-color);
+  color: var(--accent-accessible-hover);
 }
 
 .refreshButton {
-  background-color: var(--primary-color);
-  color: white;
+  background-color: var(--accent-accessible);
+  color: var(--on-accent);
   border: none;
-  border-radius: 4px;
-  padding: 0.5rem 1rem;
-  font-size: 1rem;
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-base);
   cursor: pointer;
   transition: background-color 0.2s;
-  padding-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
 }
 
-.refreshButton:hover {
-  background-color: var(--secondary-color);
+.refreshButton:hover:not(:disabled) {
+  background-color: var(--accent-accessible-hover);
+}
+
+/* Shown inside the Refresh and Load-older buttons while their own request is in
+   flight. The feed itself stays on screen; only the button changes. */
+.buttonSpinner {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: var(--radius-full);
+  animation: spin 0.8s linear infinite;
 }
 
 .refreshButton:disabled {
@@ -491,28 +581,49 @@
 .feedItem {
   background-color: var(--card-background);
   border: 1px solid var(--tile-border);
-  border-radius: 8px;
-  padding: 1rem;
-  transition: transform 0.2s;
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  transition: border-color 0.2s, background-image 0.2s;
 }
 
+/* Was transform: translateY(-2px). In a dense list every card jumped as the
+   cursor crossed it; nothing about a feed row is draggable or liftable, so the
+   hover now just marks which row you are on. The overlay is a background-image
+   so it composites over --card-background instead of replacing it. */
 .feedItem:hover {
-  transform: translateY(-2px);
+  border-color: var(--primary-color);
+  background-image: linear-gradient(var(--hover-overlay), var(--hover-overlay));
+}
+
+/* Optimistic row: on screen before the server has acknowledged it. Held back
+   visually, with the "Posting..." label carrying the meaning so the state does
+   not rest on opacity alone. */
+.pendingItem {
+  opacity: 0.7;
+}
+
+.pendingLabel {
+  font-size: var(--text-xs);
+  color: var(--timestamp-color);
+  white-space: nowrap;
+  font-style: italic;
+}
+
+.authorSelf {
+  font-weight: 600;
+  color: var(--text-color);
+  white-space: nowrap;
 }
 
 @media (max-width: 600px) {
   .feedItem {
-    padding: 0.75rem;
-    margin-bottom: 0.5rem;
+    padding: var(--space-3);
+    margin-bottom: var(--space-2);
     border-radius: 6px;
   }
-  
+
   .feedList {
-    gap: 0.5rem;
-  }
-  
-  .feedItem:hover {
-    transform: none;
+    gap: var(--space-2);
   }
 }
 
@@ -562,8 +673,8 @@
 
 .editButton:hover {
   border-color: var(--primary-color);
-  color: var(--primary-color);
-  background: rgba(91, 173, 240, 0.05);
+  color: var(--accent-accessible);
+  background: rgba(var(--primary-rgb), 0.05);
 }
 
 .userLine {
@@ -581,7 +692,7 @@
 }
 
 .authorLink {
-  color: var(--primary-color);
+  color: var(--accent-accessible);
   font-weight: 600;
   text-decoration: none;
   max-width: 180px;
@@ -656,30 +767,14 @@
     display: block;
     width: 100%;
     text-align: left;
-    font-size: 0.8rem;
-    color: #888;
+    font-size: var(--text-xs);
+    color: var(--timestamp-color);
   }
 }
 
-.loadingContainer {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
-  text-align: center;
-}
-
-.loader {
-  border: 4px solid #f3f3f3;
-  border-top: 4px solid var(--primary-color);
-  border-radius: 50%;
-  width: 24px;
-  height: 24px;
-  animation: spin 1s linear infinite;
-  margin-bottom: 1rem;
-}
-
+/* .loadingContainer and .loader are gone: the first-paint state is a set of
+   FeedRowSkeleton rows now, not a 24px spinner on an empty page. The keyframes
+   stay for .buttonSpinner. */
 @keyframes spin {
   0% { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
@@ -687,10 +782,20 @@
 
 .emptyState {
   text-align: center;
-  padding: 2rem;
+  padding: var(--space-7);
   background-color: var(--background-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   border: 1px dashed var(--tile-border);
+}
+
+.emptyState p {
+  margin: 0;
+}
+
+.emptyState p + p {
+  margin-top: var(--space-2);
+  color: var(--timestamp-color);
+  font-size: var(--text-sm);
 }
 
 .loadMoreButton {
@@ -698,21 +803,20 @@
   background-color: var(--button-background);
   color: var(--button-text);
   border: 1px solid var(--input-border);
-  border-radius: 8px;
-  padding: 1rem;
-  font-size: 1rem;
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  font-size: var(--text-base);
   font-weight: 500;
   cursor: pointer;
-  margin-top: 1rem;
+  margin-top: var(--space-4);
   transition: all 0.2s;
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 0.5rem;
-  padding-top: 1.1rem;
+  gap: var(--space-2);
 }
 
-.loadMoreButton:hover {
+.loadMoreButton:hover:not(:disabled) {
   background-color: var(--button-hover);
 }
 
@@ -727,24 +831,27 @@
   height: 16px;
 }
 
+/* Was a hardcoded #ffebee/#c62828 pair, so every error on this page was a
+   light-mode banner glowing on a dark page. The tokens follow the theme. */
 .error {
-  background-color: #ffebee;
-  color: #c62828;
-  padding: 1rem;
-  border-radius: 4px;
-  margin-bottom: 1rem;
+  background-color: var(--error-background);
+  color: var(--error-text);
+  border: 1px solid var(--error-border);
+  padding: var(--space-4);
+  border-radius: var(--radius-sm);
+  margin-bottom: var(--space-4);
   line-height: 1.5;
 }
 
 .notice {
-  background-color: #fff3e0;
-  color: #e65100;
-  padding: 1rem;
-  border-radius: 4px;
-  margin-top: 1rem;
-  margin-bottom: 1.5rem;
-  border: 2px solid #ff9800;
-  font-size: 1.1rem;
+  background-color: var(--notice-background);
+  color: var(--notice-text);
+  padding: var(--space-4);
+  border-radius: var(--radius-sm);
+  margin-top: var(--space-4);
+  margin-bottom: var(--space-6);
+  border: 2px solid var(--notice-border);
+  font-size: var(--text-lg);
   line-height: 1.4;
   text-align: center;
   font-weight: 500;
@@ -753,17 +860,61 @@
 .noticePersonal {
   margin-top: 0.8rem;
   font-size: 0.95rem;
-  padding-top: 0.5rem;
+  padding-top: var(--space-2);
   border-top: 1px dashed rgba(255, 152, 0, 0.3);
 }
 
 .noticeLink {
-  color: #e65100;
+  color: var(--notice-text);
   font-weight: 600;
   text-decoration: underline;
   transition: color 0.2s;
 }
 
 .noticeLink:hover {
-  color: #f57c00;
+  color: var(--notice-border);
+}
+
+/* The feed's polite live region. Present in the DOM from first render so it
+   exists before there is anything to announce. */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+/* Live-stream indicator, in place of the Refresh button.
+   Flushes now arrive over a Jetstream WebSocket rather than being polled for,
+   so the affordance is a status, not a control. The button is still rendered
+   when the socket is down. */
+.liveIndicator {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--secondary-foreground);
+  white-space: nowrap;
+}
+
+.liveDot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-full);
+  background-color: var(--success-color);
+  flex-shrink: 0;
+  animation: livePulse 2s ease-in-out infinite;
+}
+
+@keyframes livePulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liveDot { animation: none; }
 }

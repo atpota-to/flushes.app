@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A second push to the same branch cancels the run still in flight.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # Matches the engines field in package.json.
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      # The worker is plain JS, so tsc never sees it. A syntax check at least
+      # catches the class of breakage that shipped a worker which could not be
+      # parsed on older Node.
+      - name: Check worker parses
+        run: node --check scripts/firehose-worker.mjs
+
+      - name: Build
+        run: npm run build
+        env:
+          # The build must not depend on real credentials. These are only
+          # present so module-level createClient() calls don't throw during
+          # prerendering; the routes fall back to their mock branch.
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ci-placeholder

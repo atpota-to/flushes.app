@@ -1,6 +1,6 @@
 'use client';
 
-import { useTheme, ThemeContextType, Theme } from '@/lib/theme-context';
+import { useTheme, Theme } from '@/lib/theme-context';
 import React, { useState, useEffect } from 'react';
 import styles from './ThemeToggle.module.css';
 
@@ -35,40 +35,32 @@ const SystemIcon = () => (
   </svg>
 );
 
+const NEXT_THEME: Record<Theme, Theme> = {
+  light: 'dark',
+  dark: 'system',
+  system: 'light',
+};
+
 export default function ThemeToggle() {
-  // Prevent hydration errors by using conditional hooks
+  // The stored preference is only knowable in the browser, so the server has
+  // to render *something*. We render the light-mode resting state and swap
+  // once mounted, which keeps the markup identical across hydration.
+  //
+  // This previously called useTheme() inside a try/catch to "avoid SSR
+  // errors" — a conditional hook, which breaks the Rules of Hooks. It only
+  // appeared to work because useContext never throws: it falls back to the
+  // context default. The provider renders on the server now, so the hook can
+  // be called normally.
   const [mounted, setMounted] = useState(false);
-  const [themeState, setThemeState] = useState<Theme>('system');
-  
-  // Safe way to access theme context that won't break SSR
-  let themeContext: ThemeContextType | undefined = undefined;
-  try {
-    themeContext = useTheme();
-  } catch (e) {
-    // During SSR, the context won't be available, and that's ok
-  }
-  
+  const { theme, setTheme } = useTheme();
+
   useEffect(() => {
     setMounted(true);
-    if (themeContext) {
-      setThemeState(themeContext.theme);
-    }
-  }, [themeContext]);
+  }, []);
 
-  const toggleTheme = () => {
-    if (!themeContext) return;
-    
-    if (themeState === 'light') {
-      themeContext.setTheme('dark');
-      setThemeState('dark');
-    } else if (themeState === 'dark') {
-      themeContext.setTheme('system');
-      setThemeState('system');
-    } else {
-      themeContext.setTheme('light');
-      setThemeState('light');
-    }
-  };
+  const themeState: Theme = mounted ? theme : 'light';
+
+  const toggleTheme = () => setTheme(NEXT_THEME[themeState]);
 
   const getIcon = () => {
     if (themeState === 'light') {
@@ -85,16 +77,6 @@ export default function ThemeToggle() {
     if (themeState === 'dark') return 'Lights Off';
     return 'System Lights';
   };
-
-  // During SSR or before mounting, render a placeholder that won't try to use the context
-  if (!mounted) {
-    return (
-      <button className={`${styles.themeToggle} font-medium`} aria-label="Theme toggle">
-        <LightIcon />
-        <span className={`${styles.themeLabel} font-medium`}>Lights On</span>
-      </button>
-    );
-  }
 
   return (
     <button 

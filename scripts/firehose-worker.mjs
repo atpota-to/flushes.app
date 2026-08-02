@@ -1,4 +1,4 @@
-// jetstream-consumer.js
+// firehose-worker.mjs
 // Script to consume Bluesky firehose via Jetstream and save records to Supabase
 
 import WebSocket from 'ws';
@@ -60,19 +60,79 @@ function getRequestOptions(url) {
 }
 
 // Resolve a DID to a handle using multiple methods
+/**
+ * Accept a record's claimed creation time only if it is plausible.
+ *
+ * `createdAt` is part of the record body, so it is whatever the author's client
+ * wrote — nothing validates it. One row in the live table claims 0001-01-01,
+ * which stretched the reporting date span to 739,828 days and drove the
+ * "flushes per day" figure on the stats page to 0.0, as well as producing a
+ * year-1 bucket in the monthly chart. A timestamp that is unparseable, far in
+ * the past, or in the future falls back to now (when we saw it), which is the
+ * only time we can actually vouch for.
+ */
+function sanitizeCreatedAt(value) {
+  const now = Date.now();
+  const parsed = value ? Date.parse(value) : NaN;
+  if (Number.isNaN(parsed)) return new Date(now).toISOString();
+
+  const oneYearAgo = now - 365 * 24 * 60 * 60 * 1000;
+  const oneDayAhead = now + 24 * 60 * 60 * 1000;
+  if (parsed < oneYearAgo || parsed > oneDayAhead) {
+    console.warn(`Implausible createdAt "${value}"; using ingest time instead`);
+    return new Date(now).toISOString();
+  }
+  return new Date(parsed).toISOString();
+}
+
+/**
+ * Confirm a handle actually belongs to a DID.
+ *
+ * A DID document's `alsoKnownAs` is written by whoever controls the DID, so on
+ * its own it is a claim rather than proof — and handles get recycled, so a
+ * handle that was genuinely theirs last year can belong to someone else today.
+ * Resolving the handle independently and checking it points back at the same
+ * DID is what makes it trustworthy. Without this, a stale or false claim gets
+ * denormalised onto every row and the feed attributes posts to the wrong
+ * person. A one-off repair in Aug 2026 corrected 378 such rows.
+ */
+async function handleBelongsToDid(handle, did) {
+  try {
+    const res = await fetch(
+      `https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(handle)}`,
+      { signal: AbortSignal.timeout(5000) },
+    );
+    if (!res.ok) return false;
+    const data = await res.json();
+    return data?.did === did;
+  } catch {
+    return false;
+  }
+}
+
 async function resolveDIDToHandle(did) {
   console.log(`Attempting to resolve DID: ${did}`);
-  
+
   // Make sure the DID is properly formatted
   if (!did || !did.startsWith('did:')) {
     console.error(`Invalid DID format: ${did}`);
     return null;
   }
-  
+
+  // Each method below produces a *claimed* handle; verify before trusting it.
+  const verified = async (handle, method) => {
+    if (!handle) return null;
+    if (await handleBelongsToDid(handle, did)) return handle;
+    console.warn(
+      `${method} claimed ${handle} for ${did}, but that handle does not resolve back to it — discarding`,
+    );
+    return null;
+  };
+
   // Method 1: Try the Bluesky API (most reliable)
   try {
     console.log(`Trying Bluesky API method for ${did}`);
-    const handle = await resolveDIDWithBskyAPI(did);
+    const handle = await verified(await resolveDIDWithBskyAPI(did), 'Bluesky API');
     if (handle) {
       console.log(`Bluesky API resolved ${did} to ${handle}`);
       return handle;
@@ -84,7 +144,7 @@ async function resolveDIDToHandle(did) {
   // Method 2: Try the PLC directory
   try {
     console.log(`Trying PLC directory method for ${did}`);
-    const handle = await resolveDIDWithPLC(did);
+    const handle = await verified(await resolveDIDWithPLC(did), 'PLC directory');
     if (handle) {
       console.log(`PLC directory resolved ${did} to ${handle}`);
       return handle;
@@ -96,7 +156,7 @@ async function resolveDIDToHandle(did) {
   // Method 3: Try handle resolver (unlikely to work for DIDs, but worth a try)
   try {
     console.log(`Trying handle resolver method for ${did}`);
-    const handle = await resolveDIDWithHandleResolver(did);
+    const handle = await verified(await resolveDIDWithHandleResolver(did), 'Handle resolver');
     if (handle) {
       console.log(`Handle resolver resolved ${did} to ${handle}`);
       return handle;
@@ -374,50 +434,48 @@ async function processEvent(event) {
       // Fall through to the normal processing below
     }
     
-    // Try different approaches to get a handle
-    
-    // Approach 1: Check if handle is already in the record
-    let handle = null;
-    if (record && record.handle) {
-      console.log(`Found handle in record: ${record.handle}`);
-      handle = record.handle;
-    }
-    
-    // Approach 2: Try to resolve via APIs
-    if (!handle) {
-      console.log(`Resolving handle for DID: ${did}`);
-      handle = await resolveDIDToHandle(did);
-      
-      if (handle) {
-        console.log(`Successfully resolved handle: ${handle}`);
-      } else {
-        console.log(`Failed to resolve handle for DID: ${did}`);
-        
-        // Check existing records in database for this DID
-        try {
-          const { data, error } = await supabase
-            .from('flushing_records')
-            .select('handle')
-            .eq('did', did)
-            .not('handle', 'is', null)
-            .not('handle', 'eq', 'unknown')
-            .order('indexed_at', { ascending: false })
-            .limit(1);
-            
-          if (!error && data && data.length > 0 && data[0].handle) {
-            handle = data[0].handle;
-            console.log(`Found handle in database for DID ${did}: ${handle}`);
-          } else {
-            console.log(`No existing handle found in database for DID: ${did}`);
-            handle = 'unknown'; // Set explicitly to unknown
-          }
-        } catch (dbError) {
-          console.error(`Error checking database for existing handle: ${dbError.message}`);
-          handle = 'unknown'; // Set explicitly if DB query fails
+    // Resolve the handle from the event's DID, never from the record body.
+    //
+    // This previously started with `if (record.handle) handle = record.handle`,
+    // taking identity straight out of the record. The lexicon declares only
+    // text, emoji and createdAt, but atproto permits extra fields, so anyone
+    // could write {"handle": "someone.else"} into a record in their own repo
+    // and the feed would render it as that person's post — and because the
+    // fallback below is guarded on `!handle`, the forged value won permanently
+    // over real resolution. Identity comes from `event.did`, which the relay
+    // authenticates; the record body is user input.
+    console.log(`Resolving handle for DID: ${did}`);
+    let handle = await resolveDIDToHandle(did);
+
+    if (handle) {
+      console.log(`Successfully resolved handle: ${handle}`);
+    } else {
+      console.log(`Failed to resolve handle for DID: ${did}`);
+
+      // Fall back to the last handle we recorded for this DID.
+      try {
+        const { data, error } = await supabase
+          .from('flushing_records')
+          .select('handle')
+          .eq('did', did)
+          .not('handle', 'is', null)
+          .not('handle', 'eq', 'unknown')
+          .order('indexed_at', { ascending: false })
+          .limit(1);
+
+        if (!error && data && data.length > 0 && data[0].handle) {
+          handle = data[0].handle;
+          console.log(`Found handle in database for DID ${did}: ${handle}`);
+        } else {
+          console.log(`No existing handle found in database for DID: ${did}`);
+          handle = 'unknown'; // Set explicitly to unknown
         }
+      } catch (dbError) {
+        console.error(`Error checking database for existing handle: ${dbError.message}`);
+        handle = 'unknown'; // Set explicitly if DB query fails
       }
     }
-    
+
     // Double-check that we have a handle, default to 'unknown' if not
     if (!handle) {
       console.log(`No handle could be resolved for DID ${did}, using 'unknown'`);
@@ -429,7 +487,7 @@ async function processEvent(event) {
       did,
       collection,
       type: record?.$type,
-      created_at: record?.createdAt || new Date().toISOString(),
+      created_at: sanitizeCreatedAt(record?.createdAt),
       emoji: record?.emoji,
       text: record?.text,
       cid,
@@ -517,12 +575,15 @@ async function processIdentityEvent(event) {
           console.log(`Found ${data.length} records with DID ${did} and unknown handle. Updating to ${handle}...`);
           
           // Update all matching records with the new handle
-          const { updateData, updateError } = await supabase
+          // supabase-js resolves { data, error } — destructuring updateError
+          // here meant the error branch was unreachable and every outcome,
+          // including a failure, logged "Successfully updated handle".
+          const { error: updateError } = await supabase
             .from('flushing_records')
             .update({ handle })
             .eq('did', did)
             .eq('handle', 'unknown');
-          
+
           if (updateError) {
             console.error(`Error updating records with DID ${did}: ${updateError.message}`);
           } else {
@@ -536,6 +597,30 @@ async function processIdentityEvent(event) {
   } catch (error) {
     console.error(`Error processing identity event: ${error.message}`);
   }
+}
+
+// Reconnect state. `reconnectTimer` doubles as the guard: while a reconnect is
+// already pending, further close events are ignored rather than stacking.
+let reconnectAttempts = 0;
+let reconnectTimer = null;
+
+function scheduleReconnect() {
+  if (reconnectTimer) {
+    console.log('Reconnect already pending; ignoring.');
+    return;
+  }
+
+  // Capped exponential backoff with jitter: ~1s, 2s, 4s ... 30s max. Jitter
+  // keeps a fleet of workers from retrying in lockstep after a shared outage.
+  const base = Math.min(30000, 1000 * 2 ** reconnectAttempts);
+  const delay = Math.round(base * (0.5 + Math.random()));
+  reconnectAttempts += 1;
+
+  console.log(`Reconnecting in ${delay}ms (attempt ${reconnectAttempts})`);
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    connectToJetstream();
+  }, delay);
 }
 
 // Connect to Jetstream and process events
@@ -557,6 +642,10 @@ function connectToJetstream() {
   
   ws.on('open', () => {
     console.log('Connected to Jetstream');
+    // A connection that actually opened resets the backoff, so a long-lived
+    // worker that drops once an hour keeps reconnecting promptly instead of
+    // creeping toward the 30s ceiling.
+    reconnectAttempts = 0;
   });
   
   ws.on('message', async (data) => {
@@ -576,16 +665,27 @@ function connectToJetstream() {
     }
   });
   
+  // Reconnect from exactly one place.
+  //
+  // These two handlers used to each schedule their own reconnect. In `ws` an
+  // 'error' is always followed by 'close', so a single failed connection
+  // scheduled two reconnects, each of which registered its own pair: one
+  // network blip went 1 -> 2 -> 4 -> 8 live sockets, each independently
+  // processing every event, with no backoff and no ceiling. Recovery required
+  // a manual restart.
+  //
+  // 'error' now only logs. 'close' is the single reconnect path, guarded so
+  // that a socket which errors and then closes still schedules just once.
   ws.on('error', (error) => {
-    console.error('WebSocket error:', error);
-    setTimeout(connectToJetstream, 5000); // Reconnect after 5 seconds
+    console.error('WebSocket error:', error.message || error);
   });
-  
+
   ws.on('close', () => {
-    console.log('Connection closed. Attempting to reconnect...');
-    setTimeout(connectToJetstream, 5000); // Reconnect after 5 seconds
+    clearInterval(interval);
+    console.log('Connection closed.');
+    scheduleReconnect();
   });
-  
+
   // Heartbeat to keep the connection alive
   const interval = setInterval(() => {
     if (ws.readyState === WebSocket.OPEN) {

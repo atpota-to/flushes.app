@@ -43,7 +43,7 @@ npm run dev
    - Run the firehose worker script on a server:
 
 ```bash
-node scripts/firehose-worker.js
+node scripts/firehose-worker.mjs
 ```
 
 ## Deployment

@@ -55,19 +55,66 @@
   gap: 0.8rem;
 }
 
+/* Avatar beside the name. The API has always returned an avatar; nothing
+   rendered it, so every profile opened as a wall of text. */
+.identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.identityText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-full);
+  /* The source is square but not guaranteed to be; crop rather than squash. */
+  object-fit: cover;
+  border: 1px solid var(--tile-border);
+  background-color: var(--input-background);
+  flex-shrink: 0;
+}
+
+/* Stands in when the account has no avatar, at the same size so the heading
+   sits in the same place either way. */
+.avatarFallback {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--accent-accessible);
+  color: var(--on-accent);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: 1;
+  user-select: none;
+}
+
 .profileTitle {
   font-size: 1.8rem;
   margin: 0;
   color: var(--title-color);
   line-height: 1.2;
+  word-break: break-word;
 }
 
 .profileHandle {
-  font-size: 1.1rem;
-  margin: -0.4rem 0 0 0;
-  color: var(--primary-color);
+  font-size: var(--text-lg);
+  margin: 0;
+  color: var(--accent-accessible);
   font-weight: 500;
   line-height: 1.2;
+  word-break: break-word;
 }
 
 .profileStats {
@@ -78,7 +125,7 @@
 
 .viewOnBluesky {
   display: inline-block;
-  color: var(--primary-color);
+  color: var(--accent-accessible);
   text-decoration: none;
   font-weight: 500;
   margin-top: 0.5rem;
@@ -150,8 +197,10 @@
 
 .shareStatsButton {
   display: block;
-  background-color: var(--primary-color);
-  color: white;
+  /* White on --primary-color is 2.42:1; --accent-accessible is the same brand
+     blue at a ratio that passes for button-sized text. */
+  background-color: var(--accent-accessible);
+  color: var(--on-accent);
   border: none;
   border-radius: 4px;
   padding: 0.8rem 1.2rem;
@@ -164,7 +213,7 @@
 }
 
 .shareStatsButton:hover {
-  background-color: var(--secondary-color);
+  background-color: var(--accent-accessible-hover);
   /* Removed transform and box-shadow to prevent movement */
 }
 
@@ -212,8 +261,8 @@
 
 .emojiCount {
   font-weight: bold;
-  color: var(--primary-color);
-  font-size: 0.9rem;
+  color: var(--accent-accessible);
+  font-size: var(--text-sm);
 }
 
 @media (max-width: 600px) {
@@ -295,59 +344,60 @@
 
 .error {
   background-color: var(--error-background);
-  color: var(--error-color);
-  padding: 1rem;
-  border-radius: 4px;
-  margin-bottom: 1rem;
-}
-
-.loadingContainer {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
-  text-align: center;
-}
-
-.loader {
-  border: 4px solid var(--input-background);
-  border-top: 4px solid var(--primary-color);
-  border-radius: 50%;
-  width: 24px;
-  height: 24px;
-  animation: spin 1s linear infinite;
-  margin-bottom: 1rem;
-}
-
-.smallLoader {
-  border: 3px solid var(--input-background);
-  border-top: 3px solid var(--primary-color);
-  border-radius: 50%;
-  width: 18px;
-  height: 18px;
-  animation: spin 1s linear infinite;
-  margin-top: 0.5rem;
-  display: inline-block;
-}
-
-.profileLoading {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.5rem;
+  /* Was --error-color (#ff5252), which is 2.6:1 on the pale error background.
+     --error-text is the same red darkened to pass at body size. */
+  color: var(--error-text);
+  border: 1px solid var(--error-border);
+  padding: var(--space-4);
+  border-radius: var(--radius-sm);
+  margin-bottom: var(--space-4);
 }
 
 .smallError {
   color: var(--timestamp-color);
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   font-style: italic;
   margin-top: 0.3rem;
 }
 
-@keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+/* Announces the loading state to screen readers while the skeletons that
+   replaced the spinner stay aria-hidden. */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Shown under the rows that have already arrived while the crawl keeps
+   paging, so a partial feed doesn't read as the whole feed. */
+.feedStatus {
+  color: var(--timestamp-color);
+  font-size: var(--text-sm);
+  text-align: center;
+  padding: var(--space-2) 0;
+}
+
+.loadMoreButton {
+  align-self: center;
+  background-color: transparent;
+  border: 1px solid var(--accent-accessible);
+  color: var(--accent-accessible);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-5);
+  font-size: var(--text-base);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.loadMoreButton:hover {
+  background-color: var(--accent-accessible);
+  color: var(--on-accent);
 }
 
 .feedList {
@@ -471,28 +521,35 @@
   height: 16px;
 }
 
+/* The icon is the meaning here, so it is a graphical object needing 3:1;
+   --primary-color is 2.42:1 on the card. The identical rule on the home feed
+   (page.module.css .editButton:hover) already uses the text-safe accent —
+   this is the same button on the other surface. The border keeps the brand
+   blue: it is decoration alongside a hover background, not the affordance. */
 .editButton:hover {
   border-color: var(--primary-color);
-  color: var(--primary-color);
+  color: var(--accent-accessible);
   background: rgba(var(--primary-rgb), 0.05);
 }
 
+/* These two were hardcoded pastels (#fee/#fcc/#c33 and #efe/#cfc/#363), which
+   in dark mode painted a bright slab across the top of the page. */
 .actionError {
-  background: #fee;
-  border: 1px solid #fcc;
-  color: #c33;
-  padding: 12px;
-  margin-bottom: 16px;
-  font-size: 0.9rem;
+  background: var(--error-background);
+  border: 1px solid var(--error-border);
+  color: var(--error-text);
+  padding: var(--space-3);
+  margin-bottom: var(--space-4);
+  font-size: var(--text-sm);
 }
 
 .actionSuccess {
-  background: #efe;
-  border: 1px solid #cfc;
-  color: #363;
-  padding: 12px;
-  margin-bottom: 16px;
-  font-size: 0.9rem;
+  background: var(--success-background);
+  border: 1px solid var(--success-color);
+  color: var(--success-text);
+  padding: var(--space-3);
+  margin-bottom: var(--space-4);
+  font-size: var(--text-sm);
 }
 
 .userLine {
@@ -510,7 +567,7 @@
 }
 
 .author {
-  color: var(--primary-color);
+  color: var(--accent-accessible);
   font-weight: 600;
   text-decoration: none;
   max-width: 180px;
@@ -653,10 +710,28 @@
   text-align: center;
 }
 
+/* Qualifier under a single card's label — currently only the peak hour, which
+   is measured in whichever timezone the page is being read in. */
+.wrappedFootnote {
+  font-size: var(--text-xs);
+  color: var(--timestamp-color);
+  line-height: 1.3;
+  text-align: center;
+  margin-top: var(--space-1);
+}
+
+.timezoneNote {
+  font-size: var(--text-sm);
+  color: var(--timestamp-color);
+  line-height: 1.4;
+  margin: 0;
+  max-width: 60ch;
+}
+
 .shareWrappedButton {
   display: block;
-  background-color: var(--primary-color);
-  color: white;
+  background-color: var(--accent-accessible);
+  color: var(--on-accent);
   border: none;
   border-radius: 4px;
   padding: 0.8rem 1.2rem;
@@ -669,7 +744,7 @@
 }
 
 .shareWrappedButton:hover {
-  background-color: var(--secondary-color);
+  background-color: var(--accent-accessible-hover);
 }
 
 @media (max-width: 768px) {

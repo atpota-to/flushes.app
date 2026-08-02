@@ -1,11 +1,9 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
 import styles from './shortcut.module.css';
 
 export default function ShortcutPage() {
-  const [isCopied, setIsCopied] = useState(false);
 
   const handleDownload = () => {
     // Usually this would be a direct link to the shortcut file

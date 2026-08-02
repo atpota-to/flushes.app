@@ -1,31 +1,41 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import Image from 'next/image';
 import styles from './profile.module.css';
 import { sanitizeText, containsBannedWords } from '@/lib/content-filter';
 import { formatRelativeTime } from '@/lib/time-utils';
 import { useAuth } from '@/lib/auth-context';
 import EditFlushModal from '@/components/EditFlushModal';
+import { Skeleton, FeedRowSkeleton } from '@/components/Skeleton';
+import { isAllowedEmoji } from '@/lib/flush-emoji';
+import type { FlushEntry } from '@/lib/types/flush';
+import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
+import { useFlushActions } from '@/lib/useFlushActions';
 
-// Define approved emojis list - keep in sync with API route
-const APPROVED_EMOJIS = [
-  '🚽', '🧻', '💩', '💨', '🚾', '🧼', '🪠', '🚻', '🩸', '💧', '💦', '😌', 
-  '😣', '🤢', '🤮', '🥴', '😮‍💨', '😳', '😵', '🌾', '🍦', '📱', '📖', '💭',
-  '1️⃣', '2️⃣', '🟡', '🟤'
-];
+/**
+ * Ceiling on the profile crawl. The loop had no cap at all, so a PDS that
+ * returns a non-advancing cursor spins the tab forever, and an account with
+ * thousands of flushes made the page do that many sequential round trips
+ * before rendering anything.
+ */
+const MAX_PROFILE_RECORDS = 2000;
 
-// Types for feed entries
-interface FlushingEntry {
-  id: string;
-  uri: string;
-  cid: string;
-  did: string;
-  text: string;
-  emoji: string;
-  created_at: string;
-}
+/**
+ * How many flushes the feed puts in the DOM at once. The page used to render
+ * every record it had crawled — up to MAX_PROFILE_RECORDS nodes — in a single
+ * pass; the rest are now behind "Load more".
+ */
+const FEED_PAGE_SIZE = 25;
+
+/**
+ * Hard ceiling on the number of bars in the activity chart. The window is
+ * derived from the data (first month with a flush through the current month),
+ * and a single record with a bogus createdAt would otherwise stretch that to
+ * hundreds of hairline bars.
+ */
+const MAX_CHART_MONTHS = 24;
 
 // Interface for emoji statistics
 interface EmojiStat {
@@ -33,12 +43,85 @@ interface EmojiStat {
   count: number;
 }
 
+/** One record as com.atproto.repo.listRecords returns it. */
+interface PdsRecord {
+  uri: string;
+  cid: string;
+  value: {
+    text?: string;
+    emoji?: string;
+    createdAt: string;
+  };
+}
+
+interface RollUpData {
+  /** The calendar year these numbers describe; derived, never hardcoded. */
+  year: number;
+  totalFlushes: number;
+  daysActive: number;
+  topEmoji: string;
+  topEmojiCount: number;
+  mostFlushesInDay: number;
+  activeStreak: number;
+  mostActiveMonth: string;
+  avgStatusLength: number;
+  mostFrequentTime: string;
+}
+
+/** `YYYY-MM` for a date, the key both the chart and the month tally use. */
+const monthKey = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+
+/** `YYYY-MM-DD` for a date. */
+const dayKey = (date: Date) =>
+  `${monthKey(date)}-${String(date.getDate()).padStart(2, '0')}`;
+
+const formatMonthKey = (key: string, withYear = false) => {
+  const [year, month] = key.split('-');
+  const date = new Date(parseInt(year), parseInt(month) - 1);
+  return date.toLocaleDateString(
+    undefined,
+    withYear ? { month: 'short', year: 'numeric' } : { month: 'short' },
+  );
+};
+
+const formatHour = (hour: number) => {
+  const period = hour >= 12 ? 'pm' : 'am';
+  const displayHour = hour === 0 ? 12 : hour > 12 ? hour - 12 : hour;
+  return `${displayHour} ${period}`;
+};
+
+/** Records the PDS returned, filtered and mapped onto the shape the UI renders. */
+const toFlushEntries = (
+  records: PdsRecord[],
+  did: string,
+  handle: string,
+): FlushEntry[] =>
+  records
+    .map((record): FlushEntry | null => {
+      const text = record.value.text || '';
+      if (containsBannedWords(text)) return null;
+
+      return {
+        id: record.uri,
+        uri: record.uri,
+        cid: record.cid,
+        authorDid: did,
+        authorHandle: handle,
+        text: sanitizeText(text),
+        emoji: record.value.emoji || '🚽',
+        createdAt: record.value.createdAt,
+      };
+    })
+    .filter((entry): entry is FlushEntry => entry !== null);
+
 export default function ProfilePage() {
   const params = useParams();
   const handle = params.handle as string;
   const { session, isAuthenticated } = useAuth();
-  
-  const [entries, setEntries] = useState<FlushingEntry[]>([]);
+
+  const [entries, setEntries] = useState<FlushEntry[]>([]);
+  const [visibleCount, setVisibleCount] = useState(FEED_PAGE_SIZE);
   const [totalCount, setTotalCount] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(true);
@@ -47,20 +130,20 @@ export default function ProfilePage() {
   const [flushesPerDay, setFlushesPerDay] = useState<number>(0);
   const [chartData, setChartData] = useState<{date: string, count: number}[]>([]);
   const [emojiStats, setEmojiStats] = useState<EmojiStat[]>([]);
-  const [wrapped2025Data, setWrapped2025Data] = useState<{
-    totalFlushes: number;
-    daysActive: number;
-    topEmoji: string;
-    topEmojiCount: number;
-    mostFlushesInDay: number;
-    activeStreak: number;
-    mostActiveMonth: string;
-    avgStatusLength: number;
-    mostFrequentTime: string;
-  } | null>(null);
-  const [editingFlush, setEditingFlush] = useState<FlushingEntry | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [rollUpData, setRollUpData] = useState<RollUpData | null>(null);
+  const {
+    editingFlush,
+    setEditingFlush,
+    actionError,
+    actionSuccess,
+    handleUpdate: handleUpdateFlush,
+    handleDelete: handleDeleteFlush,
+  } = useFlushActions({
+    session,
+    setEntries,
+    // This surface shows its own total, so it has to follow the deletion.
+    onDeleted: () => setTotalCount((n) => Math.max(0, n - 1)),
+  });
   // Match Bluesky's API response format
   interface ProfileData {
     did: string;
@@ -73,191 +156,198 @@ export default function ProfilePage() {
     followsCount?: number;
     postsCount?: number;
     indexedAt?: string;
-    viewer?: any;
+    viewer?: unknown;
   }
   const [profileData, setProfileData] = useState<ProfileData | null>(null);
 
   useEffect(() => {
-    // Fetch the user's statuses and profile data when the component mounts
-    fetchUserStatuses();
-    fetchProfileData();
+    // Abort both on unmount or when the handle changes, so navigating between
+    // profiles can't let a slow earlier crawl overwrite the newer one.
+    const controller = new AbortController();
+    fetchUserStatuses(controller.signal);
+    fetchProfileData(controller.signal);
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [handle]);
-  
+
   // Function to fetch the user's profile data directly
-  const fetchProfileData = async () => {
+  const fetchProfileData = async (signal?: AbortSignal) => {
     try {
       setProfileLoading(true);
       setProfileError(null);
-      
+      setProfileData(null);
+
       // The handle could be either a DID or a regular handle
       // Bluesky API's getProfile endpoint accepts both
       const actor = handle;
-      
+
       // Fetch profile data directly from Bluesky API
-      const profileResponse = await fetch(`https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(actor)}`);
-      
-      if (profileResponse.ok) {
-        const profileData = await profileResponse.json();
-        setProfileData(profileData);
-        console.log("Fetched profile data:", profileData);
-      } else {
-        const errorText = await profileResponse.text();
-        console.warn(`Failed to fetch profile data: ${profileResponse.statusText}`, errorText);
-        setProfileError(`Failed to fetch profile: ${profileResponse.status}`);
-      }
-    } catch (error: any) {
+      const profile = await fetchJson<ProfileData>(
+        `https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(actor)}`,
+        { signal },
+      );
+      setProfileData(profile);
+    } catch (error) {
+      if (isAbortError(error)) return;
       console.error("Error fetching profile:", error);
-      setProfileError(error.message || "Failed to fetch profile data");
+      setProfileError(errorMessage(error));
     } finally {
-      setProfileLoading(false);
+      // An abort means a newer request owns the view; clearing the flag here
+      // would drop it back to "loaded" while that request is still running.
+      if (!signal?.aborted) setProfileLoading(false);
     }
   };
 
   // Function to fetch the user's statuses
-  const fetchUserStatuses = async () => {
+  const fetchUserStatuses = async (signal?: AbortSignal) => {
     try {
       setLoading(true);
       setError(null);
-      
+      // The feed now renders mid-crawl, so a handle change has to clear the
+      // previous profile's flushes rather than leave them under the new name.
+      setEntries([]);
+      setTotalCount(0);
+      setVisibleCount(FEED_PAGE_SIZE);
+      setRollUpData(null);
+      setChartData([]);
+      setEmojiStats([]);
+      setFlushesPerDay(0);
+
       // Step 1: Resolve handle to DID
       console.log(`Resolving handle ${handle} to DID...`);
-      const resolveResponse = await fetch(`https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(handle)}`);
-      
-      if (!resolveResponse.ok) {
-        throw new Error(`Failed to resolve handle: ${resolveResponse.statusText}`);
-      }
-      
-      const resolveData = await resolveResponse.json();
+      const resolveData = await fetchJson<{ did: string }>(
+        `https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(handle)}`,
+        { signal },
+      );
       const did = resolveData.did;
       console.log(`Resolved handle ${handle} to DID: ${did}`);
-      
+
       // Step 2: Get PDS endpoint from PLC directory
       console.log(`Getting PDS endpoint for DID ${did}...`);
-      const plcResponse = await fetch(`https://plc.directory/${did}/data`);
-      
+      const plcResponse = await fetch(`https://plc.directory/${did}/data`, { signal });
+
       if (!plcResponse.ok) {
         throw new Error(`Failed to get PDS endpoint: ${plcResponse.statusText}`);
       }
-      
+
       const plcData = await plcResponse.json();
       console.log('PLC directory data:', plcData);
-      
+
       // Find the PDS service
       const pdsService = plcData.services?.atproto_pds;
-      
+
       if (!pdsService?.endpoint) {
         throw new Error('No PDS service endpoint found');
       }
-      
+
       // Extract the hostname from the PDS endpoint
       const serviceUrl = new URL(pdsService.endpoint);
       const servicePds = serviceUrl.hostname;
       const serviceEndpoint = `https://${servicePds}`;
       console.log(`Using PDS endpoint: ${serviceEndpoint}`);
-      
+
       // Step 3: Fetch records from PDS
-      let allRecords: any[] = [];
+      const userEntries: FlushEntry[] = [];
+      let fetchedRecords = 0;
       let cursor: string | undefined;
       let hasMore = true;
-      
+
       while (hasMore) {
         const listRecordsUrl = `${serviceEndpoint}/xrpc/com.atproto.repo.listRecords?repo=${encodeURIComponent(did)}&collection=im.flushing.right.now&limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
         console.log(`Fetching records from: ${listRecordsUrl}`);
-        
-        const recordsResponse = await fetch(listRecordsUrl, {
-          headers: {
-            'Accept': 'application/json'
-          }
-        });
-        
-        if (!recordsResponse.ok) {
-          throw new Error(`Failed to fetch records: ${recordsResponse.statusText}`);
-        }
-        
-        const recordsData = await recordsResponse.json();
+
+        const recordsData = await fetchJson<{ records: PdsRecord[]; cursor?: string }>(
+          listRecordsUrl,
+          { signal },
+        );
         console.log(`Fetched ${recordsData.records.length} records${cursor ? ' (next page)' : ''}`);
-        
-        // Add records to our collection
-        allRecords = [...allRecords, ...recordsData.records];
-        
+
+        // A response can land in the moment between the abort and the rejection
+        // it causes; don't push it into the view the next crawl just reset.
+        if (signal?.aborted) return;
+
+        // Publish each page as it arrives. The whole crawl used to be awaited
+        // before anything rendered, so an account with a long history stared at
+        // a spinner for every sequential round trip.
+        const pageEntries = toFlushEntries(recordsData.records, did, handle);
+        userEntries.push(...pageEntries);
+        setEntries((current) => [...current, ...pageEntries]);
+        setTotalCount((current) => current + pageEntries.length);
+
+        fetchedRecords += recordsData.records.length;
+
         // Check if we have more pages
         cursor = recordsData.cursor;
-        hasMore = !!cursor && recordsData.records.length === 100;
-        
+        hasMore =
+          !!cursor && recordsData.records.length === 100 && fetchedRecords < MAX_PROFILE_RECORDS;
+
         if (hasMore) {
           console.log(`More records available, cursor: ${cursor}`);
         } else {
           console.log('No more records to fetch');
         }
       }
-      
-      console.log(`Total records fetched: ${allRecords.length}`);
-      
-      // Transform the records into our format
-      const userEntries = allRecords
-        .map((record: any) => {
-          const text = record.value.text || '';
-          if (containsBannedWords(text)) return null;
-          
-          return {
-            id: record.uri,
-            uri: record.uri,
-            cid: record.cid,
-            did: did,
-            text: sanitizeText(text),
-            emoji: record.value.emoji || '🚽',
-            created_at: record.value.createdAt
-          };
-        })
-        .filter((entry: FlushingEntry | null): entry is FlushingEntry => entry !== null);
-      
-      // Filter entries for 2025 for Wrapped stats
-      const entries2025 = userEntries.filter((entry: FlushingEntry) => {
-        const year = new Date(entry.created_at).getFullYear();
-        return year === 2025;
-      });
-      
-      // Calculate Wrapped 2025 statistics
-      if (entries2025.length > 0) {
-        // Days active in 2025
-        const datesSet2025 = new Set<string>();
+
+      console.log(`Total records fetched: ${fetchedRecords}`);
+
+      // Only entries with a parseable timestamp can be placed on a calendar.
+      const datedEntries = userEntries
+        .map((entry) => ({ entry, date: new Date(entry.createdAt) }))
+        .filter(({ date }) => !Number.isNaN(date.getTime()));
+
+      // The roll-up year is the most recent year the account actually flushed
+      // in. It was pinned to 2025, so the section froze on a year that had
+      // already passed and showed nothing at all to anyone who started later.
+      const rollUpYear = datedEntries.length > 0
+        ? Math.max(...datedEntries.map(({ date }) => date.getFullYear()))
+        : null;
+      const rollUpEntries = rollUpYear === null
+        ? []
+        : datedEntries.filter(({ date }) => date.getFullYear() === rollUpYear);
+
+      // Calculate roll-up statistics for that year
+      if (rollUpYear !== null && rollUpEntries.length > 0) {
+        const activeDays = new Set<string>();
         const hourCounts = new Map<number, number>();
         const monthCounts = new Map<string, number>();
         const dayCounts = new Map<string, number>();
-        const emojiCounts2025 = new Map<string, number>();
+        const rollUpEmojiCounts = new Map<string, number>();
         let totalStatusLength = 0;
-        
-        entries2025.forEach((entry: FlushingEntry) => {
-          const date = new Date(entry.created_at);
-          const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-          const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+
+        rollUpEntries.forEach(({ entry, date }) => {
+          const day = dayKey(date);
+          const month = monthKey(date);
+          // Date#getHours is the *viewer's* timezone: the lexicon record carries
+          // no timezone, only an instant, so there is nothing to shift it back
+          // by. Labelled as local time in the UI until the record grows a `tz`
+          // field, which is the only real fix.
           const hour = date.getHours();
-          
-          datesSet2025.add(dateKey);
-          
+
+          activeDays.add(day);
+
           // Track hour frequency
           hourCounts.set(hour, (hourCounts.get(hour) || 0) + 1);
-          
+
           // Track month frequency
-          monthCounts.set(monthKey, (monthCounts.get(monthKey) || 0) + 1);
-          
+          monthCounts.set(month, (monthCounts.get(month) || 0) + 1);
+
           // Track daily counts for max in a day
-          dayCounts.set(dateKey, (dayCounts.get(dateKey) || 0) + 1);
-          
+          dayCounts.set(day, (dayCounts.get(day) || 0) + 1);
+
           // Track emoji usage
           const emoji = entry.emoji?.trim() || '🚽';
-          if (APPROVED_EMOJIS.includes(emoji)) {
-            emojiCounts2025.set(emoji, (emojiCounts2025.get(emoji) || 0) + 1);
+          if (isAllowedEmoji(emoji)) {
+            rollUpEmojiCounts.set(emoji, (rollUpEmojiCounts.get(emoji) || 0) + 1);
           } else {
-            emojiCounts2025.set('🚽', (emojiCounts2025.get('🚽') || 0) + 1);
+            rollUpEmojiCounts.set('🚽', (rollUpEmojiCounts.get('🚽') || 0) + 1);
           }
-          
+
           // Track status length
           if (entry.text) {
             totalStatusLength += entry.text.length;
           }
         });
-        
+
         // Most frequent time of day
         let mostFrequentHour = 0;
         let maxHourCount = 0;
@@ -267,13 +357,7 @@ export default function ProfilePage() {
             mostFrequentHour = hour;
           }
         });
-        
-        const formatHour = (hour: number) => {
-          const period = hour >= 12 ? 'pm' : 'am';
-          const displayHour = hour === 0 ? 12 : hour > 12 ? hour - 12 : hour;
-          return `${displayHour} ${period}`;
-        };
-        
+
         // Most active month
         let mostActiveMonth = '';
         let maxMonthCount = 0;
@@ -283,27 +367,21 @@ export default function ProfilePage() {
             mostActiveMonth = month;
           }
         });
-        
-        const formatMonth = (monthKey: string) => {
-          const [year, month] = monthKey.split('-');
-          const date = new Date(parseInt(year), parseInt(month) - 1);
-          return date.toLocaleDateString(undefined, { month: 'short' });
-        };
-        
+
         // Most flushes in a single day
         const mostFlushesInDay = Math.max(...Array.from(dayCounts.values()));
-        
+
         // Calculate active streak (consecutive days)
-        const sortedDates = Array.from(datesSet2025).sort();
+        const sortedDates = Array.from(activeDays).sort();
         let currentStreak = 1;
         let maxStreak = 1;
-        
+
         for (let i = 1; i < sortedDates.length; i++) {
           const prevDate = new Date(sortedDates[i - 1]);
           const currDate = new Date(sortedDates[i]);
           const diffTime = Math.abs(currDate.getTime() - prevDate.getTime());
           const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-          
+
           if (diffDays === 1) {
             currentStreak++;
             maxStreak = Math.max(maxStreak, currentStreak);
@@ -311,129 +389,125 @@ export default function ProfilePage() {
             currentStreak = 1;
           }
         }
-        
+
         // Top emoji
         let topEmoji = '🚽';
         let topEmojiCount = 0;
-        emojiCounts2025.forEach((count, emoji) => {
+        rollUpEmojiCounts.forEach((count, emoji) => {
           if (count > topEmojiCount) {
             topEmojiCount = count;
             topEmoji = emoji;
           }
         });
-        
+
         // Average status length
-        const avgStatusLength = entries2025.filter(e => e.text).length > 0 
-          ? Math.round(totalStatusLength / entries2025.filter(e => e.text).length)
+        const withText = rollUpEntries.filter(({ entry }) => entry.text).length;
+        const avgStatusLength = withText > 0
+          ? Math.round(totalStatusLength / withText)
           : 0;
-        
-        setWrapped2025Data({
-          totalFlushes: entries2025.length,
-          daysActive: datesSet2025.size,
+
+        setRollUpData({
+          year: rollUpYear,
+          totalFlushes: rollUpEntries.length,
+          daysActive: activeDays.size,
           topEmoji,
           topEmojiCount,
           mostFlushesInDay,
           activeStreak: maxStreak,
-          mostActiveMonth: mostActiveMonth ? formatMonth(mostActiveMonth) : 'N/A',
+          mostActiveMonth: mostActiveMonth ? formatMonthKey(mostActiveMonth) : 'N/A',
           avgStatusLength,
           mostFrequentTime: formatHour(mostFrequentHour)
         });
       } else {
-        setWrapped2025Data(null);
+        setRollUpData(null);
       }
-      
+
       // Calculate emoji statistics
       const emojiCounts = new Map<string, number>();
-      userEntries.forEach((entry: FlushingEntry) => {
+      userEntries.forEach((entry: FlushEntry) => {
         const emoji = entry.emoji?.trim() || '🚽';
-        if (APPROVED_EMOJIS.includes(emoji)) {
+        if (isAllowedEmoji(emoji)) {
           emojiCounts.set(emoji, (emojiCounts.get(emoji) || 0) + 1);
         } else {
           emojiCounts.set('🚽', (emojiCounts.get('🚽') || 0) + 1);
         }
       });
-      
+
       const emojiStats = Array.from(emojiCounts.entries())
         .map(([emoji, count]): EmojiStat => ({ emoji, count }))
         .sort((a, b) => b.count - a.count);
-      
-      setEntries(userEntries);
-      setTotalCount(userEntries.length);
+
       setEmojiStats(emojiStats);
-      
+
       // Calculate statistics and chart data
-      if (userEntries.length > 0) {
+      if (datedEntries.length > 0) {
         // Calculate actual active days count (days with at least one flush)
         const dateSet = new Set<string>();
-        userEntries.forEach((entry: FlushingEntry) => {
-          const date = new Date(entry.created_at);
-          const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-          dateSet.add(dateKey);
-        });
-        
+        datedEntries.forEach(({ date }) => dateSet.add(dayKey(date)));
+
         // Calculate true average: total flushes divided by number of active days
         const activeDaysCount = Math.max(1, dateSet.size);
-        const perDay = parseFloat((userEntries.length / activeDaysCount).toFixed(1));
+        const perDay = parseFloat((datedEntries.length / activeDaysCount).toFixed(1));
         setFlushesPerDay(perDay);
-        
-        // Generate chart data (group by month) - filter for 2025 and later
+
+        // Generate chart data (group by month).
+        //
+        // The window runs from the first month with a flush to the current
+        // month, so it follows the calendar. It used to be pinned to Jan-Dec
+        // 2025: once the year turned, later months fell outside the zero-fill
+        // and were appended as an unlabelled tail past the December bar.
         const chartDataMap = new Map<string, number>();
-        
-        // Filter entries to only include 2025 and later
-        const entries2025Plus = userEntries.filter((entry: FlushingEntry) => {
-          const year = new Date(entry.created_at).getFullYear();
-          return year >= 2025;
-        });
-        
-        // Initialize all months from Jan 2025 to current month (or Dec 2025 if in future years)
         const now = new Date();
-        const currentYear = now.getFullYear();
-        const currentMonthNum = now.getMonth(); // 0-11
-        
-        // Start from January 2025
-        const startMonth = new Date(2025, 0, 1);
-        
-        // End at current month if we're in 2025, otherwise go to Dec 2025
-        const endMonth = currentYear === 2025 
-          ? new Date(currentYear, currentMonthNum, 1)
-          : new Date(2025, 11, 1); // December 2025
-        
-        let currentMonth = new Date(startMonth);
-        while (currentMonth <= endMonth) {
-          const monthKey = `${currentMonth.getFullYear()}-${String(currentMonth.getMonth() + 1).padStart(2, '0')}`;
-          chartDataMap.set(monthKey, 0);
-          currentMonth.setMonth(currentMonth.getMonth() + 1);
+        const firstEntryDate = datedEntries.reduce(
+          (earliest, { date }) => (date < earliest ? date : earliest),
+          datedEntries[0].date,
+        );
+
+        const oldestAllowed = new Date(
+          now.getFullYear(),
+          now.getMonth() - (MAX_CHART_MONTHS - 1),
+          1,
+        );
+        const firstEntryMonth = new Date(
+          firstEntryDate.getFullYear(),
+          firstEntryDate.getMonth(),
+          1,
+        );
+        const startMonth = firstEntryMonth > oldestAllowed ? firstEntryMonth : oldestAllowed;
+        const endMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+        const cursorMonth = new Date(startMonth);
+        while (cursorMonth <= endMonth) {
+          chartDataMap.set(monthKey(cursorMonth), 0);
+          cursorMonth.setMonth(cursorMonth.getMonth() + 1);
         }
-        
-        // Group entries by month
-        if (entries2025Plus.length > 0) {
-          entries2025Plus.forEach((entry: FlushingEntry) => {
-            const date = new Date(entry.created_at);
-            const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-            
-            if (chartDataMap.has(monthKey)) {
-              chartDataMap.set(monthKey, chartDataMap.get(monthKey)! + 1);
-            } else {
-              chartDataMap.set(monthKey, 1);
-            }
-          });
-        }
-        
+
+        // Count into the zero-filled window; anything older than it is off the
+        // left edge of the chart and is deliberately dropped.
+        datedEntries.forEach(({ date }) => {
+          const month = monthKey(date);
+          if (chartDataMap.has(month)) {
+            chartDataMap.set(month, chartDataMap.get(month)! + 1);
+          }
+        });
+
         // Convert map to array and sort by date
         const chartDataArray = Array.from(chartDataMap.entries())
           .map(([month, count]): {date: string, count: number} => ({ date: month, count }))
           .sort((a, b) => a.date.localeCompare(b.date));
-        
+
         setChartData(chartDataArray);
       } else {
         setFlushesPerDay(0);
         setChartData([]);
       }
-    } catch (err: any) {
+    } catch (err) {
+      // An abort is a handle change or an unmount, not a failure to report.
+      if (isAbortError(err)) return;
       console.error('Error fetching profile:', err);
-      setError(err.message || 'Failed to load profile');
+      setError(errorMessage(err) || 'Failed to load profile');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   };
 
@@ -443,83 +517,33 @@ export default function ProfilePage() {
     return session.sub === profileData.did;
   };
 
-  // Handle updating a flush
-  const handleUpdateFlush = async (text: string, emoji: string) => {
-    if (!session || !editingFlush) {
-      setActionError('You must be logged in to update a flush');
-      return;
-    }
+  // The handle from the URL is known before the profile request resolves, so
+  // the heading never has to say "Loading...".
+  const fallbackTitle = handle.startsWith('did:') ? 'Profile' : `@${handle}`;
+  const profileTitle = profileData?.displayName || (profileData ? `@${profileData.handle}` : fallbackTitle);
+  const avatarInitial = (profileData?.displayName || profileData?.handle || handle)
+    .replace(/^@/, '')
+    .charAt(0)
+    .toUpperCase();
 
-    try {
-      setActionError(null);
-      setActionSuccess(null);
+  // Hoisted out of the bar loop, which recomputed the maximum once per bar.
+  const chartMax = chartData.reduce((max, point) => Math.max(max, point.count), 0);
 
-      const { updateFlushRecord } = await import('@/lib/api-client');
-      
-      await updateFlushRecord(
-        session,
-        editingFlush.uri,
-        text,
-        emoji,
-        editingFlush.created_at
-      );
-
-      setActionSuccess('Flush updated successfully!');
-      
-      // Update the local state
-      setEntries(entries.map(entry => 
-        entry.uri === editingFlush.uri 
-          ? { ...entry, text, emoji }
-          : entry
-      ));
-
-      // Clear success message after 3 seconds
-      setTimeout(() => setActionSuccess(null), 3000);
-    } catch (error: any) {
-      console.error('Error updating flush:', error);
-      setActionError(error.message || 'Failed to update flush');
-    }
-  };
-
-  // Handle deleting a flush
-  const handleDeleteFlush = async () => {
-    if (!session || !editingFlush) {
-      setActionError('You must be logged in to delete a flush');
-      return;
-    }
-
-    try {
-      setActionError(null);
-      setActionSuccess(null);
-
-      const { deleteFlushRecord } = await import('@/lib/api-client');
-      
-      await deleteFlushRecord(session, editingFlush.uri);
-
-      setActionSuccess('Flush deleted successfully!');
-      
-      // Remove from local state
-      setEntries(entries.filter(entry => entry.uri !== editingFlush.uri));
-      setTotalCount(totalCount - 1);
-
-      // Clear success message after 3 seconds
-      setTimeout(() => setActionSuccess(null), 3000);
-    } catch (error: any) {
-      console.error('Error deleting flush:', error);
-      setActionError(error.message || 'Failed to delete flush');
-    }
-  };
+  const visibleEntries = entries.slice(0, visibleCount);
+  const remainingCount = entries.length - visibleEntries.length;
+  // Nothing to show yet: skeletons stand in for the rows that are coming.
+  const showFeedSkeletons = loading && entries.length === 0;
 
   return (
     <div className={styles.container}>
-      
+
       {/* Action messages */}
       {actionError && (
         <div className={styles.actionError}>
           {actionError}
         </div>
       )}
-      
+
       {actionSuccess && (
         <div className={styles.actionSuccess}>
           {actionSuccess}
@@ -533,56 +557,69 @@ export default function ProfilePage() {
           uri: editingFlush.uri,
           text: editingFlush.text,
           emoji: editingFlush.emoji,
-          created_at: editingFlush.created_at
+          created_at: editingFlush.createdAt
         } : null}
         onSave={handleUpdateFlush}
         onDelete={handleDeleteFlush}
         onClose={() => setEditingFlush(null)}
       />
-      
+
       <div className={styles.profileHeader}>
         <div className={styles.profileInfo}>
-          {profileLoading ? (
-            <div className={styles.profileLoading}>
-              <h2 className={`${styles.profileTitle} font-bold`}>{handle.startsWith('did:') ? 'Loading Profile...' : `@${handle}`}</h2>
-              <div className={styles.smallLoader}></div>
-            </div>
-          ) : profileError ? (
-            <div>
-              <h2 className={`${styles.profileTitle} font-bold`}>{handle.startsWith('did:') ? 'Profile' : `@${handle}`}</h2>
-              <p className={styles.smallError}>Unable to load profile details</p>
-            </div>
-          ) : (
-            <>
-              {profileData?.displayName ? (
-                <>
-                  <h2 className={`${styles.profileTitle} font-bold`}>{profileData.displayName}</h2>
-                  <h3 className={`${styles.profileHandle} font-medium`}>@{profileData.handle}</h3>
-                </>
-              ) : (
-                <h2 className={`${styles.profileTitle} font-bold`}>{handle.startsWith('did:') ? 'Profile' : `@${handle}`}</h2>
+          <div className={styles.identity}>
+            {profileLoading ? (
+              <Skeleton width="64px" height="64px" radius="var(--radius-full)" />
+            ) : profileData?.avatar ? (
+              // Fixed intrinsic size: the avatar is fetched over the network and
+              // would otherwise reflow the heading next to it when it lands.
+              <Image
+                className={styles.avatar}
+                src={profileData.avatar}
+                alt=""
+                width={64}
+                height={64}
+              />
+            ) : (
+              <span className={styles.avatarFallback} aria-hidden="true">
+                {avatarInitial}
+              </span>
+            )}
+
+            <div className={styles.identityText}>
+              <h1 className={`${styles.profileTitle} font-bold`}>{profileTitle}</h1>
+              {profileData?.displayName && (
+                <p className={`${styles.profileHandle} font-medium`}>@{profileData.handle}</p>
               )}
-              
-              {profileData?.description && (
-                <p className={`${styles.description} font-regular`}>{profileData.description}</p>
+              {profileLoading && (
+                <span role="status" className={styles.visuallyHidden}>
+                  Loading profile
+                </span>
               )}
-            </>
+            </div>
+          </div>
+
+          {profileError && (
+            <p className={styles.smallError}>Unable to load profile details</p>
+          )}
+
+          {profileData?.description && (
+            <p className={`${styles.description} font-regular`}>{profileData.description}</p>
           )}
 
      <div>
            View account on{' '}
-           <a 
-             href={profileData ? `https://anisota.net/profile/${profileData.handle}` : `https://anisota.net/profile/${handle}`} 
-             target="_blank" 
+           <a
+             href={profileData ? `https://anisota.net/profile/${profileData.handle}` : `https://anisota.net/profile/${handle}`}
+             target="_blank"
              rel="noopener noreferrer"
              className={styles.viewOnBluesky}
            >
              Anisota
            </a>
            {' '}or{' '}
-           <a 
-             href={profileData ? `https://bsky.app/profile/${profileData.handle}` : `https://bsky.app/profile/${handle}`} 
-             target="_blank" 
+           <a
+             href={profileData ? `https://bsky.app/profile/${profileData.handle}` : `https://bsky.app/profile/${handle}`}
+             target="_blank"
              rel="noopener noreferrer"
              className={styles.viewOnBluesky}
            >
@@ -593,7 +630,7 @@ export default function ProfilePage() {
       </div>
 
       {error && <div className={styles.error}>{error}</div>}
-      
+
       {!loading && !error && (
         <section className={styles.statsSection}>
           <h2 className={styles.statsHeader}>Flushing Statistics</h2>
@@ -601,50 +638,43 @@ export default function ProfilePage() {
             {totalCount} total {totalCount === 1 ? 'flush' : 'flushes'}
             {flushesPerDay > 0 && `, averaging ${flushesPerDay} ${flushesPerDay === 1 ? 'flush' : 'flushes'} per active day`}
           </p>
-          
-          {chartData.length > 0 ? (
+
+          {/* chartMax of 0 means the window is zero-filled but every bar is
+              empty, which used to render as a silent blank chart. */}
+          {chartMax > 0 ? (
             <>
               <div className={styles.chartContainer}>
                 {chartData.map((dataPoint, index) => {
                   // Calculate height percentage (max of 100%)
-                  const maxCount = Math.max(...chartData.map(d => d.count));
-                  const heightPercent = dataPoint.count === 0 ? 0 : Math.min(100, (dataPoint.count / maxCount) * 100);
-                  
+                  const heightPercent = dataPoint.count === 0 ? 0 : Math.min(100, (dataPoint.count / chartMax) * 100);
+
                   return (
                     <div
                       key={index}
                       className={styles.chartBar}
                       style={{ height: `${heightPercent}%` }}
-                      title={`${dataPoint.date}: ${dataPoint.count} flushes`}
+                      title={`${formatMonthKey(dataPoint.date, true)}: ${dataPoint.count} ${dataPoint.count === 1 ? 'flush' : 'flushes'}`}
                     />
                   );
                 })}
               </div>
-              
+
               <div className={styles.chartLegend}>
                 <span className={styles.chartLegendItem}>
-                  {chartData.length > 0 ? (() => {
-                    const [year, month] = chartData[0].date.split('-');
-                    const date = new Date(parseInt(year), parseInt(month) - 1);
-                    return date.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
-                  })() : ''}
+                  {formatMonthKey(chartData[0].date, true)}
                 </span>
                 <span className={styles.chartLegendItem}>
-                  {chartData.length > 0 ? (() => {
-                    const [year, month] = chartData[chartData.length - 1].date.split('-');
-                    const date = new Date(parseInt(year), parseInt(month) - 1);
-                    return date.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
-                  })() : ''}
+                  {formatMonthKey(chartData[chartData.length - 1].date, true)}
                 </span>
               </div>
-              
-              <button 
+
+              <button
                 className={styles.shareStatsButton}
                 onClick={() => {
                   // Open a new window to compose a post on Bluesky
                   // Use handle from profile data if available, otherwise use the URL parameter
-                  const shareHandle = profileData?.handle || handle;
-                  const statsText = `I've made ${totalCount} decentralized ${totalCount === 1 ? 'flush' : 'flushes'}${flushesPerDay > 0 ? ` (averaging ${flushesPerDay} per active day)` : ''} on @flushes.app. Flush with me here: https://flushes.app/profile/${shareHandle}`;
+                      const shareHandle = profileData?.handle || handle;
+                      const statsText = `I've made ${totalCount} decentralized ${totalCount === 1 ? 'flush' : 'flushes'}${flushesPerDay > 0 ? ` (averaging ${flushesPerDay} per active day)` : ''} on @flushes.app. Flush with me here: https://flushes.app/profile/${shareHandle}`;
                   window.open(`https://bsky.app/intent/compose?text=${encodeURIComponent(statsText)}`, '_blank');
                 }}
               >
@@ -654,11 +684,11 @@ export default function ProfilePage() {
           ) : (
             <p className={styles.noDataMessage}>Not enough data to display activity chart</p>
           )}
-          
+
           {/* Emoji Statistics Section */}
           {emojiStats.length > 0 && (
             <div className={styles.emojiStatsSection}>
-              <h4 className={styles.emojiStatsHeader}>Favorite Emoji</h4>
+              <h3 className={styles.emojiStatsHeader}>Favorite Emoji</h3>
               <div className={styles.emojiGrid}>
                 {emojiStats.slice(0, 8).map((stat, index) => (
                   <div key={index} className={styles.emojiCard}>
@@ -672,59 +702,69 @@ export default function ProfilePage() {
         </section>
       )}
 
-      {/* Flushes Roll Up 2025 Section */}
-      {!loading && !error && wrapped2025Data && (
+      {/* Flushes Roll Up Section */}
+      {!loading && !error && rollUpData && (
         <section className={styles.wrappedSection}>
-          <h2 className={styles.wrappedHeader}>Flushes Roll Up 2025</h2>
-          <p className={styles.wrappedSubtitle}>The past year on the decentralized toilet</p>
-          
+          <h2 className={styles.wrappedHeader}>Flushes Roll Up {rollUpData.year}</h2>
+          <p className={styles.wrappedSubtitle}>
+            {rollUpData.year === new Date().getFullYear()
+              ? `${rollUpData.year} so far on the decentralized toilet`
+              : `${rollUpData.year} on the decentralized toilet`}
+          </p>
+
           <div className={styles.wrappedGrid}>
             <div className={styles.wrappedCard}>
-              <div className={styles.wrappedValue}>{wrapped2025Data.totalFlushes}</div>
+              <div className={styles.wrappedValue}>{rollUpData.totalFlushes}</div>
               <div className={styles.wrappedLabel}>Total Flushes</div>
             </div>
-            
+
             <div className={styles.wrappedCard}>
-              <div className={styles.wrappedValue}>{wrapped2025Data.daysActive}</div>
+              <div className={styles.wrappedValue}>{rollUpData.daysActive}</div>
               <div className={styles.wrappedLabel}>Days Active</div>
             </div>
-            
+
             <div className={styles.wrappedCard}>
-              <div className={styles.wrappedEmoji}>{wrapped2025Data.topEmoji}</div>
+              <div className={styles.wrappedEmoji}>{rollUpData.topEmoji}</div>
               <div className={styles.wrappedLabel}>Top Emoji</div>
             </div>
-            
+
             <div className={styles.wrappedCard}>
-              <div className={styles.wrappedValue}>{wrapped2025Data.mostFlushesInDay}</div>
+              <div className={styles.wrappedValue}>{rollUpData.mostFlushesInDay}</div>
               <div className={styles.wrappedLabel}>Most in a Day</div>
             </div>
-            
+
             <div className={styles.wrappedCard}>
-              <div className={styles.wrappedValue}>{wrapped2025Data.activeStreak} days</div>
+              <div className={styles.wrappedValue}>{rollUpData.activeStreak} days</div>
               <div className={styles.wrappedLabel}>Longest Streak</div>
             </div>
-            
+
             <div className={styles.wrappedCard}>
-              <div className={styles.wrappedValue}>{wrapped2025Data.mostActiveMonth}</div>
+              <div className={styles.wrappedValue}>{rollUpData.mostActiveMonth}</div>
               <div className={styles.wrappedLabel}>Top Month</div>
             </div>
-            
+
             <div className={styles.wrappedCard}>
-              <div className={styles.wrappedValue}>{wrapped2025Data.avgStatusLength}/59</div>
+              <div className={styles.wrappedValue}>{rollUpData.avgStatusLength}/59</div>
               <div className={styles.wrappedLabel}>Avg. Characters</div>
             </div>
-            
+
             <div className={styles.wrappedCard}>
-              <div className={styles.wrappedValue}>{wrapped2025Data.mostFrequentTime}</div>
+              <div className={styles.wrappedValue}>{rollUpData.mostFrequentTime}</div>
               <div className={styles.wrappedLabel}>Peak Flush Hour</div>
+              <div className={styles.wrappedFootnote}>your local time</div>
             </div>
           </div>
-          
-          <button 
+
+          <p className={styles.timezoneNote}>
+            Peak Flush Hour comes from your device&rsquo;s clock. A flush records
+            the instant it happened but not the timezone it happened in, so
+            opening this page from another continent shifts the hour.
+          </p>
+
+          <button
             className={styles.shareWrappedButton}
             onClick={() => {
-              const shareHandle = profileData?.handle || handle;
-              const wrappedText = `My @flushes.app Roll Up 2025:\n\n${wrapped2025Data.totalFlushes} total flushes\n${wrapped2025Data.daysActive} days active\nTop emoji: ${wrapped2025Data.topEmoji}\nMost in one day: ${wrapped2025Data.mostFlushesInDay}\nLongest streak: ${wrapped2025Data.activeStreak} days\nMost active month: ${wrapped2025Data.mostActiveMonth}\nAvg. characters: ${wrapped2025Data.avgStatusLength}\nPeak time: ${wrapped2025Data.mostFrequentTime}\n\nSee your stats at flushes.app! 🚽`;
+              const wrappedText = `My @flushes.app Roll Up ${rollUpData.year}:\n\n${rollUpData.totalFlushes} total flushes\n${rollUpData.daysActive} days active\nTop emoji: ${rollUpData.topEmoji}\nMost in one day: ${rollUpData.mostFlushesInDay}\nLongest streak: ${rollUpData.activeStreak} days\nMost active month: ${rollUpData.mostActiveMonth}\nAvg. characters: ${rollUpData.avgStatusLength}\nPeak time: ${rollUpData.mostFrequentTime} (local time)\n\nSee your stats at flushes.app! 🚽`;
               window.open(`https://bsky.app/intent/compose?text=${encodeURIComponent(wrappedText)}`, '_blank');
             }}
           >
@@ -733,17 +773,20 @@ export default function ProfilePage() {
         </section>
       )}
 
-      {loading ? (
-        <div className={styles.loadingContainer}>
-          <div className={styles.loader}></div>
-          <p>Loading profile...</p>
+      {showFeedSkeletons ? (
+        <div className={styles.feedList} aria-busy="true">
+          <span role="status" className={styles.visuallyHidden}>
+            Loading flushes
+          </span>
+          {Array.from({ length: 5 }, (_, index) => (
+            <FeedRowSkeleton key={index} />
+          ))}
         </div>
-      ) : (
+      ) : entries.length > 0 ? (
         <div className={styles.feedList}>
-          {entries.length > 0 ? (
-            entries.map((entry) => (
-              <div 
-                key={entry.id} 
+          {visibleEntries.map((entry) => (
+              <div
+                key={entry.id}
                 className={styles.feedItem}
               >
                 <div className={styles.content}>
@@ -752,23 +795,23 @@ export default function ProfilePage() {
                     <span className={styles.author}>@{handle}</span>
                     <span className={styles.text}>
                       {entry.text ? (
-                        handle && handle.endsWith('.is') ? 
+                        handle && handle.endsWith('.is') ?
                           // For handles ending with .is, remove the "is" prefix if it exists
-                          (sanitizeText(entry.text).toLowerCase().startsWith('is ') ? 
-                            (entry.text.length > 63 ? `${sanitizeText(entry.text.substring(3, 63))}...` : sanitizeText(entry.text.substring(3))) : 
+                          (sanitizeText(entry.text).toLowerCase().startsWith('is ') ?
+                            (entry.text.length > 63 ? `${sanitizeText(entry.text.substring(3, 63))}...` : sanitizeText(entry.text.substring(3))) :
                             (entry.text.length > 60 ? `${sanitizeText(entry.text.substring(0, 60))}...` : sanitizeText(entry.text))
                           ) :
                           // For regular handles, display normal text
                           (entry.text.length > 60 ? `${sanitizeText(entry.text.substring(0, 60))}...` : sanitizeText(entry.text))
                       ) : (
-                        handle && handle.endsWith('.is') ? 
+                        handle && handle.endsWith('.is') ?
                           'flushing' : 'is flushing'
                       )}
                     </span>
                   </div>
                   <div className={styles.contentRight}>
                     <span className={styles.timestamp}>
-                      {formatRelativeTime(entry.created_at)}
+                      {formatRelativeTime(entry.createdAt)}
                     </span>
                     {isOwnProfile() && isAuthenticated && (
                       <button
@@ -786,14 +829,29 @@ export default function ProfilePage() {
                   </div>
                 </div>
               </div>
-            ))
-          ) : (
-            <div className={styles.emptyState}>
-              <p>No statuses found for this user.</p>
-            </div>
+          ))}
+
+          {loading && (
+            <p role="status" className={styles.feedStatus}>
+              Still fetching older flushes&hellip;
+            </p>
+          )}
+
+          {remainingCount > 0 && (
+            <button
+              type="button"
+              className={styles.loadMoreButton}
+              onClick={() => setVisibleCount((count) => count + FEED_PAGE_SIZE)}
+            >
+              Load more ({remainingCount} older {remainingCount === 1 ? 'flush' : 'flushes'})
+            </button>
           )}
         </div>
-      )}
+      ) : !error ? (
+        <div className={styles.emptyState}>
+          <p>No flushes found for this user.</p>
+        </div>
+      ) : null}
     </div>
   );
 }
