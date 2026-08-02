@@ -38,13 +38,29 @@ npm run dev
 
 5. Open [http://localhost:3000](http://localhost:3000) in your browser
 
-6. For the firehose connection (optional, for feed functionality):
-   - Set up a Supabase project with the SQL in the `sql/setup.sql` file
-   - Run the firehose worker script on a server:
+### Where the feed data comes from
 
-```bash
-node scripts/firehose-worker.mjs
-```
+This repo does not ingest the firehose. Records are written to the
+`flushing_records` table by a shared AT Protocol firehose consumer maintained
+outside this project, which feeds several apps from one subscription. This app
+only reads that table.
+
+A `scripts/firehose-worker.mjs` used to live here. It was a second, unrun
+implementation of that same job — no deploy configuration anywhere in the repo,
+just this README telling you to "run it on a server" — and it has been removed
+rather than left to look load-bearing.
+
+Two consequences worth knowing:
+
+- Ingest-side fixes belong in the shared consumer, not here.
+- The app treats everything in `flushing_records` as untrusted input, because
+  the write path is not this codebase's to control. `created_at` in particular
+  is copied from the record body, which is whatever the author's client wrote;
+  `get_flushing_stats()` falls back to `indexed_at` for implausible values.
+
+The browser also subscribes to Jetstream directly (`src/lib/jetstream.ts`) so
+the feed updates live. That is a read-side convenience layered on top of the
+initial HTTP fetch, not an ingest path — nothing it receives is persisted.
 
 ## Deployment
 

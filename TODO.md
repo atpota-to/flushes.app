@@ -14,10 +14,10 @@ are marked where they appear.
 
 ## Critical
 
-- [x] **Firehose trusted a `handle` field in the record body, letting anyone post as anyone.** `scripts/firehose-worker.mjs` — identity now comes from `event.did`, never the record.
+- [ ] **Firehose trusts a `handle` field in the record body, letting anyone post as anyone.** Fixed in this repo's `scripts/firehose-worker.mjs` — but that worker turned out never to have run, and has been deleted. Ingest is a shared consumer maintained elsewhere, so **this is still open there**. Never exploited: all 2,799 live records were checked and none carries a field outside the lexicon.
 - [x] **Sign-out never revoked.** `src/lib/oauth/client.ts` — now calls `revoke(did)`; the session used to survive and sign the user back in on reload.
 - [x] **Unauthenticated SSRF via caller-supplied `pdsEndpoint`.** Three dead routes deleted; the live one (`api/bluesky/profile`) rewritten to take no URL and no credentials from the caller.
-- [x] **Jetstream reconnected on both `error` and `close`, multiplying sockets.** `scripts/firehose-worker.mjs` — one reconnect path, guarded, with capped backoff and jitter.
+- [x] **Jetstream reconnected on both `error` and `close`, multiplying sockets.** Moot in this repo now the unrun worker is deleted; the correct pattern (single guarded reconnect, capped backoff with jitter) lives in `src/lib/jetstream.ts` for the browser client. Worth checking the shared consumer for the same bug.
 
 ### Follow-up the code fix cannot cover
 
@@ -54,13 +54,13 @@ are marked where they appear.
 ### Data and correctness
 
 - [x] **The slur filter was bypassed by its own obfuscation handling.** `containsBannedWords` built a `normalizedText` (digit-for-letter substitution, stripped separators) and then tested the explicit slur regexes against the *raw* text, so `n1gger` and `f.a.g` passed while the far milder word list was checked correctly. Found by enabling ESLint.
-- [x] **`createdAt` was accepted unvalidated from the record body.** One live row claims 0001-01-01, which stretched the stats date span to 739,828 days and drove "flushes per day" to 0.0. The worker now falls back to ingest time for implausible values, and the SQL does the same for existing rows.
+- [x] **`createdAt` is accepted unvalidated from the record body.** One live row claims 0001-01-01, which stretched the stats date span to 739,828 days and drove "flushes per day" to 0.0. Defended read-side: `get_flushing_stats()` falls back to `indexed_at` for implausible values. **The ingest-side fix belongs in the shared consumer**, which does not validate it.
 - [x] **The stats page re-resolved handles the server already had.** A `Promise.all` hitting plc.directory once per leaderboard row, inside the loading window that gated the whole page render.
 - [x] **`createPost` guessed the emoji by scanning the text**, iterating the list sorted by string length rather than position. Picking 💩 with 🚽 in the text stored 🚽. Now passed as a parameter.
 - [ ] **Records are written with no lexicon validation.** Nothing loads `lexicons/im/flushing/right/now.json` — not imported, not codegen'd — and the two writers build the record independently, so they can drift. The only length check is `text.length > 59`, which counts UTF-16 code units, not graphemes.
 - [ ] **The profile page reimplements a deleted server route in the browser**, minus every fallback it had, with no page cap on the crawl and no virtualization on render. `src/app/profile/[handle]/page.tsx`
-- [ ] **Write-path controls are client-side only.** On atproto you cannot prevent the write, so enforce at ingest: drop lexicon-invalid records in the worker and apply a per-DID insert budget.
-- [ ] **Use upsert in the worker** to close the check-then-insert race. (`uri` already carries a unique constraint, so the index half of this is done.)
+- [ ] **Write-path controls are client-side only.** On atproto you cannot prevent the write, so enforcement belongs at ingest — in the shared consumer, not here: drop lexicon-invalid records and apply a per-DID insert budget.
+- [ ] **Use upsert in the shared consumer** to close the check-then-insert race. (`uri` already carries a unique constraint, so the index half of this is done.)
 - [ ] **Reconsider the service-role key in the two read routes.** RLS is already enabled on `flushing_records` and the anon key returns nothing, so switching the read routes to anon needs a select policy written first — it is not a drop-in swap.
 
 ### Frontend
@@ -74,7 +74,7 @@ are marked where they appear.
 
 - [ ] **Zero automated tests.** The riskiest logic is pure and trivially testable: `content-filter`, the AT-URI parse/build, the grapheme limit, `time-utils`, and the Jetstream event-to-row mapping.
 - [ ] **60 `: any` against `strict: true`**, including `.filter((entry: any): entry is any => …)` — a type guard narrowing `any` to `any`.
-- [ ] **`cbor-web` is a phantom dependency.** The only mention outside `node_modules` is `package.json` itself. `ws` and `dotenv` are app dependencies whose only importer is the worker.
+- [x] **Removed `cbor-web`, `ws` and `dotenv`.** `cbor-web` was referenced nowhere at all; `ws` and `dotenv` existed only for the deleted worker, so Vercel was installing a Node WebSocket server the app could never use.
 - [ ] **The README documents four things that don't exist** — `.env.example`, `sql/setup.sql`, the wrong domain, and an MIT licence with no LICENSE file. The app and worker also use different env var names for the same credentials.
 - [x] **Fixed `next.config.js`**: the misplaced `serverActions` key is gone and `images.domains` is now `remotePatterns`, unblocking the Next 16 upgrade.
 
