@@ -703,21 +703,22 @@
   background-color: var(--sky);
   font-size: var(--text-2xl);
   line-height: 1;
-  /* Lifts the glyph onto the well's optical centre — see --emoji-lift. */
-  padding-bottom: var(--emoji-lift);
+  /* Centres the glyph optically in the well; the pair is measured per device,
+     see --emoji-lift. */
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
   box-shadow: var(--sh-1);
   transition: box-shadow var(--dur-2) var(--spring);
 }
 
-/* Two families alternating, three shades each: sky, coral, sky, coral, sky,
-   coral. Adjacent rows never share a fill and the whole feed stays inside the
-   brand's two hues. */
-.emojiCard:nth-child(6n + 1) .emoji { background-color: var(--em-a-2); }
-.emojiCard:nth-child(6n + 2) .emoji { background-color: var(--em-b-2); }
-.emojiCard:nth-child(6n + 3) .emoji { background-color: var(--em-a-1); }
-.emojiCard:nth-child(6n + 4) .emoji { background-color: var(--em-b-1); }
-.emojiCard:nth-child(6n + 5) .emoji { background-color: var(--em-a-3); }
-.emojiCard:nth-child(6n + 6) .emoji { background-color: var(--em-b-3); }
+/* Two families, three shades each, keyed off the glyph itself — see
+   lib/emoji-tone.ts. Same face, same fill as on a profile's favourites grid. */
+.emoji[data-tone='0'] { background-color: var(--em-a-2); }
+.emoji[data-tone='1'] { background-color: var(--em-b-2); }
+.emoji[data-tone='2'] { background-color: var(--em-a-1); }
+.emoji[data-tone='3'] { background-color: var(--em-b-1); }
+.emoji[data-tone='4'] { background-color: var(--em-a-3); }
+.emoji[data-tone='5'] { background-color: var(--em-b-3); }
 
 .emojiCard:hover .emoji {
   box-shadow: var(--sh-2);

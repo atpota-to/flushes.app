@@ -361,8 +361,8 @@
   box-shadow: var(--sh-2);
 }
 
-/* The same coloured disc the feed rows use, cycling by position so the grid
-   has rhythm. Candy accents are fills only and carry no text. */
+/* The same coloured disc the feed rows use. Candy accents are fills only and
+   carry no text. */
 .emojiDisplay {
   width: 44px;
   height: 44px;
@@ -374,19 +374,21 @@
   box-shadow: var(--sh-1);
   font-size: var(--text-xl);
   line-height: 1;
-  /* Lifts the glyph onto the well's optical centre — see --emoji-lift. */
-  padding-bottom: var(--emoji-lift);
+  /* Centres the glyph optically in the well; the pair is measured per device,
+     see --emoji-lift. */
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
 }
 
-/* Two families alternating, three shades each: sky, coral, sky, coral, sky,
-   coral. Adjacent rows never share a fill and the whole feed stays inside the
-   brand's two hues. */
-.emojiCard:nth-child(6n + 1) .emojiDisplay { background-color: var(--em-a-2); }
-.emojiCard:nth-child(6n + 2) .emojiDisplay { background-color: var(--em-b-2); }
-.emojiCard:nth-child(6n + 3) .emojiDisplay { background-color: var(--em-a-1); }
-.emojiCard:nth-child(6n + 4) .emojiDisplay { background-color: var(--em-b-1); }
-.emojiCard:nth-child(6n + 5) .emojiDisplay { background-color: var(--em-a-3); }
-.emojiCard:nth-child(6n + 6) .emojiDisplay { background-color: var(--em-b-3); }
+/* Two families, three shades each, keyed off the glyph itself — see
+   lib/emoji-tone.ts. Because the key is the emoji, a given face keeps the same
+   fill wherever it appears: this grid, the stats page, anywhere. */
+.emojiDisplay[data-tone='0'] { background-color: var(--em-a-2); }
+.emojiDisplay[data-tone='1'] { background-color: var(--em-b-2); }
+.emojiDisplay[data-tone='2'] { background-color: var(--em-a-1); }
+.emojiDisplay[data-tone='3'] { background-color: var(--em-b-1); }
+.emojiDisplay[data-tone='4'] { background-color: var(--em-a-3); }
+.emojiDisplay[data-tone='5'] { background-color: var(--em-b-3); }
 
 .emojiCount {
   font-size: var(--text-base);
@@ -587,19 +589,20 @@
   flex-shrink: 0;
   background-color: var(--sky);
   box-shadow: var(--sh-1);
-  /* Lifts the glyph onto the well's optical centre — see --emoji-lift. */
-  padding-bottom: var(--emoji-lift);
+  /* Centres the glyph optically in the well; the pair is measured per device,
+     see --emoji-lift. */
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
 }
 
-/* Two families alternating, three shades each: sky, coral, sky, coral, sky,
-   coral. Adjacent rows never share a fill and the whole feed stays inside the
-   brand's two hues. */
-.feedItem:nth-child(6n + 1) .emoji { background-color: var(--em-a-2); }
-.feedItem:nth-child(6n + 2) .emoji { background-color: var(--em-b-2); }
-.feedItem:nth-child(6n + 3) .emoji { background-color: var(--em-a-1); }
-.feedItem:nth-child(6n + 4) .emoji { background-color: var(--em-b-1); }
-.feedItem:nth-child(6n + 5) .emoji { background-color: var(--em-a-3); }
-.feedItem:nth-child(6n + 6) .emoji { background-color: var(--em-b-3); }
+/* Two families, three shades each, dealt out by a hash of the record rather
+   than by row position — see lib/emoji-tone.ts. */
+.emoji[data-tone='0'] { background-color: var(--em-a-2); }
+.emoji[data-tone='1'] { background-color: var(--em-b-2); }
+.emoji[data-tone='2'] { background-color: var(--em-a-1); }
+.emoji[data-tone='3'] { background-color: var(--em-b-1); }
+.emoji[data-tone='4'] { background-color: var(--em-a-3); }
+.emoji[data-tone='5'] { background-color: var(--em-b-3); }
 
 /* Every row on this page belongs to the same account, so the handle is a plain
    label here rather than a link — it takes --ink, not the link blue. */

@@ -9,6 +9,8 @@ import '@/components/Skeleton.module.css';
 import { AuthProvider } from '@/lib/auth-context';
 import { ThemeProvider, THEME_STORAGE_KEY } from '@/lib/theme-context';
 import NavigationBar from '@/components/NavigationBar';
+import EmojiLift from '@/components/EmojiLift';
+import { EMOJI_LIFT_STORAGE_KEY } from '@/lib/emoji-lift';
 import { Analytics } from "@vercel/analytics/react"
 
 /**
@@ -22,6 +24,19 @@ import { Analytics } from "@vercel/analytics/react"
 const themeScript = `(function(){try{var t=localStorage.getItem(${JSON.stringify(
   THEME_STORAGE_KEY,
 )});if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t)}}catch(e){}})()`;
+
+/**
+ * Applies the emoji correction measured on a previous visit, before first paint.
+ *
+ * The measurement itself is far too heavy for a blocking script — it wants a
+ * canvas, a layout probe and the webfont — so EmojiLift does it once the page
+ * is idle and leaves the answer here. This only reads it back, and only if it
+ * still looks like the small em length it is supposed to be, so a hand-edited
+ * or stale storage value cannot inject anything into a style declaration.
+ */
+const emojiLiftScript = `(function(){try{var v=localStorage.getItem(${JSON.stringify(
+  EMOJI_LIFT_STORAGE_KEY,
+)});if(v&&/^-?0?\\.?\\d{1,6}em$/.test(v)){document.documentElement.style.setProperty('--emoji-lift',v)}}catch(e){}})()`;
 
 export const metadata: Metadata = {
   title: "Flushes",
@@ -69,6 +84,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: emojiLiftScript }} />
         <link rel="stylesheet" href="https://use.typekit.net/gik3riw.css" />
       </head>
       <body>
@@ -80,6 +96,7 @@ export default function RootLayout({
             <main>{children}</main>
           </ThemeProvider>
         </AuthProvider>
+        <EmojiLift />
         <Analytics />
       </body>
     </html>

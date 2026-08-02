@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import styles from './stats.module.css';
 import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
+import { toneFor } from '@/lib/emoji-tone';
 
 interface StatsData {
   totalCount: number;
@@ -217,7 +218,9 @@ export default function StatsPage() {
               <div className={styles.emojiGrid}>
                 {statsData.emojiStats.map((emojiStat, index) => (
                   <div key={index} className={styles.emojiCard}>
-                    <div className={styles.emoji}>{emojiStat.emoji}</div>
+                    <div className={styles.emoji} data-tone={toneFor(emojiStat.emoji)}>
+                      {emojiStat.emoji}
+                    </div>
                     <div className={styles.emojiCount}>{emojiStat.count}</div>
                   </div>
                 ))}

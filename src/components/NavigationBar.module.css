@@ -107,10 +107,11 @@
   transition: transform var(--dur-3) var(--spring);
 }
 
-/* A quarter turn while the panel is open: the button has one job and this is
-   the whole of its open/closed state, so it has to be unmistakable. */
+/* All the way over while the panel is open. A quarter turn on a roll this
+   round is ambiguous — half a turn is unmistakably "flipped", and it is the
+   whole of this button's open/closed state. */
 .menuButton[aria-expanded='true'] .menuRoll {
-  transform: rotate(90deg);
+  transform: rotate(180deg);
 }
 
 .menuButton:hover:not(:disabled) {

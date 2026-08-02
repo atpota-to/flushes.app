@@ -13,6 +13,7 @@ import { isAllowedEmoji } from '@/lib/flush-emoji';
 import type { FlushEntry } from '@/lib/types/flush';
 import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
 import { useFlushActions } from '@/lib/useFlushActions';
+import { toneFor } from '@/lib/emoji-tone';
 
 /**
  * Ceiling on the profile crawl. The loop had no cap at all, so a PDS that
@@ -692,7 +693,9 @@ export default function ProfilePage() {
               <div className={styles.emojiGrid}>
                 {emojiStats.slice(0, 8).map((stat, index) => (
                   <div key={index} className={styles.emojiCard}>
-                    <div className={styles.emojiDisplay}>{stat.emoji}</div>
+                    <div className={styles.emojiDisplay} data-tone={toneFor(stat.emoji)}>
+                      {stat.emoji}
+                    </div>
                     <div className={styles.emojiCount}>{stat.count}</div>
                   </div>
                 ))}
@@ -791,7 +794,9 @@ export default function ProfilePage() {
               >
                 <div className={styles.content}>
                   <div className={styles.contentLeft}>
-                    <span className={styles.emoji}>{entry.emoji}</span>
+                    <span className={styles.emoji} data-tone={toneFor(entry.uri)}>
+                      {entry.emoji}
+                    </span>
                     <span className={styles.author}>@{handle}</span>
                     <span className={styles.text}>
                       {entry.text ? (

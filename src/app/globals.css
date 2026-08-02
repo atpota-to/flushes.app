@@ -167,26 +167,29 @@
   --em-b-2: #ff9877; /* coral, base */
   --em-b-3: #e5714e; /* coral, deep */
 
-  /* Optical correction for emoji inside a circular well.
+  /* Optical correction for emoji inside a circular well, in em. Positive means
+     the glyph sits too LOW and has to come up.
 
-     Emoji sit low in a flex-centred line box because emoji fonts carry a much
-     larger ascent+descent than line-height:1 allows for — but by how much
-     depends on the font, and the two that matter disagree:
+     Flex centring centres the line box; where the picture lands inside that
+     line box is decided by the emoji font's ascent, descent and artwork. The
+     fonts that matter disagree — Apple Color Emoji, Noto Color Emoji and Segoe
+     UI Emoji each put the ink somewhere different — so this was a hand-tuned
+     constant that split the difference and was wrong everywhere by design: at
+     0.1em it minimised the worst case at about 4% of the well, in opposite
+     directions on the two platforms.
 
-       Apple Color Emoji (iOS/macOS)   ink centre ~3.0px LOW on a 44px well
-       Noto Color Emoji (Android/X11)  ink centre ~0.8px low
+     It is no longer a guess. components/EmojiLift measures the font actually
+     installed on the device and overwrites this on :root; lib/emoji-lift.ts
+     documents how. 0 is the value to sit at until that lands — it means "trust
+     the browser", which on Noto is right to within half a pixel — and the value
+     anything falls back to if the measurement cannot be taken at all. */
+  --emoji-lift: 0em;
 
-     Both numbers are measured, not estimated. Noto is already centred, so any
-     lift makes it worse — a correction that fully fixes Apple overshoots Noto
-     by ~3px, which is exactly as visible in the other direction. This value
-     minimises the WORST case rather than fixing either outright: a ~1.1px lift
-     leaves both roughly 1.9px out (about 4% of the well), in opposite
-     directions, which reads as centred on both.
-
-     Applied as bottom padding on a border-box element, which raises the
-     content by HALF the value. This is the single knob — raise it toward
-     0.25em to favour Apple, drop it to 0 to favour Noto. */
-  --emoji-lift: 0.1em;
+  /* The correction is signed and padding is not, so it is split across the two
+     sides here and every well uses the pair. A border-box element moves its
+     content by HALF the padding it takes, hence the doubling. */
+  --emoji-pad-top: max(0em, calc(var(--emoji-lift) * -2));
+  --emoji-pad-bottom: max(0em, calc(var(--emoji-lift) * 2));
 
   /* --- Shadows. Rule 4: tinted, never grey. --------------------------- */
   --shadow-tint: rgba(27, 79, 122, 0.15);
@@ -313,8 +316,13 @@
   --dark-panel-2: #1d3346;
 
 
-  --dark-shadow-tint: rgba(3, 12, 20, 0.55);
-  --dark-shadow-tint-strong: rgba(3, 12, 20, 0.75);
+  /* Darker and more opaque than the light theme's tint, because it has far
+     less to work with: at 0.55 over --dark-panel the offset resolved to
+     #0C1925, which is 1.35:1 against the surface it is meant to lift off —
+     visible in theory, muddy in practice. 0.82 lands near #060E16 for ~1.8:1,
+     which reads as an edge rather than a smudge. */
+  --dark-shadow-tint: rgba(2, 8, 16, 0.82);
+  --dark-shadow-tint-strong: rgba(1, 5, 10, 0.92);
 
   --dark-ok: #57c39b;
   --dark-ok-soft: rgba(87, 195, 155, 0.16);

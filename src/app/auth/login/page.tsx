@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
+import { normalizeHandle, useActorTypeahead } from '@/lib/useActorTypeahead';
 import styles from './login.module.css';
 
 export default function LoginPage() {
@@ -12,15 +13,107 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Nobody remembers whether they are alice.bsky.social or alice.com, and a
+  // typo here costs a full round trip to a PDS that does not exist. The same
+  // directory the profile search uses answers it while they type.
+  const { suggestions, loading, open, dismiss, reopen } = useActorTypeahead(handle);
+  // Highlighted option, per the WAI-ARIA combobox pattern: the input keeps DOM
+  // focus and names this one with aria-activedescendant. -1 is "none".
+  const [activeIndex, setActiveIndex] = useState(-1);
+
+  const inputRef = useRef<HTMLInputElement>(null);
+  const fieldRef = useRef<HTMLDivElement>(null);
+
+  const listboxId = useId();
+  const hintId = useId();
+  const optionId = (index: number) => `${listboxId}-option-${index}`;
+
+  // Suggestions are showing only when there is something to show them for.
+  const showSuggestions = open && !isLoading;
+
+  // A fresh list invalidates whatever index was highlighted against the old one.
+  useEffect(() => {
+    setActiveIndex(-1);
+  }, [suggestions]);
+
+  const closeSuggestions = useCallback(() => {
+    dismiss();
+    setActiveIndex(-1);
+  }, [dismiss]);
+
+  // Reaching for anything else on the card puts the list away. Scoped to the
+  // field rather than the input alone so a mousedown on an option — which
+  // lands before its own click — is not treated as "outside".
+  useEffect(() => {
+    if (!showSuggestions) return;
+
+    const handlePointerDown = (event: MouseEvent) => {
+      if (fieldRef.current && !fieldRef.current.contains(event.target as Node)) {
+        closeSuggestions();
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => document.removeEventListener('mousedown', handlePointerDown);
+  }, [showSuggestions, closeSuggestions]);
+
+  // Picking a suggestion fills the field rather than signing in on the spot: a
+  // mistap would otherwise bounce the user out to somebody else's server.
+  const choose = (chosen: string) => {
+    setHandle(chosen);
+    closeSuggestions();
+    setError(null);
+    inputRef.current?.focus();
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (suggestions.length === 0) return;
+      event.preventDefault();
+
+      if (!showSuggestions) {
+        reopen();
+        setActiveIndex(event.key === 'ArrowDown' ? 0 : suggestions.length - 1);
+        return;
+      }
+
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      setActiveIndex((current) => {
+        const next = current + step;
+        if (next < 0) return suggestions.length - 1;
+        if (next >= suggestions.length) return 0;
+        return next;
+      });
+      return;
+    }
+
+    // Enter takes the highlighted option if there is one — and only fills the
+    // field with it, so the same key never both picks an account and leaves
+    // the site. With nothing highlighted it falls through and submits.
+    if (event.key === 'Enter' && showSuggestions && activeIndex >= 0) {
+      event.preventDefault();
+      choose(suggestions[activeIndex].handle);
+      return;
+    }
+
+    if (event.key === 'Escape' && showSuggestions) {
+      event.preventDefault();
+      closeSuggestions();
+    }
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const trimmed = handle.trim();
+    // The @ is habit, not part of the identifier — the resolver would choke
+    // on it and blame the handle.
+    const trimmed = normalizeHandle(handle);
     if (!trimmed) {
       setError('Please enter your handle or DID');
       return;
     }
 
+    closeSuggestions();
     setIsLoading(true);
     setError(null);
 
@@ -46,18 +139,99 @@ export default function LoginPage() {
             <label htmlFor="handle" className={styles.label}>
               Handle or DID
             </label>
-            <input
-              id="handle"
-              type="text"
-              value={handle}
-              onChange={(e) => setHandle(e.target.value)}
-              placeholder="alice.bsky.social"
-              className={styles.input}
-              disabled={isLoading}
-              autoComplete="username"
-              autoFocus
-            />
-            <p className={styles.hint}>
+
+            <div className={styles.comboField} ref={fieldRef}>
+              <input
+                id="handle"
+                ref={inputRef}
+                type="text"
+                value={handle}
+                onChange={(e) => {
+                  setHandle(e.target.value);
+                  setError(null);
+                  // Typing is the signal that the list is wanted again. Keyed
+                  // to the edit, not to the value — choosing a suggestion also
+                  // changes the value, and must not reopen what it just closed.
+                  reopen();
+                }}
+                onKeyDown={handleKeyDown}
+                placeholder="alice.bsky.social"
+                className={styles.input}
+                disabled={isLoading}
+                role="combobox"
+                aria-expanded={showSuggestions}
+                aria-controls={listboxId}
+                aria-activedescendant={
+                  showSuggestions && activeIndex >= 0 ? optionId(activeIndex) : undefined
+                }
+                aria-autocomplete="list"
+                aria-describedby={hintId}
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                autoFocus
+              />
+
+              {/* Always mounted, hidden rather than unmounted, so the listbox
+                  aria-controls names is never a dangling reference. */}
+              <div className={styles.suggestions} hidden={!showSuggestions}>
+                {loading && (
+                  <div className={styles.loadingRow} role="status">
+                    <span className={styles.srOnly}>Searching</span>
+                    <span className={styles.loadingDot} aria-hidden="true"></span>
+                    <span className={styles.loadingDot} aria-hidden="true"></span>
+                    <span className={styles.loadingDot} aria-hidden="true"></span>
+                  </div>
+                )}
+
+                <ul
+                  id={listboxId}
+                  role="listbox"
+                  aria-label="Matching accounts"
+                  className={styles.suggestionsList}
+                >
+                  {!loading &&
+                    suggestions.map((suggestion, index) => (
+                      <li
+                        key={suggestion.did}
+                        id={optionId(index)}
+                        role="option"
+                        aria-selected={index === activeIndex}
+                        className={`${styles.suggestion} ${
+                          index === activeIndex ? styles.suggestionActive : ''
+                        }`}
+                        onClick={() => choose(suggestion.handle)}
+                      >
+                        {suggestion.avatar ? (
+                          // A plain <img>: next/image would need the Bluesky
+                          // CDN in next.config.js remotePatterns. alt="" —
+                          // the handle sits right beside it.
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={suggestion.avatar}
+                            alt=""
+                            className={styles.avatar}
+                            width={36}
+                            height={36}
+                          />
+                        ) : (
+                          <span className={styles.avatarPlaceholder} aria-hidden="true" />
+                        )}
+                        <span className={styles.suggestionHandle}>@{suggestion.handle}</span>
+                      </li>
+                    ))}
+                </ul>
+
+                {!loading && suggestions.length === 0 && (
+                  <div className={styles.noResults} role="status">
+                    No accounts match that yet — you can still type it in full.
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <p id={hintId} className={styles.hint}>
               We&apos;ll send you to your server to approve access to your
               flushes, then bring you right back.
             </p>

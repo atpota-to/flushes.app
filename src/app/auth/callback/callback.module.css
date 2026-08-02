@@ -1,5 +1,10 @@
-/* The OAuth return trip. Waiting, success and failure are the same card
-   shape, so the page does not change size as it moves between them. */
+/* The OAuth return trip.
+
+   Only one state has a card now. Waiting is the home page's skeleton — the
+   route hands the user straight back rather than parking them on a spinner —
+   and success is simply arriving there, so the loader, the tick and the
+   "Welcome back!" panel they were styled for are all gone. What is left is the
+   failure, which is the one outcome that has to stop and explain itself. */
 
 .container {
   display: flex;
@@ -11,9 +16,14 @@
   padding-block: var(--space-4) var(--space-7);
 }
 
-.loaderContainer,
-.successContainer,
+/* The buttons sit on one row and wrap to two when the card is narrow; the
+   heading and the message take a full row of their own. */
 .errorContainer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
   width: 100%;
   max-width: 440px;
   padding: var(--space-7) var(--space-5);
@@ -24,102 +34,10 @@
   animation: var(--kf-spring-up) var(--dur-4) var(--spring) both;
 }
 
-.loaderContainer p,
-.successContainer p {
-  margin: 0;
-  font-size: var(--text-lg);
-  font-weight: 600;
-  color: var(--ink-2);
-}
-
-/* The second line of the success state is the quieter "redirecting" note. */
-.successContainer p + p {
-  margin-top: var(--space-2);
-  font-size: var(--text-base);
-  color: var(--ink-3);
-}
-
-.successContainer h1,
 .errorContainer h1 {
   margin: 0 0 var(--space-3);
   font-size: var(--text-2xl);
   color: var(--ink);
-}
-
-/* Three dots hopping in sequence rather than a spinning ring: the ring was a
-   5px hairline circle, and waiting should look cheerful. The element is the
-   middle dot and its pseudo-elements flank it, so the group stays centred on
-   the element's own auto margins. */
-.loader {
-  position: relative;
-  width: 16px;
-  height: 16px;
-  margin: 0 auto var(--space-6);
-  border-radius: var(--r-pill);
-  background-color: var(--sky);
-  animation: dotHop var(--dur-4) var(--spring-soft) 160ms infinite;
-}
-
-.loader::before,
-.loader::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  width: 16px;
-  height: 16px;
-  border-radius: var(--r-pill);
-  animation: dotHop var(--dur-4) var(--spring-soft) infinite;
-}
-
-.loader::before {
-  left: -26px;
-  background-color: var(--gum);
-}
-
-.loader::after {
-  left: 26px;
-  background-color: var(--mint);
-  animation-delay: 320ms;
-}
-
-/* Local to this module — CSS Modules scopes @keyframes, so this cannot
-   collide with the global set. */
-@keyframes dotHop {
-  0%,
-  60%,
-  100% {
-    transform: translateY(0) scale(1);
-  }
-  30% {
-    transform: translateY(-10px) scale(1.08);
-  }
-}
-
-.checkmark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 72px;
-  height: 72px;
-  margin: 0 auto var(--space-4);
-  border-radius: var(--r-pill);
-  background-color: var(--ok-soft);
-  color: var(--ok); /* 4.55:1 on --ok-soft */
-  font-size: var(--text-3xl);
-  font-weight: 700;
-  line-height: 1;
-  box-shadow: var(--sh-2);
-  animation: var(--kf-pop) var(--dur-4) var(--spring-big) both;
-}
-
-/* The buttons sit on one row and wrap to two when the card is narrow; the
-   heading and the message take a full row of their own. */
-.errorContainer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
 }
 
 .errorContainer h1,
@@ -178,8 +96,6 @@
    Larger phone
    ========================================================================== */
 @media (min-width: 480px) {
-  .loaderContainer,
-  .successContainer,
   .errorContainer {
     max-width: 460px;
     padding: var(--space-8) var(--space-6);
@@ -194,59 +110,28 @@
     min-height: 76vh;
   }
 
-  .loaderContainer,
-  .successContainer,
   .errorContainer {
     max-width: 520px;
     padding: var(--space-8) var(--space-7);
   }
 
-  .successContainer h1,
   .errorContainer h1 {
     font-size: var(--text-3xl);
-  }
-
-  .loader,
-  .loader::before,
-  .loader::after {
-    width: 20px;
-    height: 20px;
-  }
-
-  .loader::before {
-    left: -32px;
-  }
-
-  .loader::after {
-    left: 32px;
-  }
-
-  .checkmark {
-    width: 88px;
-    height: 88px;
-    font-size: var(--text-4xl);
   }
 }
 
 /* ==========================================================================
-   Desktop — the waiting card is the whole page here, so it grows into the
-   width rather than sitting small in the middle of it.
+   Desktop — the card is the whole page here, so it grows into the width
+   rather than sitting small in the middle of it.
    ========================================================================== */
 @media (min-width: 1080px) {
   .container {
     min-height: 78vh;
   }
 
-  .loaderContainer,
-  .successContainer,
   .errorContainer {
     max-width: 600px;
     padding: var(--space-9) var(--space-8);
-  }
-
-  .loaderContainer p,
-  .successContainer p {
-    font-size: var(--text-xl);
   }
 
   .error {

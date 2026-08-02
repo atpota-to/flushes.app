@@ -235,9 +235,10 @@
   /* Was 2rem (32px), below the 44px minimum touch target. */
   min-width: 44px;
   min-height: 44px;
-  /* The bottom step folds in --emoji-lift, which centres the glyph
-     optically inside the round chip. */
-  padding: var(--space-1) var(--space-1) calc(var(--space-1) + var(--emoji-lift));
+  /* The two vertical steps fold in the measured correction, which centres
+     the glyph optically inside the round chip. */
+  padding: calc(var(--space-1) + var(--emoji-pad-top)) var(--space-1)
+    calc(var(--space-1) + var(--emoji-pad-bottom));
   display: flex;
   align-items: center;
   justify-content: center;

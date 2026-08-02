@@ -101,6 +101,210 @@
   border-radius: var(--r-pill);
 }
 
+/* ==========================================================================
+   Handle typeahead
+
+   The field is a combobox: the panel below hangs off this wrapper rather than
+   sitting in flow, so a list appearing does not shove the hint, the error and
+   the Sign In button down the card while somebody is typing.
+   ========================================================================== */
+.comboField {
+  position: relative;
+}
+
+/* A floating panel, so --sh-float rather than the hard offsets used by things
+   that sit on the page.
+
+   No `display` property anywhere on this rule: the element carries the
+   `hidden` attribute instead of being unmounted, and any display value here
+   would override it and leave the list permanently on screen. */
+.suggestions {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: var(--space-2);
+  padding: var(--space-2);
+  background-color: var(--panel);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-float);
+  max-height: 300px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  z-index: 10;
+  transform-origin: top center;
+  animation: var(--kf-spring-up) var(--dur-2) var(--spring-soft) backwards;
+}
+
+.suggestionsList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* The options are the list items themselves: role="option" has to be a direct
+   child of the listbox, and a focusable control inside one fights
+   aria-activedescendant for focus. */
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-pill);
+  color: var(--ink);
+  cursor: pointer;
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring-soft) backwards;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--spring),
+    box-shadow var(--dur-2) var(--spring);
+}
+
+/* Staggered arrival, capped so a long list never crawls. The API asks for 5,
+   so the cap is mostly insurance. */
+.suggestion:nth-child(1) { animation-delay: 0ms; }
+.suggestion:nth-child(2) { animation-delay: 40ms; }
+.suggestion:nth-child(3) { animation-delay: 80ms; }
+.suggestion:nth-child(4) { animation-delay: 120ms; }
+.suggestion:nth-child(5) { animation-delay: 160ms; }
+.suggestion:nth-child(n + 6) { animation-delay: 200ms; }
+
+.suggestion:hover {
+  background-color: var(--sky-soft);
+  transform: translateY(-2px);
+  box-shadow: var(--sh-1);
+}
+
+/* The keyboard-highlighted option, told apart by more than colour: it is the
+   only row that fills in as a solid pill, the only one carrying the dot marker
+   below, and its handle goes to 700. The compound selector is deliberate — it
+   has to outrank :hover, which is one class heavier than a bare class. */
+.suggestion.suggestionActive,
+.suggestion.suggestionActive:hover {
+  background-color: var(--sky);
+  color: var(--on-sky);
+  transform: translateY(-2px);
+  box-shadow: var(--sh-2);
+}
+
+/* Present on every row so highlighting cannot reflow the handle beside it;
+   only the active row shows it. */
+.suggestion::after {
+  content: '';
+  flex: 0 0 auto;
+  margin-left: auto;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--r-pill);
+  background-color: var(--on-sky);
+  opacity: 0;
+  transform: scale(0.4);
+  transition:
+    opacity var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--spring);
+}
+
+.suggestion.suggestionActive::after {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* The halo is invisible on the panel and draws a clean edge once the row
+   fills in. */
+.avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-pill);
+  object-fit: cover;
+  flex-shrink: 0;
+  box-shadow: var(--halo);
+}
+
+/* Candy fills, cycled by position — the same treatment the emoji circles get.
+   They never carry text, which is the only reason these hues are allowed. */
+.avatarPlaceholder {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-pill);
+  background-color: var(--grape);
+  flex-shrink: 0;
+  box-shadow: var(--halo);
+}
+
+.suggestion:nth-child(4n + 1) .avatarPlaceholder { background-color: var(--gum); }
+.suggestion:nth-child(4n + 2) .avatarPlaceholder { background-color: var(--mint); }
+.suggestion:nth-child(4n + 3) .avatarPlaceholder { background-color: var(--lemon); }
+
+/* --sky-text is 5.39:1 on the panel; the logo blue itself would be 2.42:1. */
+.suggestionHandle {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--sky-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* On the filled row the handle has to leave --sky-text behind: it is 2.23:1
+   on --sky, where --on-sky is 5.23:1. */
+.suggestion.suggestionActive .suggestionHandle {
+  color: var(--on-sky);
+  font-weight: 700;
+}
+
+/* Not "no results": the directory only indexes accounts Bluesky has seen, and
+   a handle it has never heard of is still perfectly signable-in. */
+.noResults {
+  padding: var(--space-4);
+  text-align: center;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink-3);
+}
+
+.loadingRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+
+.loadingDot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+  animation: var(--kf-live-pulse) 1.1s var(--ease-out) infinite;
+}
+
+/* The dots are children 2-4: the announced label is the first. */
+.loadingDot:nth-child(3) { animation-delay: 0.2s; }
+.loadingDot:nth-child(4) { animation-delay: 0.4s; }
+
+/* Announced, not drawn: the dots are aria-hidden, so the status region needs
+   words in it to be worth anything. */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .hint {
   margin: var(--space-2) 0 0;
   padding-inline: var(--space-4);
@@ -216,7 +420,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .backButton:active:not(:disabled) {
+  .backButton:active:not(:disabled),
+  .suggestion:hover,
+  .suggestion.suggestionActive,
+  .suggestion.suggestionActive:hover,
+  .suggestion::after,
+  .suggestion.suggestionActive::after {
     transform: none;
   }
 }

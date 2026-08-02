@@ -149,14 +149,32 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  width: 100%;
 }
 
+/* Centred, like the masthead it stands in for. */
 .loadingHeader {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-3);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-2);
+}
+
+/* Sits where .composerSlot does, at the height of the pill that replaces it —
+   the compose trigger and the signed-out prompt are both 52px on a phone. */
+.loadingComposer {
+  margin-bottom: var(--space-2);
+}
+
+/* .feedHeader on the real page: heading on the left, the Live chip or the
+   Refresh pill on the right. */
+.loadingFeedHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-1);
 }
 
 .loadingList {
@@ -410,30 +428,20 @@
    Desktop
    The status screen turns side-on rather than staying a tall centred column:
    the disc takes its own track and the message reads left-aligned beside it.
-   The loading page takes the same two-track split as .columns on the real
-   home page, so the skeleton sits where the feed is about to land instead of
-   being re-laid-out the moment the data arrives.
    ========================================================================== */
 @media (min-width: 1080px) {
   .statCard {
     padding: var(--space-6) var(--space-5);
   }
 
+  /* The same 44rem centred column .container takes on the real home page.
+     This was a two-track grid — composer rail on the left, feed on the right —
+     matching a home layout that no longer exists, so the skeleton laid its
+     rows out in the right-hand track and the page jumped sideways the moment
+     the data landed. */
   .loadingPage {
-    display: grid;
-    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
-    gap: var(--space-7);
-    align-items: start;
-  }
-
-  .loadingHeader {
-    grid-column: 1 / -1;
-    margin-bottom: 0;
-  }
-
-  /* Column 1 is the composer slot, which has no skeleton of its own. */
-  .loadingList {
-    grid-column: 2;
+    max-width: 44rem;
+    margin-inline: auto;
   }
 
   .statusScreen {

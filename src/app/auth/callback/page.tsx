@@ -3,58 +3,30 @@
 import { useEffect, useState, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
+import HomeSkeleton from '@/components/HomeSkeleton';
 import styles from './callback.module.css';
 
-// Loading component to show while waiting
-function CallbackLoader() {
-  return (
-    <div className={styles.container}>
-      <div className={styles.loaderContainer}>
-        <div className={styles.loader}></div>
-        <p>Processing login...</p>
-      </div>
-    </div>
-  );
-}
-
-// Main callback handler component
+/**
+ * There is no longer a screen here to look at.
+ *
+ * This route used to announce itself — a spinner under "Processing login...",
+ * then a green tick under "Welcome back!", then a second of nothing before it
+ * moved. Three states, none of which the user asked for; they asked to sign
+ * in. What they see now is the home page with its content still loading, and
+ * the moment the session lands they are on the real one. The only thing that
+ * still gets a screen of its own is a failure, which needs explaining.
+ */
 function CallbackHandler() {
   const router = useRouter();
   const { session, isLoading } = useAuth();
   const [error, setError] = useState<string | null>(null);
-  const [processed, setProcessed] = useState(false);
 
-  useEffect(() => {
-    // Prevent double processing
-    if (processed) return;
-
-    // The OAuth client handles the callback automatically during initialization
-    // We just need to wait for the session to be available or an error to occur
-    
-    // Set a timeout to handle potential issues
-    const timeout = setTimeout(() => {
-      if (!session && !isLoading) {
-        console.error('OAuth callback processing timed out');
-        setError('Login process timed out. Please try again.');
-      }
-    }, 30000); // 30 second timeout
-
-    // Clean up timeout if component unmounts
-    return () => {
-      clearTimeout(timeout);
-      setProcessed(true);
-    };
-  }, [session, isLoading, processed]);
-
-  // Once we have a session, redirect to home
+  // Home, the moment there is a session. replace() rather than push(): the
+  // callback URL carries the OAuth response in its fragment and is not
+  // somewhere the back button should be able to return to.
   useEffect(() => {
     if (session && !isLoading) {
-      console.log(`Successfully authenticated user: ${session.sub}`);
-      
-      // Small delay to show success state
-      setTimeout(() => {
-        router.push('/');
-      }, 1000);
+      router.replace('/');
     }
   }, [session, isLoading, router]);
 
@@ -65,7 +37,7 @@ function CallbackHandler() {
       const urlParams = new URLSearchParams(window.location.search);
       const urlError = urlParams.get('error');
       const errorDescription = urlParams.get('error_description');
-      
+
       if (urlError) {
         console.error(`OAuth error in URL: ${urlError} - ${errorDescription}`);
         setError(`Authentication error: ${errorDescription || urlError}`);
@@ -76,7 +48,7 @@ function CallbackHandler() {
       const hashParams = new URLSearchParams(window.location.hash.substring(1));
       const hashError = hashParams.get('error');
       const hashErrorDescription = hashParams.get('error_description');
-      
+
       if (hashError) {
         console.error(`OAuth error in hash: ${hashError} - ${hashErrorDescription}`);
         setError(`Authentication error: ${hashErrorDescription || hashError}`);
@@ -115,34 +87,14 @@ function CallbackHandler() {
     );
   }
 
-  if (session) {
-    return (
-      <div className={styles.container}>
-        <div className={styles.successContainer}>
-          <div className={styles.checkmark}>✓</div>
-          <h1>Welcome back!</h1>
-          <p>Successfully signed in! Redirecting...</p>
-          <p>Redirecting to home page...</p>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className={styles.container}>
-      <div className={styles.loaderContainer}>
-        <div className={styles.loader}></div>
-        <p>Completing authentication...</p>
-      </div>
-    </div>
-  );
+  return <HomeSkeleton label="Signing you in" />;
 }
 
 // Main export with Suspense boundary
 export default function CallbackPage() {
   return (
-    <Suspense fallback={<CallbackLoader />}>
+    <Suspense fallback={<HomeSkeleton label="Signing you in" />}>
       <CallbackHandler />
     </Suspense>
   );
-} 
+}

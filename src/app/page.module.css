@@ -108,7 +108,8 @@
   font-size: var(--text-xl);
   line-height: 1;
   /* Same optical correction the round wells use. */
-  padding-bottom: var(--emoji-lift);
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
 }
 
 /* ==========================================================================
@@ -368,6 +369,21 @@
   box-shadow: var(--sh-3);
 }
 
+/* The one paint that replaces the skeleton.
+ *
+ * The placeholder rows are the same pill, at the same size, on the same
+ * offset, and they have already sprung in. Letting the real rows run
+ * --kf-squish-in on top of that bounces the identical shape a second time,
+ * which reads as a stutter rather than as an arrival. Here the pill is treated
+ * as already present and only its contents resolve — the stagger below still
+ * applies, so it fills in as a wave down the column.
+ *
+ * page.tsx puts this class on for that render only; rows arriving live
+ * afterwards get the spring, because for those the pill really is new. */
+.feedListSettle .feedItem {
+  animation: var(--kf-fade-in) var(--dur-3) var(--ease-out) backwards;
+}
+
 /* A row that just arrived wears a halo for a few seconds.
 
    This deliberately does NOT swap animation-name. page.tsx drops the
@@ -446,8 +462,8 @@
   gap: var(--space-3);
 }
 
-/* The loudest thing in the row. The fill cycles by row position so the feed
-   has rhythm; these are fills only and never carry text. */
+/* The loudest thing in the row. The fill is drawn from the six below; these are
+   fills only and never carry text. */
 .emoji {
   grid-column: 1;
   grid-row: 1 / span 2;
@@ -462,19 +478,22 @@
   flex-shrink: 0;
   background-color: var(--sky);
   box-shadow: var(--sh-1);
-  /* Lifts the glyph onto the well's optical centre — see --emoji-lift. */
-  padding-bottom: var(--emoji-lift);
+  /* Centres the glyph optically in the well; the pair is measured per device,
+     see --emoji-lift. */
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
 }
 
-/* Two families alternating, three shades each: sky, coral, sky, coral, sky,
-   coral. Adjacent rows never share a fill and the whole feed stays inside the
-   brand's two hues. */
-.feedItem:nth-child(6n + 1) .emoji { background-color: var(--em-a-2); }
-.feedItem:nth-child(6n + 2) .emoji { background-color: var(--em-b-2); }
-.feedItem:nth-child(6n + 3) .emoji { background-color: var(--em-a-1); }
-.feedItem:nth-child(6n + 4) .emoji { background-color: var(--em-b-1); }
-.feedItem:nth-child(6n + 5) .emoji { background-color: var(--em-a-3); }
-.feedItem:nth-child(6n + 6) .emoji { background-color: var(--em-b-3); }
+/* Two families, three shades each, dealt out by a hash of the flush's own URI
+   rather than by row position — see lib/emoji-tone.ts for why. Scattered, but
+   the same flush always wears the same fill, so a live arrival at the top of
+   the feed leaves every row below it alone. */
+.emoji[data-tone='0'] { background-color: var(--em-a-2); }
+.emoji[data-tone='1'] { background-color: var(--em-b-2); }
+.emoji[data-tone='2'] { background-color: var(--em-a-1); }
+.emoji[data-tone='3'] { background-color: var(--em-b-1); }
+.emoji[data-tone='4'] { background-color: var(--em-a-3); }
+.emoji[data-tone='5'] { background-color: var(--em-b-3); }
 
 .authorLink {
   grid-column: 2;

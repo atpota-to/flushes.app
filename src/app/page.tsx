@@ -10,6 +10,7 @@ import EditFlushModal from '@/components/EditFlushModal';
 import ComposeFlushModal from '@/components/ComposeFlushModal';
 import { FeedRowSkeleton } from '@/components/Skeleton';
 import { isAllowedEmoji, type FlushEmoji } from '@/lib/flush-emoji';
+import { toneFor } from '@/lib/emoji-tone';
 import type { FlushEntry } from '@/lib/types/flush';
 import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
 import { useFlushActions } from '@/lib/useFlushActions';
@@ -90,6 +91,9 @@ export default function Home() {
   // while the first connect does not (the mount effect has already fetched).
   const hasConnected = useRef(false);
   const wasLive = useRef(false);
+
+  // Whether the placeholder rows have already been handed over to real ones.
+  const revealedRef = useRef(false);
 
   // Live flushes. The feed used to be a Refresh button and a cachebuster; this
   // is the same stream the firehose worker consumes, opened in the visitor's
@@ -408,6 +412,16 @@ export default function Home() {
     return session.sub === authorDid;
   };
 
+  // True for the single paint in which the placeholder rows are replaced by
+  // real ones, and false from the next render onwards. Read during render and
+  // written from an effect on purpose: an effect runs after the paint, and by
+  // then the rows would already have started their entrance — which is the
+  // whole thing this is here to swap out. See .feedListSettle.
+  const settleFromSkeleton = !loading && !revealedRef.current;
+  useEffect(() => {
+    if (!loading) revealedRef.current = true;
+  }, [loading]);
+
   const feedStatus = loading
     ? 'Loading flushes'
     : refreshing
@@ -543,7 +557,11 @@ export default function Home() {
               ))}
             </div>
           ) : (
-            <div className={styles.feedList}>
+            <div
+              className={`${styles.feedList} ${
+                settleFromSkeleton ? styles.feedListSettle : ''
+              }`}
+            >
               {visibleEntries.length > 0 ? (
                 <>
                   {visibleEntries.map(({ entry, pending }) => (
@@ -556,7 +574,9 @@ export default function Home() {
                     >
                       <div className={styles.content}>
                         <div className={styles.contentLeft}>
-                          <span className={styles.emoji}>{entry.emoji}</span>
+                          <span className={styles.emoji} data-tone={toneFor(entry.uri)}>
+                            {entry.emoji}
+                          </span>
                           {pending ? (
                             // No handle is available for a record this tab just
                             // wrote, and linking to a profile that does not list
