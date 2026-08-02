@@ -30,12 +30,6 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      # The worker is plain JS, so tsc never sees it. A syntax check at least
-      # catches the class of breakage that shipped a worker which could not be
-      # parsed on older Node.
-      - name: Check worker parses
-        run: node --check scripts/firehose-worker.mjs
-
       - name: Build
         run: npm run build
         env:

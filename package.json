@@ -2,6 +2,8 @@
   "name": "im-flushing",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
+  "author": "dame",
   "engines": {
     "node": ">=20.19.0"
   },
@@ -10,8 +12,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit",
-    "worker": "node scripts/firehose-worker.mjs"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@atproto/api": "^0.13.22",
@@ -19,12 +20,9 @@
     "@atproto/oauth-types": "^0.7.5",
     "@supabase/supabase-js": "^2.49.1",
     "@vercel/analytics": "^1.5.0",
-    "cbor-web": "^8.1.0",
-    "dotenv": "^16.4.7",
     "next": "^14.1.0",
     "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "ws": "^8.16.0"
+    "react-dom": "^18.2.0"
   },
   "devDependencies": {
     "@types/node": "^20.10.5",

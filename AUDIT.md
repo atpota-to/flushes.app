@@ -3,6 +3,26 @@
 Scope: `/home/user/flushes.app` at HEAD (50 commits, ~9,800 lines of TS/TSX/JS in `src` + `scripts`).
 Reference for idiom comparisons: `/home/user/aturi` (same author, Next 16 / React 19 / `@atproto/api` 0.20).
 
+> **Correction, added after the fact.** Every finding below about
+> `scripts/firehose-worker.js` was written on the assumption that it was the
+> live ingest path. It was not. Records reach `flushing_records` via a shared
+> AT Protocol firehose consumer maintained outside this repo, which feeds
+> several apps from one subscription; the worker in this repo was an unrun
+> second implementation and has since been deleted.
+>
+> The findings themselves stand — the code did what they say — but they apply
+> to whichever consumer is actually running, not to this repository. That
+> matters most for C1 (identity taken from the record body) and for the
+> unvalidated `createdAt`, which need fixing where the ingest really happens.
+> Nothing in this repo can close them.
+>
+> Two things are known from inspecting production data rather than code: the
+> spoofing vector was never exploited (all 2,799 live records across 230 repos
+> were fetched and none carries a field outside the lexicon), and whatever
+> consumer is running does not validate `createdAt` — one row claims year 1 AD.
+> `get_flushing_stats()` now defends against that read-side.
+
+
 ---
 
 ## 1. Verdict
