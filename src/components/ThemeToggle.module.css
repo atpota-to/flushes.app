@@ -102,6 +102,28 @@
   }
 }
 
+/* ==========================================================================
+   Desktop — icon only
+   In the inline bar the toggle stands between the search field and Login,
+   fighting both for width; the label is the one thing on the row that can go
+   without costing a destination. A 44px circle, matching the pills' height,
+   and the aria-label carries the state ("Light theme. Switch to dark.") now
+   that there is no visible text to pair with. Inside the phone menu panel the
+   label stays: there the toggle is a full-width row, and a lone icon in a pill
+   that wide reads as an empty button.
+   ========================================================================== */
+@media (min-width: 1080px) {
+  .themeToggle {
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+  }
+
+  .themeLabel {
+    display: none;
+  }
+}
+
 /* Rule: any module that moves a thing on :hover or :active has to stand its
    transforms down here. globals.css only neutralises animation. */
 @media (prefers-reduced-motion: reduce) {

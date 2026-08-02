@@ -39,16 +39,20 @@ export default function ThemeToggle() {
   };
 
   const getLabel = () => {
-    if (themeState === 'light') return 'Lights On';
-    if (themeState === 'dark') return 'Lights Off';
-    return 'System Lights';
+    if (themeState === 'light') return 'Light';
+    if (themeState === 'dark') return 'Dark';
+    return 'System';
   };
 
   return (
-    <button 
-      className={`${styles.themeToggle} font-medium`} 
-      onClick={toggleTheme} 
-      aria-label={`Switch to ${themeState === 'light' ? 'dark' : themeState === 'dark' ? 'system' : 'light'} theme`}
+    <button
+      className={`${styles.themeToggle} font-medium`}
+      onClick={toggleTheme}
+      // Opens with the visible label, because an accessible name that does not
+      // contain it leaves anyone using speech input with nothing to say — they
+      // can see "Light" on the button and "Switch to dark theme" does not
+      // answer to it (WCAG 2.5.3).
+      aria-label={`${getLabel()} theme. Switch to ${NEXT_THEME[themeState]}.`}
     >
       {getIcon()}
       <span className={`${styles.themeLabel} font-medium`}>{getLabel()}</span>
