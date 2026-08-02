@@ -52,11 +52,15 @@
   margin-bottom: var(--space-5);
 }
 
+/* Centred over the field rather than tucked against its left edge: the card is
+   a centred column of one control, and the note under the button is centred
+   too — a left-aligned label was the only thing off the axis. */
 .label {
   display: block;
   margin-bottom: var(--space-2);
   font-size: var(--text-sm);
   font-weight: 700;
+  text-align: center;
   color: var(--ink);
 }
 
