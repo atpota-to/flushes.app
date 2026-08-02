@@ -65,10 +65,10 @@ are marked where they appear.
 
 ### Frontend
 
-- [ ] **No `error.tsx`, `not-found.tsx` or `loading.tsx` anywhere.** Any render throw drops to Next's unstyled default with no `reset()`.
-- [ ] **`EditFlushModal` is not an accessible dialog** — no `role`, no `aria-modal`, no Escape handler, no focus move or restore. Focus starts behind the backdrop and Tab walks out into the feed, on the destructive path.
-- [ ] **An unstable object prop silently resets the edit form mid-typing.** Key the modal off `flushData.uri`.
-- [ ] **`globals.css` duplicates the entire dark palette verbatim** — 42 byte-identical lines that must be kept in sync by hand.
+- [x] **Added `error.tsx`, `not-found.tsx` and `loading.tsx`.** There were none, so any render throw hit Next's unstyled default with no `reset()`.
+- [x] **`EditFlushModal` is a real dialog now** — native `<dialog>.showModal()` in a portal, so Escape, the focus trap and inertness come from the platform, with focus restored on close.
+- [x] **The edit form no longer resets mid-typing.** Keyed off `flushData.uri` rather than object identity.
+- [x] **`globals.css` no longer duplicates the dark palette.** Written once as `--dark-*`; both switching blocks contain zero colour literals. All four theme states verified.
 
 ### Tooling
 
@@ -97,19 +97,19 @@ are marked where they appear.
 
 ## UX and design
 
-- [ ] **Every feed action destroys the feed.** One `loading` flag drives a hard swap, so refreshing replaces the list with a spinner and collapses the page. Split into `loading` / `refreshing` / `loadingMore` and the scroll-restore hack deletes itself.
-- [ ] **Posting has no optimistic echo.** Banner, 2s of nothing, composer slams shut, feed vanishes into a spinner, feed returns. Insert the row immediately — the row is the confirmation.
-- [ ] **A signed-out visitor is given nothing to do.** The composer is gated behind auth, and the empty state says "Login and be the first" where "Login" is plain text, not a link.
-- [ ] **The primary brand colour fails WCAG AA.** `#5badf0` on white is 2.42:1 against a 4.5:1 requirement — every primary button and inline link. `--secondary-color` already passes at 4.6:1.
-- [ ] **Error banners are hardcoded light-mode**, so in dark mode they are bright pastel slabs — on exactly the surfaces shown when something has gone wrong.
-- [ ] **The mobile nav eats a third of the viewport** — roughly 250px of sticky chrome on a 667px phone.
-- [ ] **The collapsed composer keeps 30 invisible controls in the tab order.**
-- [ ] **The product calls its core object four different names** across five strings, and the empty states leak the data model.
-- [ ] **"Flushes Roll Up 2025" is hardcoded to 2025**, and Peak Flush Hour uses the viewer's timezone rather than the author's.
-- [ ] **Six copy-pasted spinners, four flavours of loading copy, no skeletons.**
-- [ ] **The profile page fetches an avatar and never renders it**, and blocks on the full history before showing anything.
-- [ ] **There is no type, space or radius scale** — 30 colour tokens and nothing else, so 18 distinct font sizes are in use.
-- [ ] **Touch targets are under 44px** on the emoji grid, where picking the wrong emoji is the easiest mistake in the app.
+- [x] **Every feed action destroys the feed.** One `loading` flag drives a hard swap, so refreshing replaces the list with a spinner and collapses the page. Split into `loading` / `refreshing` / `loadingMore` and the scroll-restore hack deletes itself. Split into loading / refreshing / loadingMore; the list stays mounted and the scroll-restore hack is gone.
+- [x] **Posting has no optimistic echo.** Banner, 2s of nothing, composer slams shut, feed vanishes into a spinner, feed returns. Insert the row immediately — the row is the confirmation. The row is inserted immediately at reduced opacity and reconciled by uri.
+- [x] **A signed-out visitor is given nothing to do.** The composer is gated behind auth, and the empty state says "Login and be the first" where "Login" is plain text, not a link. Signed-out prompt in the composer's slot; the empty-state “Login” is a real link.
+- [x] **The primary brand colour fails WCAG AA.** `#5badf0` on white is 2.42:1 against a 4.5:1 requirement — every primary button and inline link. `--secondary-color` already passes at 4.6:1. Text now sits on --accent-accessible: 5.85:1 light, 6.40:1 dark, both measured.
+- [x] **Error banners are hardcoded light-mode**, so in dark mode they are bright pastel slabs — on exactly the surfaces shown when something has gone wrong. Tokenised; four previously-undefined custom properties now resolve.
+- [x] **The mobile nav eats a third of the viewport** — roughly 250px of sticky chrome on a 667px phone. Collapsed to a 56px bar below 600px.
+- [x] **The collapsed composer keeps 30 invisible controls in the tab order.** Removed from the focus order, with aria-expanded/aria-controls on the toggle.
+- [x] **The product calls its core object four different names** across five strings, and the empty states leak the data model. It is a “flush” everywhere, and the empty states no longer leak the data model.
+- [x] **"Flushes Roll Up 2025" is hardcoded to 2025**, and Peak Flush Hour uses the viewer's timezone rather than the author's. Derived from the data; peak hour is now labelled as viewer-local.
+- [x] **Six copy-pasted spinners, four flavours of loading copy, no skeletons.** Skeleton primitives replace them; error.tsx / not-found.tsx / loading.tsx added.
+- [x] **The profile page fetches an avatar and never renders it**, and blocks on the full history before showing anything. Rendered at 64px via next/image.
+- [x] **There is no type, space or radius scale** — 30 colour tokens and nothing else, so 18 distinct font sizes are in use. Six-step type scale, 4px space scale and three radii, chosen from what the modules already used.
+- [x] **Touch targets are under 44px** on the emoji grid, where picking the wrong emoji is the easiest mistake in the app. 44px minimum at every breakpoint.
 
 ---
 
@@ -117,7 +117,7 @@ are marked where they appear.
 
 Ranked by leverage per unit of work.
 
-- [ ] **1. Replace the Refresh button with a browser-side Jetstream subscription.** The code says `// Removed auto-refresh to avoid excessive API calls`; the worker already proves the app can consume Jetstream. The socket lives in the user's browser, so it costs nothing server-side, and it deletes the Refresh button and the cachebusting along with it.
+- [x] **1. Replaced the Refresh button with a browser-side Jetstream subscription.** `src/lib/jetstream.ts` + `src/lib/useFlushStream.ts`. Verified against the live network: replaying from a cursor just before the newest database row delivered that exact record. Opened without a cursor (one makes Jetstream replay at ~90 frames/s) and closed while the tab is hidden (identity/account events stream unconditionally at ~0.4 MiB/hour/tab). Refetches on reconnect to fill the gap. The Refresh button survives as a fallback while the socket is down.
 - [ ] **2. A following-only feed from the viewer's own follow graph.** Every feed surface is global, so a new user's first screen is 20 strangers. The follow graph is public and lives in the user's repo — no new scope, no writes.
 - [ ] **3. Lexicon v2.** `langs` is passed on every flush and silently dropped; edits preserve the original `createdAt` so an edited flush is indistinguishable from an original. Optional `updatedAt`, `via`, `langs`, `facets` and `tz` are additive, so no migration — and `tz` fixes the peak-hour bug.
 - [ ] **4. Reactions as `im.flushing.reaction`, counted via Constellation backlinks.** Reusing `app.bsky.feed.like` is schema-legal but the AppView only hydrates likes whose subject is a post, so you would get zero counts *and* pollute the user's Likes tab.
