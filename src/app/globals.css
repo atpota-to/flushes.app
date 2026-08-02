@@ -208,7 +208,7 @@
   --bad-soft: #ffe4e4;
 
   /* Back-compat aliases. These four names are still referenced by the avatar
-     placeholders, the callback loader dots and the stats plumber bar; pointing
+     placeholders, the callback loader dots and the stats bars; pointing
      them at the two families keeps every accent in the app inside the same
      palette. */
   --gum: var(--em-b-2);

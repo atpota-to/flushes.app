@@ -10,7 +10,6 @@ interface StatsData {
   flushesPerDay: number;
   chartData: { date: string; count: number }[];
   leaderboard: { did: string; count: number; handle?: string; supabaseCount?: number }[];
-  plumberFlushCount: number;
   totalFlushers: number;
   monthlyActiveFlushers: number;
   dailyActiveFlushers: number;
@@ -110,10 +109,6 @@ export default function StatsPage() {
               <div className={styles.statCard}>
                 <div className={styles.statValue}>{statsData.flushesPerDay.toLocaleString()}</div>
                 <div className={styles.statLabel}>Flushes per day</div>
-              </div>
-              <div className={styles.statCard}>
-                <div className={styles.statValue}>{statsData.plumberFlushCount.toLocaleString()}</div>
-                <div className={styles.statLabel}>Plumber test flushes</div>
               </div>
               <div className={styles.statCard}>
                 <div className={styles.statValue}>{statsData.totalFlushers.toLocaleString()}</div>

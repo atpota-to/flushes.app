@@ -7,25 +7,17 @@ import { useAuth } from '@/lib/auth-context';
 import { containsBannedWords, sanitizeText } from '@/lib/content-filter';
 import { formatRelativeTime } from '@/lib/time-utils';
 import EditFlushModal from '@/components/EditFlushModal';
+import ComposeFlushModal from '@/components/ComposeFlushModal';
 import { FeedRowSkeleton } from '@/components/Skeleton';
-import {
-  FLUSH_EMOJIS as EMOJIS,
-  DEFAULT_FLUSH_EMOJI,
-  isAllowedEmoji,
-  type FlushEmoji,
-} from '@/lib/flush-emoji';
+import { isAllowedEmoji, type FlushEmoji } from '@/lib/flush-emoji';
 import type { FlushEntry } from '@/lib/types/flush';
 import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
 import { useFlushActions } from '@/lib/useFlushActions';
 import { useFlushStream } from '@/lib/useFlushStream';
 
-/** Longest flush text we accept, counting the "is " prefix. */
-const MAX_FLUSH_LENGTH = 59;
 /** Rate limit: this many flushes inside RATE_LIMIT_WINDOW_MS. */
 const RATE_LIMIT_MAX = 2;
 const RATE_LIMIT_WINDOW_MS = 30 * 60 * 1000;
-/** The account that keeps the pipes clear; exempt from the rate limit. */
-const PLUMBER_DID = 'did:plc:fouf3svmcxzn6bpiw3lgwz22';
 /** How many placeholder rows to show before the first feed response lands. */
 const SKELETON_ROWS = 6;
 
@@ -67,11 +59,9 @@ export default function Home() {
   const { isAuthenticated, isLoading: authLoading, session } = useAuth();
   const did = session?.sub;
 
-  // Composer state
-  const [text, setText] = useState('is ');
-  const [selectedEmoji, setSelectedEmoji] = useState<FlushEmoji>(DEFAULT_FLUSH_EMOJI);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [statusError, setStatusError] = useState<string | null>(null);
+  // The composer is a dialog, so all it needs from the page is whether it is
+  // open; its own text, emoji, error and submitting state live inside it.
+  const [composerOpen, setComposerOpen] = useState(false);
 
   // Feed state.
   //
@@ -174,7 +164,6 @@ export default function Home() {
   // clears the flag it owns.
   const latestFeedFetch = useRef<AbortController | null>(null);
   const latestOlderFetch = useRef<AbortController | null>(null);
-  const emojiRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
     // Fetch the latest entries when the component mounts
@@ -196,48 +185,6 @@ export default function Home() {
     ].filter(({ entry }) => isAllowedEmoji(entry.emoji));
   }, [entries, pendingEntries]);
 
-  const handleEmojiSelect = (emoji: FlushEmoji) => {
-    setSelectedEmoji(emoji);
-  };
-
-  // Roving tabindex: only the checked radio is tabbable, arrows move between
-  // them. The grid is auto-fill, so JS cannot know the row length without
-  // measuring; Up/Down therefore step by one like Left/Right, which is the
-  // documented fallback for a wrapping radio group.
-  const moveEmojiFocus = (index: number) => {
-    const next = (index + EMOJIS.length) % EMOJIS.length;
-    setSelectedEmoji(EMOJIS[next]);
-    emojiRefs.current[next]?.focus();
-  };
-
-  const handleEmojiKeyDown = (
-    event: React.KeyboardEvent<HTMLButtonElement>,
-    index: number,
-  ) => {
-    switch (event.key) {
-      case 'ArrowRight':
-      case 'ArrowDown':
-        event.preventDefault();
-        moveEmojiFocus(index + 1);
-        break;
-      case 'ArrowLeft':
-      case 'ArrowUp':
-        event.preventDefault();
-        moveEmojiFocus(index - 1);
-        break;
-      case 'Home':
-        event.preventDefault();
-        moveEmojiFocus(0);
-        break;
-      case 'End':
-        event.preventDefault();
-        moveEmojiFocus(EMOJIS.length - 1);
-        break;
-      default:
-        break;
-    }
-  };
-
   /**
    * How long until this account may flush again, in ms. 0 means "go ahead".
    *
@@ -246,8 +193,6 @@ export default function Home() {
    * minutes" were right here all along.
    */
   const rateLimitWaitMs = (): number => {
-    if (did === PLUMBER_DID) return 0;
-
     const now = Date.now();
     const recent = [...pendingEntries, ...entries]
       .filter((entry) => entry.authorDid === did)
@@ -263,91 +208,88 @@ export default function Home() {
     return Math.max(0, blocking + RATE_LIMIT_WINDOW_MS - now);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
+  /**
+   * Everything that must be true before a flush is written, as one check the
+   * dialog can call. It lives here rather than in the composer because the
+   * rate limit is derived from the feed, which the page holds.
+   *
+   * Returns the message to show, or null to go ahead.
+   */
+  const checkBeforePost = (text: string): string | null => {
     if (!session || !isAuthenticated) {
-      setStatusError('Please sign in to post a flush.');
-      return;
+      return 'Please sign in to post a flush.';
     }
 
     if (text && containsBannedWords(text)) {
-      setStatusError(
-        'Uh oh, looks like you have a potty mouth. Try flushing again, but go a bit easier on the language please... this is a semi-family-friendly restroom',
-      );
-      return;
-    }
-
-    if (text.length > MAX_FLUSH_LENGTH) {
-      setStatusError(
-        `That flush runs long — keep it under ${MAX_FLUSH_LENGTH} characters.`,
-      );
-      return;
+      return 'Uh oh, looks like you have a potty mouth. Try flushing again, but go a bit easier on the language please... this is a semi-family-friendly restroom';
     }
 
     const wait = rateLimitWaitMs();
     if (wait > 0) {
-      setStatusError(
-        `${RATE_LIMIT_MAX} flushes in half an hour is plenty — any more and it’s plunger territory. 🪠 Try again in ${formatWait(wait)}.`,
-      );
-      return;
+      return `${RATE_LIMIT_MAX} flushes in half an hour is plenty — any more and it\u2019s plunger territory. 🪠 Try again in ${formatWait(wait)}.`;
     }
 
-    setIsSubmitting(true);
-    setStatusError(null);
+    return null;
+  };
 
+  /**
+   * Writes the flush and puts it on screen immediately.
+   *
+   * Throws on failure so the dialog can show the message and stay open with
+   * what was typed intact; resolving is what tells it to close.
+   */
+  const handlePost = async (text: string, emoji: FlushEmoji): Promise<void> => {
+    if (!session) throw new Error('Please sign in to post a flush.');
+
+    const { createPost } = await import('@/lib/api-client');
+
+    // Format status text to ensure it begins with "is"
+    let formattedText = text.trim();
+    if (!formattedText || formattedText === 'is') {
+      formattedText = 'is flushing';
+    } else if (!formattedText.toLowerCase().startsWith('is ')) {
+      formattedText = `is ${formattedText}`;
+    }
+
+    // Pinned rather than left to the server so the optimistic row carries the
+    // same timestamp the stored record will.
+    const createdAt = new Date().toISOString();
+
+    let result;
     try {
-      const { createPost } = await import('@/lib/api-client');
-
-      // Format status text to ensure it begins with "is"
-      let formattedText = text.trim();
-      if (!formattedText || formattedText === 'is') {
-        formattedText = 'is flushing';
-      } else if (!formattedText.toLowerCase().startsWith('is ')) {
-        formattedText = `is ${formattedText}`;
-      }
-
-      // Pinned rather than left to the server so the optimistic row carries the
-      // same timestamp the stored record will.
-      const createdAt = new Date().toISOString();
-
-      const result = await createPost(session, {
+      result = await createPost(session, {
         text: formattedText,
-        emoji: selectedEmoji,
+        emoji,
         langs: ['en'],
         createdAt,
       });
-
-      // createPost hands back the created record's uri and cid, which is
-      // everything a feed row needs except the handle — and pending rows are
-      // labelled "You" rather than linking to a profile, so the handle here is
-      // only a placeholder until the real row arrives.
-      const optimistic: FlushEntry = {
-        id: result.data.uri,
-        uri: result.data.uri,
-        cid: result.data.cid,
-        authorDid: session.sub,
-        authorHandle:
-          entries.find((entry) => entry.authorDid === session.sub)?.authorHandle ??
-          session.sub,
-        text: formattedText,
-        emoji: selectedEmoji,
-        createdAt,
-      };
-
-      // No success banner and no timers. The row is the confirmation: it is on
-      // screen before this line finishes, where the old flow showed a banner,
-      // waited 2s to close the composer, then waited another 500ms and replaced
-      // the whole feed with a spinner. The composer no longer closes either —
-      // it is a permanent card, so focus stays on the submit button.
-      setPendingEntries((current) => [optimistic, ...current]);
-      setText('is ');
     } catch (err) {
       console.error('Failed to post flush:', err);
-      setStatusError(`Couldn’t post that flush: ${errorMessage(err)}`);
-    } finally {
-      setIsSubmitting(false);
+      throw new Error(`Couldn\u2019t post that flush: ${errorMessage(err)}`);
     }
+
+    // createPost hands back the created record's uri and cid, which is
+    // everything a feed row needs except the handle — and pending rows are
+    // labelled "You" rather than linking to a profile, so the handle here is
+    // only a placeholder until the real row arrives.
+    const optimistic: FlushEntry = {
+      id: result.data.uri,
+      uri: result.data.uri,
+      cid: result.data.cid,
+      authorDid: session.sub,
+      authorHandle:
+        entries.find((entry) => entry.authorDid === session.sub)?.authorHandle ??
+        session.sub,
+      text: formattedText,
+      emoji,
+      createdAt,
+    };
+
+    // No success banner and no timers. The row is the confirmation: the dialog
+    // closes as soon as this resolves and the flush is already on screen behind
+    // it, where the old flow showed a banner, waited 2s, then waited another
+    // 500ms and replaced the whole feed with a spinner.
+    setPendingEntries((current) => [optimistic, ...current]);
   };
 
   // Fetch the newest page of the feed.
@@ -498,6 +440,13 @@ export default function Home() {
         onClose={() => setEditingFlush(null)}
       />
 
+      <ComposeFlushModal
+        isOpen={composerOpen}
+        onClose={() => setComposerOpen(false)}
+        onPost={handlePost}
+        checkBeforePost={checkBeforePost}
+      />
+
       <header className={styles.header}>
         <div className={styles.headerContent}>
           <h1 className={styles.tagline}>
@@ -525,83 +474,24 @@ export default function Home() {
             down the page. Nothing renders while the OAuth session is still being
             restored, which would otherwise flash "log in" at someone who is
             already logged in. */}
+        {/* The composer is a dialog, opened from here. It used to be a card in
+            the flow, which meant the page's height moved with it — a validation
+            message or a restoring session pushed the feed down under the
+            reader's thumb. Nothing renders while the OAuth session is still
+            being restored, which would otherwise flash "log in" at someone who
+            is already signed in. */}
         <div className={styles.composerSlot}>
           {authLoading ? null : isAuthenticated ? (
-            <div className={styles.card}>
-              <h2 className={styles.composerTitle}>Post a flush</h2>
-
-              <div role="alert">
-                {statusError && <div className={styles.error}>{statusError}</div>}
-              </div>
-
-              <form onSubmit={handleSubmit} className={styles.form}>
-                <div className={styles.formGroup}>
-                  {/* A <label> with no htmlFor labels nothing; this is a span
-                      wired up with aria-labelledby instead. */}
-                  <span className={styles.groupLabel} id="emoji-group-label">
-                    Pick an emoji for your flush
-                  </span>
-                  <div
-                    className={styles.emojiGrid}
-                    role="radiogroup"
-                    aria-labelledby="emoji-group-label"
-                  >
-                    {EMOJIS.map((emoji, index) => {
-                      const isSelected = emoji === selectedEmoji;
-                      return (
-                        <button
-                          key={emoji}
-                          ref={(el) => {
-                            emojiRefs.current[index] = el;
-                          }}
-                          type="button"
-                          role="radio"
-                          aria-checked={isSelected}
-                          tabIndex={isSelected ? 0 : -1}
-                          className={`${styles.emojiButton} ${
-                            isSelected ? styles.selectedEmoji : ''
-                          }`}
-                          onClick={() => handleEmojiSelect(emoji)}
-                          onKeyDown={(event) => handleEmojiKeyDown(event, index)}
-                          disabled={isSubmitting}
-                          aria-label={emoji}
-                        >
-                          {emoji}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className={styles.formGroup}>
-                  <label htmlFor="status">Add a few words to your flush (optional)</label>
-                  <div className={styles.inputWrapper}>
-                    <span className={styles.inputPrefix}>is </span>
-                    <input
-                      type="text"
-                      id="status"
-                      value={text.startsWith('is ') ? text.substring(3) : text}
-                      onChange={(e) => setText(`is ${e.target.value}`)}
-                      placeholder="flushing"
-                      maxLength={56} /* 59 - 3 for "is " */
-                      className={styles.inputWithPrefix}
-                      disabled={isSubmitting}
-                    />
-                  </div>
-                  <div className={styles.charCount}>
-                    {text.length}/{MAX_FLUSH_LENGTH}
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  className={styles.submitButton}
-                  disabled={isSubmitting || text.length > MAX_FLUSH_LENGTH}
-                >
-                  {isSubmitting ? 'Flushing...' : 'Post flush'}
-                </button>
-              </form>
-            </div>
+            <button
+              type="button"
+              className={styles.composeTrigger}
+              onClick={() => setComposerOpen(true)}
+            >
+              <span className={styles.composeTriggerEmoji} aria-hidden="true">
+                🚽
+              </span>
+              Post a flush
+            </button>
           ) : (
             <div className={styles.signedOutPrompt}>
               <p className={styles.signedOutTitle}>Got something to flush?</p>

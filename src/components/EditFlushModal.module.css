@@ -5,6 +5,11 @@
    have resolved to nothing there. Stretching it also means a click that lands
    on the dialog itself is unambiguously a click outside the card. */
 .dialog {
+  /* The UA stylesheet gives <dialog> `color: CanvasText`, which cuts the
+     inheritance chain from <body> — so every descendant that does not set its
+     own colour falls back to black, against rule 1. Restated here so the
+     dialog inherits the palette like any other surface. */
+  color: var(--ink);
   position: fixed;
   inset: 0;
   width: 100%;

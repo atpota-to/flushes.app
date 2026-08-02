@@ -1,5 +1,11 @@
 import type { Metadata } from 'next';
 import './globals.css';
+/* Side-effect import, so the status-screen styles land in the always-loaded
+   chunk. not-found.tsx, error.tsx and loading.tsx are the only importers of
+   this module, and a 404 for an unmatched URL renders not-found.tsx inside
+   whichever route tree matched — picking up that route's CSS, not this
+   module's chunk. Without this the 404 and error screens render unstyled. */
+import '@/components/Skeleton.module.css';
 import { AuthProvider } from '@/lib/auth-context';
 import { ThemeProvider, THEME_STORAGE_KEY } from '@/lib/theme-context';
 import NavigationBar from '@/components/NavigationBar';

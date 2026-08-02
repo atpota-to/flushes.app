@@ -314,25 +314,6 @@
   font-style: italic;
 }
 
-.plumberProfileLink {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: var(--space-2) var(--space-4);
-  margin-bottom: var(--space-5);
-  border-radius: var(--r-pill);
-  background-color: var(--sky-softer);
-  color: var(--sky-text);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  transition: color var(--dur-2) var(--ease-out);
-}
-
-.plumberProfileLink:hover {
-  color: var(--sky-text-hover);
-  text-decoration: none;
-}
-
 /* ==========================================================================
    Stat tiles — 2-up on a phone, 3-up from tablet.
    ========================================================================== */
@@ -391,39 +372,6 @@
   font-size: var(--text-xs);
   font-weight: 700;
   line-height: 1.25;
-}
-
-/* ==========================================================================
-   Plumber link
-   The bar under it is --gum: a candy accent used as a fill, never as text.
-   ========================================================================== */
-.plumberLink {
-  color: inherit;
-  display: inline-block;
-  position: relative;
-  font-weight: 700;
-  transition: color var(--dur-2) var(--ease-out);
-}
-
-.plumberLink:hover {
-  color: var(--sky-text-hover);
-  text-decoration: none;
-}
-
-.plumberLink:after {
-  content: '';
-  position: absolute;
-  width: 0;
-  height: 3px;
-  bottom: -3px;
-  left: 0;
-  border-radius: var(--r-pill);
-  background-color: var(--gum);
-  transition: width var(--dur-3) var(--ease-out);
-}
-
-.plumberLink:hover:after {
-  width: 100%;
 }
 
 /* ==========================================================================

@@ -64,10 +64,6 @@ export default function AboutPage() {
           a fun side project exploring the possibilities of the AT Protocol and Bluesky.
         </p>
         <p>
-          Our psuedonmyous bathroom technician is <a href="https://bsky.app/profile/plumber.flushes.app" target="_blank" rel="noopener noreferrer">@plumber.flushes.app</a>, 
-          who&rsquo;s always ready to fix your plumbing problems.
-        </p>
-        <p>
           Flushes is now an experimental social network led by <a href="https://atpota.to/" target="_blank" rel="noopener noreferrer">atpotato</a>.
         </p>
       </div>
