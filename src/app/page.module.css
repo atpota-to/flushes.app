@@ -934,25 +934,16 @@
     margin-bottom: var(--space-7);
   }
 
-  .columns {
-    display: grid;
-    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
-    gap: var(--space-7);
-    align-items: start;
-  }
+  /* One column, held to a reading width and centred.
 
-  .composerSlot {
-    position: sticky;
-    /* Just a breathing gap. There is nothing to clear: the navigation bar
-       scrolls away with the page rather than pinning, precisely so this offset
-       does not have to track a bar whose height changes with the theme label
-       and whether anyone is signed in. */
-    top: var(--space-6);
-    margin-bottom: 0;
-  }
-
-  .feedList {
-    margin-top: var(--space-5);
+     There was a two-column grid here — composer in a sticky left rail, feed on
+     the right — but a rail holding one short card is a sidebar with nothing in
+     it, and it pushed the feed off centre for no gain. `main` is 1080px wide at
+     this breakpoint because Stats and Profile genuinely use it; a feed of
+     one-line rows does not, so the home column is capped here instead. */
+  .container {
+    max-width: 44rem;
+    margin-inline: auto;
   }
 }
 

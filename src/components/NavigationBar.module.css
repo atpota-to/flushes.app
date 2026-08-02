@@ -395,25 +395,26 @@
    content fits, two when it does not.
    ========================================================================== */
 @media (min-width: 1080px) {
-  /* Two deterministic lines, the same arrangement as every narrower width:
-     wordmark and utilities on the first, destinations centred on the second.
+  /* One row: wordmark, destinations, utilities.
 
-     Not an aesthetic preference — one line does not reliably fit. The bar is
-     capped at 1080px, so a wide window buys no extra room, and a signed-in bar
-     (five pills, plus a theme label reading 'System Lights') needs ~1059px
-     against a 1016px content box. Letting it wrap on its own would be worse
-     than fixing the count: which item drops depends on the label text, and the
-     item that dropped was the utility cluster — painting it on line 2 while it
-     sits second in the DOM, so tab order ran wordmark -> utilities -> back up
-     to the pills. Pinning .navLinks to its own line keeps paint order equal to
-     DOM order at every width, which is why no `order` is used anywhere in this
-     file. */
+     It fits because this block reclaims the width to make it fit — a narrower
+     wordmark, compact pill padding and a shorter search field. `flex-wrap`
+     stays on as a safety net rather than `nowrap`, because a clipped row
+     inside .navLinks' hidden-scrollbar scroller would hide a destination with
+     no way back to it; wrapping degrades visibly instead. */
+  /* nowrap here, unlike every narrower width. flex-wrap wraps BEFORE it
+     shrinks, so with wrapping on, a row that needs exactly the width it has
+     drops a line on sub-pixel rounding rather than compressing by a pixel.
+     nowrap is only safe because the sizes below leave ~30px of slack and
+     .navLinks stops being a scroller at this width, so nothing can be clipped
+     out of reach — the search field absorbs any squeeze instead. */
   .navbar {
+    flex-wrap: nowrap;
     max-width: 1080px;
     margin: var(--space-5) auto var(--space-7);
-    padding: var(--space-3) var(--space-7);
+    padding: var(--space-3) var(--space-5);
     border-radius: var(--r-pill);
-    gap: var(--space-4);
+    gap: var(--space-3);
   }
 
   .navStart {
@@ -422,30 +423,47 @@
   }
 
   .logo {
-    width: 156px;
+    width: 120px;
   }
 
+  /* The destinations take the middle and centre themselves in it. `safe` keeps
+     the first pill reachable if a narrow window ever squeezes the row. */
+  /* min-content, not 0: the pills must never be squeezed narrower than their
+     own labels, so the row's slack comes out of the search field instead. No
+     scroller at this width either — with nowrap there is nothing to scroll,
+     and overflow:auto would reintroduce the clipping it exists to prevent. */
   .navLinks {
-    /* 100%, so the destinations always take the second line rather than
-       competing for the first and wrapping unpredictably. */
-    flex: 1 1 100%;
+    flex: 1 1 auto;
+    min-width: min-content;
+    overflow: visible;
     justify-content: center;
-    /* If a long handle does push the row past the space it has, `safe` keeps
-       the first pill reachable instead of centring it out of reach. Browsers
-       without it drop the line and keep plain centring. */
-    justify-content: safe center;
   }
 
-  /* Back to the compact padding, keeping the tablet font size: five pills at
-     the 768px padding overrun what the wordmark and utilities leave them, and
-     4px a side across five pills is most of the difference. */
   .navLink {
     padding: 0 var(--space-4);
   }
 
+  /* The utilities close the bar, so they paint after the destinations. This is
+     the only `order` in the file and it is safe precisely because this block
+     guarantees a single line: a same-row reorder costs tab order nothing,
+     whereas the same declaration across two rows would send focus up a line. */
+  .secondRow {
+    order: 1;
+    flex: 0 0 auto;
+  }
+
+  /* Shrinkable, not fixed. Measured at 1080px the row needs exactly the width
+     it has, so it wrapped on sub-pixel rounding alone. The search field is the
+     one item here that degrades gracefully when squeezed — a pill 20px
+     narrower is still a search box, whereas a shorter theme label or a clipped
+     destination is a loss — so it absorbs the difference and the row stays on
+     one line. */
+  /* 210px: .navLinks grows to absorb the leftover, and it has ~120px of slack
+     over its own content width, so widening the field here costs the pills
+     nothing and stops the placeholder truncating mid-word. */
   .navSearch {
-    flex: 0 1 180px;
-    min-width: 140px;
+    flex: 0 1 210px;
+    min-width: 110px;
   }
 }
 

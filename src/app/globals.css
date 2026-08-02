@@ -81,10 +81,16 @@
      every module that builds its own button. */
   --squish: 3px;
 
-  --font-round: ui-rounded, 'SF Pro Rounded', 'decoy', 'Varela Round', Quicksand,
-    'Hiragino Maru Gothic ProN', -apple-system, BlinkMacSystemFont, 'Segoe UI',
-    Roboto, 'Trebuchet MS', system-ui, sans-serif;
-  --font-display: 'decoy', ui-rounded, 'SF Pro Rounded', 'Trebuchet MS', system-ui, sans-serif;
+  /* decoy first, everywhere. It is the wordmark's typeface and therefore part
+     of the logo — the app must not render in a different face than its own
+     mark. The fallback chain is the pre-redesign one, unchanged.
+
+     Squish changes the WEIGHTS decoy is set at (600/700 rather than a flat
+     400), not the family. */
+  --font-round: 'decoy', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    Oxygen, Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  --font-display: var(--font-round);
 
   /* ------------------------------------------------------------------------
      Keyframe names, as tokens.
