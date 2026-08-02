@@ -7,9 +7,9 @@
 
 /* ==========================================================================
    Masthead
-   Was four stacked centred paragraphs before any content. The donate and
-   credit lines are now one compact chip, so the feed starts a screenful
-   higher.
+   Was four stacked centred paragraphs before any content: tagline,
+   description, a donation ask and credits. Down to a tagline, one line of
+   description and a credit chip.
    ========================================================================== */
 
 .header {
@@ -47,8 +47,8 @@
   overflow-wrap: break-word;
 }
 
-/* Donate + credits, folded onto one line and given a surface so the pair reads
-   as a single footnote rather than two more paragraphs of masthead. */
+/* The credit line, given a surface so it reads as a footnote rather than a
+   third paragraph of masthead. */
 .metaLine {
   display: flex;
   flex-wrap: wrap;
@@ -65,23 +65,8 @@
   color: var(--ink-3);
 }
 
-/* No white-space: nowrap. .metaLine already wraps, so each span is free to
-   break inside the chip; forcing them onto single lines is what pushed the
-   donate sentence past a 360px viewport. */
-.donateText,
 .creditLine {
   margin: 0;
-}
-
-/* --sky-text, not the raw brand blue: this is normal-size link text, and --sky
-   is 2.42:1 on a panel. */
-.kofiLink {
-  color: var(--sky-text);
-  font-weight: 700;
-}
-
-.kofiLink:hover {
-  color: var(--sky-text-hover);
 }
 
 /* ==========================================================================
@@ -167,7 +152,9 @@
   aspect-ratio: 1 / 1;
   min-width: 44px;
   min-height: 44px;
-  padding: var(--space-1);
+  /* The bottom step folds in --emoji-lift, which centres the glyph
+     optically inside the round chip. */
+  padding: var(--space-1) var(--space-1) calc(var(--space-1) + var(--emoji-lift));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -318,27 +305,28 @@
    besides read strangers' flushes.
    ========================================================================== */
 
+/* A prompt, not a pitch. This used to be a full card with a heading and two
+   lines of body copy, which is more furniture than a signed-out visitor needs
+   between the masthead and the feed — the button says the rest. */
 .signedOutPrompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
   background-color: var(--panel);
-  border-radius: var(--r-xl);
-  padding: var(--space-6);
+  border-radius: var(--r-pill);
+  padding: var(--space-3) var(--space-4);
   text-align: center;
-  box-shadow: var(--sh-3);
+  box-shadow: var(--sh-2);
   animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
 }
 
 .signedOutTitle {
-  font-size: var(--text-lg);
+  font-size: var(--text-base);
   font-weight: 700;
   color: var(--ink);
-  margin: 0 0 var(--space-2);
-}
-
-.signedOutBody {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--ink-2);
-  margin: 0 0 var(--space-5);
+  margin: 0;
 }
 
 /* An <a>, so it gets the squish recipe spelled out rather than inherited. */
@@ -451,18 +439,14 @@
   min-width: 0;
 }
 
+/* Bigger than the old pairing needed: the "click a username" subheading is
+   gone (the whole row is a link now), so the heading carries the section on
+   its own. */
 .feedHeader h2 {
-  font-size: var(--text-xl);
+  font-size: var(--text-2xl);
   line-height: 1.15;
   margin: 0;
   color: var(--ink);
-}
-
-.feedSubheader {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--ink-3);
-  margin: 0;
 }
 
 .statsLink {
@@ -541,6 +525,9 @@
    entrance: with `both` the finished animation keeps asserting its own
    transform and the hover lift below would never apply. */
 .feedItem {
+  /* Positioned so .authorLink's stretched ::after can size to the whole row —
+     see the note on .authorLink. */
+  position: relative;
   background-color: var(--panel);
   border-radius: var(--r-pill);
   /* The horizontal padding is generous because the corner radius is: at a
@@ -632,6 +619,10 @@
   gap: var(--space-2);
   flex-shrink: 0;
   margin-left: auto;
+  /* Above .authorLink's stretched ::after, so editing your own flush still hits
+     the button rather than the profile link lying under the whole row. */
+  position: relative;
+  z-index: 1;
   /* Keeps the timestamp clear of the pill's curve on a row that has wrapped to
      two or three lines. */
   padding-top: var(--space-2);
@@ -659,11 +650,19 @@
   flex-shrink: 0;
   background-color: var(--sky);
   box-shadow: var(--sh-1);
+  /* Lifts the glyph onto the well's optical centre — see --emoji-lift. */
+  padding-bottom: var(--emoji-lift);
 }
 
-.feedItem:nth-child(4n + 2) .emoji { background-color: var(--gum); }
-.feedItem:nth-child(4n + 3) .emoji { background-color: var(--mint); }
-.feedItem:nth-child(4n + 4) .emoji { background-color: var(--lemon); }
+/* Two families alternating, three shades each: sky, coral, sky, coral, sky,
+   coral. Adjacent rows never share a fill and the whole feed stays inside the
+   brand's two hues. */
+.feedItem:nth-child(6n + 1) .emoji { background-color: var(--em-a-2); }
+.feedItem:nth-child(6n + 2) .emoji { background-color: var(--em-b-2); }
+.feedItem:nth-child(6n + 3) .emoji { background-color: var(--em-a-1); }
+.feedItem:nth-child(6n + 4) .emoji { background-color: var(--em-b-1); }
+.feedItem:nth-child(6n + 5) .emoji { background-color: var(--em-a-3); }
+.feedItem:nth-child(6n + 6) .emoji { background-color: var(--em-b-3); }
 
 .authorLink {
   grid-column: 2;
@@ -677,6 +676,24 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Tapping anywhere on the row opens the author's profile.
+
+   A stretched pseudo-element rather than wrapping the row in a second <a>:
+   the row already contains a link and (on your own flushes) a button, and
+   nesting interactive elements inside a link is invalid and unusable with a
+   screen reader. This keeps exactly one link per row, and the accessible name
+   stays the handle rather than the whole row's text.
+
+   The ::after escapes .authorLink's own `overflow: hidden` because its
+   containing block is .feedItem, an ancestor of the clipping box — so the
+   ellipsis on a long handle still works. */
+.authorLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
 }
 
 .authorLink:hover {
@@ -898,7 +915,10 @@
     margin-bottom: var(--space-7);
   }
 
-  .feedHeader h2 {
+  /* Bigger than the old pairing needed: the "click a username" subheading is
+   gone (the whole row is a link now), so the heading carries the section on
+   its own. */
+.feedHeader h2 {
     font-size: var(--text-2xl);
   }
 

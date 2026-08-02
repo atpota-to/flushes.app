@@ -230,7 +230,9 @@
   /* Was 2rem (32px), below the 44px minimum touch target. */
   min-width: 44px;
   min-height: 44px;
-  padding: var(--space-1);
+  /* The bottom step folds in --emoji-lift, which centres the glyph
+     optically inside the round chip. */
+  padding: var(--space-1) var(--space-1) calc(var(--space-1) + var(--emoji-lift));
   display: flex;
   align-items: center;
   justify-content: center;

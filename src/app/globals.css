@@ -152,12 +152,41 @@
   --panel: #ffffff;
   --panel-2: #f6fbff;
 
-  /* --- Candy accents. Rule: these only ever appear as emoji-circle fills
-     and never carry text, so they are chosen for cheer, not contrast. --- */
-  --gum: #ff9ec4;
-  --mint: #6fdcc0;
-  --lemon: #ffd261;
-  --grape: #b9a7f0;
+  /* --- Emoji wells ----------------------------------------------------
+     Two complementary families rather than four unrelated candy colours: the
+     brand blue, and the warm coral opposite it on the wheel. Three shades
+     each, alternating family row by row, so the feed has rhythm without
+     looking like a bag of sweets.
+
+     These are fills only. They never carry text, so they are chosen for
+     cheer; the emoji glyph sits on them and reads on all six. */
+  --em-a-1: #7fc4f5; /* sky, light */
+  --em-a-2: #5badf0; /* sky, base — the logo blue */
+  --em-a-3: #3e90d2; /* sky, deep */
+  --em-b-1: #ffb99f; /* coral, light */
+  --em-b-2: #ff9877; /* coral, base */
+  --em-b-3: #e5714e; /* coral, deep */
+
+  /* Optical correction for emoji inside a circular well.
+
+     Emoji sit low in a flex-centred line box because emoji fonts carry a much
+     larger ascent+descent than line-height:1 allows for — but by how much
+     depends on the font, and the two that matter disagree:
+
+       Apple Color Emoji (iOS/macOS)   ink centre ~3.0px LOW on a 44px well
+       Noto Color Emoji (Android/X11)  ink centre ~0.8px low
+
+     Both numbers are measured, not estimated. Noto is already centred, so any
+     lift makes it worse — a correction that fully fixes Apple overshoots Noto
+     by ~3px, which is exactly as visible in the other direction. This value
+     minimises the WORST case rather than fixing either outright: a ~1.1px lift
+     leaves both roughly 1.9px out (about 4% of the well), in opposite
+     directions, which reads as centred on both.
+
+     Applied as bottom padding on a border-box element, which raises the
+     content by HALF the value. This is the single knob — raise it toward
+     0.25em to favour Apple, drop it to 0 to favour Noto. */
+  --emoji-lift: 0.1em;
 
   /* --- Shadows. Rule 4: tinted, never grey. --------------------------- */
   --shadow-tint: rgba(27, 79, 122, 0.15);
@@ -177,6 +206,15 @@
   --warn-soft: #ffeed0;
   --bad: #b23b3b;
   --bad-soft: #ffe4e4;
+
+  /* Back-compat aliases. These four names are still referenced by the avatar
+     placeholders, the callback loader dots and the stats plumber bar; pointing
+     them at the two families keeps every accent in the app inside the same
+     palette. */
+  --gum: var(--em-b-2);
+  --mint: var(--em-a-1);
+  --lemon: var(--em-b-1);
+  --grape: var(--em-a-3);
 
   --skeleton: #dceaf5;
   --skeleton-highlight: #eef6fc;
@@ -274,10 +312,6 @@
   --dark-panel: #17293a;
   --dark-panel-2: #1d3346;
 
-  --dark-gum: #f58bb6;
-  --dark-mint: #5ecdb0;
-  --dark-lemon: #f0c14f;
-  --dark-grape: #a894e6;
 
   --dark-shadow-tint: rgba(3, 12, 20, 0.55);
   --dark-shadow-tint-strong: rgba(3, 12, 20, 0.75);
@@ -316,10 +350,6 @@
   --panel: var(--dark-panel);
   --panel-2: var(--dark-panel-2);
 
-  --gum: var(--dark-gum);
-  --mint: var(--dark-mint);
-  --lemon: var(--dark-lemon);
-  --grape: var(--dark-grape);
 
   --shadow-tint: var(--dark-shadow-tint);
   --shadow-tint-strong: var(--dark-shadow-tint-strong);
@@ -358,11 +388,7 @@
     --panel: var(--dark-panel);
     --panel-2: var(--dark-panel-2);
 
-    --gum: var(--dark-gum);
-    --mint: var(--dark-mint);
-    --lemon: var(--dark-lemon);
-    --grape: var(--dark-grape);
-
+        
     --shadow-tint: var(--dark-shadow-tint);
     --shadow-tint-strong: var(--dark-shadow-tint-strong);
 

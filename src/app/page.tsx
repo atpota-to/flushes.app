@@ -501,17 +501,12 @@ export default function Home() {
       <header className={styles.header}>
         <div className={styles.headerContent}>
           <h1 className={styles.tagline}>
-            The Decentralized Toilet Network of Planet Earth &amp; Simulation 12B
+            The Premiere Social Network for the Universal Human Experience
           </h1>
           <p className={styles.description}>
-            Share a &ldquo;flush&rdquo; whenever you&rsquo;re in the bathroom.
+            Currently flushing? Tell the world.
           </p>
-          {/* Donate and credits used to be two more centred paragraphs of
-              masthead. Same links, one line. */}
           <p className={styles.metaLine}>
-            <span className={styles.donateText}>
-              Like the app? Donate to <a href="https://ko-fi.com/dameis" target="_blank" rel="noopener noreferrer" className={styles.kofiLink}>our toilet paper fund</a>.
-            </span>
             <span className={styles.creditLine}>
               Made by <a href="https://bsky.app/profile/dame.is" target="_blank" rel="noopener noreferrer">@dame.is</a> and <a href="https://bsky.app/profile/atpota.to" target="_blank" rel="noopener noreferrer">@atpota.to</a>
             </span>
@@ -610,10 +605,6 @@ export default function Home() {
           ) : (
             <div className={styles.signedOutPrompt}>
               <p className={styles.signedOutTitle}>Got something to flush?</p>
-              <p className={styles.signedOutBody}>
-                Sign in with your Bluesky account to post a flush of your own. It takes
-                about as long as washing your hands.
-              </p>
               <Link href="/auth/login" className={styles.signedOutButton}>
                 Log in
               </Link>
@@ -626,10 +617,7 @@ export default function Home() {
 
           <div className={styles.feedHeader}>
             <div className={styles.feedHeaderLeft}>
-              <h2>Recent flushes</h2>
-              <p className={styles.feedSubheader}>
-                Click on a username to see their flushes profile.
-              </p>
+              <h2>Recent Flushes</h2>
             </div>
             {/* The Refresh button is gone: flushes arrive on their own now. It
                 stays available as a fallback while the socket is down, because a
