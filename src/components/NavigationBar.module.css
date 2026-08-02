@@ -12,15 +12,16 @@
   /* No row gap: .navLinks carries its own vertical padding so its shadows and
      focus rings are not clipped by its scroller. */
   gap: 0 var(--space-2);
-  /* Deliberately NOT sticky. The bar wraps to two lines whenever the utility
-     cluster is long, so a sticky version is 84px tall signed out and ~144px
-     signed in — and anything downstream that has to clear it (the composer
-     rail on the home page pins under it at >=1080px) would need an offset that
-     is right for only one of those. Relative + a stacking context is all the
-     search dropdown actually needs. The pre-redesign bar was not sticky
-     either, so this is the original behaviour rather than a regression. */
+  /* Relative, not sticky. Sticking has to happen on the <header> that wraps
+     this: a sticky box can only move within its containing block, and that
+     header is exactly this bar's height, so there is nowhere for it to travel.
+     What this position IS for is the panel, which is absolutely positioned
+     against it.
+
+     Height is fixed whatever the menu is doing, because the panel is out of
+     flow — which is also what makes the pinned bar safe. An in-flow panel
+     would have grown it to ~450px the moment it opened. */
   position: relative;
-  z-index: 100;
   margin: var(--space-3) var(--space-3) var(--space-5);
   padding: var(--space-2) var(--space-3);
   background-color: var(--panel);
@@ -29,13 +30,13 @@
 }
 
 /* ==========================================================================
-   Always-visible row: wordmark and the control that reveals the rest
+   Always-visible row: wordmark left, the control that reveals the rest right
    ========================================================================== */
-.navStart {
+.navBar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-3);
   flex: 1 1 100%;
   min-width: 0;
 }
@@ -45,7 +46,7 @@
   align-items: center;
   flex: 0 1 auto;
   min-width: 0;
-  max-width: 132px;
+  max-width: 200px;
   /* The wordmark is only ~31px tall at this width; the link around it still
      has to clear the 44px touch floor. */
   min-height: 44px;
@@ -72,19 +73,44 @@
   object-fit: contain;
 }
 
+/* Hidden wherever the menu button is showing it instead. */
+.logoRoll {
+  display: none;
+  width: 26px;
+  height: auto;
+  flex-shrink: 0;
+}
+
+/* The other half of the logo, doing a job. The disc is the well the roll sits
+   in; the roll itself is the image, held slightly under the disc's width so it
+   reads as sitting inside rather than filling it. */
 .menuButton {
   flex: 0 0 auto;
-  width: 44px;
-  height: 44px;
-  min-height: 44px;
+  width: 52px;
+  height: 52px;
+  min-height: 52px;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: var(--r-pill);
   background-color: var(--sky-softer);
-  color: var(--ink);
   box-shadow: var(--sh-2);
+}
+
+.menuRoll {
+  display: block;
+  width: 26px;
+  height: auto;
+  /* The roll is the only thing here that must not tint with the button. */
+  pointer-events: none;
+  transition: transform var(--dur-3) var(--spring);
+}
+
+/* A quarter turn while the panel is open: the button has one job and this is
+   the whole of its open/closed state, so it has to be unmistakable. */
+.menuButton[aria-expanded='true'] .menuRoll {
+  transform: rotate(90deg);
 }
 
 .menuButton:hover:not(:disabled) {
@@ -101,38 +127,45 @@
 
 /* ==========================================================================
    The panel
-   Collapsed with grid-template-rows rather than max-height: a row track can
-   animate from 0fr to 1fr, so the panel opens to exactly its content height
-   instead of to a guessed maximum that either clips or eases through empty
-   space.
 
-   visibility is the load-bearing part. Zero height with overflow hidden makes
-   the panel invisible but leaves every control inside it in the tab order, so
-   a keyboard user would tab through the destinations, the search field and the
-   auth button while the panel looked shut. The 0s transition delayed by the
-   collapse duration keeps them focusable while it is animating closed.
+   Positioned, not in flow: expanding it must not push the page down, and the
+   bar above it must not change height. It floats over the content on its own
+   surface, which is why it carries its own background and shadow rather than
+   sharing the bar's.
+
+   visibility is the load-bearing part of the collapsed state. Opacity alone
+   hides the panel but leaves every control inside it in the tab order, so a
+   keyboard user would tab through the destinations and the search field while
+   it looked shut. The 0s transition delayed by the collapse duration keeps
+   them focusable while it animates closed.
    ========================================================================== */
 .navPanel {
-  display: grid;
-  grid-template-rows: 0fr;
-  flex: 1 1 100%;
-  min-width: 0;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: var(--space-2);
+  padding: var(--space-4);
+  background-color: var(--panel);
+  border-radius: var(--r-xl);
+  box-shadow: var(--sh-float);
+  opacity: 0;
   visibility: hidden;
+  transform: translateY(-10px) scale(0.98);
+  transform-origin: top center;
   transition:
-    grid-template-rows var(--dur-3) var(--spring-soft),
+    opacity var(--dur-2) var(--ease-out),
+    transform var(--dur-3) var(--spring),
     visibility 0s linear var(--dur-3);
 }
 
-.navPanel > .navPanelInner {
-  overflow: hidden;
-  min-height: 0;
-}
-
 .navPanelOpen {
-  grid-template-rows: 1fr;
+  opacity: 1;
   visibility: visible;
+  transform: none;
   transition:
-    grid-template-rows var(--dur-3) var(--spring-soft),
+    opacity var(--dur-2) var(--ease-out),
+    transform var(--dur-3) var(--spring),
     visibility 0s;
 }
 
@@ -140,41 +173,39 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  /* Top padding only inside the open panel, so the collapsed state really is
-     zero height. */
-  padding-top: var(--space-3);
 }
 
-.navUtils {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+/* Two columns for the destinations and for the mode/auth pair; the search
+   field spans. Everything lines up on the same two-column grid, which is what
+   stops the panel looking like a pile of differently-sized things. */
+.navLinks,
+.navEnd {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: var(--space-2);
-}
-
-.navSearch {
-  flex: 1 1 12rem;
   min-width: 0;
 }
 
-.navEnd {
-  display: flex;
-  align-items: center;
-  flex: 0 0 auto;
-  gap: var(--space-2);
+/* A fifth destination (Profile, once signed in) would otherwise sit alone in a
+   half-width cell; let an odd last one span instead. */
+.navLinks > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.navEnd > button,
+.navEnd > a {
+  width: 100%;
+  min-width: 0;
+}
+
+.navSearch {
+  width: 100%;
+  min-width: 0;
 }
 
 /* ==========================================================================
    Destinations
    ========================================================================== */
-.navLinks {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  min-width: 0;
-  gap: var(--space-2);
-}
-
 .navLink {
   /* inline-flex + min-height rather than padding alone: padding that reached
      44px would have moved the label off centre. */
@@ -189,12 +220,12 @@
      trimming the horizontal padding costs no target area. A signed-in bar
      carries a fifth pill and does scroll — which is what .navLinks' padding
      and overflow are for. */
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-5);
   border-radius: var(--r-pill);
   background-color: var(--sky-softer);
   color: var(--ink);
-  font-size: var(--text-sm);
-  font-weight: 600;
+  font-size: var(--text-base);
+  font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
   box-shadow: var(--sh-2);
@@ -262,9 +293,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: var(--space-2);
   flex: 0 0 auto;
+  min-width: 44px;
   min-height: 44px;
-  padding: 0 var(--space-5);
+  /* Square while the label is hidden, so it reads as an icon button rather
+     than a stretched pill; the 1080px block relaxes it once the label is back. */
+  padding: 0 var(--space-3);
   border: none;
   border-radius: var(--r-pill);
   background-color: var(--sky);
@@ -324,14 +359,13 @@
     gap: 0 var(--space-3);
   }
 
-  .navStart {
-    max-width: 148px;
+  .logo {
+    max-width: 200px;
   }
 }
 
 /* ==========================================================================
-   Tablet — the search field earns its place on the bar, so the magnifier and
-   everything it expands go away.
+   Tablet
    ========================================================================== */
 @media (min-width: 768px) {
   .navbar {
@@ -342,11 +376,6 @@
 
   .logo {
     max-width: 168px;
-  }
-
-  .navLink {
-    padding: 0 var(--space-5);
-    font-size: var(--text-base);
   }
 
   .authButton {
@@ -381,14 +410,22 @@
     gap: var(--space-3);
   }
 
-  .navStart {
+  .navBar {
     flex: 0 0 auto;
-    max-width: none;
   }
 
   .logo {
-    width: 120px;
+    gap: var(--space-2);
+    width: auto;
     max-width: none;
+  }
+
+  .logoImage {
+    width: 120px;
+  }
+
+  .logoRoll {
+    display: block;
   }
 
   /* Absent from the accessibility tree, so its aria-expanded can never
@@ -397,15 +434,23 @@
     display: none;
   }
 
-  /* Back to a plain row: no collapsing, no visibility toggle, no animation. */
+  /* Back into the bar: static, no surface of its own, no collapsing. */
   .navPanel,
   .navPanelOpen {
+    position: static;
     display: flex;
     align-items: center;
     gap: var(--space-3);
     flex: 1 1 auto;
     min-width: 0;
+    margin-top: 0;
+    padding: 0;
+    background: none;
+    border-radius: 0;
+    box-shadow: none;
+    opacity: 1;
     visibility: visible;
+    transform: none;
     transition: none;
   }
 
@@ -413,23 +458,49 @@
     display: contents;
   }
 
-  /* min-content, not 0: the pills must never be squeezed narrower than their
-     own labels, so the row's slack comes out of the search field instead. */
+  /* The panel's two-column grid becomes a row again. min-content, not 0: the
+     pills must never be squeezed narrower than their own labels, so the row's
+     slack comes out of the search field instead. */
   .navLinks {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
     flex: 1 1 auto;
     min-width: min-content;
     flex-wrap: nowrap;
     justify-content: center;
   }
 
+  .navLinks > :last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+
   .navLink {
     padding: 0 var(--space-4);
   }
 
-  .navUtils {
-    flex: 0 1 auto;
+  /* order, so the row reads pills -> search -> utilities while the DOM keeps
+     the panel's order (pages, mode/auth, search). Safe here and only here: this
+     block guarantees a single line, so it reorders within one row rather than
+     across lines, which is what would break tab order. */
+  .navEnd {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    order: 1;
+    flex: 0 0 auto;
     min-width: 0;
     flex-wrap: nowrap;
+    gap: var(--space-2);
+  }
+
+  .navEnd > button,
+  .navEnd > a {
+    width: auto;
+  }
+
+  .navSearch {
+    width: auto;
   }
 
   /* Shrinkable, not fixed: measured at 1080px the row needs almost exactly the
@@ -439,6 +510,10 @@
   .navSearch {
     flex: 0 1 210px;
     min-width: 110px;
+  }
+
+  .authButton {
+    padding: 0 var(--space-5);
   }
 }
 

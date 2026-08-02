@@ -560,6 +560,25 @@ main {
   }
 }
 
+/* The navigation bar floats over the page as it scrolls.
+
+   Sticky lives here rather than on .navbar because a sticky box can only
+   travel inside its containing block, and the wrapper is exactly the bar's own
+   height — so the bar had nowhere to go and scrolled away with the page. No
+   background: the bar draws its own rounded surface, and the gutter around it
+   staying transparent is what makes it read as floating.
+
+   The class matters. As a bare `header` selector this also matched the
+   masthead <header> inside the home page, handing it the same sticky and the
+   same z-index — and being later in the DOM it then painted ON TOP of the
+   open nav panel. z-index sits under the dialogs, which are in the top layer
+   regardless. */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
 a {
   color: var(--sky-text);
   text-decoration: none;

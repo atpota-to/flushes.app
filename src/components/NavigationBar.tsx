@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
+import { LogIn, LogOut } from 'lucide-react';
 import styles from './NavigationBar.module.css';
 import ProfileSearch from './ProfileSearch';
 import ThemeToggle from './ThemeToggle';
@@ -17,21 +18,6 @@ const DESTINATIONS = [
   { href: '/shortcut', label: 'Shortcut' },
   { href: '/about', label: 'About' },
 ];
-
-const MenuIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
-    <line x1="3" y1="6" x2="21" y2="6"></line>
-    <line x1="3" y1="12" x2="21" y2="12"></line>
-    <line x1="3" y1="18" x2="21" y2="18"></line>
-  </svg>
-);
-
-const CloseIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <line x1="18" y1="6" x2="6" y2="18"></line>
-    <line x1="6" y1="6" x2="18" y2="18"></line>
-  </svg>
-);
 
 export default function NavigationBar() {
   const pathname = usePathname();
@@ -155,17 +141,29 @@ export default function NavigationBar() {
 
   return (
     <nav ref={navRef} className={styles.navbar}>
-      {/* The only row that is always visible: wordmark, and the control that
-          reveals everything else. */}
-      <div className={styles.navStart}>
+      {/* The logo, taken apart: the wordmark holds the left end and the roll
+          becomes the control on the right. They are the two halves of the same
+          mark, so the bar still reads as the logo — the roll has just moved
+          across and picked up a job. */}
+      <div className={styles.navBar}>
         <Link href="/" className={styles.logo}>
           <Image
-            src="/flushes-logo-horizontal.png"
-            alt="Flushes Logo"
-            width={200}
-            height={53}
+            src="/flushes-wordmark.png"
+            alt="Flushes"
+            width={1977}
+            height={408}
             priority
             className={styles.logoImage}
+          />
+          {/* The roll rejoins the wordmark only where the menu button that
+              normally carries it is gone, so the desktop bar still shows the
+              whole lockup and no width ever holds two of them. */}
+          <Image
+            src="/flushes-roll.png"
+            alt=""
+            width={575}
+            height={640}
+            className={styles.logoRoll}
           />
         </Link>
 
@@ -178,7 +176,14 @@ export default function NavigationBar() {
           aria-controls={panelId}
           aria-label={menuOpen ? 'Close menu' : 'Open menu'}
         >
-          {menuOpen ? <CloseIcon /> : <MenuIcon />}
+          <Image
+            src="/flushes-roll.png"
+            alt=""
+            width={575}
+            height={640}
+            priority
+            className={styles.menuRoll}
+          />
         </button>
       </div>
 
@@ -213,24 +218,24 @@ export default function NavigationBar() {
             ))}
           </div>
 
-          <div className={styles.navUtils}>
-            <div className={styles.navSearch}>
-              <ProfileSearch onNavigate={closeMenu} />
-            </div>
+          <div className={styles.navEnd}>
+            <ThemeToggle />
 
-            <div className={styles.navEnd}>
-              <ThemeToggle />
+            {isAuthenticated ? (
+              <button onClick={handleLogout} className={styles.authButton}>
+                <LogOut size={18} aria-hidden="true" />
+                Logout
+              </button>
+            ) : (
+              <Link href="/auth/login" className={styles.authButton}>
+                <LogIn size={18} aria-hidden="true" />
+                Login
+              </Link>
+            )}
+          </div>
 
-              {isAuthenticated ? (
-                <button onClick={handleLogout} className={styles.authButton}>
-                  Logout
-                </button>
-              ) : (
-                <Link href="/auth/login" className={styles.authButton}>
-                  Login
-                </Link>
-              )}
-            </div>
+          <div className={styles.navSearch}>
+            <ProfileSearch onNavigate={closeMenu} />
           </div>
         </div>
       </div>

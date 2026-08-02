@@ -21,6 +21,7 @@
     "@vercel/analytics": "^1.5.0",
     "cbor-web": "^8.1.0",
     "dotenv": "^16.4.7",
+    "lucide-react": "^1.28.0",
     "next": "^14.1.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",

@@ -74,7 +74,7 @@ export default function RootLayout({
       <body>
         <AuthProvider>
           <ThemeProvider>
-            <header>
+            <header className="site-header">
               <NavigationBar />
             </header>
             <main>{children}</main>
