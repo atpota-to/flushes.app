@@ -18,17 +18,18 @@ const DESTINATIONS = [
   { href: '/about', label: 'About' },
 ];
 
+const MenuIcon = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+    <line x1="3" y1="6" x2="21" y2="6"></line>
+    <line x1="3" y1="12" x2="21" y2="12"></line>
+    <line x1="3" y1="18" x2="21" y2="18"></line>
+  </svg>
+);
+
 const CloseIcon = () => (
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <line x1="18" y1="6" x2="6" y2="18"></line>
     <line x1="6" y1="6" x2="18" y2="18"></line>
-  </svg>
-);
-
-const SearchIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <circle cx="11" cy="11" r="8"></circle>
-    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
   </svg>
 );
 
@@ -37,19 +38,17 @@ export default function NavigationBar() {
   const { isAuthenticated, signOut, session } = useAuth();
   const [handle, setHandle] = useState<string | null>(null);
 
-  // The destinations are pills now and fit on their own line at 360px, so the
-  // menu that used to hold them is gone. The search field is the one part that
-  // still cannot share a line with everything else on a phone, so below 768px
-  // it hides behind a magnifier. Above 768px the field is always on show and
-  // the button that expands it is display:none — absent from the
-  // accessibility tree — so this flag is not observable there.
-  const [searchOpen, setSearchOpen] = useState(false);
+  // Destinations, search, theme and auth are more than one line can hold on a
+  // phone — laid out flat they wrapped the bar to two crowded rows. Below
+  // 1080px they all live in one panel behind this button; at 1080px the panel
+  // is laid out inline, the button is display:none (so absent from the
+  // accessibility tree) and this flag is not observable.
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const navRef = useRef<HTMLElement>(null);
-  const searchButtonRef = useRef<HTMLButtonElement>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
-  const searchId = useId();
+  const panelId = useId();
 
   // Fetch user's handle when authenticated
   useEffect(() => {
@@ -88,57 +87,50 @@ export default function NavigationBar() {
     }
   };
 
-  // A completed navigation means the expanded search has done its job.
+  // A completed navigation means the menu has done its job.
   useEffect(() => {
-    setSearchOpen(false);
+    setMenuOpen(false);
   }, [pathname]);
 
-  // Escape collapses the search and hands focus back to the magnifier, so a
-  // keyboard user is never left focused inside a field that has just
-  // disappeared. ProfileSearch stops the event when its own suggestion list is
-  // open, so the first press closes only the list.
+  // Escape collapses the menu and hands focus back to the button, so a keyboard
+  // user is never left focused inside a panel that has just disappeared.
+  // ProfileSearch stops the event while its own suggestion list is open, so the
+  // first press closes only the list.
   useEffect(() => {
-    if (!searchOpen) return;
+    if (!menuOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      setSearchOpen(false);
-      searchButtonRef.current?.focus();
+      setMenuOpen(false);
+      menuButtonRef.current?.focus();
     };
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [searchOpen]);
+  }, [menuOpen]);
 
-  // Reaching for the feed behind an open search should dismiss it, rather than
+  // Reaching for the feed behind an open menu should dismiss it, rather than
   // costing a second trip to the button that opened it. No focus restoration
   // here: the pointer has already said where it wants to be.
   useEffect(() => {
-    if (!searchOpen) return;
+    if (!menuOpen) return;
 
     const handlePointerDown = (event: MouseEvent) => {
       if (navRef.current && !navRef.current.contains(event.target as Node)) {
-        setSearchOpen(false);
+        setMenuOpen(false);
       }
     };
 
     document.addEventListener('mousedown', handlePointerDown);
     return () => document.removeEventListener('mousedown', handlePointerDown);
-  }, [searchOpen]);
+  }, [menuOpen]);
 
-  // An expanding search affordance that does not take the caret is just a
-  // smaller search box.
-  useEffect(() => {
-    if (searchOpen) searchInputRef.current?.focus();
-  }, [searchOpen]);
-
-  const closeSearch = useCallback(() => setSearchOpen(false), []);
-
-  const toggleSearch = () => {
-    setSearchOpen((open) => !open);
-  };
+  // Deliberately no autofocus into the search field when the menu opens: it
+  // would raise the keyboard on a phone over a panel the user opened to read.
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
 
   const handleLogout = async () => {
+    setMenuOpen(false);
     await signOut();
     setHandle(null); // Clear handle on logout
   };
@@ -162,10 +154,9 @@ export default function NavigationBar() {
   ];
 
   return (
-    <nav
-      ref={navRef}
-      className={`${styles.navbar} ${searchOpen ? styles.searchExpanded : ''}`}
-    >
+    <nav ref={navRef} className={styles.navbar}>
+      {/* The only row that is always visible: wordmark, and the control that
+          reveals everything else. */}
       <div className={styles.navStart}>
         <Link href="/" className={styles.logo}>
           <Image
@@ -177,64 +168,71 @@ export default function NavigationBar() {
             className={styles.logoImage}
           />
         </Link>
-      </div>
-
-      <div className={styles.secondRow}>
-        <div id={searchId} className={styles.navSearch}>
-          <ProfileSearch ref={searchInputRef} onNavigate={closeSearch} />
-        </div>
 
         <button
           type="button"
-          ref={searchButtonRef}
-          className={styles.iconButton}
-          onClick={toggleSearch}
-          aria-expanded={searchOpen}
-          aria-controls={searchId}
-          aria-label={searchOpen ? 'Close profile search' : 'Search profiles'}
+          ref={menuButtonRef}
+          className={styles.menuButton}
+          onClick={() => setMenuOpen((open) => !open)}
+          aria-expanded={menuOpen}
+          aria-controls={panelId}
+          aria-label={menuOpen ? 'Close menu' : 'Open menu'}
         >
-          {searchOpen ? <CloseIcon /> : <SearchIcon />}
+          {menuOpen ? <CloseIcon /> : <MenuIcon />}
         </button>
-
-        <div className={styles.navEnd}>
-          <ThemeToggle />
-
-          {isAuthenticated ? (
-            <button onClick={handleLogout} className={styles.authButton}>
-              Logout
-            </button>
-          ) : (
-            <Link href="/auth/login" className={styles.authButton}>
-              Login
-            </Link>
-          )}
-        </div>
       </div>
 
-      {/* One list, one shape: a scrolling row of pills, on its own line under
-          the wordmark on a phone and inline between the wordmark and the
-          utilities on a desktop. Rendering it twice would put every
-          destination into the accessibility tree twice.
-          It sits after .secondRow in the DOM because that is where it is
-          painted on every width below 1080px — the destinations take the line
-          under the utility cluster there, so tab order follows the eye. The
-          desktop row moves .secondRow to the end instead, which reorders
-          within a single horizontal line rather than across lines. */}
-      <div className={styles.navLinks}>
-        {destinations.map((destination) => (
-          <Link
-            key={destination.href}
-            href={destination.href}
-            className={`${styles.navLink} ${destination.active ? styles.active : ''}`}
-            // Exact match, not destination.active: the Profile item styles
-            // itself as active anywhere under /profile/, including on
-            // somebody else's page, and aria-current="page" there would be
-            // a lie.
-            aria-current={pathname === destination.href ? 'page' : undefined}
-          >
-            {destination.label}
-          </Link>
-        ))}
+      {/* Everything else, in one panel. Collapsed behind the button below
+          1080px and laid out inline above it — one copy either way, because
+          rendering it twice would put every destination into the accessibility
+          tree twice. It follows .navStart in the DOM and is painted after it at
+          every width, so tab order follows the eye and no `order` is needed
+          anywhere in this component. */}
+      <div
+        id={panelId}
+        className={`${styles.navPanel} ${menuOpen ? styles.navPanelOpen : ''}`}
+      >
+        <div className={styles.navPanelInner}>
+          <div className={styles.navLinks}>
+            {destinations.map((destination) => (
+              <Link
+                key={destination.href}
+                href={destination.href}
+                className={`${styles.navLink} ${destination.active ? styles.active : ''}`}
+                // Exact match, not destination.active: the Profile item styles
+                // itself as active anywhere under /profile/, including on
+                // somebody else's page, and aria-current="page" there would be
+                // a lie.
+                aria-current={pathname === destination.href ? 'page' : undefined}
+                // Closes the panel even when the destination is the page we are
+                // already on, which produces no pathname change to react to.
+                onClick={closeMenu}
+              >
+                {destination.label}
+              </Link>
+            ))}
+          </div>
+
+          <div className={styles.navUtils}>
+            <div className={styles.navSearch}>
+              <ProfileSearch onNavigate={closeMenu} />
+            </div>
+
+            <div className={styles.navEnd}>
+              <ThemeToggle />
+
+              {isAuthenticated ? (
+                <button onClick={handleLogout} className={styles.authButton}>
+                  Logout
+                </button>
+              ) : (
+                <Link href="/auth/login" className={styles.authButton}>
+                  Login
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
       </div>
     </nav>
   );

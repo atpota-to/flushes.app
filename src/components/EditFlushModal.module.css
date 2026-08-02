@@ -288,10 +288,13 @@
   box-shadow: none;
 }
 
-/* Selection is a --sky fill inside the wordmark's white halo, matching the home
-   composer. The halo and the tick below are the non-colour half of the
-   indicator, so the checked radio is still identifiable without perceiving the
-   blue. --on-sky, not white: white here is 2.42:1. */
+/* Selection is a --sky fill inside the wordmark's white halo.
+
+   No tick: it is not needed to satisfy "not by colour alone". The chip goes
+   from --panel to --sky, which is a luminance change (relative luminance 1.00
+   to 0.38), not a change of hue — so it stays legible to anyone who cannot
+   separate the two blues, the same way a filled checkbox does. aria-checked
+   carries it for assistive tech. --on-sky, not white: white here is 2.42:1. */
 .emojiButton.selected,
 .emojiButton.selected:hover:not(:disabled) {
   background-color: var(--sky);
@@ -311,17 +314,6 @@
    tick past the fill and onto the well behind it once the chip passes ~50px.
    Percentages resolve against the chip, so the tick stays on the diagonal
    inside the --sky face at every cell size. */
-.emojiButton.selected::after {
-  content: '\2713';
-  position: absolute;
-  right: 14%;
-  bottom: 12%;
-  font-size: var(--text-2xs);
-  line-height: 1;
-  font-weight: 700;
-  color: var(--on-sky);
-}
-
 /* Rule 2: the actions are separated by space rather than a rule. Stacked on a
    phone so every target is full width; the row returns at 480px. */
 .modalActions {

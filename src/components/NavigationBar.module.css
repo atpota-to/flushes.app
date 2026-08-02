@@ -28,44 +28,24 @@
   box-shadow: var(--sh-2);
 }
 
-/* Every control on the top line carries a 44px floor, so none of them can give
-   width back. The wordmark is therefore the elastic part: `flex-basis: 0` keeps
-   it out of the wrap calculation entirely — the line can never break — and the
-   max-width is the size it grows to once there is room for it. */
+/* ==========================================================================
+   Always-visible row: wordmark and the control that reveals the rest
+   ========================================================================== */
 .navStart {
   display: flex;
   align-items: center;
-  flex: 1 1 0;
-  min-width: 0;
-  max-width: 132px;
-}
-
-/* The utility cluster: search, theme, auth. It shares the top line with the
-   wordmark on a phone and closes the bar on a desktop. It takes its content
-   size and is pushed right by the auto margin rather than by flex-grow —
-   growing here would split the slack with .navStart and starve the wordmark. */
-.secondRow {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex: 0 1 auto;
-  min-width: 0;
-  margin-left: auto;
+  justify-content: space-between;
   gap: var(--space-2);
-}
-
-.navEnd {
-  display: flex;
-  align-items: center;
-  flex: 0 0 auto;
-  gap: var(--space-2);
+  flex: 1 1 100%;
+  min-width: 0;
 }
 
 .logo {
   display: flex;
   align-items: center;
-  flex: 0 0 auto;
-  width: 100%;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 132px;
   /* The wordmark is only ~31px tall at this width; the link around it still
      has to clear the 44px touch floor. */
   min-height: 44px;
@@ -92,33 +72,107 @@
   object-fit: contain;
 }
 
+.menuButton {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  color: var(--ink);
+  box-shadow: var(--sh-2);
+}
+
+.menuButton:hover:not(:disabled) {
+  background-color: var(--sky-soft);
+  color: var(--ink);
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
+}
+
+.menuButton:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
+}
+
+/* ==========================================================================
+   The panel
+   Collapsed with grid-template-rows rather than max-height: a row track can
+   animate from 0fr to 1fr, so the panel opens to exactly its content height
+   instead of to a guessed maximum that either clips or eases through empty
+   space.
+
+   visibility is the load-bearing part. Zero height with overflow hidden makes
+   the panel invisible but leaves every control inside it in the tab order, so
+   a keyboard user would tab through the destinations, the search field and the
+   auth button while the panel looked shut. The 0s transition delayed by the
+   collapse duration keeps them focusable while it is animating closed.
+   ========================================================================== */
+.navPanel {
+  display: grid;
+  grid-template-rows: 0fr;
+  flex: 1 1 100%;
+  min-width: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--dur-3) var(--spring-soft),
+    visibility 0s linear var(--dur-3);
+}
+
+.navPanel > .navPanelInner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.navPanelOpen {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows var(--dur-3) var(--spring-soft),
+    visibility 0s;
+}
+
+.navPanelInner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  /* Top padding only inside the open panel, so the collapsed state really is
+     zero height. */
+  padding-top: var(--space-3);
+}
+
+.navUtils {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.navSearch {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.navEnd {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: var(--space-2);
+}
+
 /* ==========================================================================
    Destinations
-   Five pills at most, so they need no menu: they take their own line under the
-   wordmark on a phone and scroll sideways if a long handle pushes them past
-   the edge. That line is last in the DOM as well as on screen, so tab order
-   follows the eye; no `order` is involved below 1080px.
    ========================================================================== */
 .navLinks {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  flex: 1 1 100%;
   min-width: 0;
   gap: var(--space-2);
-  /* Room on all four sides for the hard offset under each pill and for the
-     focus ring, which reaches 5px past the pill (3px outline at a 2px offset).
-     A scroller clips on both axes and outlines are not scrollable overflow, so
-     0 here would cut the ring off the first and last pill. */
-  padding: var(--space-2);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;   /* Firefox */
-  -ms-overflow-style: none; /* IE and Edge */
-}
-
-.navLinks::-webkit-scrollbar {
-  display: none; /* Chrome, Safari, Opera */
 }
 
 .navLink {
@@ -200,48 +254,6 @@
    Utilities
    ========================================================================== */
 
-/* The magnifier. Present only on the compact bar, where the field itself does
-   not fit; from 768px up the field is always on show and this is removed from
-   the accessibility tree entirely, so its aria-expanded can never describe a
-   search box that is permanently visible.
-   The :not(:disabled) suffixes are load-bearing: the bare-<button> rules in
-   globals.css carry it too, and would otherwise outrank these. */
-.iconButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  min-width: 44px;
-  min-height: 44px;
-  padding: var(--space-2);
-  border: none;
-  border-radius: var(--r-pill);
-  background-color: var(--sky-softer);
-  color: var(--sky-text);
-  cursor: pointer;
-  box-shadow: var(--sh-2);
-  transition:
-    transform var(--dur-2) var(--spring),
-    box-shadow var(--dur-2) var(--spring),
-    background-color var(--dur-2) var(--ease-out);
-}
-
-.iconButton:hover:not(:disabled) {
-  background-color: var(--sky-soft);
-  transform: translateY(-2px);
-  box-shadow: var(--sh-3);
-}
-
-.iconButton:active:not(:disabled) {
-  transform: translateY(var(--squish));
-  box-shadow: var(--sh-press);
-  transition-duration: var(--dur-1);
-}
-
-.navSearch {
-  display: none;
-  min-width: 0;
-}
 
 /* Login is a link and Logout is a button, so the whole recipe is spelled out
    here rather than left to the bare-<button> rule. 44px is the touch minimum;
@@ -296,31 +308,11 @@
 .logo:focus-visible,
 .navLink:focus-visible,
 .authButton:focus-visible,
-.iconButton:focus-visible,
+.menuButton:focus-visible,
 .navEnd button:focus-visible {
   outline: 3px solid var(--sky-text);
   outline-offset: 2px;
   border-radius: var(--r-pill);
-}
-
-/* ==========================================================================
-   Compact bar: search takes the top line
-   Below 768px the field hides behind the magnifier; opening it hands over the
-   whole line rather than squeezing a usable input in beside three other
-   controls. The destinations stay put on the line underneath.
-   ========================================================================== */
-.searchExpanded .navStart,
-.searchExpanded .navEnd {
-  display: none;
-}
-
-.searchExpanded .secondRow {
-  flex: 1 1 100%;
-}
-
-.searchExpanded .navSearch {
-  display: block;
-  flex: 1 1 auto;
 }
 
 /* ==========================================================================
@@ -348,7 +340,7 @@
     gap: 0 var(--space-4);
   }
 
-  .navStart {
+  .logo {
     max-width: 168px;
   }
 
@@ -361,31 +353,8 @@
     font-size: var(--text-base);
   }
 
-  .iconButton {
-    display: none;
-  }
-
   .navSearch {
-    display: block;
-    flex: 0 1 260px;
-  }
-
-  /* The compound selectors are repeated so they outrank the compact-bar block
-     above rather than merely following it. */
-  .searchExpanded .navStart {
-    display: flex;
-  }
-
-  .searchExpanded .navEnd {
-    display: flex;
-  }
-
-  .searchExpanded .secondRow {
-    flex: 1 1 auto;
-  }
-
-  .searchExpanded .navSearch {
-    flex: 0 1 260px;
+    flex: 1 1 16rem;
   }
 }
 
@@ -395,19 +364,14 @@
    content fits, two when it does not.
    ========================================================================== */
 @media (min-width: 1080px) {
-  /* One row: wordmark, destinations, utilities.
+  /* One row: wordmark, destinations, utilities — the panel is laid out inline
+     and the button that opens it is gone.
 
-     It fits because this block reclaims the width to make it fit — a narrower
-     wordmark, compact pill padding and a shorter search field. `flex-wrap`
-     stays on as a safety net rather than `nowrap`, because a clipped row
-     inside .navLinks' hidden-scrollbar scroller would hide a destination with
-     no way back to it; wrapping degrades visibly instead. */
-  /* nowrap here, unlike every narrower width. flex-wrap wraps BEFORE it
-     shrinks, so with wrapping on, a row that needs exactly the width it has
-     drops a line on sub-pixel rounding rather than compressing by a pixel.
-     nowrap is only safe because the sizes below leave ~30px of slack and
-     .navLinks stops being a scroller at this width, so nothing can be clipped
-     out of reach — the search field absorbs any squeeze instead. */
+     nowrap here, unlike every narrower width, because flex-wrap wraps BEFORE
+     it shrinks: a row that needs exactly the width it has would drop a line on
+     sub-pixel rounding rather than compress by a pixel. Safe because nothing
+     inside can be clipped out of reach — the search field absorbs any squeeze,
+     and .navLinks is not a scroller. */
   .navbar {
     flex-wrap: nowrap;
     max-width: 1080px;
@@ -424,18 +388,37 @@
 
   .logo {
     width: 120px;
+    max-width: none;
   }
 
-  /* The destinations take the middle and centre themselves in it. `safe` keeps
-     the first pill reachable if a narrow window ever squeezes the row. */
+  /* Absent from the accessibility tree, so its aria-expanded can never
+     describe a panel that is permanently open. */
+  .menuButton {
+    display: none;
+  }
+
+  /* Back to a plain row: no collapsing, no visibility toggle, no animation. */
+  .navPanel,
+  .navPanelOpen {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex: 1 1 auto;
+    min-width: 0;
+    visibility: visible;
+    transition: none;
+  }
+
+  .navPanelInner {
+    display: contents;
+  }
+
   /* min-content, not 0: the pills must never be squeezed narrower than their
-     own labels, so the row's slack comes out of the search field instead. No
-     scroller at this width either — with nowrap there is nothing to scroll,
-     and overflow:auto would reintroduce the clipping it exists to prevent. */
+     own labels, so the row's slack comes out of the search field instead. */
   .navLinks {
     flex: 1 1 auto;
     min-width: min-content;
-    overflow: visible;
+    flex-wrap: nowrap;
     justify-content: center;
   }
 
@@ -443,24 +426,16 @@
     padding: 0 var(--space-4);
   }
 
-  /* The utilities close the bar, so they paint after the destinations. This is
-     the only `order` in the file and it is safe precisely because this block
-     guarantees a single line: a same-row reorder costs tab order nothing,
-     whereas the same declaration across two rows would send focus up a line. */
-  .secondRow {
-    order: 1;
-    flex: 0 0 auto;
+  .navUtils {
+    flex: 0 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
   }
 
-  /* Shrinkable, not fixed. Measured at 1080px the row needs exactly the width
-     it has, so it wrapped on sub-pixel rounding alone. The search field is the
-     one item here that degrades gracefully when squeezed — a pill 20px
-     narrower is still a search box, whereas a shorter theme label or a clipped
-     destination is a loss — so it absorbs the difference and the row stays on
-     one line. */
-  /* 210px: .navLinks grows to absorb the leftover, and it has ~120px of slack
-     over its own content width, so widening the field here costs the pills
-     nothing and stops the placeholder truncating mid-word. */
+  /* Shrinkable, not fixed: measured at 1080px the row needs almost exactly the
+     width it has, and the field is the one item that degrades gracefully when
+     squeezed — a pill 20px narrower is still a search box, whereas a shorter
+     theme label or a clipped destination is a loss. */
   .navSearch {
     flex: 0 1 210px;
     min-width: 110px;
@@ -476,8 +451,8 @@
   .navLink:active,
   .navLink.active:hover,
   .navLink.active:active,
-  .iconButton:hover:not(:disabled),
-  .iconButton:active:not(:disabled),
+  .menuButton:hover:not(:disabled),
+  .menuButton:active:not(:disabled),
   .authButton:hover:not(:disabled),
   .authButton:active:not(:disabled) {
     transform: none;

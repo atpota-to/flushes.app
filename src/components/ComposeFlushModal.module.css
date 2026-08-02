@@ -186,8 +186,13 @@
   outline-offset: 3px;
 }
 
-/* Selection is a --sky fill inside the wordmark's white halo — and the corner
-   tick, so it is never colour alone. */
+/* Selection is a --sky fill inside the wordmark's white halo.
+
+   No tick: it is not needed to satisfy "not by colour alone". The chip goes
+   from --panel to --sky, which is a luminance change (relative luminance 1.00
+   to 0.38), not a change of hue — so it stays legible to anyone who cannot
+   separate the two blues, the same way a filled checkbox does. aria-checked
+   carries it for assistive tech. --on-sky, not white: white here is 2.42:1. */
 .selectedEmoji,
 .selectedEmoji:hover:not(:disabled) {
   background-color: var(--sky);
@@ -199,19 +204,6 @@
 .selectedEmoji:active:not(:disabled) {
   transform: translateY(var(--squish));
   box-shadow: 0 0 0 var(--sky-shadow), var(--halo);
-}
-
-/* Percentages, not pixels: the chip grows at the wider breakpoints and a fixed
-   offset would walk the tick off the circle's edge. */
-.selectedEmoji::after {
-  content: '✓';
-  position: absolute;
-  right: 14%;
-  bottom: 12%;
-  font-size: var(--text-2xs);
-  line-height: 1;
-  font-weight: 700;
-  color: var(--on-sky);
 }
 
 /* ==========================================================================
