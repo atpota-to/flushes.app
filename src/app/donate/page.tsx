@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import styles from './donate.module.css';
 import FundraiserBar from '@/components/FundraiserBar';
+import { siteOrigin } from '@/lib/site-url';
 import {
   ASK,
   DONATE_URL,
@@ -17,7 +18,10 @@ export const metadata: Metadata = {
   openGraph: {
     title: `Donate — Flushes`,
     description: `${STATEMENT_LEAD} ${ASK}`,
-    url: 'https://flushes.app/donate',
+    // Through siteOrigin, not hardcoded: the staging copy has to advertise its
+    // own canonical URL or every unfurl from it points at production. See
+    // lib/site-url.
+    url: `${siteOrigin()}/donate`,
     siteName: 'Flushes',
     locale: 'en_US',
     type: 'website',

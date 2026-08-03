@@ -29,5 +29,10 @@ export default function robots(): MetadataRoute.Robots {
   // production already had. Stated explicitly rather than left to the default,
   // because the whole point of the branch above is that the two origins say
   // different things and both should be legible here.
-  return { rules: { userAgent: '*', allow: '/' } };
+  //
+  // /admin is the one exception. It is not secret — it holds a form that only
+  // works for one account and a PDS refuses everybody else regardless — but it
+  // is a page with nothing on it for a reader, and a search result pointing at
+  // it is a worse answer to every query than the page it displaced.
+  return { rules: { userAgent: '*', allow: '/', disallow: '/admin' } };
 }

@@ -1,15 +1,17 @@
+'use client';
+
 import Link from 'next/link';
 import styles from './FundraiserBar.module.css';
+import { Skeleton } from './Skeleton';
 import {
   GOAL_USD,
   ORG_NAME,
-  RAISED_USD,
   SHORT_ASK,
-  TOTAL_AS_OF,
   formatAsOf,
   formatUsd,
   progressPercent,
 } from '@/lib/fundraiser';
+import { useFundraiserTotal } from '@/lib/useFundraiserTotal';
 
 interface FundraiserBarProps {
   /**
@@ -46,28 +48,35 @@ interface FundraiserBarProps {
  * The counter was a fact about the site; this is the reason the site is asking
  * for anything, which is worth more of that space.
  *
- * Deliberately not a client component. It has no state, no effects and no
- * event handlers — every value it prints is a build-time constant out of
- * lib/fundraiser — so it renders on the server for the pages that are server
- * components and simply travels into the bundle for the home page, which is
- * not.
+ * It reads the published record through `useFundraiserTotal`, which fetches
+ * once per page load however many bars are on screen. That makes this a client
+ * component even on the two pages that are otherwise static — worth it,
+ * because the alternative is a number that can only change with a deploy, and
+ * a total that goes stale is the failure mode this whole arrangement exists to
+ * avoid.
  *
- * The empty state is the interesting one. `RAISED_USD` is null until somebody
- * has a total to type in, and this renders that as no track at all rather than
- * as a bar sitting at zero: an empty bar is a claim that nobody has given
- * anything, which is a statement about the campaign that we are in no position
- * to make. The goal and the ask still show, so the bar is useful from the day
- * it ships.
+ * Three states, and the difference between the last two is the point:
+ *
+ *   loading  a placeholder the exact height of the track, so nothing under the
+ *            bar moves when the answer lands
+ *   known    the amounts and a filled track
+ *   unknown  the goal and the ask, and NO track — an empty bar is a claim that
+ *            nobody has given anything, and "we could not read the record" is
+ *            not that claim
  */
 export default function FundraiserBar({
   href,
   cta = 'Donate',
   surface = 'panel',
 }: FundraiserBarProps) {
-  const percent = progressPercent();
-  const goal = formatUsd(GOAL_USD);
-  const raised = RAISED_USD === null ? null : formatUsd(RAISED_USD);
-  const asOf = formatAsOf(TOTAL_AS_OF);
+  const { loading, total } = useFundraiserTotal();
+
+  const percent = progressPercent(total);
+  // The record carries its own goal so it can be moved without a deploy; the
+  // constant is what to say before the record has been read.
+  const goal = formatUsd(total?.goalUsd ?? GOAL_USD);
+  const raised = total === null ? null : formatUsd(total.raisedUsd);
+  const asOf = formatAsOf(total?.updatedAt ?? null);
 
   return (
     <div className={surface === 'flat' ? `${styles.bar} ${styles.flat}` : styles.bar}>
@@ -78,7 +87,12 @@ export default function FundraiserBar({
             again. Before there is a total it is just the goal — "of" needs
             something to be a share of. */}
         <span className={styles.amounts}>
-          {raised === null ? (
+          {loading ? (
+            // Sized in em against the amounts' own font-size, so it occupies
+            // roughly the box "$1,234 of $5,000" will and the line does not
+            // reflow when the figures land.
+            <Skeleton width="9em" height="1.4em" />
+          ) : raised === null ? (
             <span className={styles.goalOnly}>{goal} goal</span>
           ) : (
             <>
@@ -89,29 +103,38 @@ export default function FundraiserBar({
         </span>
       </p>
 
-      {/* No track without a number behind it — see the note above. */}
-      {percent !== null && raised !== null && (
-        <div
-          className={styles.track}
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={percent}
-          /* The percentage is what the bar draws; the money is what the
-             sentence means. Both are announced, in that order, because
-             "62 percent" on its own is a share of something the reader has not
-             been told. */
-          aria-valuetext={`${percent}% — ${raised} of ${goal} raised for ${ORG_NAME}`}
-        >
-          {/* Inline width because it is data, not styling: it is the one
-              number in this component that cannot be written in a stylesheet. */}
-          <span className={styles.fill} style={{ width: `${percent}%` }} />
-        </div>
+      {/* The track's slot. A placeholder of the same height while the record
+          is being read, the real thing once it has been, and nothing at all if
+          there turned out to be no total — which is the only one of the three
+          that moves the page, and only until the first record is written. */}
+      {loading ? (
+        <Skeleton width="100%" height="14px" />
+      ) : (
+        percent !== null &&
+        raised !== null && (
+          <div
+            className={styles.track}
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent}
+            /* The percentage is what the bar draws; the money is what the
+               sentence means. Both are announced, in that order, because
+               "62 percent" on its own is a share of something the reader has
+               not been told. */
+            aria-valuetext={`${percent}% — ${raised} of ${goal} raised for ${ORG_NAME}`}
+          >
+            {/* Inline width because it is data, not styling: it is the one
+                number in this component that cannot be written in a
+                stylesheet. */}
+            <span className={styles.fill} style={{ width: `${percent}%` }} />
+          </div>
+        )
       )}
 
       {/* Rendered only when it holds something. An always-on wrapper would
           leave its own gap under the track on the surface that passes no href
-          and has no date yet, which is every surface on day one. */}
+          and has no date yet. */}
       {(href || asOf) && (
         <p className={styles.foot}>
           {href ? (
@@ -119,8 +142,8 @@ export default function FundraiserBar({
               {cta}
             </Link>
           ) : null}
-          {/* A total with no date on it reads as live, and this one is typed
-              in by hand. Absent until there is a total to date. */}
+          {/* A total with no date on it reads as live, and this one is
+              transcribed by hand every few days. */}
           {asOf ? <span className={styles.asOf}>Updated {asOf}</span> : null}
         </p>
       )}

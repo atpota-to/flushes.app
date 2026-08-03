@@ -1,0 +1,37 @@
+{
+  "lexicon": 1,
+  "id": "im.flushing.fundraiser",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "The running total of the charity fundraiser Flushes hosts. Written by the account that runs the site and read by everybody; Flushes handles no money, so this record is a transcription of a total held elsewhere, not a ledger.",
+      "key": "literal:self",
+      "record": {
+        "type": "object",
+        "required": ["raisedUsd", "goalUsd", "updatedAt"],
+        "properties": {
+          "raisedUsd": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Whole US dollars raised so far, as shown on the fundraiser page. Whole dollars because that is the only precision the site displays."
+          },
+          "goalUsd": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Whole US dollars the fundraiser is aiming at."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "datetime",
+            "description": "When these figures were read off the fundraiser page. Shown beside the total, because a transcribed number with no date on it reads as live."
+          },
+          "source": {
+            "type": "string",
+            "format": "uri",
+            "description": "The fundraiser page the figures were read from, so anybody can check them against it."
+          }
+        }
+      }
+    }
+  }
+}
