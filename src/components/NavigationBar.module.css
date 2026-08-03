@@ -89,23 +89,20 @@
  * the blue back. Without that line the letters thin out and at this weight
  * close up.
  *
- * The `top` offset is optical centring, measured rather than guessed — Typekit
- * does not load in the sandbox, so the number comes off a real decoy rendering:
- * the mark sat about 4px low in a 36px setting, 70px of bar above it against
- * 45px below at 3x, counting letters only. "Flushes" has no descenders at all,
- * so the line box reserves depth under the baseline the word never uses and the
- * ink rides high inside a box that is itself centred. In em, so it holds at
- * every size below.
+ * There is no optical `top` here any more. There used to be, at -0.12em, and it
+ * was measured honestly — off a rendering that had taken decoy's hhea metrics,
+ * where the mark really did sit about 4px low in a 36px setting. What a single
+ * screenshot could not show is that the error it corrected has the OPPOSITE
+ * SIGN wherever the font's other metric set is used, Firefox included: there
+ * the -0.12em added to an error instead of cancelling it and stood the mark
+ * about 7px clear of centre at the desktop size, which is the wordmark floating
+ * above its own bar. No one number could have served both.
  *
- * Relative, not padding: padding grew the box past the 52px menu button, which
- * made the wordmark rather than the button the tallest thing in the row and
- * added 5px to the whole bar. A relative offset moves the paint and leaves the
- * layout alone. Not a transform either — this sits inside .logo, which scales
- * on hover, and stacking the two would fight. */
+ * That is fixed at the font now — globals.css overrides decoy's metrics so cap
+ * height centres by construction in every engine — so the wordmark is centred
+ * by .logo's align-items and nothing needs to nudge it. */
 .logoWordmark {
   display: block;
-  position: relative;
-  top: -0.12em;
   font-family: var(--font-display);
   font-size: 2.25rem;
   font-weight: 700;
