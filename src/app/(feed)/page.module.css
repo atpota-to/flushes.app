@@ -868,7 +868,7 @@
    why it cannot be the row's index. Five slots, read off `data-slot`:
 
      0  above, towards the right      3  below, towards the left
-     1  above, towards the left       4  off the right edge, halfway down
+     1  above, towards the left       4  above centre
      2  below, towards the right
 
    Inert on purpose. It has no tooltip to reach and it overhangs into the row
@@ -912,6 +912,71 @@
   padding-bottom: var(--emoji-pad-bottom);
 }
 
+/* The band the sticker lands in.
+ *
+ * A sticker hangs --space-2 past the card's edge and is about 22px tall, so
+ * roughly 14px of it comes back over the card — and the row's own padding is
+ * only 12px deep. The remainder landed on the words: on the bottom slots across
+ * the flush text, on the top ones across the handle and the timestamp. The tilt
+ * made it worse rather than being incidental to it, because the corner of a
+ * ~110px label at 6deg rises another ~6px, and it is the raised corner that
+ * reaches furthest in.
+ *
+ * So the head reserves the difference on whichever edge the sticker is on. Not
+ * on both: the row would grow twice for one sticker, and the empty side would
+ * read as a card that had lost its balance.
+ *
+ * Padding on .rowHead rather than on .feedItem, and the two are not
+ * interchangeable. An absolutely positioned child measures its offsets from its
+ * containing block's PADDING box, and .rowHead is that containing block — so
+ * padding here carries its bottom edge, and the sticker measured from it, out
+ * past the words, and not one `top:` or `bottom:` below has to change. The card
+ * grows by the same amount underneath, so the overhang beyond the card's edge
+ * is still exactly the --space-2 the design asked for.
+ *
+ * Padding on .feedItem instead would move the card's edge without moving
+ * .rowHead's, so the sticker would stay exactly where it is and land on the
+ * same words; and with a drawer open the new band would be below the composer,
+ * half a card away from the sticker it was meant for.
+ *
+ * `:has()` rather than a class from page.tsx, for the same reason the slot-4
+ * fallback is a media query and not a second hash: which edge a slot hangs off
+ * is a layout decision, and layout decisions belong in the stylesheet where the
+ * offsets they have to agree with are. lib/sticker-placement.ts reports a slot
+ * and stops.
+ *
+ * --space-3 is the smallest step that clears the widest label at the steepest
+ * tilt with a few pixels to spare, measured rather than derived: the labels are
+ * as wide as "10,000th flush" and the table in sticker-placement.ts runs to
+ * -6deg.
+ *
+ * Those few pixels are what the emoji correction is added on top of. --emoji-
+ * pad-top and --emoji-pad-bottom are how far this device's emoji font has to be
+ * nudged to sit level with text, one of the pair is always zero, and whichever
+ * is not makes the sticker that much taller than it was measured at. The
+ * calibration is usually a fraction of a pixel and this term disappears; it is
+ * clamped at 0.15em, which on the sticker's emoji is 4px of extra height and
+ * more than the headroom above. Reading them here resolves the em against the
+ * row's font size rather than the sticker emoji's, so the allowance comes out a
+ * little larger than the growth it covers, which is the direction to be wrong
+ * in. */
+.feedItem {
+  --sticker-reserve: calc(
+    var(--space-3) + var(--emoji-pad-top) + var(--emoji-pad-bottom)
+  );
+}
+
+.rowHead:has(> .sticker[data-slot='0']),
+.rowHead:has(> .sticker[data-slot='1']),
+.rowHead:has(> .sticker[data-slot='4']) {
+  padding-top: var(--sticker-reserve);
+}
+
+.rowHead:has(> .sticker[data-slot='2']),
+.rowHead:has(> .sticker[data-slot='3']) {
+  padding-bottom: var(--sticker-reserve);
+}
+
 /* The four edges are measured from .rowHead, not from the card.
  *
  * The sticker labels the flush, and the card is no longer only the flush: open
@@ -924,8 +989,8 @@
  * overhang where it was: --space-2 clear of the card edge, against a --space-3
  * gap between rows. Enough to read as stuck on rather than tucked in, little
  * enough not to land on the row next door. With a drawer open the bottom two
- * come to rest on the panel's top edge, inside its own padding, which is what a
- * sticker does.
+ * come to rest in the reserved band above the panel, which is what a sticker
+ * does.
  *
  * The two pad values follow the breakpoints on their own, which is the other
  * reason .feedItem holds them as custom properties. */

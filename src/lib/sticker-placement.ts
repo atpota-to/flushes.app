@@ -30,12 +30,16 @@
  *   1  above the card, towards the left
  *   2  below the card, towards the right
  *   3  below the card, towards the left
- *   4  hanging off the right edge, halfway down
+ *   4  above the card, centred
  *
- * Slot 4 is the one that needs a narrow-screen escape: under ~360px there is no
- * room beside the card and it would clip. Reassigning it to a top or bottom
- * slot is a layout decision and belongs in the stylesheet; this module always
- * reports the placement the design asks for, at every width.
+ * Which edge each of those hangs off is the stylesheet's to say, and this list
+ * is a description of what the three of them currently do rather than an
+ * instruction to them. Slot 4 is the one that has moved: it was a mid-height
+ * hang off the right edge everywhere, and a sticker is far wider than the
+ * offset that takes it out of a card, so most of it lay over the card at the
+ * height of the text. Every surface overhangs a horizontal edge with it now,
+ * which needs no width a card does not already have — and the narrow-screen
+ * escape this slot used to need went with it.
  */
 
 export type StickerSlot = 0 | 1 | 2 | 3 | 4;
