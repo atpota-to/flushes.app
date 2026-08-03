@@ -327,6 +327,14 @@ export default function ProfilePage() {
     did: string;
     handle: string;
     displayName?: string;
+    /**
+     * `app.bsky.actor.profile`'s pronouns field, free-form text capped at 20
+     * graphemes by the lexicon. Optional twice over: most accounts have not
+     * set one, and an AppView older than the field would not return it at
+     * all — so it is only ever rendered when it is actually there, never as
+     * an empty slot.
+     */
+    pronouns?: string;
     description?: string;
     avatar?: string;
     banner?: string;
@@ -1470,8 +1478,28 @@ export default function ProfilePage() {
 
             <div className={styles.identityText}>
               <h1 className={`${styles.profileTitle} font-bold`}>{profileTitle}</h1>
-              {profileData?.displayName && (
-                <p className={`${styles.profileHandle} font-medium`}>@{profileData.handle}</p>
+              {/* The handle and the pronouns share a row rather than stacking.
+                  Both are subordinate to the name, and either one can be
+                  absent: without a display name the heading is already the
+                  handle and the line below it would repeat it, and most
+                  accounts set no pronouns at all. A flex row with a gap
+                  collapses cleanly in all four combinations, where two
+                  separately-conditional <p>s would leave a stray margin. */}
+              {(profileData?.displayName || profileData?.pronouns) && (
+                <div className={styles.identityMeta}>
+                  {profileData?.displayName && (
+                    <p className={`${styles.profileHandle} font-medium`}>@{profileData.handle}</p>
+                  )}
+                  {profileData?.pronouns && (
+                    // Announced with its own label: sighted readers infer what
+                    // "they/them" next to a handle means from its position,
+                    // and a screen reader gets nothing from position.
+                    <p className={`${styles.pronouns} font-medium`}>
+                      <span className={styles.visuallyHidden}>Pronouns: </span>
+                      {profileData.pronouns}
+                    </p>
+                  )}
+                </div>
               )}
               {profileLoading && (
                 <span role="status" className={styles.visuallyHidden}>
