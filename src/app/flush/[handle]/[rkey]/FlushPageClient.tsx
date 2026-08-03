@@ -24,20 +24,30 @@
  *    reply reappearing after it was deleted, or a reply vanishing after it was
  *    posted.
  *  - A counts fetch that answers nothing never overwrites numbers already on
- *    screen. An unreadable index is not "zero".
+ *    screen. An unreadable index is not "zero". The same applies to `reactors`,
+ *    the hydrated list behind the "who reacted" line: an outage returns an empty
+ *    array, and writing that over names already on screen would read as everyone
+ *    un-reacting at once.
+ *
+ * What it renders below the flush is `EngagementDrawer` — the same component the
+ * feed expands inside a row when you tap it, with no wrapper and no height
+ * animation, because a permalink IS that expanded state. Somebody who opens a
+ * row and then follows its timestamp here lands on the panel they were already
+ * looking at.
  */
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import ReactionBar from '@/components/ReactionBar';
-import ReplyThread from '@/components/ReplyThread';
+import EngagementDrawer from '@/components/EngagementDrawer';
 import { useAuth } from '@/lib/auth-context';
 import { sanitizeText } from '@/lib/content-filter';
 import { toneFor } from '@/lib/emoji-tone';
 import { errorMessage, fetchJson, isAbortError } from '@/lib/fetch-json';
 import { formatOrdinal, milestoneFor } from '@/lib/milestones';
 import { toReactionEmoji } from '@/lib/reaction-emoji';
+import { stickerPlacementFor } from '@/lib/sticker-placement';
 import { formatRelativeTime } from '@/lib/time-utils';
+import type { CSSProperties } from 'react';
 import type { ReactionEmoji } from '@/lib/reaction-emoji';
 import type {
   HydratedReaction,
@@ -92,9 +102,12 @@ interface InteractionsResponse {
  * What `/api/flush/reactions` answers. This route is the only one that hydrates
  * each reaction from its author's repo, so it is the only source of a per-emoji
  * tally — which is what `ReactionBar`'s full mode lays the eight counts out
- * from. A feed row does not pay that cost and gets `byEmoji: []` instead.
+ * from — and the only source of the reactors themselves, which is what
+ * `EngagementDrawer` turns into "🚽 you, @dame.is and 4 others". A feed row does
+ * not pay that cost and gets `byEmoji: []` and no names at all.
  */
 interface ReactionsResponse {
+  reactions?: HydratedReaction[];
   byEmoji?: { emoji: string; count: number }[];
   total?: number;
   indexAvailable?: boolean;
@@ -145,11 +158,12 @@ export default function FlushPageClient({ flush, subject }: FlushPageClientProps
   const signedIn = session !== null;
   const viewerDid = session?.sub ?? null;
   const uri = flush.uri;
-  const reactionsHeadingId = `${useId()}-reactions`;
 
   const [counts, setCounts] = useState<InteractionCounts | null>(null);
   const [countsUnavailable, setCountsUnavailable] = useState(false);
   const [ordinal, setOrdinal] = useState<number | null>(null);
+  /** Who reacted, hydrated from their own repos; the "who reacted" line's input. */
+  const [reactors, setReactors] = useState<HydratedReaction[]>([]);
 
   const [fetchedReplies, setFetchedReplies] = useState<HydratedReply[]>([]);
   const [repliesLoading, setRepliesLoading] = useState(true);
@@ -239,6 +253,17 @@ export default function FlushPageClient({ flush, subject }: FlushPageClientProps
     const row = batch?.interactions?.[uri] ?? null;
     const perEmoji = Array.isArray(hydrated?.byEmoji) ? hydrated?.byEmoji : null;
     const hydratedTotal = typeof hydrated?.total === 'number' ? hydrated.total : null;
+
+    // Gated on `indexAvailable`, not merely on the array being an array: the
+    // route answers `{ reactions: [], indexAvailable: false }` when Constellation
+    // is unreachable, and writing that over a list already on screen would read
+    // as every reactor withdrawing at once. `EngagementDrawer` reconciles the
+    // rest — it names the viewer from their own reaction rather than from this
+    // list, and takes the larger of the names it has and the count the index
+    // gave, so the sentence never lags behind a reaction the viewer just made.
+    if (hydrated?.indexAvailable === true && Array.isArray(hydrated.reactions)) {
+      setReactors(hydrated.reactions);
+    }
 
     // A URI absent from `interactions` means the index could not answer for it,
     // not that it has no reactions. If neither route could answer, the honest
@@ -597,6 +622,11 @@ export default function FlushPageClient({ flush, subject }: FlushPageClientProps
    * ------------------------------------------------------------------ */
 
   const milestone = ordinal !== null ? milestoneFor(ordinal) : null;
+  // Which edge the sticker hangs off and how far it leans, hashed from the
+  // flush's own URI by the same FNV-1a the emoji wells run — so the sticker is
+  // in the corner the feed already put it in, and following a timestamp here
+  // moves the card without moving the thing stuck to it.
+  const sticker = milestone ? stickerPlacementFor(uri) : null;
   const absoluteDate = formatAbsolute(flush.createdAt);
   const indexDown = countsUnavailable || repliesUnavailable;
 
@@ -613,7 +643,25 @@ export default function FlushPageClient({ flush, subject }: FlushPageClientProps
         <span aria-hidden="true">←</span> All flushes
       </Link>
 
-      <article className={styles.flushCard}>
+      <article className={`${styles.flushCard} ${milestone ? styles.milestoneCard : ''}`}>
+        {/* The milestone, stuck on the card rather than lined up inside it: the
+            feed's sticker, at the size a page with room around it can afford.
+            Inert — the label is already legible and it overhangs into space the
+            back link and the panel below own. */}
+        {sticker && milestone && (
+          <span
+            className={styles.sticker}
+            data-slot={sticker.slot}
+            style={{ '--sticker-tilt': `${sticker.rotation}deg` } as CSSProperties}
+          >
+            <span aria-hidden="true" className={styles.stickerEmoji}>
+              {milestone.emoji}
+            </span>
+            <span className={styles.visuallyHidden}>This was their </span>
+            {milestone.label}
+          </span>
+        )}
+
         <div className={styles.flushHead}>
           {/* The same six fills the feed deals out, hashed from the flush's own
               URI by the same function — so a flush wears one colour in the
@@ -652,16 +700,12 @@ export default function FlushPageClient({ flush, subject }: FlushPageClientProps
         {flush.text && <p className={styles.text}>{flush.text}</p>}
 
         <div className={styles.cardFooter}>
-          {milestone ? (
-            <p className={styles.milestone}>
-              <span aria-hidden="true" className={styles.milestoneEmoji}>
-                {milestone.emoji}
-              </span>
-              {milestone.label}
-            </p>
-          ) : ordinal !== null ? (
+          {/* Suppressed on a milestone, where the sticker overhead is already
+              saying "1,000th flush" — printing it twice on one card is not
+              emphasis. */}
+          {!milestone && ordinal !== null && (
             <p className={styles.ordinal}>{formatOrdinal(ordinal)} flush</p>
-          ) : null}
+          )}
 
           <button
             type="button"
@@ -699,34 +743,42 @@ export default function FlushPageClient({ flush, subject }: FlushPageClientProps
         </p>
       )}
 
-      <section className={styles.reactionsCard} aria-labelledby={reactionsHeadingId}>
-        <h2 id={reactionsHeadingId} className={styles.sectionHeading}>
-          <span className={styles.headingEmoji} aria-hidden="true">
-            🚽
-          </span>
-          Reactions
-        </h2>
+      {/* The "Reactions" heading that used to sit above the wells, kept but no
+          longer drawn. The feed's drawer has no heading and this page must not
+          grow one, or the two stop matching; but this is a document that people
+          navigate by heading, and dropping it outright would leave a gap in the
+          outline between the flush and ReplyThread's own "Replies". It sits
+          before the panel rather than around it, so the implicit section it
+          opens — the wells, and the line naming who reacted — closes exactly
+          where that next heading starts. */}
+      <h2 className={styles.visuallyHidden}>Reactions</h2>
 
-        <ReactionBar
-          subject={subject}
-          counts={counts}
-          myReactionUri={myReaction?.uri ?? null}
-          myEmoji={myReaction?.emoji ?? null}
-          onReact={handleReact}
-          onUnreact={handleUnreact}
-          signedIn={signedIn}
-          error={reactionError}
-        />
-      </section>
-
-      <ReplyThread
-        root={subject}
+      {/* The drawer, open, with nothing wrapped round it.
+       *
+       * Not `ReactionBar` and `ReplyThread` laid out again by this file: that
+       * would be a second arrangement of the same two components, free to drift
+       * from the one the feed shows, and it would miss the thing the drawer adds
+       * on top of them — the line naming who reacted, which this page is the
+       * only one that can afford to fetch and was the only one not showing it.
+       *
+       * There is no `grid-template-rows` wrapper because there is nothing to
+       * expand: a permalink is the expanded state, arrived at directly.
+       */}
+      <EngagementDrawer
+        subject={subject}
+        counts={counts}
         replies={replies}
         loading={repliesLoading}
         signedIn={signedIn}
-        onReply={handleReply}
-        onDelete={handleDeleteReply}
         viewerDid={viewerDid}
+        myReactionUri={myReaction?.uri ?? null}
+        myEmoji={myReaction?.emoji ?? null}
+        onReact={handleReact}
+        onUnreact={handleUnreact}
+        onReply={handleReply}
+        onDeleteReply={handleDeleteReply}
+        error={reactionError}
+        reactors={reactors}
       />
     </div>
   );

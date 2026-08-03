@@ -606,7 +606,8 @@
 .feedItem {
   --row-pad-y: var(--space-3);
   --row-pad-x: var(--space-4);
-  /* Positioned so the milestone sticker can hang off its edges. */
+  /* Positioned for the z-index below, which is what keeps a hovered row's
+     overhanging sticker above the row next door. */
   position: relative;
   background-color: var(--panel);
   background-image: var(--sheen);
@@ -683,7 +684,10 @@
    The row's head, and the tap that opens it
    ========================================================================== */
 
-/* The containing block for .rowToggle, and nothing else. */
+/* The containing block for .rowToggle and for the milestone sticker.
+ *
+ * Both are positioned against the flush rather than against the card, and for
+ * the same reason: the card grows a drawer, the head does not. */
 .rowHead {
   position: relative;
 }
@@ -1025,55 +1029,54 @@
   padding-bottom: var(--emoji-pad-bottom);
 }
 
-/* --space-2 of overhang, against a --space-3 gap between rows: enough that the
-   sticker is visibly stuck onto the card rather than tucked inside it, and
-   little enough that it does not land on the row next door. */
+/* The four edges are measured from .rowHead, not from the card — the same
+ * reasoning as the home feed's copy of this block.
+ *
+ * The sticker labels the flush, and the card is not only the flush once its
+ * drawer is open: against the card the bottom two slots would sit under the
+ * composer and the right-hand one halfway down the replies. The head is the
+ * part that is always exactly the flush. The row's own padding is added back on
+ * each offset so the overhang lands where it did — --space-2 clear of the card
+ * edge, against a --space-3 gap between rows: enough to read as stuck on rather
+ * than tucked in, little enough not to land on the row next door. */
 .sticker[data-slot='0'] {
-  top: calc(-1 * var(--space-2));
+  top: calc(-1 * (var(--row-pad-y) + var(--space-2)));
   right: var(--space-5);
 }
 
 .sticker[data-slot='1'] {
-  top: calc(-1 * var(--space-2));
+  top: calc(-1 * (var(--row-pad-y) + var(--space-2)));
   left: var(--space-5);
 }
 
 .sticker[data-slot='2'] {
-  bottom: calc(-1 * var(--space-2));
+  bottom: calc(-1 * (var(--row-pad-y) + var(--space-2)));
   right: var(--space-6);
 }
 
 .sticker[data-slot='3'] {
-  bottom: calc(-1 * var(--space-2));
+  bottom: calc(-1 * (var(--row-pad-y) + var(--space-2)));
   left: var(--space-6);
 }
 
 /* Off the side, not the top. --space-3 out of the card lands inside main's own
-   --space-4 gutter, so it never reaches the edge of the viewport. The tilt has
-   to be restated with the centring translate: one transform, two jobs. */
+   --space-4 gutter, so it never reaches the edge of the viewport. Halfway down
+   the head rather than the card, so an open row keeps it level with the flush
+   instead of sliding it down beside the thread. The tilt has to be restated
+   with the centring translate: one transform, two jobs. */
+/* Above centre. This slot was a mid-height side-hang and could not be: the
+   sticker is far wider than the offset that takes it out of the card, so it
+   covered the timestamp on the right and the emoji well on the left. See the
+   full note in (feed)/page.module.css. */
 .sticker[data-slot='4'] {
-  top: 50%;
-  right: calc(-1 * var(--space-3));
-  transform: translateY(-50%) rotate(var(--sticker-tilt, 0deg));
+  top: calc(-1 * (var(--row-pad-y) + var(--space-2)));
+  left: 50%;
+  transform: translateX(-50%) rotate(var(--sticker-tilt, 0deg));
 }
 
-/* The one max-width rule in this file, and it is here rather than with the
-   breakpoints at the bottom because it exists only to correct the slot above.
-
-   Under 360px the card runs the full width of a viewport that has none to
-   spare, so a sticker hung off its right edge is either clipped by the window
-   or pushed into it. It falls back to the above-right slot, which needs no
-   width the card does not already have. stickerPlacementFor still reports slot
-   4 — where a sticker goes at a given width is a layout decision and belongs in
-   the stylesheet, and keeping the hash's answer stable is what stops the
-   placement changing under a rotating phone. */
-@media (max-width: 359px) {
-  .sticker[data-slot='4'] {
-    top: calc(-1 * var(--space-2));
-    right: var(--space-4);
-    transform: rotate(var(--sticker-tilt, 0deg));
-  }
-}
+/* The narrow-screen correction that used to live here is gone with the
+   side-hang it corrected: every slot now overhangs a horizontal edge and
+   needs no width the card does not already have. */
 
 /* ==========================================================================
    Engagement drawer

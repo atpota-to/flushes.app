@@ -360,6 +360,20 @@ export default function ProfilePage() {
   /** Flush uri -> why the last reaction attempt on that row failed. Per row, so
    *  one refusal does not put an error under every flush on the page. */
   const [reactionErrors, setReactionErrors] = useState<Record<string, string>>({});
+  /**
+   * Flush uri -> what the viewer's own writes have added to it since the index
+   * was asked, held apart from `counts` rather than folded into it. The home
+   * feed carries the same pair for the same reason.
+   *
+   * `counts` is Constellation's answer and has to stay Constellation's answer
+   * while a drawer is open on the row: `ReactionBar` applies the viewer's own
+   * reaction as a signed delta on top of the total it is handed, so a +1 written
+   * into `counts` in the same commit that tells the bar the viewer has reacted
+   * is counted twice, once by each of them. The at-rest line beside the
+   * timestamp has no such component behind it, which is what this is for, and
+   * `settleReactionDelta` folds it in when the row closes.
+   */
+  const [reactionDelta, setReactionDelta] = useState<Record<string, number>>({});
   const [threads, setThreads] = useState<Record<string, ThreadState>>({});
   const [reactors, setReactors] = useState<Record<string, HydratedReaction[]>>({});
 
@@ -606,6 +620,54 @@ export default function ProfilePage() {
   };
 
   /**
+   * Record one of the viewer's own reactions against a row.
+   *
+   * +1 for a reaction on a row that had none of theirs, -1 for taking one back,
+   * and nothing at all for a swap — the record is replaced, so the total does
+   * not move. See `reactionDelta` for why this is not written straight into
+   * `counts`.
+   */
+  const nudgeReactionCount = (uri: string, delta: number) => {
+    if (delta === 0) return;
+    setReactionDelta((current) => ({ ...current, [uri]: (current[uri] ?? 0) + delta }));
+  };
+
+  /**
+   * Fold a row's pending delta into its count when the row is closed.
+   *
+   * Only where a count already exists. An absent key means the batch route could
+   * not answer for that flush, and writing one now would turn "we do not know"
+   * into a confident number that happens to be 1 — the at-rest line stays silent
+   * on those rows for the same reason, so the delta is simply dropped.
+   *
+   * The bar is still mounted at that point on this page, and the fold is safe
+   * anyway: it reads a total that has moved past the one it recorded as the
+   * index catching up, and stands its own delta down rather than adding to it.
+   */
+  const settleReactionDelta = useCallback(
+    (uri: string) => {
+      const delta = reactionDelta[uri];
+      if (!delta) return;
+
+      setCounts((current) => {
+        const row = current[uri];
+        if (!row) return current;
+        return {
+          ...current,
+          [uri]: { ...row, reactions: Math.max(0, safeCount(row.reactions) + delta) },
+        };
+      });
+      setReactionDelta((current) => {
+        if (!(uri in current)) return current;
+        const next = { ...current };
+        delete next[uri];
+        return next;
+      });
+    },
+    [reactionDelta],
+  );
+
+  /**
    * React to a flush, or swap the reaction already on it.
    *
    * Committed after the write rather than before it, exactly as the home feed
@@ -628,6 +690,9 @@ export default function ProfilePage() {
         ...current,
         [entry.uri]: { uri: created.uri, emoji },
       }));
+      // Only a first reaction moves the total; swapping one glyph for another
+      // replaces the record.
+      if (!previous) nudgeReactionCount(entry.uri, 1);
 
       // Changing your mind: the new record is already the one on screen, so the
       // old one is cleaned up afterwards and a failure to remove it costs an
@@ -661,6 +726,7 @@ export default function ProfilePage() {
         delete next[entry.uri];
         return next;
       });
+      nudgeReactionCount(entry.uri, -1);
     } catch (err) {
       console.error('Failed to remove reaction:', err);
       setReactionError(entry.uri, errorMessage(err));
@@ -749,6 +815,12 @@ export default function ProfilePage() {
    */
   const toggleDrawer = useCallback(
     (uri: string) => {
+      // Whichever row is being left — this one closing, or the one this one
+      // displaces — hands its pending delta to the count. On the way out rather
+      // than at the write: while its bar is showing the same delta the two would
+      // add up to one reaction too many.
+      if (openUri !== null) settleReactionDelta(openUri);
+
       setOpenUri((current) => (current === uri ? null : uri));
       setMountedUris((current) => (current.includes(uri) ? current : [...current, uri]));
       // Guarded by a ref rather than by looking at `threads`, so the fetch is
@@ -761,8 +833,27 @@ export default function ProfilePage() {
         void loadThread(uri);
       }
     },
-    [loadThread],
+    [loadThread, openUri, settleReactionDelta],
   );
+
+  /**
+   * Keep the at-rest count honest about a reply this tab just wrote.
+   *
+   * Straight into `counts`, unlike a reaction: nothing downstream applies a
+   * delta of its own to this number, so there is no second copy to disagree
+   * with. Only where a count already exists, for the same reason as everywhere
+   * else here — an absent key is "we could not ask", not zero.
+   */
+  const nudgeReplyCount = useCallback((uri: string, delta: number) => {
+    setCounts((current) => {
+      const row = current[uri];
+      if (!row) return current;
+      return {
+        ...current,
+        [uri]: { ...row, replies: Math.max(0, safeCount(row.replies) + delta) },
+      };
+    });
+  }, []);
 
   /**
    * Post a reply, and show it immediately.
@@ -814,9 +905,10 @@ export default function ProfilePage() {
         };
       });
 
+      nudgeReplyCount(subject.uri, 1);
       void loadThread(subject.uri);
     },
-    [session, threads, loadThread],
+    [session, threads, loadThread, nudgeReplyCount],
   );
 
   const handleDeleteReply = useCallback(
@@ -843,9 +935,10 @@ export default function ProfilePage() {
         };
       });
 
+      nudgeReplyCount(subjectUri, -1);
       void loadThread(subjectUri);
     },
-    [session, loadThread],
+    [session, loadThread, nudgeReplyCount],
   );
 
   // Function to fetch the user's profile data directly
@@ -905,6 +998,7 @@ export default function ProfilePage() {
       askedThreads.current = new Set();
       askQueue.current = [];
       setCounts({});
+      setReactionDelta({});
       setOrdinals({});
       setThreads({});
       setReactors({});
@@ -1554,8 +1648,8 @@ export default function ProfilePage() {
           <h2 className={styles.wrappedHeader}>Flushes Roll Up {rollUpData.year}</h2>
           <p className={styles.wrappedSubtitle}>
             {rollUpData.year === new Date().getFullYear()
-              ? `${rollUpData.year} so far on the decentralized toilet`
-              : `${rollUpData.year} on the decentralized toilet`}
+              ? `${rollUpData.year} so far in the Internet’s Bathroom`
+              : `${rollUpData.year} in the Internet’s Bathroom`}
           </p>
 
           <div className={styles.wrappedGrid}>
@@ -1647,7 +1741,14 @@ export default function ProfilePage() {
             const drawerId = `${rowId}-drawer`;
             const isOpen = openUri === entry.uri;
             const rowCounts = counts[entry.uri] ?? null;
-            const reactionCount = safeCount(rowCounts?.reactions);
+            // The index's number plus whatever the viewer has done to this row
+            // since, which is how the line stays level with the drawer's own
+            // total instead of sitting one behind it. Only where there is a
+            // number to add to: on a row the batch route could not answer for, a
+            // lone reaction of the viewer's own would print as the whole truth.
+            const reactionCount = rowCounts
+              ? Math.max(0, safeCount(rowCounts.reactions) + (reactionDelta[entry.uri] ?? 0))
+              : 0;
             const replyCount = safeCount(rowCounts?.replies);
             const ordinal = ordinals[entry.uri];
             const milestone = typeof ordinal === 'number' ? milestoneFor(ordinal) : null;
@@ -1668,25 +1769,33 @@ export default function ProfilePage() {
                   isOpen ? styles.openItem : ''
                 }`}
               >
-                {/* Overhangs the card, tilted, in one of five hashed positions.
-                    It is decoration with words in it, so it is left in the
-                    reading order — the label says what happened and there is no
-                    other copy of that anywhere on the row. */}
-                {milestone && sticker && (
-                  <span
-                    className={styles.sticker}
-                    data-slot={sticker.slot}
-                    style={{ '--sticker-tilt': `${sticker.rotation}deg` } as CSSProperties}
-                    title={`This was their ${milestone.label}`}
-                  >
-                    <span aria-hidden="true" className={styles.stickerEmoji}>
-                      {milestone.emoji}
-                    </span>
-                    {milestone.label}
-                  </span>
-                )}
-
                 <div className={styles.rowHead}>
+                  {/* Overhangs the card, tilted, in one of five hashed
+                      positions. It is decoration with words in it, so it is
+                      left in the reading order — the label says what happened
+                      and there is no other copy of that anywhere on the row.
+
+                      Inside the head, and that is load-bearing: the head is the
+                      flush, whereas the card is the flush plus whatever the
+                      drawer is showing. Positioned against the card, three of
+                      the five slots would drift off the thing they label the
+                      moment the row was opened. The stylesheet adds the row's
+                      padding back on so the overhang still clears the card's
+                      edge. */}
+                  {milestone && sticker && (
+                    <span
+                      className={styles.sticker}
+                      data-slot={sticker.slot}
+                      style={{ '--sticker-tilt': `${sticker.rotation}deg` } as CSSProperties}
+                      title={`This was their ${milestone.label}`}
+                    >
+                      <span aria-hidden="true" className={styles.stickerEmoji}>
+                        {milestone.emoji}
+                      </span>
+                      {milestone.label}
+                    </span>
+                  )}
+
                   {/* The row's tap opens the drawer, so it belongs to a real
                       <button>: aria-expanded states what it does, aria-controls
                       names what it opens, and Enter and Space work because it is

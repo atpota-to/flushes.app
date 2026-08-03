@@ -428,6 +428,26 @@ export default function Home() {
   // Flush uri -> why the last reaction attempt on that row failed. Per row, so
   // one refusal does not put an error under every flush on the page.
   const [reactionErrors, setReactionErrors] = useState<Record<string, string>>({});
+  /**
+   * Flush uri -> what the viewer's own writes have added to it since the index
+   * was asked, held apart from `counts` rather than folded into it.
+   *
+   * `counts` is Constellation's answer and has to stay Constellation's answer
+   * while a drawer is open on the row. `ReactionBar` applies the viewer's own
+   * reaction as a signed delta on top of whatever total it is handed, and stands
+   * that delta down only once the total it was given moves past the one it
+   * recorded — so a +1 written into `counts` in the same commit that tells the
+   * bar the viewer has reacted is counted twice, once by each of them, and the
+   * drawer reads 5 where the truth is 4.
+   *
+   * The at-rest line beside the timestamp has no such component behind it, which
+   * is what this exists for: it is the row's own copy of the delta the open
+   * drawer is already showing. `settleReactionDelta` folds it into `counts` when
+   * the row closes and the bar holding the other copy goes away — safe at that
+   * moment precisely because the bar reads the increase as the server catching
+   * up and drops its own.
+   */
+  const [reactionDelta, setReactionDelta] = useState<Record<string, number>>({});
 
   // URIs already sent to the batch routes, so a re-render never re-asks.
   const askedFor = useRef<Set<string>>(new Set());
@@ -611,6 +631,48 @@ export default function Home() {
   };
 
   /**
+   * Record one of the viewer's own reactions against a row.
+   *
+   * +1 for a reaction on a row that had none of theirs, -1 for taking one back,
+   * and nothing at all for a swap — the record is replaced, so the total does
+   * not move. See `reactionDelta` for why this is not written straight into
+   * `counts`.
+   */
+  const nudgeReactionCount = (uri: string, delta: number) => {
+    if (delta === 0) return;
+    setReactionDelta((current) => ({ ...current, [uri]: (current[uri] ?? 0) + delta }));
+  };
+
+  /**
+   * Fold a row's pending delta into its count, once the drawer that was also
+   * showing it has been closed.
+   *
+   * Only where a count already exists. An absent key means the batch route could
+   * not answer for that flush, and writing one now would turn "we do not know"
+   * into a confident number that happens to be 1 — the at-rest line stays silent
+   * on those rows for the same reason, so the delta is simply dropped.
+   */
+  const settleReactionDelta = (uri: string) => {
+    const delta = reactionDelta[uri];
+    if (!delta) return;
+
+    setCounts((current) => {
+      const row = current[uri];
+      if (!row) return current;
+      return {
+        ...current,
+        [uri]: { ...row, reactions: Math.max(0, safeCount(row.reactions) + delta) },
+      };
+    });
+    setReactionDelta((current) => {
+      if (!(uri in current)) return current;
+      const next = { ...current };
+      delete next[uri];
+      return next;
+    });
+  };
+
+  /**
    * React to a flush, or swap the reaction already on it.
    *
    * Committed after the write rather than before it. The bar holds the button
@@ -639,6 +701,9 @@ export default function Home() {
         ...current,
         [entry.uri]: { uri: created.uri, emoji },
       }));
+      // Only a first reaction moves the total; swapping one glyph for another
+      // replaces the record.
+      if (!previous) nudgeReactionCount(entry.uri, 1);
 
       // Changing your mind: the new record is already the one on screen, so
       // the old one is cleaned up afterwards and a failure to remove it costs
@@ -673,6 +738,7 @@ export default function Home() {
         delete next[entry.uri];
         return next;
       });
+      nudgeReactionCount(entry.uri, -1);
     } catch (err) {
       console.error('Failed to remove reaction:', err);
       setReactionError(entry.uri, errorMessage(err));
@@ -770,6 +836,11 @@ export default function Home() {
     // Whichever row is being left — the one just closed, or the one bumped by
     // this one opening — is held mounted for the length of its collapse.
     if (leaving !== null) {
+      // Its `ReactionBar` is about to be unmounted, and the viewer's own delta
+      // would go with it, so the count takes ownership of it here. Done on the
+      // way out rather than at the write: while that bar is still mounted the
+      // two would add up to one reaction too many.
+      settleReactionDelta(leaving);
       setClosingUri(leaving);
       if (closeTimer.current !== null) clearTimeout(closeTimer.current);
       closeTimer.current = setTimeout(() => {
@@ -1176,7 +1247,7 @@ export default function Home() {
       <header className={styles.header}>
         <div className={styles.headerContent}>
           <h1 className={styles.tagline}>
-            The Premiere Social Network for the Universal Human Experience
+            The Internet&rsquo;s Bathroom
           </h1>
           <p className={styles.description}>
             Currently flushing? Tell the world.
@@ -1295,7 +1366,18 @@ export default function Home() {
                     // at-rest line below silent rather than printing a nought
                     // we were never told. An absent key stays absent.
                     const rowCounts = counts[entry.uri] ?? null;
-                    const reactions = safeCount(rowCounts?.reactions);
+                    // The index's number plus whatever the viewer has done to
+                    // this row since, which is how the line stays level with the
+                    // drawer's own total instead of sitting one behind it. Only
+                    // where there is a number to add to: on a row the batch
+                    // route could not answer for, a lone reaction of the
+                    // viewer's own would print as the whole truth.
+                    const reactions = rowCounts
+                      ? Math.max(
+                          0,
+                          safeCount(rowCounts.reactions) + (reactionDelta[entry.uri] ?? 0),
+                        )
+                      : 0;
                     const replies = safeCount(rowCounts?.replies);
                     const ordinal = ordinals[entry.uri];
                     const milestone =
@@ -1331,28 +1413,37 @@ export default function Home() {
                           isOpen ? styles.openItem : ''
                         }`}
                       >
-                        {/* The milestone, stuck on the card rather than lined up
-                            inside it: a sticker overhanging the edge at a few
-                            degrees off square. Inert — the label is already
-                            legible, so there is no tooltip to reach and nothing
-                            here should intercept the row's own tap. */}
-                        {sticker && milestone && (
-                          <span
-                            className={styles.sticker}
-                            data-slot={sticker.slot}
-                            style={
-                              { '--sticker-tilt': `${sticker.rotation}deg` } as CSSProperties
-                            }
-                          >
-                            <span aria-hidden="true" className={styles.stickerEmoji}>
-                              {milestone.emoji}
-                            </span>
-                            <span className={styles.visuallyHidden}>This was their </span>
-                            {milestone.label}
-                          </span>
-                        )}
-
                         <div className={styles.rowHead}>
+                          {/* The milestone, stuck on the card rather than lined
+                              up inside it: a sticker overhanging the edge at a
+                              few degrees off square. Inert — the label is
+                              already legible, so there is no tooltip to reach
+                              and nothing here should intercept the row's own
+                              tap.
+
+                              Inside the head, and that is load-bearing: the head
+                              is the flush, whereas the card is the flush plus
+                              whatever the drawer is showing. Positioned against
+                              the card, three of the five slots would drift off
+                              the thing they label the moment the row was opened.
+                              The stylesheet adds the row's padding back on so
+                              the overhang still clears the card's edge. */}
+                          {sticker && milestone && (
+                            <span
+                              className={styles.sticker}
+                              data-slot={sticker.slot}
+                              style={
+                                { '--sticker-tilt': `${sticker.rotation}deg` } as CSSProperties
+                              }
+                            >
+                              <span aria-hidden="true" className={styles.stickerEmoji}>
+                                {milestone.emoji}
+                              </span>
+                              <span className={styles.visuallyHidden}>This was their </span>
+                              {milestone.label}
+                            </span>
+                          )}
+
                           {/* The row's tap target, and a real button rather than
                               a handler on the card: it needs a name, a state and
                               Enter/Space, all of which a <button> has already.

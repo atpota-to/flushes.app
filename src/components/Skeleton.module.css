@@ -57,8 +57,9 @@
    Composed skeletons
    ========================================================================== */
 
-/* Matches .feedItem in page.module.css — same pill, same fill, same offset —
-   so the swap to real content does not shift the layout. */
+/* Matches .feedItem in page.module.css and profile.module.css — same rounded
+   rectangle, same fill, same offset, same padding — so the swap to real content
+   changes nothing but the words. */
 .feedRow {
   display: flex;
   align-items: center;
@@ -69,10 +70,12 @@
   gap: var(--space-3);
   background-color: var(--panel);
   background-image: var(--sheen);
-  border-radius: var(--r-pill);
-  /* Generous horizontal padding for the same reason as the real row: at a
-     stadium radius anything nearer the end than the padding gets clipped. */
-  padding: var(--space-3) var(--space-5);
+  border-radius: var(--r-xl);
+  /* The same padding as the real row, and set for the same reason: the corner
+     no longer taxes it. A stadium clips anything nearer the end than its
+     padding, which is why both were --space-5 while the row was one; at --r-xl
+     the value is simply what looks right beside the text. */
+  padding: var(--space-3) var(--space-4);
   box-shadow: var(--sh-2);
   animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
 }
@@ -412,11 +415,12 @@
     gap: var(--space-4);
   }
 
-  /* .feedItem takes this step in both page.module.css and profile.module.css.
-     Without it the skeleton row is 8px shorter than the row replacing it, and
-     a six-row list jumps ~48px the moment the data lands. */
+  /* .feedItem takes this step in both page.module.css and profile.module.css,
+     where it is spelled --row-pad-y/--row-pad-x. Without it the skeleton row is
+     8px shorter than the row replacing it, and a six-row list jumps ~48px the
+     moment the data lands. */
   .feedRow {
-    padding: var(--space-4) var(--space-6);
+    padding: var(--space-4) var(--space-5);
   }
 
   .statusScreen {
