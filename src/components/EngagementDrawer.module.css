@@ -1,0 +1,245 @@
+/* ==========================================================================
+   Engagement drawer — Squish
+
+   The panel that expands inside a feed row: the eight wells, a line naming who
+   reacted, the thread and the composer. It is a --panel-2 tray at --r-md
+   lifted by --sh-1 — the same object `ReplyThread` builds each of its replies
+   from, which is what makes a tray of them read as belonging to the row rather
+   than as a second card stacked on it.
+
+   Two structural notes for whoever integrates it, because they are not
+   expressible from inside this file:
+
+   1. The height animation belongs to the row. The wrapper is
+        .wrap  { display: grid; grid-template-rows: 0fr;
+                 transition: grid-template-rows var(--dur-4) var(--spring-soft); }
+        .wrapOpen { grid-template-rows: 1fr; }
+        .clip  { overflow: hidden; min-height: 0; }
+      with this component as the only child of `.clip`. `overflow: hidden` is
+      what makes a grid item's automatic minimum size zero, so it is load-bearing
+      rather than tidiness — without it the row never collapses.
+
+   2. Nothing inside this panel floats, so that clip costs nothing.
+      `ReactionBar`'s popover exists only in `compact` mode; the drawer renders
+      full mode, where the eight wells are laid out inline and `.popover` is
+      never mounted. The only thing that leaves a box here is a :focus-visible
+      ring — 3px at a 3px offset — and every focusable element inside sits
+      behind at least 8px of its own component's padding before this file's
+      padding is added, so no ring reaches the clip edge. The clip must stay on
+      the drawer's own wrapper, though: put `overflow: hidden` on the feed row
+      itself and it would clip both a compact popover and the milestone sticker
+      that overhangs the row's edge.
+
+   Every colour is a globals.css token, so this module declares no custom
+   properties and carries no dark-mode block.
+   ========================================================================== */
+
+.drawer {
+  /* Block, not flex: the live region at the end is rendered empty on purpose,
+     and a `gap` would reserve space around it on every drawer that has nothing
+     to say. The children below carry their own margins instead. */
+  margin-top: var(--space-3);
+  /* Room for the 2px offset under --sh-1 to land inside the clip described
+     above, which would otherwise cut it off at the panel's bottom edge. */
+  margin-bottom: var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--r-md);
+  background-color: var(--panel-2);
+  color: var(--ink);
+  box-shadow: var(--sh-1);
+}
+
+/* The reactions block: the eight wells, `ReactionBar`'s own summary line, and
+   the sentence naming who reacted. */
+.reactions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* The separator between the two halves is space, not a rule — there is no
+   hairline in this system, and the reply card's own raised face already says
+   where it begins. */
+.thread {
+  margin-top: var(--space-4);
+  min-width: 0;
+}
+
+/* ==========================================================================
+   Who reacted
+   The one thing the drawer earns that a feed row could not fit. --ink-2 on
+   --panel-2 is 6.7:1.
+   ========================================================================== */
+
+.reactors {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+/* Overlapped rather than spaced, the way a stack of avatars is: three glyphs
+   with a gap between them read as three separate things, and this is one group
+   of people. */
+.glyphs {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: var(--r-pill);
+  background-color: var(--panel);
+  /* The porcelain glaze every round well in the app wears. */
+  background-image: var(--cap-well);
+  font-size: var(--text-base);
+  line-height: 1;
+  /* Centres the glyph optically inside the well; the pair is measured per
+     device, see --emoji-lift in globals.css. */
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
+  /* The halo is what separates one well from the one it overlaps — the same
+     device the wordmark uses, and the reason the overlap does not turn into a
+     smudge. */
+  box-shadow: var(--sh-1), var(--halo);
+}
+
+/* Logical, so the stack still overlaps in the right direction in RTL. */
+.glyph + .glyph {
+  margin-inline-start: -6px;
+}
+
+.names {
+  min-width: 0;
+  /* A handle has no spaces in it, so a long one wraps mid-word or not at all. */
+  overflow-wrap: anywhere;
+}
+
+/* ==========================================================================
+   Status
+   ========================================================================== */
+
+/* Every user whose session predates the wider scope meets this on their first
+   reaction or reply, so it is a friendly notice rather than a failure: the
+   --warn-soft well the rest of the app uses for "something needs your
+   attention", at --r-md, lifted by --sh-1. The words are ordinary ink, 7.52:1
+   on the tint in light and 9.65:1 in dark. */
+.notice {
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--r-md);
+  background-color: var(--warn-soft);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  max-width: 52ch;
+  box-shadow: var(--sh-1);
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+}
+
+.noticeTitle {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-base);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.noticeBody {
+  margin: 0 0 var(--space-3);
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+/* The way out of the state, so it is a pill rather than an underlined word: a
+   --panel face inside the tinted well, with the squish on press. */
+.noticeLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding-inline: var(--space-5);
+  border-radius: var(--r-pill);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  color: var(--sky-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--sh-2);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring),
+    color var(--dur-2) var(--ease-out);
+}
+
+/* Lift 2px, shadow grows 2px: the bottom edge stays where it was. */
+.noticeLink:hover {
+  color: var(--sky-text-hover);
+  text-decoration: none;
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
+}
+
+.noticeLink:active {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
+}
+
+.noticeLink:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 3px;
+  border-radius: var(--r-pill);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ==========================================================================
+   Narrow
+
+   Everything in here is nested three surfaces deep — page, row, drawer, reply
+   card, reply — and each one of those charges padding. On a 360px screen the
+   drawer's own padding is the only one this file can give back, so it does,
+   twice. See the note in the report about `ReplyThread`'s indent steps, which
+   are the other half of that arithmetic.
+   ========================================================================== */
+
+@media (max-width: 600px) {
+  .drawer {
+    padding: var(--space-3);
+  }
+}
+
+@media (max-width: 400px) {
+  .drawer {
+    padding: var(--space-3) var(--space-2);
+  }
+}
+
+/* Rule: any module that moves a thing on :hover or :active stands its
+   transforms down here. globals.css only neutralises animation. */
+@media (prefers-reduced-motion: reduce) {
+  .noticeLink:hover,
+  .noticeLink:active {
+    transform: none;
+  }
+}
