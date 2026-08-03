@@ -405,8 +405,30 @@ export const ASK = `If this site made you laugh, put a few dollars toward ${ORG_
 /**
  * The masthead's label for the progress bar, and the shortest form of the ask
  * anywhere in the app.
+ *
+ * It names the charity because on the home page nothing else does: the bar's
+ * own button there reads "Donate", and a bare "Donate" under an unnamed cause
+ * is the reading this whole file is written to prevent.
  */
 export const SHORT_ASK = `Raising for ${ORG_NAME}`;
+
+/**
+ * The same label, for the one surface that has already said the name.
+ *
+ * In the navigation panel the bar sits directly on top of a button reading
+ * "Donate to The Trevor Project", so SHORT_ASK above it printed the charity
+ * twice in a box about four lines tall — which reads as a stutter rather than
+ * as emphasis. This says what the money is for instead, and the button under it
+ * keeps saying who it goes to.
+ *
+ * "trans kids" rather than the charity's own description of itself. The Trevor
+ * Project's remit is crisis support for LGBTQ+ young people, which is wider
+ * than this line, so the line is narrower than the truth rather than wider than
+ * it: everybody it names is somebody the money reaches. It is also the reason
+ * this site is raising anything — bathroom bills are the subject of the appeal
+ * on /donate, and this is that appeal in three words.
+ */
+export const NAV_SHORT_ASK = 'Raising for trans kids';
 
 /**
  * The navigation panel's button.

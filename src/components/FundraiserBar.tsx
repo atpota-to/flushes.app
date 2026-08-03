@@ -21,12 +21,21 @@ interface FundraiserBarProps {
    */
   href?: string;
   /**
-   * The action's wording. It changes with the surface — the masthead is the
-   * first thing a reader meets and says what it is, /stats is a page of
-   * numbers and says what to do about one — but the statement above it never
-   * does; that is what lib/fundraiser owns.
+   * The action's wording. It changes with the surface: the masthead is the
+   * first thing a reader meets and says what it is, /stats is a page of numbers
+   * and says what to do about one.
    */
   cta?: string;
+  /**
+   * The line above the track, when SHORT_ASK is not the right one.
+   *
+   * There is exactly one caller that passes this and one reason to: the
+   * navigation panel puts the bar directly above a button that already names
+   * the charity, and SHORT_ASK there says The Trevor Project twice in the same
+   * small box. Every other surface takes the default, and both strings live in
+   * lib/fundraiser — the prop chooses between them, it does not invent copy.
+   */
+  lead?: string;
   /**
    * Whether the bar draws its own surface.
    *
@@ -67,6 +76,7 @@ interface FundraiserBarProps {
 export default function FundraiserBar({
   href,
   cta = 'Donate',
+  lead = SHORT_ASK,
   surface = 'panel',
 }: FundraiserBarProps) {
   const { loading, total } = useFundraiserTotal();
@@ -100,7 +110,7 @@ export default function FundraiserBar({
   return (
     <div className={surface === 'flat' ? `${styles.bar} ${styles.flat}` : styles.bar}>
       <p className={styles.lead}>
-        <span className={styles.leadText}>{SHORT_ASK}</span>
+        <span className={styles.leadText}>{lead}</span>
         {/* The pair of numbers, kept on one line and to the right of the
             label, so the eye finds "of $5,000" without reading the sentence
             again. Before there is a total it is just the goal — "of" needs

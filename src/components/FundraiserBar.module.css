@@ -60,10 +60,16 @@
   line-height: 1.3;
 }
 
-/* What the campaign is. Quieter than the numbers beside it on purpose: the
-   sentence is the same on every visit and the money is not. */
+/* What the campaign is. Quieter than the number beside it on purpose: the
+   sentence is the same on every visit and the money is not.
+
+   Body weight, and it has to be the body's own 500 to get there. The kit ships
+   400, 700 and 900, so CSS font matching rounds 600 UP to the 700 face — which
+   is why this line and the goal beside it used to be visibly bold at two
+   different declared weights, and why "a bit lighter" is not a value in between
+   but the one the page's text already uses. */
 .leadText {
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-2);
   /* Takes the slack so the amounts hold the right edge, and wraps rather than
      pushing them off it on a 320px phone. */
@@ -90,10 +96,13 @@
   color: var(--sky-text);
 }
 
+/* The half of the pair that is not the news. "of $5,000" is the same every
+   visit, so it takes the body weight the label does and leaves .raised as the
+   only bold thing in the line. */
 .goal,
 .goalOnly {
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--ink-3);
 }
 
