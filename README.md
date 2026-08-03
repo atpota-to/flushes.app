@@ -48,8 +48,15 @@ configuration anywhere and never ran. It was deleted rather than left to
 mislead the next reader.
 
 Anything the app needs to be true of a row, it has to enforce on read. The
-banned-word filter, the emoji allowlist and the timestamp sanity check all
+content filter, the emoji allowlist and the timestamp sanity check all
 run on the way out, not the way in.
+
+The content filter is `obscenity` plus a local policy layer in
+`src/lib/content-filter.ts`. It has two tiers: hate speech and spam are hidden
+from every surface, ordinary profanity renders with the word asterisked. The
+write path is stricter than the read path and rejects both — a person at a
+compose box can rewrite a sentence, where deleting a stranger's already-public
+record after the fact only makes it vanish with no explanation.
 
 ## Running it locally
 

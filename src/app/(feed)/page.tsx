@@ -13,7 +13,7 @@ import Link from 'next/link';
 import { LogIn } from 'lucide-react';
 import styles from './page.module.css';
 import { useAuth } from '@/lib/auth-context';
-import { containsBannedWords, sanitizeText } from '@/lib/content-filter';
+import { sanitizeText, violatesPostingRules } from '@/lib/content-filter';
 import { formatRelativeTime } from '@/lib/time-utils';
 import EditFlushModal from '@/components/EditFlushModal';
 import ComposeFlushModal from '@/components/ComposeFlushModal';
@@ -999,7 +999,10 @@ export default function Home() {
       return 'Please sign in to post a flush.';
     }
 
-    if (text && containsBannedWords(text)) {
+    // `violatesPostingRules`, not `containsBannedWords`: the write path is the
+    // strict one. There is a person here who can rewrite the sentence, so it is
+    // worth flagging profanity that the read path would only mask.
+    if (text && violatesPostingRules(text)) {
       return 'Uh oh, looks like you have a potty mouth. Try flushing again, but go a bit easier on the language please... this is a semi-family-friendly restroom';
     }
 

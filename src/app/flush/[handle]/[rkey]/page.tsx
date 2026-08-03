@@ -13,13 +13,14 @@
  * `at://<did>/im.flushing.right.now/<rkey>`, read the row out of Supabase, fall
  * back to a direct `getRecord` against the author's own PDS when the firehose
  * consumer has not caught up (which is precisely when a fresh permalink gets
- * opened), and return null for a flush that fails `containsBannedWords`. Null
- * is a 404 here for the same reason it is a generic card there: the page and
- * its unfurl must not disagree about whether a flush exists.
+ * opened), and return null for a flush `moderateText` hides. Null is a 404 here
+ * for the same reason it is a generic card there: the page and its unfurl must
+ * not disagree about whether a flush exists.
  *
  * `sanitizeText` is applied on top of that filter, because §0.4 makes it the
  * rule for every row of `flushing_records` on the way out and this page is one
- * more way out.
+ * more way out. It is idempotent, so running it over already-masked text is
+ * belt and braces rather than a second pass with a different result.
  */
 
 import type { Metadata } from 'next';

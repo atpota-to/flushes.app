@@ -9,10 +9,10 @@
  * **This route is the only content gate on replies.** A reply is arbitrary
  * text written by an arbitrary person into their own repository; nothing
  * between them and this response validates it, and nothing downstream filters
- * it either. So `containsBannedWords` drops the reply outright and
- * `sanitizeText` scrubs what survives, exactly as `/api/bluesky/feed-simple`
- * does for flush text. Removing either call publishes unfiltered strangers'
- * text on the site.
+ * it either. So `moderateText` drops the reply outright when it hits the hide
+ * tier and asterisks what survives, exactly as `/api/bluesky/feed-simple` does
+ * for flush text. Removing that call publishes unfiltered strangers' text on
+ * the site.
  *
  * `replies` comes back in reading order — pre-order depth-first, each reply
  * immediately followed by its own subtree — so a client can render the array as
@@ -34,7 +34,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { collectLinks, REPLY_ROOT_PATH } from '@/lib/constellation';
-import { containsBannedWords, sanitizeText } from '@/lib/content-filter';
+import { moderateText } from '@/lib/content-filter';
 import { isAllowedEmoji } from '@/lib/flush-emoji';
 import { FLUSHING_NSID, REPLY_NSID } from '@/lib/oauth/scopes';
 import { getRecord, isRecord, mapWithConcurrency, resolveDidToHandleCached } from '@/lib/pds';
@@ -192,14 +192,16 @@ function toRawReply(
 
   // The gate. Dropping the whole reply rather than blanking its text is the
   // same call the feed makes: a reply that is nothing but asterisks is worse
-  // for the thread than a reply that was never there.
-  if (containsBannedWords(trimmed)) return null;
+  // for the thread than a reply that was never there. Hate speech and spam
+  // return null here; ordinary profanity comes back asterisked and renders.
+  const moderated = moderateText(trimmed);
+  if (moderated === null) return null;
 
   const raw: RawReply = {
     uri,
     cid,
     authorDid,
-    text: sanitizeText(trimmed),
+    text: moderated,
     rootUri,
     parentUri: parent.uri,
     createdAt,

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createJetstreamConnection } from './jetstream';
 import { FLUSHING_NSID } from './oauth/scopes';
-import { containsBannedWords } from './content-filter';
+import { moderateText } from './content-filter';
 import { isAllowedEmoji } from './flush-emoji';
 import type { FlushEntry } from './types/flush';
 
@@ -68,7 +68,7 @@ type Handlers = {
    * These exist because the two are not the same question, and answering the
    * counting one with the rendering handlers made the home page's odometer
    * drift downwards over a session. `onCreate` fires only for a flush that
-   * passed `containsBannedWords`, passed `isAllowedEmoji` *and* resolved a
+   * survived `moderateText`, passed `isAllowedEmoji` *and* resolved a
    * handle; `onDelete` fires for every delete there is. The seed those deltas
    * are applied to counts index rows, which include the flushes those gates
    * drop — so such a flush contributed 0 when created and -1 when deleted, and
@@ -157,13 +157,18 @@ export function useFlushStream({
           handlers.current.onCountCreate?.(uri);
         }
 
-        const text = typeof record.text === 'string' ? record.text : '';
+        const raw = typeof record.text === 'string' ? record.text : '';
         const emoji = typeof record.emoji === 'string' ? record.emoji : '';
 
-        // The same two gates the feed API applies server-side. Without them a
-        // live flush could show something the HTTP feed would never return, and
-        // the row would then vanish on the next fetch.
-        if (containsBannedWords(text)) return;
+        // The same two gates the feed API applies server-side, and the same
+        // masking. Without them a live flush could show something the HTTP feed
+        // would never return, and the row would then change or vanish under the
+        // reader on the next fetch — which is why this uses `moderateText`
+        // rather than the hide check alone: the feed route asterisks profanity
+        // on the way out, so a live row that did not would be rewritten a few
+        // seconds later.
+        const text = moderateText(raw);
+        if (text === null) return;
         if (!isAllowedEmoji(emoji)) return;
 
         if (commit.operation === 'update') {
