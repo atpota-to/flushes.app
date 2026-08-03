@@ -81,7 +81,7 @@ const emojiLiftScript = `(function(){try{var v=localStorage.getItem(${JSON.strin
 
 export const metadata: Metadata = {
   title: "Flushes",
-  description: 'The world\'s first decentralized social media app for sharing the most universal human experience. Post your flushes and connect with other bathroom enjoyers.',
+  description: 'The Internet\'s Bathroom. Post your flushes, see who else is in there, and keep every record in your own AT Protocol repo.',
   // Add the custom shortcut-version meta tag
   other: {
     'shortcut-version': '1.0',
@@ -91,7 +91,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: 'Flushes',
-    description: 'The world\'s first decentralized social media app for sharing the most universal human experience. Post your flushes and connect with other bathroom enjoyers.',
+    description: 'The Internet\'s Bathroom. Post your flushes, see who else is in there, and keep every record in your own AT Protocol repo.',
     url: 'https://flushes.app',
     siteName: 'Flushes',
     images: [
@@ -108,7 +108,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'Flushes',
-    description: 'The world\'s first decentralized social media app for sharing the most universal human experience. Post your flushes and connect with other bathroom enjoyers.',
+    description: 'The Internet\'s Bathroom. Post your flushes, see who else is in there, and keep every record in your own AT Protocol repo.',
     images: ['https://flushes.app/og-image.jpg'],
   }
 };
