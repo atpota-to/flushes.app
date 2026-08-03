@@ -217,8 +217,13 @@
   --cap-hi: 0.48;
   --gloss-a: 0.15;
   --well-a: 0.7;
-  --sweep-a: 0.11;
+  --sweep-a: 0.16;
   --bevel: rgba(255, 255, 255, 0.9);
+
+  /* The sparkle and its bloom. White is invisible on a pale ground, so in
+     light the star is the logo blue and the glow is white; dark inverts it. */
+  --glint: #5badf0;
+  --glint-glow: rgba(255, 255, 255, 0.95);
 
   /* Flat panels: a weak cap plus the soft sheen. On white light-theme panels
      this is a near no-op by construction (white over white) — the finish
@@ -396,8 +401,10 @@
   --dark-cap-hi: 0.12;
   --dark-gloss-a: 0.045;
   --dark-well-a: 0.24;
-  --dark-sweep-a: 0.05;
+  --dark-sweep-a: 0.075;
   --dark-bevel: rgba(255, 255, 255, 0.16);
+  --dark-glint: #cfe8fb;
+  --dark-glint-glow: rgba(124, 195, 245, 0.95);
   --dark-wall: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'80'%20height%3D'80'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'f'%20x1%3D'0'%20y1%3D'0'%20x2%3D'0'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%231c2a35'%2F%3E%3Cstop%20offset%3D'0.62'%20stop-color%3D'%2312202c'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'80'%20height%3D'80'%20fill%3D'%230d1924'%2F%3E%3Crect%20x%3D'14'%20y%3D'14'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'url(%23f)'%20transform%3D'rotate(45%2040%2040)'%2F%3E%3Crect%20x%3D'-26'%20y%3D'-26'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%200%200)'%2F%3E%3Crect%20x%3D'54'%20y%3D'-26'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%2080%200)'%2F%3E%3Crect%20x%3D'-26'%20y%3D'54'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%200%2080)'%2F%3E%3Crect%20x%3D'54'%20y%3D'54'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%2080%2080)'%2F%3E%3C%2Fsvg%3E");
 }
 
@@ -447,6 +454,8 @@
   --sweep-a: var(--dark-sweep-a);
   --bevel: var(--dark-bevel);
   --wall: var(--dark-wall);
+  --glint: var(--dark-glint);
+  --glint-glow: var(--dark-glint-glow);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -492,6 +501,8 @@
     --sweep-a: var(--dark-sweep-a);
     --bevel: var(--dark-bevel);
     --wall: var(--dark-wall);
+    --glint: var(--dark-glint);
+    --glint-glow: var(--dark-glint-glow);
   }
 
   /* Without the guard, forcing light on a dark OS kept the palette light but
@@ -625,14 +636,21 @@ body::after {
     rgba(255, 255, 255, var(--sweep-a)) 50%,
     transparent 58%);
   transform: translateX(-60%);
-  animation: sweepDrift 16s ease-in-out infinite alternate;
+  animation: sweepDrift 11s ease-in-out infinite alternate;
 }
 
 @keyframes sweepDrift {
   to { transform: translateX(60%); }
 }
 
-/* A few sparkle glints on the wall — rendered by layout.tsx, aria-hidden. */
+/* Sparkle glints on the wall — rendered by layout.tsx, aria-hidden.
+
+   Drawn rather than typed. These were the ✦ character, which is small, sits
+   wherever the font's metrics put it, and cannot glow. A clip-path star with
+   concave sides is the shape people actually read as a sparkle — crossed
+   gradient bars, which was the first attempt, taper evenly and come out as a
+   plus sign. The fill runs from a white-hot core to the theme's colour, and
+   drop-shadow follows the clipped path, so the bloom is star-shaped too. */
 .glints {
   position: fixed;
   inset: 0;
@@ -642,16 +660,25 @@ body::after {
 
 .glints span {
   position: absolute;
-  font-size: 15px;
-  color: #ffffff;
-  text-shadow: 0 0 7px rgba(255, 255, 255, 0.95);
+  width: var(--glint-size, 26px);
+  height: var(--glint-size, 26px);
+  background: radial-gradient(circle at 50% 50%, #ffffff 0%, var(--glint) 58%);
+  clip-path: polygon(
+    50% 0%, 59% 41%, 100% 50%, 59% 59%,
+    50% 100%, 41% 59%, 0% 50%, 41% 41%
+  );
+  filter: drop-shadow(0 0 8px var(--glint-glow));
   opacity: 0;
-  animation: glintTwinkle 4.2s ease-in-out infinite;
+  animation: glintTwinkle 3.4s ease-in-out infinite;
 }
 
+/* Snaps open and eases shut, rotating a little as it goes — a symmetric fade
+   in and out reads as a pulsing dot rather than as a catch of light. */
 @keyframes glintTwinkle {
-  0%, 78%, 100% { opacity: 0; transform: scale(0.55) rotate(0deg); }
-  88% { opacity: 0.9; transform: scale(1) rotate(20deg); }
+  0%, 58%, 100% { opacity: 0; transform: scale(0.2) rotate(-35deg); }
+  70% { opacity: 1; transform: scale(1.08) rotate(0deg); }
+  80% { opacity: 0.9; transform: scale(0.9) rotate(6deg); }
+  90% { opacity: 0; transform: scale(0.6) rotate(14deg); }
 }
 
 html,

@@ -89,13 +89,22 @@ export default function RootLayout({
       </head>
       <body>
         {/* Sparkle glints on the tile wall — part of the wet finish, painted
-            at z-index -1 with the wall itself. Decorative only. */}
+            at z-index -1 with the wall itself. Decorative only.
+
+            Weighted toward the left and right edges: those are the gutters
+            beside the content column, the strips of wall you can actually see
+            at every width. The delays are deliberately uneven — evenly spaced
+            ones read as a metronome. */}
         <div className="glints" aria-hidden="true">
-          <span style={{ left: '12%', top: '18%' }}>✦</span>
-          <span style={{ left: '82%', top: '12%', animationDelay: '1.3s' }}>✦</span>
-          <span style={{ left: '68%', top: '58%', animationDelay: '2.5s', fontSize: '12px' }}>✦</span>
-          <span style={{ left: '22%', top: '76%', animationDelay: '3.4s' }}>✦</span>
-          <span style={{ left: '90%', top: '40%', animationDelay: '0.6s', fontSize: '11px' }}>✦</span>
+          <span style={{ left: '5%', top: '14%', '--glint-size': '30px' } as React.CSSProperties} />
+          <span style={{ left: '92%', top: '9%', animationDelay: '1.1s', '--glint-size': '22px' } as React.CSSProperties} />
+          <span style={{ left: '8%', top: '47%', animationDelay: '2.4s', '--glint-size': '18px' } as React.CSSProperties} />
+          <span style={{ left: '95%', top: '38%', animationDelay: '0.5s', '--glint-size': '28px' } as React.CSSProperties} />
+          <span style={{ left: '3%', top: '78%', animationDelay: '1.9s', '--glint-size': '24px' } as React.CSSProperties} />
+          <span style={{ left: '89%', top: '71%', animationDelay: '3.1s', '--glint-size': '20px' } as React.CSSProperties} />
+          <span style={{ left: '48%', top: '4%', animationDelay: '2.7s', '--glint-size': '16px' } as React.CSSProperties} />
+          <span style={{ left: '30%', top: '92%', animationDelay: '0.9s', '--glint-size': '22px' } as React.CSSProperties} />
+          <span style={{ left: '73%', top: '88%', animationDelay: '3.6s', '--glint-size': '17px' } as React.CSSProperties} />
         </div>
         <AuthProvider>
           <ThemeProvider>

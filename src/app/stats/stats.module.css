@@ -563,9 +563,32 @@
   white-space: nowrap;
 }
 
-/* First: the biggest badge, the only sky fill, and the wordmark halo. */
-.topRank {
+/* ==========================================================================
+   The podium
+   Third place used to be a white badge with --sky-text numerals on the same
+   --panel-2 ground as every unplaced row, so it read as the first row BELOW
+   the medals rather than the last one on them. All three share the ground and
+   the fill now; what separates them is depth, which is how a podium works —
+   the drop under each badge steps down 3px, 2px, 1px, and the disc shrinks
+   with it. --on-sky throughout at 5.23:1.
+   ========================================================================== */
+.topRank,
+.secondRank,
+.thirdRank {
   background-color: var(--sky-softer);
+}
+
+.topRank .rank,
+.secondRank .rank,
+.thirdRank .rank {
+  background-color: var(--sky);
+  background-image: var(--cap-well);
+  color: var(--on-sky);
+}
+
+/* First: the biggest disc, the deepest drop, and the wordmark halo — the only
+   row that gets the ring. */
+.topRank {
   box-shadow: var(--sh-2);
 }
 
@@ -579,41 +602,28 @@
   width: 52px;
   height: 52px;
   font-size: var(--text-lg);
-  background-color: var(--sky);
-  color: var(--on-sky);
   box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel), var(--halo);
-}
-
-/* Second: still filled, one size down. */
-.secondRank {
-  background-color: var(--sky-softer);
 }
 
 .secondRank .rank {
   width: 48px;
   height: 48px;
   font-size: var(--text-base);
-  background-color: var(--sky);
-  color: var(--on-sky);
-  box-shadow: 0 2px 0 var(--sky-shadow);
+  box-shadow: 0 2px 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
 }
 
-/* Third: haloed panel rather than a fill — a third distinct badge, not a third
-   shade of the same one. */
 .thirdRank .rank {
   width: 46px;
   height: 46px;
   font-size: var(--text-base);
-  background-color: var(--panel);
-  background-image: var(--sheen);
-  color: var(--sky-text);
-  box-shadow: var(--halo), var(--sh-1);
+  box-shadow: 0 1px 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
 }
 
-/* The medalled rows are already --sky-softer, so their count chip inverts to
+/* The medalled rows are all --sky-softer now, so their count chip inverts to
    stay visible. */
 .topRank .count,
-.secondRank .count {
+.secondRank .count,
+.thirdRank .count {
   background-color: var(--panel);
   background-image: var(--sheen);
   box-shadow: var(--sh-1);

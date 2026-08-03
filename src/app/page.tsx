@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { LogIn } from 'lucide-react';
 import styles from './page.module.css';
 import { useAuth } from '@/lib/auth-context';
 import { containsBannedWords, sanitizeText } from '@/lib/content-filter';
@@ -477,11 +478,9 @@ export default function Home() {
           <p className={styles.description}>
             Currently flushing? Tell the world.
           </p>
-          <p className={styles.metaLine}>
-            <span className={styles.creditLine}>
-              Made by <a href="https://bsky.app/profile/dame.is" target="_blank" rel="noopener noreferrer">@dame.is</a> and <a href="https://bsky.app/profile/atpota.to" target="_blank" rel="noopener noreferrer">@atpota.to</a>
-            </span>
-          </p>
+          {/* The credit chip that sat here is on the About page now: it is a
+              colophon, and a colophon between the tagline and the feed is one
+              more thing to read past before anything happens. */}
         </div>
       </header>
 
@@ -515,12 +514,16 @@ export default function Home() {
               Post a flush
             </button>
           ) : (
-            <div className={styles.signedOutPrompt}>
-              <p className={styles.signedOutTitle}>Got something to flush?</p>
-              <Link href="/auth/login" className={styles.signedOutButton}>
-                Log in
-              </Link>
-            </div>
+            // The same shape as the compose trigger it stands in for — one
+            // full-width pill, same height, same slot — so signing in swaps the
+            // label rather than rearranging the top of the page. It used to be
+            // a prompt reading "Got something to flush?" beside a small Log in
+            // pill, which asked a question nobody needed answering to find the
+            // button.
+            <Link href="/auth/login" className={styles.signedOutButton}>
+              <LogIn size={20} aria-hidden="true" />
+              Sign In
+            </Link>
           )}
         </div>
 

@@ -9,6 +9,20 @@ export default function AboutPage() {
         <p className={styles.subtitle}>The world&rsquo;s 1st decentralized toilet. </p>
       </div>
 
+      {/* The credit chip from the home masthead. It is a colophon, and a
+          colophon belongs on the page people open to find out who made the
+          thing — not between the tagline and the feed. */}
+      <p className={styles.creditLine}>
+        Made by{' '}
+        <a href="https://bsky.app/profile/dame.is" target="_blank" rel="noopener noreferrer">
+          @dame.is
+        </a>{' '}
+        and{' '}
+        <a href="https://bsky.app/profile/atpota.to" target="_blank" rel="noopener noreferrer">
+          @atpota.to
+        </a>
+      </p>
+
       <div className={styles.section}>
         <h2>Our History</h2>
         <p>
