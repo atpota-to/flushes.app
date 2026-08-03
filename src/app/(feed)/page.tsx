@@ -15,12 +15,14 @@ import styles from './page.module.css';
 import { useAuth } from '@/lib/auth-context';
 import { sanitizeText, violatesPostingRules } from '@/lib/content-filter';
 import { formatRelativeTime } from '@/lib/time-utils';
+import DonationRow from '@/components/DonationRow';
 import EditFlushModal from '@/components/EditFlushModal';
 import ComposeFlushModal from '@/components/ComposeFlushModal';
 import EngagementDrawer from '@/components/EngagementDrawer';
 import FirstFlushNote from '@/components/FirstFlushNote';
 import FundraiserBar from '@/components/FundraiserBar';
 import { FeedRowSkeleton } from '@/components/Skeleton';
+import { parseDonations, type Donation } from '@/lib/donations';
 import { ALL_GENDER_LINE } from '@/lib/fundraiser';
 import { isAllowedEmoji, type FlushEmoji } from '@/lib/flush-emoji';
 import { toneFor } from '@/lib/emoji-tone';
@@ -30,7 +32,7 @@ import { stickerPlacementFor } from '@/lib/sticker-placement';
 import { toReactionEmoji, type ReactionEmoji } from '@/lib/reaction-emoji';
 import { parseAtUri, type FlushEntry } from '@/lib/types/flush';
 import type { HydratedReply, InteractionCounts, StrongRef } from '@/lib/types/interactions';
-import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
+import { fetchJson, isAbortError, errorMessage, useJsonQuery } from '@/lib/fetch-json';
 import { useFlushActions } from '@/lib/useFlushActions';
 import { useFlushStream } from '@/lib/useFlushStream';
 
@@ -196,6 +198,106 @@ function formatWait(ms: number): string {
   return `${minutes} minute${minutes === 1 ? '' : 's'}`;
 }
 
+/**
+ * One row in the rendered list.
+ *
+ * The feed carries two kinds of thing now. A discriminated union rather than a
+ * nullable donation field on FlushEntry: a donation has no author, no emoji, no
+ * at:// URI and nothing to react to, so a single shape holding both would be a
+ * dozen fields that are only ever set for one of them.
+ */
+type FeedRow =
+  | { kind: 'flush'; entry: FlushEntry; pending: boolean }
+  | { kind: 'donation'; donation: Donation };
+
+/**
+ * A timestamp as a number, with an unreadable one treated as very old.
+ *
+ * Flush timestamps come out of record bodies, which is whatever the author's
+ * client wrote — the index holds a row claiming the year 1 AD. So this is
+ * comparison-safe rather than correct: `NaN` would make every comparison below
+ * false, which silently changes where a donation lands, and -Infinity at least
+ * fails in a direction the merge handles (the donation goes above it, which is
+ * true).
+ */
+function timeOf(iso: string): number {
+  const parsed = new Date(iso).getTime();
+  return Number.isNaN(parsed) ? -Infinity : parsed;
+}
+
+/**
+ * Slot the donations into the flush list by time, without reordering a single
+ * flush.
+ *
+ * That constraint is the whole of this function. The feed is ordered by database
+ * id, not by `created_at`, precisely *because* the claimed timestamps are not
+ * trustworthy — so sorting the merged list by date would re-order the flushes as
+ * a side effect of adding a donation row, and one row in the index would jump
+ * two thousand years. Instead the flush order is taken as given and each
+ * donation is inserted at the first point where it is newer than the flush below
+ * it.
+ *
+ * Optimistic rows are held at the head untouched. They are pinned to the top of
+ * the feed by `visibleEntries` regardless of their timestamps — a flush you just
+ * wrote belongs at the top while it is still "Posting…" — and merging by time
+ * would drop a donation above one.
+ *
+ * Donations older than the oldest loaded flush are dropped rather than parked at
+ * the bottom. The list only holds the newest handful of donations, so an old one
+ * would sit under the last flush on screen and then jump up the page when "load
+ * older flushes" extended the window past it.
+ */
+function mergeFeedRows(
+  entries: readonly { entry: FlushEntry; pending: boolean }[],
+  donations: readonly Donation[],
+): FeedRow[] {
+  const rows: FeedRow[] = entries.map(({ entry, pending }) => ({
+    kind: 'flush',
+    entry,
+    pending,
+  }));
+  if (donations.length === 0) return rows;
+
+  // The optimistic rows, which stay where they are, and the rest, which the
+  // donations are merged into.
+  const firstConfirmed = rows.findIndex((row) => row.kind === 'flush' && !row.pending);
+  const head = firstConfirmed === -1 ? rows : rows.slice(0, firstConfirmed);
+  const body = firstConfirmed === -1 ? [] : rows.slice(firstConfirmed);
+
+  // Sorted here rather than trusted from the route. The upstream is asked for
+  // newest-first and answers that way, but the merge below is only correct on a
+  // descending list, and that is cheap enough to guarantee locally.
+  const ordered = [...donations].sort((a, b) => timeOf(b.createdAt) - timeOf(a.createdAt));
+
+  // With no flushes loaded there is no window to be inside, so every donation
+  // is shown and the empty feed reads as the fundraiser rather than as nothing.
+  if (body.length === 0) {
+    return [...head, ...ordered.map((donation): FeedRow => ({ kind: 'donation', donation }))];
+  }
+
+  const last = body[body.length - 1];
+  const cutoff = last.kind === 'flush' ? timeOf(last.entry.createdAt) : -Infinity;
+  const eligible = ordered.filter((donation) => timeOf(donation.createdAt) >= cutoff);
+
+  const merged: FeedRow[] = [...head];
+  let next = 0;
+  for (const row of body) {
+    const rowTime = row.kind === 'flush' ? timeOf(row.entry.createdAt) : -Infinity;
+    while (next < eligible.length && timeOf(eligible[next].createdAt) >= rowTime) {
+      merged.push({ kind: 'donation', donation: eligible[next] });
+      next += 1;
+    }
+    merged.push(row);
+  }
+  // Only reachable for a donation that ties the oldest flush's timestamp, which
+  // the filter above admits and the loop then never places.
+  for (; next < eligible.length; next += 1) {
+    merged.push({ kind: 'donation', donation: eligible[next] });
+  }
+
+  return merged;
+}
+
 export default function Home() {
   const { isAuthenticated, isLoading: authLoading, session } = useAuth();
   const did = session?.sub;
@@ -346,6 +448,41 @@ export default function Home() {
       ...entries.map((entry) => ({ entry, pending: false })),
     ].filter(({ entry }) => isAllowedEmoji(entry.emoji));
   }, [entries, pendingEntries]);
+
+  /* ---------------------------------------------------------------------
+   * Donations
+   *
+   * One request per page load, to a route cached for five minutes at the edge
+   * for the whole site — so this costs the charity's endpoint twelve reads an
+   * hour no matter how many people are here. See /api/fundraiser/donations.
+   *
+   * There is no refetch and no stream. A donation that lands while somebody is
+   * reading appears on their next visit, which is the right amount of effort
+   * for a row that reports something that happened on another website: the
+   * alternative is polling somebody else's server on a timer from every open
+   * tab, which is exactly what the Jetstream socket exists to avoid doing for
+   * flushes.
+   *
+   * A failure is silent by design. The route answers 200 with an empty list for
+   * every failure it has, and an empty list here means a feed of flushes, which
+   * is what the feed was last week.
+   * ------------------------------------------------------------------ */
+  const { data: donationData } = useJsonQuery<{ donations?: unknown }>(
+    '/api/fundraiser/donations',
+  );
+  // Re-checked on this side rather than trusted from the route, for the reason
+  // `parseFundraiserTotal` is: the response is CDN-cached, so a copy minted by
+  // an older deployment can outlive the code that made it.
+  const donations = useMemo(
+    () => parseDonations(donationData?.donations),
+    [donationData],
+  );
+
+  /** The two kinds of row, interleaved. See `mergeFeedRows`. */
+  const feedRows = useMemo(
+    () => mergeFeedRows(visibleEntries, donations),
+    [visibleEntries, donations],
+  );
 
   /* ---------------------------------------------------------------------
    * Interactions: reaction/reply counts, ordinals, and the viewer's own
@@ -1314,9 +1451,24 @@ export default function Home() {
             </div>
           ) : (
             <div className={styles.feedList}>
-              {visibleEntries.length > 0 ? (
+              {feedRows.length > 0 ? (
                 <>
-                  {visibleEntries.map(({ entry, pending }) => {
+                  {feedRows.map((row) => {
+                    // A donation carries none of what follows — no author, no
+                    // emoji, no at:// URI, nothing to count or open — so it
+                    // returns before any of it. Keyed by the upstream donation
+                    // id, which is stable across polls.
+                    if (row.kind === 'donation') {
+                      return (
+                        <DonationRow
+                          key={`donation-${row.donation.id}`}
+                          donation={row.donation}
+                        />
+                      );
+                    }
+
+                    const { entry, pending } = row;
+
                     // All of this is a lookup in a map the batch effects above
                     // filled. Nothing here fetches.
                     const relative = formatRelativeTime(entry.createdAt);
@@ -1546,6 +1698,12 @@ export default function Home() {
                     );
                   })}
 
+                  {/* Only when there are flushes to page back from.
+                      `feedRows` can be non-empty on donations alone — the index
+                      being unreachable is exactly when that happens — and
+                      `loadOlderEntries` needs a database id for its cursor, so
+                      the button would have been on screen doing nothing. */}
+                  {entries.length > 0 && (
                   <button
                     className={styles.loadMoreButton}
                     onClick={loadOlderEntries}
@@ -1562,6 +1720,7 @@ export default function Home() {
                       </svg>
                     )}
                   </button>
+                  )}
                 </>
               ) : (
                 <div className={styles.emptyState}>
