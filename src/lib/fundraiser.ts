@@ -409,17 +409,21 @@ export const ASK = `If this site made you laugh, put a few dollars toward ${ORG_
 export const SHORT_ASK = `Raising for ${ORG_NAME}`;
 
 /**
- * The navigation panel's button, in two lines.
+ * The navigation panel's button.
  *
- * Two lines because one cannot do this job. A button in a site's own menu
- * reading "Donate" means "give money to this site" to every reader who has
- * ever seen one, and that is the single most important thing this button must
- * not say — Flushes is not asking for itself and never receives a penny of it.
- * So the label names the charity, and the line under it says outright who does
- * not get the money.
+ * It names the charity and never says a bare "Donate", which is the part that
+ * carries the meaning: a button in a site's own menu reading "Donate" means
+ * "give money to this site" to every reader who has ever seen one, and Flushes
+ * is not asking for itself.
+ *
+ * There was a second line under it — "Our fundraiser. Flushes gets none of
+ * it." — and it has gone. Naming the recipient in the label does most of that
+ * work; the progress bar directly above it in the panel says "Raising for The
+ * Trevor Project" as well; and /donate is one tap away and spends a paragraph
+ * on precisely this. Said three times in one panel it stops reading as a
+ * disclosure and starts reading as protesting.
  */
 export const NAV_ASK = `Donate to ${ORG_NAME}`;
-export const NAV_NOTE = 'Our fundraiser. Flushes gets none of it.';
 
 /**
  * The site's stance, sitting under the tagline.

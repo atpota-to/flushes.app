@@ -326,11 +326,10 @@
 
 /* ==========================================================================
    Fundraiser
-   Two facts about the same community, printed next to each other: how much
-   flushing has happened, and what has been raised off the back of it. They
-   stack on a phone and sit side by side from 600px, where the odometer's
-   tiles have room to be a column of their own rather than a banner across the
-   top of the sentence.
+   One sentence in a recessed well, with the bar under it. This used to hold
+   the flush odometer beside the sentence; the count is back in the stats grid
+   above, because a tally of flushes standing next to a sum of dollars reads as
+   a rate however carefully the sentence is worded.
    ========================================================================== */
 .fundraiserTie {
   display: flex;
@@ -340,17 +339,19 @@
   margin-bottom: var(--space-5);
   padding: var(--space-5) var(--space-4);
   border-radius: var(--r-lg);
-  /* The recessed well the chart and the emoji reel use, so the pair reads as
-     one readout rather than as two paragraphs. */
+  /* The recessed well the chart and the emoji reel use, so the sentence reads
+     as a readout rather than as a stray paragraph in a card. */
   background-color: var(--sky-softer);
   box-shadow: var(--sh-2);
   text-align: center;
 }
 
+/* Wider measure than it had beside the tiles, and one step up in size: it is
+   the only thing in the well now, so it carries the section. */
 .fundraiserRaised {
   margin: 0;
-  max-width: 34ch;
-  font-size: var(--text-base);
+  max-width: 40ch;
+  font-size: var(--text-lg);
   font-weight: 600;
   line-height: 1.5;
   color: var(--ink-2);
@@ -361,27 +362,12 @@
 /* --sky-text rather than --sky: the logo blue is a ground and a fill, and this
    is the one word in the sentence carrying a number. */
 .fundraiserAmount {
-  font-size: var(--text-lg);
+  font-size: var(--text-xl);
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--sky-text);
   font-variant-numeric: tabular-nums lining-nums;
   white-space: nowrap;
-}
-
-@media (min-width: 600px) {
-  .fundraiserTie {
-    flex-direction: row;
-    justify-content: center;
-    gap: var(--space-6);
-    text-align: left;
-  }
-
-  .fundraiserRaised {
-    /* Wraps rather than pushing the tiles off the card at 600px exactly. */
-    flex: 0 1 auto;
-    min-width: 0;
-  }
 }
 
 .leaderboardNote {

@@ -7,7 +7,6 @@ import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
 import { toneFor } from '@/lib/emoji-tone';
 import EmojiTrends from '@/components/EmojiTrends';
 import FundraiserBar from '@/components/FundraiserBar';
-import LiveOdometer from '@/components/LiveOdometer';
 import { ORG_NAME, formatUsd } from '@/lib/fundraiser';
 import { useFundraiserTotal } from '@/lib/useFundraiserTotal';
 import type { EmojiTrend } from '@/lib/types/stats';
@@ -150,29 +149,25 @@ export default function StatsPage() {
             </div>
           </section>
 
-          {/* The fundraiser, directly under the totals it is measured against.
-              The two numbers are printed side by side because that juxtaposition
-              is the whole point of putting this on a stats page: this is how
-              much flushing has happened, and this is what came of it.
+          {/* The fundraiser.
 
-              Deliberately not a per-flush pledge, and the copy is careful not
-              to imply one — nobody's flush generates a donation. They are two
-              true numbers about the same community, next to each other.
+              The flush total used to be printed in here beside the money, as a
+              deliberate juxtaposition. It has gone back to the stats grid above
+              where it belongs: this section is about one number, and standing a
+              count of flushes next to a sum of dollars invited exactly the
+              reading the copy was written to avoid — that flushing generates
+              donations. It does not.
 
-              The odometer is the same component the home masthead used to
-              carry. Here it is fed a fixed total rather than a live one, so it
-              paints its tiles and never rolls; the roll only runs when the
-              value it is holding changes. */}
+              What is left is the money and the way to add to it. */}
           <section className={styles.fundraiserSection}>
             <h2>The Fundraiser</h2>
             <div className={styles.fundraiserTie}>
-              <LiveOdometer value={statsData.totalCount} label="flushes posted" />
-              {/* Reads the published record through the same shared store the
-                  bar below does, so the two cannot disagree and the page still
-                  only makes one request for the figure. While it is loading,
-                  and if there is no total, this says what is true without a
-                  number in it rather than showing a placeholder — it is a
-                  sentence, and half a sentence is not a loading state. */}
+              {/* Reads the total through the same shared store the bar below
+                  does, so the two cannot disagree and the page still makes one
+                  request for the figure. While it is loading, and if neither
+                  source answered, this says what is true without a number in it
+                  rather than showing a placeholder — it is a sentence, and half
+                  a sentence is not a loading state. */}
               <p className={styles.fundraiserRaised}>
                 {fundraiser === null ? (
                   <>Flushers are raising money for {ORG_NAME}.</>
