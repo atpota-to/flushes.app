@@ -41,11 +41,44 @@ const HANDLE_CACHE_MAX_ENTRIES = 1000;
 /**
  * A dotted-quad, tested against a hostname the WHATWG URL parser has already
  * normalised. That ordering matters: `new URL('https://127.1')` yields the
- * hostname `127.0.0.1`, and so do the octal and integer spellings
- * (`0177.0.0.1`, `2130706433`). Regexing the raw string instead would miss all
- * three.
+ * hostname `127.0.0.1`, and so do the octal, hex and integer spellings
+ * (`0177.0.0.1`, `0x7f.1`, `0x7f000001`, `2130706433`) — all five were checked
+ * against the parser, not assumed. Regexing the raw string instead would miss
+ * every one of them.
+ *
+ * *Every* dotted-quad is rejected, not merely the private ranges, which is why
+ * 10/8, 172.16/12, 192.168/16, 169.254/16 (cloud metadata), 100.64/10 (carrier
+ * NAT, and what several container runtimes hand out) and 127/8 need no rules of
+ * their own. A real atproto service endpoint is reached by name; an endpoint
+ * spelled as a bare address has nothing to gain from it except reaching
+ * somewhere DNS would not have taken us.
  */
 const IPV4_LITERAL = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+
+/**
+ * Fold a hostname into the single form the rules below compare against.
+ *
+ * Two rewrites, and the first of them was a live bypass:
+ *
+ *  - **Trailing dots.** `localhost.` is the fully-qualified spelling of
+ *    `localhost` and every resolver accepts it, but the URL parser only strips
+ *    the dot when the host parses as an IPv4 literal (`https://127.0.0.1.` ->
+ *    `127.0.0.1`, which was blocked) and preserves it for names
+ *    (`https://localhost.` -> `localhost.`, which is not `=== 'localhost'` and
+ *    so walked straight through the denylist). All trailing dots go rather than
+ *    one, so `localhost..` cannot follow in behind the first.
+ *  - **Case.** The parser already lowercases the host of an https URL, so
+ *    `https://LOCALHOST` arrives here lowercased today. Relying on that would
+ *    make this function correct only because of what its one caller happens to
+ *    do, which is how it breaks the day it gains a second one.
+ *
+ * Normalisation here can only ever make a hostname match *more* of the rules
+ * below, never fewer — it strips and lowercases, it never adds a label — so it
+ * cannot itself be the thing that opens a hole.
+ */
+function normaliseHostname(hostname: string): string {
+  return hostname.toLowerCase().replace(/\.+$/, '');
+}
 
 /**
  * Hostnames this server will not contact, whatever a DID document says.
@@ -56,17 +89,42 @@ const IPV4_LITERAL = /^\d{1,3}(?:\.\d{1,3}){3}$/;
  * or a did:plc pointing at `http://169.254.169.254` (cloud metadata),
  * `https://10.0.0.5` (whatever else is in the VPC) or `https://localhost:3000`
  * (this process) and then ask us to hydrate a record from it.
+ *
+ * What this does *not* defend against is DNS rebinding: a name that passes
+ * here and resolves to a public address on this lookup can resolve to
+ * 127.0.0.1 on the next one, and the check-then-connect gap is unavoidable
+ * while the address is chosen by the socket layer. Closing that needs a
+ * resolve-then-pin dialer (resolve once, validate the addresses, connect to the
+ * pinned address with the Host header preserved), which is a larger change than
+ * a denylist and is tracked separately.
  */
 function isSafePublicHostname(hostname: string): boolean {
-  const host = hostname.toLowerCase();
+  const host = normaliseHostname(hostname);
 
   if (!host) return false;
+
+  // This process, then the two reserved special-use suffixes: mDNS names on
+  // whatever LAN the server sits on, and the `.internal` zone cloud providers
+  // hand out to instances inside a VPC.
   if (host === 'localhost' || host.endsWith('.localhost')) return false;
   if (host === 'local' || host.endsWith('.local')) return false;
   if (host === 'internal' || host.endsWith('.internal')) return false;
+
+  // A single-label name is never a public FQDN, so no real PDS is lost, but it
+  // is exactly the shape that resolves through the host's own DNS search
+  // domain — which is how `metadata`, `redis`, or a Kubernetes service name
+  // becomes reachable from here. `did:web:metadata` was otherwise a request we
+  // would have made.
+  if (!host.includes('.')) return false;
+
   if (IPV4_LITERAL.test(host)) return false;
-  // The URL parser wraps every IPv6 literal in brackets, so `[::1]`, `[::]`
-  // and `[fd00::1]` are all caught here without parsing the address itself.
+
+  // The URL parser brackets and canonicalises every IPv6 literal, so loopback
+  // shorthand `[::1]`, unique-local `[fc00::1]`/`[fd00::1]`, link-local
+  // `[fe80::1]` and the IPv4-mapped form `[::ffff:127.0.0.1]` (which it
+  // rewrites to `[::ffff:7f00:1]`) are all caught by the bracket alone, without
+  // this function having to parse an address family. The `:` half catches a
+  // hostname that arrived from somewhere other than a URL authority.
   if (host.startsWith('[') || host.includes(':')) return false;
 
   return true;
@@ -78,7 +136,11 @@ function isSafePublicHostname(hostname: string): boolean {
  * Plain-text http is out because a PDS response is used to render someone's
  * identity, and credentials in the authority (`https://user:pass@host/`) are
  * out because they are only ever an attempt to confuse a URL parser — no real
- * atproto service endpoint carries them.
+ * atproto service endpoint carries them. That check is also what handles an
+ * `@` planted to shift where the authority ends: `https://ok.example@evil.tld/`
+ * has hostname `evil.tld` and username `ok.example`, so a reader who skimmed it
+ * as "our host" is wrong and the URL is refused outright rather than being
+ * judged on the hostname the parser actually picked.
  *
  * Note that ports are *not* restricted: self-hosted PDSes on a non-443 port
  * are legitimate, and the hostname rules above already exclude the addresses
@@ -122,6 +184,19 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
  * *callers* is handled by the route-level `Cache-Control` headers instead,
  * where it is visible.
  *
+ * `redirect: 'manual'` is the load-bearing one. `isSafeHttpsUrl` gates the
+ * address we are about to request and nothing re-runs it on a `Location`
+ * header, so under the default `redirect: 'follow'` undici will chase up to
+ * twenty further hops — cross-origin and cross-scheme — with no validation at
+ * all. That reopened C3 with one extra hop: `POST /api/bluesky/profile` with
+ * `{"did":"did:web:attacker.example"}` makes us GET
+ * `https://attacker.example/.well-known/did.json`, the attacker answers
+ * `302 Location: http://169.254.169.254/latest/meta-data/iam/...`, and we issue
+ * that request — https downgraded to http, public host swapped for cloud
+ * metadata. Through `getRecord` it is not even blind: the redirect target's
+ * body is parsed and its `uri`/`cid`/`value.text` are echoed back in the
+ * reactions and replies responses.
+ *
  * Returns `unknown` rather than `any`: every caller below narrows the shape it
  * needs, because all of this is third-party data.
  */
@@ -130,8 +205,23 @@ async function fetchJson(url: string, signal: AbortSignal): Promise<unknown> {
     const res = await fetch(url, {
       signal,
       cache: 'no-store',
+      redirect: 'manual',
       headers: { accept: 'application/json', 'user-agent': USER_AGENT },
     });
+
+    // A 3xx is refused outright rather than re-validated and followed by hand.
+    // Nothing this file talks to needs a redirect: plc.directory serves DID
+    // documents at the requested path, a did:web document is by definition at
+    // `/.well-known/did.json` on its own host, and `com.atproto.repo.getRecord`
+    // is answered by the PDS whose address that document just gave us. So the
+    // cost of refusing is a record we cannot read; the cost of following is an
+    // open proxy into whatever else is reachable from this server.
+    if (res.status >= 300 && res.status < 400) return null;
+    // Belt and braces for the same thing under a different runtime: the fetch
+    // spec also permits an opaque-redirect placeholder (status 0) for manual
+    // mode, and `redirected` catches a runtime that ignored the option.
+    if (res.type === 'opaqueredirect' || res.redirected) return null;
+
     if (!res.ok) return null;
     return await res.json();
   } catch {

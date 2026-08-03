@@ -18,6 +18,14 @@
  * budget, and records dropped for carrying an emoji outside the palette are
  * all counted there and absent here. That is intentional: the count is the
  * truthful one, the list is the one we can vouch for.
+ *
+ * `indexAvailable` is false when Constellation could not be reached at all. It
+ * exists because "nobody reacted" and "we cannot see the index" must not look
+ * the same to a client holding an optimistic reaction it just wrote — but the
+ * discriminator is a field rather than a 5xx, so the response is the shape the
+ * contract promises whatever happened, and a client reads one boolean instead
+ * of branching on status codes. `/api/flush/replies` and
+ * `/api/flush/interactions` carry the same field with the same meaning.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -74,14 +82,15 @@ export async function GET(request: NextRequest) {
     clearTimeout(listingTimer);
   }
 
-  // Constellation answered with nothing usable. Say so rather than returning
-  // an empty list: "no reactions" and "we cannot see the index" look identical
-  // to a client otherwise, and the second one must not overwrite a reaction
-  // the user just made optimistically.
+  // Constellation answered with nothing usable. The contracted shape still
+  // comes back; `indexAvailable: false` is what stops the empty list being read
+  // as "nobody reacted" and overwriting a reaction the user just made
+  // optimistically. `no-store` because caching an outage at the CDN for 15s
+  // would outlive the outage.
   if (!links) {
     return NextResponse.json(
-      { error: 'Reaction index unavailable' },
-      { status: 503, headers: { 'Cache-Control': 'no-store' } },
+      { reactions: [], byEmoji: [], total: 0, indexAvailable: false },
+      { headers: { 'Cache-Control': 'no-store' } },
     );
   }
 
@@ -137,7 +146,7 @@ export async function GET(request: NextRequest) {
     }
 
     return NextResponse.json(
-      { reactions, byEmoji: tallyEmoji(reactions), total: links.total },
+      { reactions, byEmoji: tallyEmoji(reactions), total: links.total, indexAvailable: true },
       { headers: { 'Cache-Control': CACHE_CONTROL } },
     );
   } finally {

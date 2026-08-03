@@ -112,6 +112,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * policy for these reads belongs in the routes' `Cache-Control` headers, where
  * it is visible and where the CDN can act on it, not in an implicit data cache
  * that would pin a count for the lifetime of the deployment.
+ *
+ * `redirect: 'manual'` matches `fetchJson` in `src/lib/pds.ts` and is here for
+ * the same reason, even though this module's origin is a constant rather than
+ * something derived from a DID. Under the default `follow`, one `302` from
+ * constellation.microcosm.blue — compromised, misconfigured, or DNS-hijacked —
+ * is enough to turn a hardcoded origin into a request at an address of
+ * somebody else's choosing, and the query string we send carries a caller-
+ * supplied at:// URI. The index has no legitimate redirect for us to lose.
  */
 async function get(path: string, params: URLSearchParams, outer: AbortSignal): Promise<unknown> {
   const deadline = withDeadline(outer, REQUEST_TIMEOUT_MS);
@@ -119,8 +127,11 @@ async function get(path: string, params: URLSearchParams, outer: AbortSignal): P
     const res = await fetch(`${CONSTELLATION_BASE}${path}?${params.toString()}`, {
       signal: deadline.signal,
       cache: 'no-store',
+      redirect: 'manual',
       headers: { accept: 'application/json', 'user-agent': USER_AGENT },
     });
+    if (res.status >= 300 && res.status < 400) return null;
+    if (res.type === 'opaqueredirect' || res.redirected) return null;
     if (!res.ok) return null;
     return await res.json();
   } catch {

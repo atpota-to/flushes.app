@@ -397,6 +397,18 @@ export async function deleteReaction(
  * replied to — the same two-pointer shape as `app.bsky.feed.post#replyRef`,
  * and for the same reason: `root` lets one Constellation query return an
  * entire thread, while `parent` is what the nesting is rebuilt from.
+ *
+ * Note what is deliberately *not* here: `containsBannedWords`. Its absence is a
+ * decision, not an oversight. This function writes to the user's own PDS with
+ * the user's own credentials, so it is not a gate anyone has to come through —
+ * anyone can write the identical record with `curl`, or any other atproto
+ * client, and Constellation will index it and our thread route will find it.
+ * Filtering here would only stop the people who were not trying, while making
+ * the real gate look optional. The enforcement point is the read path:
+ * `src/app/api/flush/replies/route.ts` drops banned text and sanitises the
+ * rest, which is where every reply this site renders actually passes through.
+ * The checks below are UX (an empty or over-long reply the PDS would reject),
+ * not moderation.
  */
 export async function createReply(
   session: OAuthSession,

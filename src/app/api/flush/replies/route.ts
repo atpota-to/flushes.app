@@ -17,6 +17,14 @@
  * `total` is Constellation's count for the thread, so it can exceed
  * `replies.length`: replies we filtered, replies past the limit and replies
  * whose PDS did not answer inside the budget are all counted there.
+ *
+ * `indexAvailable` is false when Constellation could not be reached at all. It
+ * exists because an empty thread and an unreadable index must not look the same
+ * to a client holding an optimistic copy of a reply it just posted — but the
+ * discriminator is a field rather than a 5xx, so that the response is the shape
+ * the contract promises whatever happened, and a client reads one boolean
+ * instead of branching on status codes. `/api/flush/reactions` and
+ * `/api/flush/interactions` carry the same field with the same meaning.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -74,12 +82,14 @@ export async function GET(request: NextRequest) {
     clearTimeout(listingTimer);
   }
 
-  // An empty thread and an unreachable index must not look the same to the
-  // client, which is holding an optimistic copy of a reply it just posted.
+  // The contracted shape, with `indexAvailable: false` carrying the one thing
+  // an empty list cannot: that we did not learn the thread is empty, we failed
+  // to ask. `no-store` because caching an outage at the CDN for 15s would
+  // outlive the outage.
   if (!links) {
     return NextResponse.json(
-      { error: 'Reply index unavailable' },
-      { status: 503, headers: { 'Cache-Control': 'no-store' } },
+      { replies: [], total: 0, indexAvailable: false },
+      { headers: { 'Cache-Control': 'no-store' } },
     );
   }
 
@@ -138,7 +148,7 @@ export async function GET(request: NextRequest) {
       .sort((a, b) => a.depth - b.depth || timeValue(a.createdAt) - timeValue(b.createdAt));
 
     return NextResponse.json(
-      { replies, total: links.total },
+      { replies, total: links.total, indexAvailable: true },
       { headers: { 'Cache-Control': CACHE_CONTROL } },
     );
   } finally {

@@ -15,6 +15,13 @@
  * could not answer for it. `InteractionCounts` has nowhere to put "unknown",
  * so absence is the encoding, and the client renders nothing rather than a
  * confident zero.
+ *
+ * `indexAvailable` is the coarser version of the same statement, and is here so
+ * that all three interaction routes answer "is the backlink index readable?"
+ * the same way: false means not one of the requested URIs could be answered, so
+ * the empty map is an outage rather than a page of flushes nobody has touched.
+ * It is false only in that all-or-nothing case — with it true, an individual
+ * URI can still be absent, and absence still means unknown.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -87,11 +94,18 @@ export async function GET(request: NextRequest) {
       }),
     );
 
-    const interactions: Record<string, InteractionCounts> = Object.fromEntries(
-      settled.filter((entry): entry is [string, InteractionCounts] => entry !== null),
-    );
+    const answered = settled.filter((entry): entry is [string, InteractionCounts] => entry !== null);
+    const interactions: Record<string, InteractionCounts> = Object.fromEntries(answered);
 
-    return NextResponse.json({ interactions }, { headers: { 'Cache-Control': CACHE_CONTROL } });
+    // Nothing came back for anything we asked about: that is an unreachable
+    // index, not a quiet feed. Don't let the CDN hold that answer for the next
+    // five minutes — the outage will almost certainly be over first.
+    const indexAvailable = answered.length > 0;
+
+    return NextResponse.json(
+      { interactions, indexAvailable },
+      { headers: { 'Cache-Control': indexAvailable ? CACHE_CONTROL : 'no-store' } },
+    );
   } finally {
     clearTimeout(timeout);
   }

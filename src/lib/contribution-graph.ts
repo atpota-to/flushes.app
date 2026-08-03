@@ -144,6 +144,13 @@ function normaliseColumns(weeks: number): number {
  * nonsense counts. Missing days become zero cells, order is irrelevant because
  * lookup is by date key, and duplicate keys are summed rather than clobbering
  * one another.
+ *
+ * `weeks` is the number of columns and is **clamped to 1..53**, defaulting to
+ * 53. The ceiling is not arbitrary: `get_flusher_profile_stats` returns a
+ * 371-day window, which is exactly 53 columns, so a 60-column grid would not be
+ * a longer history — it would be seven columns of permanent zeroes that read as
+ * "this person stopped flushing last spring". A non-finite `weeks` falls back
+ * to the default rather than producing an empty grid.
  */
 export function buildContributionGraph(
   days: DayCount[],
