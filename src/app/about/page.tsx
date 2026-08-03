@@ -6,7 +6,7 @@ export default function AboutPage() {
     <div className={styles.container}>
       <div className={styles.header}>
         <h1 className={styles.title}>About Flushes</h1>
-        <p className={styles.subtitle}>The world&rsquo;s 1st decentralized toilet. </p>
+        <p className={styles.subtitle}>The Internet&rsquo;s Bathroom.</p>
       </div>
 
       {/* The credit chip from the home masthead. It is a colophon, and a

@@ -2,8 +2,9 @@
    account's own feed.
    Mobile-first throughout; every breakpoint below is min-width. The feed rows
    are deliberately identical in shape to the home feed (page.module.css) —
-   the same pill, the same 44px emoji circle, the same staggered entrance —
-   because the two lists show the same object. */
+   the same rounded rectangle, the same 44px emoji circle, the same staggered
+   entrance, the same milestone sticker and the same tap-open drawer — because
+   the two lists show the same object. */
 
 .container {
   width: 100%;
@@ -200,6 +201,85 @@
 .viewOnBluesky:active {
   transform: translateY(var(--squish));
   box-shadow: var(--sh-press);
+}
+
+/* ==========================================================================
+   Index insights
+   The streak, the year grid, the badges and the buddies — the four things that
+   come from /api/flushes/profile-stats rather than from the PDS crawl the rest
+   of this page runs on. They sit directly under the identity because they are
+   what someone opening a profile came to read; the roll-up and the flush list
+   follow.
+
+   Nothing here draws a surface. All four components bring their own --panel
+   card (AchievementGrid deliberately does not, and is built to read on the page
+   ground), and a wrapper card would put a panel inside a panel — which in this
+   system means two hard offsets stacked a few pixels apart, reading as a
+   printing error rather than as depth. This block is spacing and placement
+   only, so each component keeps its own entrance and its own shape.
+   ========================================================================== */
+
+.insights {
+  display: flex;
+  flex-direction: column;
+  /* One step larger than the gap between cards inside .activityCards below, so
+     the four read as four sections rather than as one long stack. */
+  gap: var(--space-6);
+  margin-bottom: var(--space-6);
+}
+
+/* The streak and the grid are the only two of the four with no heading of
+   their own, so the pair is labelled here. Kept an <h2>, level for level with
+   Achievements and Flush buddies under the profile's single <h1>. */
+.activity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* A fade, not the squish. The two cards under it spring in on their own, and a
+   third thing bouncing on the same beat is a pile of motion rather than an
+   arrival — the same reason the feed's settled rows fade instead. This only has
+   to stop the heading from being on screen before the group it names. */
+.activityHeading {
+  font-size: var(--text-xl);
+  color: var(--ink);
+  margin: 0;
+  animation: var(--kf-fade-in) var(--dur-3) var(--ease-out) backwards;
+}
+
+/* minmax(0, 1fr) rather than 1fr: a grid track's automatic minimum is its
+   content's, and the contribution grid is 53 columns — about 790px — wide. On
+   a plain 1fr the track would refuse to be narrower than that and push the
+   whole page sideways, instead of letting the graph scroll inside its own
+   container the way it is built to. */
+.activityCards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+/* Same reason, one level down: the card is a grid item and a flex container,
+   both of which size to content by default. */
+.graph {
+  min-width: 0;
+}
+
+/* The line that says where these four blocks get their numbers.
+ *
+ * Prose on the page ground, in the same voice as the timezone note under the
+ * roll-up — not a banner, not a tint, nothing that reads as an error, because
+ * the mirror drifting from the repo is a fact about how the site is plumbed and
+ * not something the reader can do anything about. --ink-2 is 5.79:1 on
+ * --sky-soft; it is held back by size and weight rather than by contrast. */
+.indexNote {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink-2);
+  max-width: 64ch;
 }
 
 /* ==========================================================================
@@ -507,17 +587,32 @@
   margin-top: var(--space-4);
 }
 
-/* A row is a pill on a hard blue offset. `backwards` rather than `both` on the
-   entrance: with `both` the finished animation keeps asserting its own
-   transform and the hover lift below would never apply. */
+/* A row is a rounded rectangle on a hard blue offset. `backwards` rather than
+   `both` on the entrance: with `both` the finished animation keeps asserting
+   its own transform and the hover lift below would never apply.
+
+   It was a stadium (--r-pill) until the drawer arrived, and the same two
+   reasons apply here as on the home feed. A stadium cannot grow downwards
+   without its end curves changing shape as it goes, so an expanding panel would
+   have morphed the row's corners for the length of every open and close. And
+   the padding is now set by what looks right beside the text rather than by the
+   geometry — at a stadium radius anything nearer the end than the padding is
+   clipped by the curve, which is why this used to be --space-5, and dropping it
+   to --space-4 hands that width back to the flush.
+
+   The two pad values are custom properties because .rowToggle has to bleed back
+   out through them: the row's tap target is the whole card, padding included,
+   and it is positioned against .rowHead, which sits inside them. */
 .feedItem {
+  --row-pad-y: var(--space-3);
+  --row-pad-x: var(--space-4);
+  /* Positioned for the z-index below, which is what keeps a hovered row's
+     overhanging sticker above the row next door. */
+  position: relative;
   background-color: var(--panel);
   background-image: var(--sheen);
-  border-radius: var(--r-pill);
-  /* The horizontal padding is generous because the corner radius is: at a
-     stadium radius, anything nearer the end than the padding gets clipped by
-     the curve. */
-  padding: var(--space-3) var(--space-5);
+  border-radius: var(--r-xl);
+  padding: var(--row-pad-y) var(--row-pad-x);
   box-shadow: var(--sh-2);
   animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
   transition:
@@ -538,6 +633,119 @@
 .feedItem:hover {
   transform: translateY(-2px);
   box-shadow: var(--sh-3);
+}
+
+/* A row in use is lifted above its neighbours.
+ *
+ * The milestone sticker overhangs the card, so it reaches into the gap between
+ * two rows and a little way over the one next door. It carries its own z-index
+ * for that, which is enough — until the row it belongs to is hovered, because
+ * the hover above applies a transform, a transformed element makes a stacking
+ * context, and the sticker's z-index is then trapped inside a row sitting at
+ * z-index auto. The neighbour would paint over it.
+ *
+ * :focus-within covers the same ground for the keyboard, and .openItem holds an
+ * expanded row up for as long as its drawer is open. */
+.feedItem:hover,
+.feedItem:focus-within,
+.feedItem.openItem {
+  z-index: 2;
+}
+
+/* A milestone flush — their first, their hundredth, their thousandth.
+ *
+ * Identical to the home feed's rule, because it is the same object seen on
+ * another page: --warn-soft is the well the app uses everywhere for "look at
+ * this", and the white halo between the two rings is the wordmark's own device,
+ * which is what makes the row read as something stuck to the page rather than
+ * as a highlighted table cell. */
+.milestoneItem {
+  background-color: var(--warn-soft);
+  box-shadow: var(--sh-2), var(--halo), 0 0 0 5px var(--warn-soft);
+}
+
+/* .feedItem:hover replaces the whole box-shadow, ring included, so the lift is
+   restated here with the ring kept. Without this the marker blinks off under
+   the pointer. */
+.milestoneItem:hover {
+  box-shadow: var(--sh-3), var(--halo), 0 0 0 5px var(--warn-soft);
+}
+
+/* --ink-3 is 4.46:1 on the tinted row in dark mode — a hair under AA for 12px
+   text — so the quiet greys step up one on these rows. Everything else in the
+   row already clears it. */
+.milestoneItem .timestamp,
+.milestoneItem .timestampLink,
+.milestoneItem .counts {
+  color: var(--ink-2);
+}
+
+/* ==========================================================================
+   The row's head, and the tap that opens it
+   ========================================================================== */
+
+/* The containing block for .rowToggle and for the milestone sticker.
+ *
+ * Both are positioned against the flush rather than against the card, and for
+ * the same reason: the card grows a drawer, the head does not. */
+.rowHead {
+  position: relative;
+}
+
+/* Tapping the row opens its drawer.
+ *
+ * A real <button> stretched over the head by absolute positioning, rather than
+ * a click handler on the card. It needs an accessible name, an aria-expanded
+ * state, an aria-controls target and Enter/Space — a button has all four for
+ * free, and it keeps the row's other targets intact because they sit on top of
+ * it (see .timestampLink and .editButton, each of which lifts itself by one).
+ *
+ * This page never had the home feed's stretched ::after — every row here
+ * belongs to the account the page is about, so the handle has always been a
+ * plain label rather than a link to a profile you are already on — so there was
+ * nothing to take away before putting this in its place.
+ *
+ * The negative inset is why .feedItem holds its padding in custom properties.
+ * .rowHead sits inside that padding, so without bleeding back out through it
+ * the outer ~16px of the card would be dead to the touch. The bottom edge stops
+ * at the head once the drawer is open, so it cannot lie over the panel it just
+ * revealed.
+ *
+ * Everything below `border-radius` is undoing the global <button> rule, which
+ * paints a --sky pill with a coloured offset. */
+.rowToggle {
+  position: absolute;
+  inset: calc(-1 * var(--row-pad-y)) calc(-1 * var(--row-pad-x));
+  width: auto;
+  padding: 0;
+  min-height: 0;
+  border-radius: var(--r-xl);
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.openItem .rowToggle {
+  bottom: 0;
+}
+
+.rowToggle:hover:not(:disabled) {
+  background-color: transparent;
+}
+
+/* No squish: this target is the size of the card, and sinking it 3px would move
+   nothing the eye can attribute to a press. The card's own hover lift is the
+   feedback. */
+.rowToggle:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+/* Traced just outside the card, because the button's box is the card's box. */
+.rowToggle:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 2px;
 }
 
 .content {
@@ -580,8 +788,8 @@
   gap: var(--space-3);
 }
 
-/* The loudest thing in the row. The fill cycles by row position so the feed
-   has rhythm; these are fills only and never carry text. */
+/* The loudest thing in the row. Six fills, dealt out by the hash below rather
+   than by row position; these are fills only and never carry text. */
 .emoji {
   background-image: var(--cap-well);
   grid-column: 1;
@@ -639,6 +847,48 @@
   overflow-wrap: break-word;
 }
 
+/* What a row says about its own engagement at rest: "🚽 3 · 💬 1".
+ *
+ * Everything else about reacting and replying is behind the tap now, so this is
+ * the whole of it — the same weight and tone as the timestamp it sits beside,
+ * because it is the same kind of fact. Nothing is rendered at all when both
+ * counts are zero: a row nobody has touched should look like a row nobody has
+ * touched, not like one wearing two noughts.
+ *
+ * Not a target, and deliberately not lifted above .rowToggle: pressing the
+ * numbers is a press on the row, which opens the drawer they summarise. */
+.counts {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.countGlyph {
+  font-size: var(--text-sm);
+  line-height: 1;
+  /* The measured optical correction every emoji in the app carries. */
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
+}
+
+/* A separator, not a word. Held back so the two numbers stay the loudest thing
+   in a line that is already quiet. */
+.countDot {
+  opacity: 0.55;
+}
+
 .timestamp {
   font-size: var(--text-xs);
   font-weight: 600;
@@ -647,12 +897,54 @@
   white-space: nowrap;
 }
 
+/* The timestamp, once it is the way through to the flush's own page.
+   Deliberately not the link blue at rest: every row on this page carries one,
+   and a column of blue times would be the loudest thing in the feed while
+   saying the same thing forty times over. It takes the accent on hover and on
+   keyboard focus, where it is answering a question the reader has just asked.
+
+   44px tall, which costs the row nothing: .content is already at least that
+   because of the 44px emoji well beside it, so the target is carved out of
+   height the row was spending anyway. The horizontal padding is what stops the
+   hover pill closing on the glyphs. */
+.timestampLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-radius: var(--r-pill);
+  /* Above .rowToggle, so opening the flush still beats opening the drawer. */
+  position: relative;
+  z-index: 1;
+  color: var(--ink-3);
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+/* Focus gets the same fill as hover, on top of the global :focus-visible ring
+   rather than instead of it — a keyboard reader tabbing through a column of
+   rows should see the same thing a pointer reader sees.
+
+   text-decoration: none is against the global a:hover underline: the pill is
+   the hover state here, and an underline inside it reads as two affordances. */
+.timestampLink:hover,
+.timestampLink:focus-visible {
+  background-color: var(--sky-softer);
+  color: var(--sky-text);
+  text-decoration: none;
+}
+
 .editButton {
   width: 44px;
   height: 44px;
   min-height: 44px;
   padding: 0;
   flex-shrink: 0;
+  /* Above .rowToggle, so editing your own flush still hits the button rather
+     than opening the drawer underneath it. */
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -682,6 +974,157 @@
 .editButton:active:not(:disabled) {
   transform: translateY(var(--squish));
   box-shadow: var(--sh-press);
+}
+
+/* ==========================================================================
+   Milestone sticker
+
+   Overhangs the card, tilted a few degrees, in one of five positions. Both the
+   position and the angle are hashed from the flush's own at:// URI — see
+   lib/sticker-placement.ts, which has the argument for why it cannot be the
+   row's index. Five slots, read off `data-slot`:
+
+     0  above, towards the right      3  below, towards the left
+     1  above, towards the left       4  off the right edge, halfway down
+     2  below, towards the right
+
+   Inert on purpose. It overhangs into the row next door, so leaving it in the
+   pointer's way would put a dead patch over a neighbour's tap area — and on
+   this page that neighbour's whole card is a button.
+   ========================================================================== */
+
+.sticker {
+  position: absolute;
+  /* Above the neighbouring row's own .rowToggle, which is positioned and
+     therefore paints over anything in flow. .feedItem's hover/open z-index is
+     what keeps this working once a transform traps it in a stacking context. */
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-pill);
+  background-color: var(--panel);
+  background-image: var(--cap);
+  color: var(--warn);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: var(--sh-1), var(--halo);
+  transform: rotate(var(--sticker-tilt, 0deg));
+  pointer-events: none;
+  /* It appears when the ordinal lands, a beat after the row itself — which is
+     the one moment on this page that earns an entrance. Not stood down under
+     reduced motion by this file: globals.css already collapses the duration,
+     and the tilt is a static angle rather than movement. */
+  animation: var(--kf-pop-soft) var(--dur-3) var(--spring-big) backwards;
+}
+
+.stickerEmoji {
+  font-size: var(--text-sm);
+  line-height: 1;
+  /* The measured optical correction every emoji in the app carries. */
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
+}
+
+/* The four edges are measured from .rowHead, not from the card — the same
+ * reasoning as the home feed's copy of this block.
+ *
+ * The sticker labels the flush, and the card is not only the flush once its
+ * drawer is open: against the card the bottom two slots would sit under the
+ * composer and the right-hand one halfway down the replies. The head is the
+ * part that is always exactly the flush. The row's own padding is added back on
+ * each offset so the overhang lands where it did — --space-2 clear of the card
+ * edge, against a --space-3 gap between rows: enough to read as stuck on rather
+ * than tucked in, little enough not to land on the row next door. */
+.sticker[data-slot='0'] {
+  top: calc(-1 * (var(--row-pad-y) + var(--space-2)));
+  right: var(--space-5);
+}
+
+.sticker[data-slot='1'] {
+  top: calc(-1 * (var(--row-pad-y) + var(--space-2)));
+  left: var(--space-5);
+}
+
+.sticker[data-slot='2'] {
+  bottom: calc(-1 * (var(--row-pad-y) + var(--space-2)));
+  right: var(--space-6);
+}
+
+.sticker[data-slot='3'] {
+  bottom: calc(-1 * (var(--row-pad-y) + var(--space-2)));
+  left: var(--space-6);
+}
+
+/* Off the side, not the top. --space-3 out of the card lands inside main's own
+   --space-4 gutter, so it never reaches the edge of the viewport. Halfway down
+   the head rather than the card, so an open row keeps it level with the flush
+   instead of sliding it down beside the thread. The tilt has to be restated
+   with the centring translate: one transform, two jobs. */
+/* Above centre. This slot was a mid-height side-hang and could not be: the
+   sticker is far wider than the offset that takes it out of the card, so it
+   covered the timestamp on the right and the emoji well on the left. See the
+   full note in (feed)/page.module.css. */
+.sticker[data-slot='4'] {
+  top: calc(-1 * (var(--row-pad-y) + var(--space-2)));
+  left: 50%;
+  transform: translateX(-50%) rotate(var(--sticker-tilt, 0deg));
+}
+
+/* The narrow-screen correction that used to live here is gone with the
+   side-hang it corrected: every slot now overhangs a horizontal edge and
+   needs no width the card does not already have. */
+
+/* ==========================================================================
+   Engagement drawer
+
+   The panel that expands inside the card. EngagementDrawer.module.css styles
+   the panel; these rules are the height animation, which belongs to the row.
+
+   grid-template-rows 0fr -> 1fr rather than a max-height guess. A max-height
+   has to be larger than the tallest thread anyone will ever open, which makes
+   the transition run at a speed nobody chose and finish early for a short one;
+   an fr track measures the content itself. `overflow: hidden` on the clip is
+   what makes a grid item's automatic minimum size zero — load-bearing, not
+   tidiness, because without it the row never collapses at all.
+
+   The clip stays here rather than on .feedItem: the card must not clip, or the
+   milestone sticker overhanging its edge would be cut in half.
+   ========================================================================== */
+
+.drawerWrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur-4) var(--spring-soft);
+}
+
+.drawerWrapOpen {
+  grid-template-rows: 1fr;
+}
+
+/* `visibility` is doing accessibility work, not decoration.
+ *
+ * A closed drawer stays in the DOM once it has been opened — unmounting it in
+ * the same commit that starts the collapse leaves the grid track with nothing
+ * to measure, so the panel would vanish instead of closing. But a panel clipped
+ * to zero height is still in the accessibility tree and its buttons are still
+ * in the tab order, which would put eight reaction wells and a composer between
+ * one row and the next for a keyboard reader. `visibility: hidden` takes both
+ * away; it is applied on a delay so it lands after the collapse rather than
+ * during it, and lifted with no delay at all on the way open. */
+.drawerClip {
+  overflow: hidden;
+  min-height: 0;
+  visibility: hidden;
+  transition: visibility 0s linear var(--dur-4);
+}
+
+.drawerWrapOpen .drawerClip {
+  visibility: visible;
+  transition: visibility 0s;
 }
 
 /* Shown under the rows that have already arrived while the crawl keeps
@@ -911,8 +1354,17 @@
   }
 
   .statsHeader,
-  .wrappedHeader {
+  .wrappedHeader,
+  .activityHeading {
     font-size: var(--text-2xl);
+  }
+
+  /* .activityCards stays a single column here. 720px split two ways would
+     leave the graph about 380px — narrower than the phone layout gives it — so
+     the pair only goes side by side at 1080, where there is room for both. */
+  .insights {
+    gap: var(--space-7);
+    margin-bottom: var(--space-7);
   }
 
   .chartContainer {
@@ -942,8 +1394,12 @@
     gap: var(--space-4);
   }
 
+  /* One step up on each axis, same as before — but from --space-4/--space-5
+     rather than from --space-5/--space-6, because the corner no longer sets a
+     floor under the horizontal value. */
   .feedItem {
-    padding: var(--space-4) var(--space-6);
+    --row-pad-y: var(--space-4);
+    --row-pad-x: var(--space-5);
   }
 
   .text {
@@ -967,7 +1423,7 @@
   .container {
     display: grid;
     grid-template-columns: minmax(0, 27rem) minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto auto auto 1fr;
+    grid-template-rows: auto auto auto auto auto auto auto 1fr;
     column-gap: var(--space-7);
     row-gap: 0;
     align-items: start;
@@ -977,14 +1433,26 @@
   .actionSuccess { grid-area: 2 / 1 / 3 / -1; }
   .profileHeader { grid-area: 3 / 1 / 4 / -1; }
   .error         { grid-area: 4 / 1 / 5 / -1; }
-  .statsSection  { grid-area: 5 / 1 / 6 / 2; }
-  .wrappedSection { grid-area: 6 / 1 / 7 / 2; }
+  /* Full width, above the split, rather than in the 27rem left rail: the
+     contribution grid is about 790px of cells and the badge grid wants three
+     or four tracks, and both would be reduced to a scrollbar in the rail. */
+  .insights      { grid-area: 5 / 1 / 6 / -1; }
+  .statsSection  { grid-area: 6 / 1 / 7 / 2; }
+  .wrappedSection { grid-area: 7 / 1 / 8 / 2; }
 
   .feedList,
   .emptyState {
     grid-column: 2;
-    grid-row: 5 / -1;
+    grid-row: 6 / -1;
     margin-top: 0;
+  }
+
+  /* The streak is a short card and the grid is a wide one, so at this width
+     they stop stacking. 20rem is what the streak needs for "1,234 days" beside
+     the roll without wrapping; the graph takes the rest, which is enough for
+     roughly ten months of columns before it starts scrolling. */
+  .activityCards {
+    grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
   }
 
   /* The identity banner uses the full width: portrait on the left, bio in the

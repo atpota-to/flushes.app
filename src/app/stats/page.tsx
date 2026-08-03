@@ -1,10 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
 import Link from 'next/link';
 import styles from './stats.module.css';
 import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
 import { toneFor } from '@/lib/emoji-tone';
+import EmojiTrends from '@/components/EmojiTrends';
+import type { EmojiTrend } from '@/lib/types/stats';
 
 interface StatsData {
   totalCount: number;
@@ -15,13 +17,22 @@ interface StatsData {
   monthlyActiveFlushers: number;
   dailyActiveFlushers: number;
   emojiStats: { emoji: string; count: number }[];
+  /**
+   * The last 30 days against the 30 before, biggest movers first, already
+   * filtered to the emoji allowlist by the route.
+   *
+   * Imported from `@/lib/types/stats` rather than written out inline: the
+   * route's own `Stats` type uses the same `EmojiTrend`, so the two ends of
+   * this fetch cannot drift into disagreeing about the shape.
+   */
+  emojiTrends: EmojiTrend[];
 }
 
 export default function StatsPage() {
   const [statsData, setStatsData] = useState<StatsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  
+  const trendsHeadingId = useId();
 
   useEffect(() => {
     // Abort on unmount so a slow stats response can't land on a dead component.
@@ -64,8 +75,13 @@ export default function StatsPage() {
 
   return (
     <div className={styles.container}>
+      {/* The page's only <h1>. This was an <h2>, level with every section
+          heading below it, so /stats had no top-level heading at all and its
+          outline started one step down with five headings and nothing over
+          them (open audit item). The sections stay <h2>; they now nest under
+          this rather than sit beside it. */}
       <div className={styles.statsHeader}>
-        <h2>Plumbing Stats</h2>
+        <h1>Plumbing Stats</h1>
         <p className={styles.statsSubtitle}>
           Global statistics for the Flushes network
         </p>
@@ -229,7 +245,37 @@ export default function StatsPage() {
               <p className={styles.noDataMessage}>No emoji data available</p>
             )}
           </section>
-          
+
+          {/* Emoji trends.
+              Directly beneath the breakdown above, and deliberately so: that
+              panel says which emoji get used, this one says which are moving,
+              and both draw their coloured wells from the same hash of the
+              glyph (lib/emoji-tone.ts) so a face is recognisable across the
+              two without anyone having to re-read the label.
+
+              No `loading` prop. This whole branch only renders once
+              `statsData` exists — a refresh swaps the entire page for the
+              loader — so passing `loading` would hand the component a value
+              that is false every time it is read. */}
+          <section className={styles.trendsSection} aria-labelledby={trendsHeadingId}>
+            <h2 id={trendsHeadingId} className={styles.trendsHeading}>
+              <span className={styles.trendsHeadingText}>Emoji Trends</span>
+              {/* Inside the heading, not under it. The comparison is not a
+                  detail about the section, it is what the section measures,
+                  and a percentage read without knowing the window is a number
+                  about nothing. */}
+              <span className={styles.trendsWindow}>last 30 days vs the 30 before</span>
+            </h2>
+            <p className={styles.trendsNote}>
+              Ordered by the biggest change in uses, up or down, so a rare emoji that jumped
+              outranks a common one that held steady. &ldquo;new&rdquo; means nobody used it at
+              all in the earlier window.
+            </p>
+            <div className={styles.trendsBody}>
+              <EmojiTrends trends={statsData.emojiTrends} />
+            </div>
+          </section>
+
           <div className={styles.shareSection}>
             <button 
               className={styles.shareButton}

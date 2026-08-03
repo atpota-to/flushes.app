@@ -1,0 +1,332 @@
+/* ==========================================================================
+   Achievement grid — Squish
+
+   A badge is a chip, so the tiles take --r-md rather than a card radius, and
+   the contrast between the two states is the whole component:
+
+     unlocked  --panel on a hard offset, full colour, the emoji in a --sky well
+     locked    --sky-softer, nearly flat, the emoji socket cut empty
+
+   "Filled and proud" against "empty and waiting" is what makes a badge grid
+   want to be completed. The old `1px solid var(--tile-border)` that used to
+   draw the tiles resolves to transparent in this system and rendered nothing
+   at all — the dashed variant of it that marked a locked tile likewise.
+   ========================================================================== */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--text-xl);
+  color: var(--ink);
+}
+
+/* The score, as a chip. It reads on the page ground as well as on a panel,
+   which is what the raised fill buys — this section is not guaranteed to sit
+   inside a card. --ink-2 is 6.88:1 on --panel. */
+.count {
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--r-pill);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: var(--sh-1);
+}
+
+.groupHeading {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--ink-2);
+  line-height: 1.4;
+}
+
+/* Stands in a grid cell's place, so it is a tile too rather than a loose line
+   of text under a heading. */
+.empty {
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--r-lg);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink-2);
+  box-shadow: var(--sh-1);
+}
+
+/* auto-fill rather than a fixed column count: the same fifteen tiles have to
+   sit in an 800px main column and in a 320px phone, and every breakpoint that
+   would need a media query is one the track sizing already handles. */
+.grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-3);
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  border-radius: var(--r-md);
+  padding: var(--space-3);
+  color: var(--ink);
+  box-shadow: var(--sh-1);
+  /* Grid items are min-width:auto by default, so "Iron Constitution" as one
+     unbroken run would widen the whole column rather than wrap inside its
+     tile. */
+  min-width: 0;
+  /* An earned badge gets a small swell as it lands. --kf-pop-soft carries no
+     opacity, so `backwards` holds it at scale(1) through the delay and nothing
+     flashes; across a staggered row it reads as the badges inflating in turn. */
+  animation: var(--kf-pop-soft) var(--dur-3) var(--spring) backwards;
+}
+
+/* Capped at eight, as everywhere else, so a full fifteen-badge grid does not
+   crawl in. */
+.tile:nth-child(2) { animation-delay: 40ms; }
+.tile:nth-child(3) { animation-delay: 80ms; }
+.tile:nth-child(4) { animation-delay: 120ms; }
+.tile:nth-child(5) { animation-delay: 160ms; }
+.tile:nth-child(6) { animation-delay: 200ms; }
+.tile:nth-child(7) { animation-delay: 240ms; }
+.tile:nth-child(8) { animation-delay: 280ms; }
+.tile:nth-child(n + 9) { animation-delay: 320ms; }
+
+/* A locked badge is an unfilled well, not a dimmed card. The fill recesses to
+   --sky-softer, the sheen comes off (an empty tile has no glaze to catch the
+   light), the 2px offset drops to --sh-press so it sits almost flat on the page
+   beside the raised unlocked ones, and it does not pop — there is nothing to
+   celebrate yet.
+
+   The dimming is the smallest of the signals rather than the main one, and it
+   is bounded by contrast, not taste. `opacity` composites the whole tile
+   against the page behind it: at 0.75 the supporting lines land at 4.24:1 in
+   light mode, under the 4.5:1 normal-size text needs. 0.85 holds them at
+   5.48:1 while still reading as held back, and the two lines below come up to
+   --ink inside a locked tile for the same reason. The word in the pill, the
+   padlock glyph, the empty emoji socket and the progress bar are what actually
+   say which tiles these are. */
+.locked {
+  background-color: var(--sky-softer);
+  background-image: none;
+  box-shadow: var(--sh-press);
+  opacity: 0.85;
+  animation: none;
+}
+
+.locked .description,
+.locked .detail {
+  color: var(--ink);
+}
+
+.tileHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The badge's face. Unlocked, it is the same porcelain well the feed gives an
+   emoji — sky fill, glass cap, hard offset. Locked, the well is empty: the
+   socket is still there, recessed and waiting for its colour. */
+.tileEmoji {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+  background-image: var(--cap-well);
+  box-shadow: var(--sh-1);
+  font-size: var(--text-lg);
+  line-height: 1;
+  /* Centres the glyph optically in the well; the pair is measured per device,
+     see --emoji-lift in globals.css. */
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
+}
+
+.locked .tileEmoji {
+  background-color: var(--sky-soft);
+  background-image: none;
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
+}
+
+/* Only ever rendered without .statusUnlocked on a locked badge, so this is the
+   locked pill: a step deeper than the tile it sits on. --ink rather than
+   --ink-2 because the tile's opacity is composited in — 5.07:1 against the
+   chip in light mode, where --ink-2 would have been 3.81:1. */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--r-pill);
+  background-color: var(--sky-soft);
+  color: var(--ink);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* --ok on --ok-soft is the pair globals.css defines for text on the tinted
+   green: 4.55:1 light, 4.75:1 dark. There is no opacity on an unlocked tile,
+   so those are the ratios that actually land. */
+.statusUnlocked {
+  background-color: var(--ok-soft);
+  color: var(--ok);
+}
+
+.name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  /* A badge name is data from achievements.ts, not a fixed string in this
+     file: it wraps rather than escaping the tile if one is ever renamed to
+     something long. */
+  overflow-wrap: anywhere;
+}
+
+.description {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-2);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* margin-top:auto on both the bar and the detail line pins the numbers to the
+   bottom of the tile: the bar absorbs the free space where there is one, the
+   detail line where there is not, so tiles with a two-line name still line
+   their figures up across a row.
+
+   --sky-soft, not --sky-softer: the track only ever renders inside a locked
+   tile, and that tile is --sky-softer already, so the specified track colour
+   would have been a groove cut in exactly the shade of the surface around it.
+   One step down the same family keeps it a well and keeps it visible. The
+   inset is the redesign's well recipe. */
+.track {
+  margin-top: auto;
+  width: 100%;
+  height: 10px;
+  border-radius: var(--r-pill);
+  background-color: var(--sky-soft);
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
+  overflow: hidden;
+}
+
+/* The brand fill, capped like every other sky surface — the same pairing
+   .chartBar takes against its --sky-softer well, so the two read as one
+   system. The bar is reinforcement rather than the sole carrier of the value:
+   .detail prints "62 / 100 flushes" directly below it and aria-valuetext says
+   the same to a screen reader, so nothing is lost to a reader who cannot pick
+   this blue out of the track. */
+.fill {
+  height: 100%;
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+  background-image: var(--cap);
+  transition: width var(--dur-3) var(--ease-out);
+}
+
+/* Repeated locally rather than left to the global reduced-motion rule, so the
+   bar stays honest wherever this component is imported. */
+@media (prefers-reduced-motion: reduce) {
+  .fill {
+    transition: none;
+  }
+}
+
+.detail {
+  margin: 0;
+  margin-top: auto;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink-2);
+  /* "1,247 flushes" and "62 / 100 flushes" both live here; tabular figures
+     keep the columns of a row aligned, and the wrap keeps a four-figure count
+     inside its tile. */
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* Announces the loading state while the skeleton tiles stay aria-hidden.
+   Duplicated per module, as the other modules in this codebase do. */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ==========================================================================
+   Large phone — wider tracks, and room for the badge face and its pill to
+   share a line without the head wrapping.
+   ========================================================================== */
+@media (min-width: 480px) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  }
+
+  .tile {
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+
+  .tileEmoji {
+    width: 44px;
+    height: 44px;
+    font-size: var(--text-xl);
+  }
+
+  .status {
+    padding: var(--space-1) var(--space-3);
+    font-size: var(--text-xs);
+  }
+}
+
+/* ==========================================================================
+   Tablet
+   ========================================================================== */
+@media (min-width: 768px) {
+  .grid {
+    gap: var(--space-4);
+  }
+}

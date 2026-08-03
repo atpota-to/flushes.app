@@ -163,7 +163,10 @@
   margin-bottom: var(--space-5);
 }
 
-.statsHeader h2 {
+/* The page's <h1>. Sized here rather than left to the global h1 because the
+   768px block below steps it up again, and the two need to be stated together
+   to be read together. */
+.statsHeader h1 {
   font-size: var(--text-2xl);
   margin-bottom: var(--space-2);
   color: var(--ink);
@@ -292,7 +295,8 @@
 .overallStats,
 .chartSection,
 .leaderboardSection,
-.emojiSection {
+.emojiSection,
+.trendsSection {
   background-color: var(--panel);
   background-image: var(--sheen);
   border-radius: var(--r-xl);
@@ -301,10 +305,11 @@
   animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
 }
 
-/* Sections arrive in reading order; the whole run is done inside 240ms. */
+/* Sections arrive in reading order; the whole run is done inside 300ms. */
 .chartSection { animation-delay: 60ms; }
 .leaderboardSection { animation-delay: 120ms; }
 .emojiSection { animation-delay: 180ms; }
+.trendsSection { animation-delay: 240ms; }
 
 .overallStats h2,
 .chartSection h2,
@@ -756,6 +761,87 @@
 }
 
 /* ==========================================================================
+   Emoji trends
+   Which emoji are on the way up and which are on the way out, sitting directly
+   under the breakdown that says which get used at all.
+
+   This panel supplies the surface, the heading and the legend and nothing
+   else. components/EmojiTrends is built to read on a --panel ground without
+   drawing a card of its own, and a card inside a card is two hard offsets a
+   few pixels apart — a printing error rather than depth.
+   ========================================================================== */
+
+/* Not folded into the shared `.overallStats h2, ...` rule above: this heading
+   carries two things on one line and needs a box of its own. Everything else
+   about it — size, colour, alignment — matches that rule, and the 768px block
+   steps both up together. */
+.trendsHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-2);
+  font-size: var(--text-xl);
+  color: var(--ink);
+  text-align: left;
+}
+
+/* An element rather than a bare text node beside the chip, so it can be told
+   not to break. Without this the title splits across two lines the moment the
+   pair stops fitting, when what should give way is the chip — which is a flex
+   item and drops onto its own line whole. */
+.trendsHeadingText {
+  white-space: nowrap;
+}
+
+/* The window, stated on the heading rather than buried in the note — a
+   percentage read without knowing what it is measured against is a number
+   about nothing. A chip on the quiet well is how this page labels a range
+   already — the month legend under the activity chart is the same shape.
+
+   Two inherited heading properties have to be undone. letter-spacing: the
+   -0.02em globals.css sets on h1-h6 is a display tracking and it closes up
+   12px text. line-height: 1.15 is a heading's, and it leaves the pill with no
+   room above and below the label.
+
+   --ink-2 on --sky-softer is 6.34:1 light, 7.80:1 dark. */
+.trendsWindow {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: normal;
+  box-shadow: var(--sh-1);
+}
+
+/* How to read a row: what the ordering means, and what "new" means. Neither is
+   something the list can say about itself, and without the second one the most
+   interesting rows — an emoji with no baseline at all — read as a failure to
+   compute a percentage.
+
+   Upright, where .leaderboardNote is italic. That one is an aside of six
+   words; this is a legend of two sentences, and italic is the wrong face to
+   read thirty words of instruction in. --ink-3 on --panel is 5.45:1 light,
+   5.96:1 dark. */
+.trendsNote {
+  margin: 0 0 var(--space-4);
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+/* Grid and flex children both size to their content by default, and the rows
+   inside carry four-figure counts against four-figure baselines. */
+.trendsBody {
+  min-width: 0;
+}
+
+/* ==========================================================================
    Share
    ========================================================================== */
 .shareSection {
@@ -823,7 +909,7 @@
     font-size: var(--text-3xl);
   }
 
-  .statsHeader h2 {
+  .statsHeader h1 {
     font-size: var(--text-3xl);
   }
 
@@ -834,14 +920,16 @@
   .overallStats,
   .chartSection,
   .leaderboardSection,
-  .emojiSection {
+  .emojiSection,
+  .trendsSection {
     padding: var(--space-6);
   }
 
   .overallStats h2,
   .chartSection h2,
   .leaderboardSection h2,
-  .emojiSection h2 {
+  .emojiSection h2,
+  .trendsHeading {
     font-size: var(--text-2xl);
   }
 
@@ -900,6 +988,7 @@
       'stats stats'
       'chart board'
       'emoji board'
+      'trends trends'
       'share share';
     gap: var(--space-6);
     align-items: start;
@@ -909,13 +998,51 @@
   .chartSection { grid-area: chart; }
   .leaderboardSection { grid-area: board; }
   .emojiSection { grid-area: emoji; }
+  /* Full width, under both columns. It is the last thing on the page before
+     the share button and it is a list of long rows, so it gets the whole
+     measure rather than half of one — and the board above keeps its run of
+     ten rows beside the chart and the breakdown. */
+  .trendsSection { grid-area: trends; }
   .shareSection { grid-area: share; }
 
   .overallStats,
   .chartSection,
   .leaderboardSection,
-  .emojiSection {
+  .emojiSection,
+  .trendsSection {
     padding: var(--space-6) var(--space-7);
+  }
+
+  /* Two columns inside the panel from here up.
+     Run full-bleed, each trend row would stretch to about 950px and leave the
+     change chip — the number the whole section exists to report — most of a
+     screen away from the count it moved from, because the chip is pinned right
+     and the metric block absorbs the slack. The heading and its legend take a
+     rail instead: the rows come back to a readable measure, and the
+     explanation sits beside the data it explains rather than scrolling off
+     above it. */
+  .trendsSection {
+    display: grid;
+    grid-template-columns: minmax(0, 19rem) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'head list'
+      'note list';
+    column-gap: var(--space-7);
+    align-items: start;
+  }
+
+  .trendsHeading {
+    grid-area: head;
+  }
+
+  .trendsNote {
+    grid-area: note;
+    margin-bottom: 0;
+  }
+
+  .trendsBody {
+    grid-area: list;
   }
 
   .statsGrid {

@@ -61,6 +61,24 @@ type Handlers = {
   onCreate: (entry: FlushEntry) => void;
   onUpdate: (uri: string, text: string, emoji: string) => void;
   onDelete: (uri: string) => void;
+  /**
+   * Every create and every delete in the collection, unfiltered — for a caller
+   * keeping a running total rather than a list of rows.
+   *
+   * These exist because the two are not the same question, and answering the
+   * counting one with the rendering handlers made the home page's odometer
+   * drift downwards over a session. `onCreate` fires only for a flush that
+   * passed `containsBannedWords`, passed `isAllowedEmoji` *and* resolved a
+   * handle; `onDelete` fires for every delete there is. The seed those deltas
+   * are applied to counts index rows, which include the flushes those gates
+   * drop — so such a flush contributed 0 when created and -1 when deleted, and
+   * the number fell below the truth the longer the tab stayed open.
+   *
+   * Fired before any of the gates, so the two sides are symmetric. Optional:
+   * a caller that only renders rows does not need them.
+   */
+  onCountCreate?: (uri: string) => void;
+  onCountDelete?: (uri: string) => void;
 };
 
 export function useFlushStream({
@@ -68,6 +86,8 @@ export function useFlushStream({
   onCreate,
   onUpdate,
   onDelete,
+  onCountCreate,
+  onCountDelete,
 }: Handlers & { enabled?: boolean }): { status: FlushStreamStatus } {
   const [status, setStatus] = useState<FlushStreamStatus>('connecting');
 
@@ -75,8 +95,14 @@ export function useFlushStream({
   // them in a ref means the subscription is opened once, rather than being torn
   // down and rebuilt — which would drop events and hammer Jetstream — while the
   // callbacks stay current.
-  const handlers = useRef<Handlers>({ onCreate, onUpdate, onDelete });
-  handlers.current = { onCreate, onUpdate, onDelete };
+  const handlers = useRef<Handlers>({
+    onCreate,
+    onUpdate,
+    onDelete,
+    onCountCreate,
+    onCountDelete,
+  });
+  handlers.current = { onCreate, onUpdate, onDelete, onCountCreate, onCountDelete };
 
   // Hold the socket open only while the tab is actually being looked at.
   //
@@ -115,12 +141,21 @@ export function useFlushStream({
         const uri = `at://${did}/${commit.collection}/${commit.rkey}`;
 
         if (commit.operation === 'delete') {
+          handlers.current.onCountDelete?.(uri);
           handlers.current.onDelete(uri);
           return;
         }
 
         const record = commit.record;
         if (!record) return;
+
+        // Counted here, above the gates below and above the async handle
+        // resolution, so that a create and its eventual delete are always the
+        // same ±1 to a caller keeping a total. An update is not a new flush and
+        // is deliberately not counted.
+        if (commit.operation === 'create') {
+          handlers.current.onCountCreate?.(uri);
+        }
 
         const text = typeof record.text === 'string' ? record.text : '';
         const emoji = typeof record.emoji === 'string' ? record.emoji : '';
