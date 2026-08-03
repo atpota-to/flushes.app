@@ -1,5 +1,6 @@
 import styles from './about.module.css';
 import Link from 'next/link';
+import { ORG_NAME, STATEMENT_LEAD, STATEMENT_WHY } from '@/lib/fundraiser';
 
 export default function AboutPage() {
   return (
@@ -27,6 +28,22 @@ export default function AboutPage() {
         <h2>Our History</h2>
         <p>
           Flushes was created as part of an elaborate bit over the course of a single weekend, but it soon gained a tiny cult following who we now refer to as &ldquo;flushers&rdquo;. To learn more about what inspired Flushes, read the <a href="https://dame.is/blog/creating-a-decentralized-bathroom-at-protocol" target="_blank" rel="noopener noreferrer">Creating a Decentralized Bathroom</a> blog post on @dame.is&rsquo;s blog.
+        </p>
+      </div>
+
+      {/* Directly after the history, which is where it belongs: that section
+          explains that this started as a bit, and this one is the part that
+          isn't. Same shared copy as /donate and the home masthead, cut to two
+          sentences and one link — the full statement is one click away and
+          this page does not need to repeat it. */}
+      <div className={styles.section}>
+        <h2>Why we&rsquo;re raising money</h2>
+        <p>
+          {STATEMENT_LEAD} {STATEMENT_WHY}
+        </p>
+        <p>
+          Flushes is raising money for {ORG_NAME}, and handles none of it
+          itself. <Link href="/donate">Read the whole thing</Link>.
         </p>
       </div>
 

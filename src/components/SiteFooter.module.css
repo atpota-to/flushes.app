@@ -1,0 +1,121 @@
+/* ==========================================================================
+   Site footer — Squish
+
+   The site had no footer at all before this. It gets the minimum one: a credit
+   and a link, on the tile wall rather than in a card, because a panel down here
+   would read as one more thing to do at the end of a page whose actual ending
+   is the feed above it.
+
+   It sits OUTSIDE <main>, so it is not held to main's 640/720/1080 measure and
+   sets its own — the same numbers, restated here, so the credit line still
+   lands under the column it belongs to at every width.
+   ========================================================================== */
+
+.footer {
+  width: 100%;
+  /* main's bottom padding is --space-9; this keeps its own air off that rather
+     than doubling it, so the footer sits close to the end of the content
+     without touching it. */
+  padding: var(--space-6) var(--space-4) calc(var(--space-7) + env(safe-area-inset-bottom, 0px));
+}
+
+.inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+/* --ink-3 is 4.59:1 on the --sky-soft ground, which is the floor for text this
+   size and the reason it is not --ink-2's quieter cousin further down. */
+.credit {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink-3);
+  overflow-wrap: break-word;
+}
+
+/* The two handles. Underlined at rest, unlike links in the body copy: down
+   here there is no surrounding paragraph to make it obvious that a word is a
+   link, and a credit nobody can tell is clickable is not a credit. */
+.credit a {
+  color: var(--sky-text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 2px;
+}
+
+.credit a:hover {
+  color: var(--sky-text-hover);
+}
+
+/* A pill, not a link, so it holds a 44px target at the bottom of a long feed
+   where a text link would be a thumb-sized guess. --panel rather than --sky:
+   this is persistent on every page in the app, and an accent-filled button in
+   the footer of every page is the thing that turns a fundraiser into a banner
+   ad. It is quiet, and it is always there. */
+.donate {
+  background-image: var(--cap);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--r-pill);
+  background-color: var(--panel);
+  color: var(--sky-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--sh-1);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring),
+    color var(--dur-2) var(--ease-out);
+}
+
+.donate:hover {
+  color: var(--sky-text-hover);
+  text-decoration: none;
+  transform: translateY(-2px);
+  box-shadow: var(--sh-2);
+}
+
+.donate:active {
+  transform: translateY(1px);
+  box-shadow: var(--sh-press);
+}
+
+@media (min-width: 768px) {
+  .footer {
+    padding-inline: var(--space-6);
+  }
+
+  .inner {
+    max-width: 720px;
+  }
+}
+
+@media (min-width: 1080px) {
+  .footer {
+    padding-inline: var(--space-7);
+  }
+
+  .inner {
+    max-width: 1080px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .donate:hover,
+  .donate:active {
+    transform: none;
+  }
+}

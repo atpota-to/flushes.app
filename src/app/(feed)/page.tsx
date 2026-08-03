@@ -18,8 +18,10 @@ import { formatRelativeTime } from '@/lib/time-utils';
 import EditFlushModal from '@/components/EditFlushModal';
 import ComposeFlushModal from '@/components/ComposeFlushModal';
 import EngagementDrawer from '@/components/EngagementDrawer';
-import LiveOdometer from '@/components/LiveOdometer';
+import FirstFlushNote from '@/components/FirstFlushNote';
+import FundraiserBar from '@/components/FundraiserBar';
 import { FeedRowSkeleton } from '@/components/Skeleton';
+import { ALL_GENDER_LINE } from '@/lib/fundraiser';
 import { isAllowedEmoji, type FlushEmoji } from '@/lib/flush-emoji';
 import { toneFor } from '@/lib/emoji-tone';
 import { milestoneFor } from '@/lib/milestones';
@@ -225,38 +227,14 @@ export default function Home() {
   const [pendingEntries, setPendingEntries] = useState<FlushEntry[]>([]);
   const [newEntryUris, setNewEntryUris] = useState<Set<string>>(new Set());
 
-  // The masthead counter.
-  //
-  // Two numbers rather than one, because they arrive from different places and
-  // in either order: `totalSeed` is the count the index had when the page
-  // loaded, and `totalDelta` is everything the Jetstream socket has seen since.
-  // Keeping them apart means a create that lands before the seed does is not
-  // lost — it is already in the delta when the seed shows up — and it makes the
-  // "we never got a seed" state distinguishable from a genuine zero.
-  //
-  // There is deliberately no second socket here. The stream this feed already
-  // holds open is the one that moves the number; see the handlers below.
-  const [totalSeed, setTotalSeed] = useState<number | null>(null);
-  const [totalSeedFailed, setTotalSeedFailed] = useState(false);
-  const [totalDelta, setTotalDelta] = useState(0);
-
   /**
-   * Which flushes have already moved the counter, and in which direction.
+   * Whether this visitor has flushed since the page loaded.
    *
-   * Jetstream is opened without a cursor so it does not replay, but the socket
-   * is torn down and rebuilt whenever the tab is hidden and shown again, and a
-   * duplicated frame across that seam would otherwise count a flush twice. One
-   * entry per URI, holding the last delta applied to it: a create after a
-   * delete is a real change and still counts, a repeat of what we already
-   * applied does not.
+   * The only thing it drives is the one-time line under the composer; see
+   * FirstFlushNote, which owns whether that line has already been shown on this
+   * device and is what makes "once, ever" true rather than "once per load".
    */
-  const streamDeltas = useRef<Map<string, 1 | -1>>(new Map());
-
-  const applyStreamDelta = (uri: string, direction: 1 | -1) => {
-    if (streamDeltas.current.get(uri) === direction) return;
-    streamDeltas.current.set(uri, direction);
-    setTotalDelta((current) => current + direction);
-  };
+  const [hasFlushed, setHasFlushed] = useState(false);
 
   // Tracks socket transitions so a *re*connect can trigger a catch-up fetch
   // while the first connect does not (the mount effect has already fetched).
@@ -270,22 +248,12 @@ export default function Home() {
   // is the same stream the firehose worker consumes, opened in the visitor's
   // own browser so it costs the deployment nothing. The HTTP fetch below still
   // loads the first page — Jetstream only carries what happens from now on.
+  //
+  // `onCountCreate` and `onCountDelete` are deliberately not passed. They exist
+  // for a caller keeping a running total, and the masthead's total is gone —
+  // the fundraiser bar stands in its slot now. /stats still reports the count,
+  // from the index rather than from the stream.
   const { status: streamStatus } = useFlushStream({
-    // The counter is driven from the raw stream, not from the row handlers
-    // below. `onCreate` only fires for a flush that cleared the banned-word and
-    // emoji gates and resolved a handle; `onDelete` fires for every delete
-    // there is. Counting from those two meant a flush the gates dropped scored
-    // 0 on the way in and -1 on the way out, so the header number drifted below
-    // the true total the longer the tab stayed open. These two fire before any
-    // gate, which is the only way the ± is symmetric. (They are also called
-    // outside the setEntries updater on purpose: an updater can run more than
-    // once per dispatch — Strict Mode does exactly that — so a counter bumped
-    // in there would double-count. The ref-backed ledger is idempotent
-    // wherever it is called from.)
-    onCountCreate: (uri) => applyStreamDelta(uri, 1),
-    // A delete counts even for a flush this tab never saw created: the seed is
-    // the whole index, not just what has scrolled past.
-    onCountDelete: (uri) => applyStreamDelta(uri, -1),
     onCreate: (entry) => {
       setEntries((current) =>
         // A create can arrive twice (reconnect replay), and our own flush
@@ -327,37 +295,9 @@ export default function Home() {
     handleDelete: handleDeleteFlush,
   } = useFlushActions({ session, setEntries });
 
-  // Seed the counter. Once, on mount: /api/bluesky/stats is memoised for five
-  // minutes server-side, so re-seeding later would sometimes hand back a
-  // *smaller* number than the one on screen and the odometer would roll
-  // backwards. The socket is what keeps it current from here.
-  useEffect(() => {
-    const controller = new AbortController();
-
-    void (async () => {
-      try {
-        const data = await fetchJson<{ totalCount?: number }>('/api/bluesky/stats', {
-          signal: controller.signal,
-        });
-        if (controller.signal.aborted) return;
-        if (typeof data.totalCount === 'number' && Number.isFinite(data.totalCount)) {
-          setTotalSeed(Math.max(0, Math.floor(data.totalCount)));
-        } else {
-          setTotalSeedFailed(true);
-        }
-      } catch (err) {
-        if (isAbortError(err) || controller.signal.aborted) return;
-        // A counter is not worth a banner. Without a seed there is no honest
-        // number to show, so the odometer simply does not appear.
-        console.error('Failed to seed the flush counter:', err);
-        setTotalSeedFailed(true);
-      }
-    })();
-
-    return () => controller.abort();
-  }, []);
-
-  const liveTotal = totalSeed === null ? 0 : Math.max(0, totalSeed + totalDelta);
+  // The /api/bluesky/stats seed that used to run here is gone with the
+  // masthead counter it fed: one fetch on every home page view, for a number
+  // nothing on this page prints any more.
 
   // The socket is opened without a cursor, so it carries nothing from while we
   // were disconnected — a tab that was backgrounded, or a network blip, leaves
@@ -1069,6 +1009,11 @@ export default function Home() {
     // it, where the old flow showed a banner, waited 2s, then waited another
     // 500ms and replaced the whole feed with a spinner.
     setPendingEntries((current) => [optimistic, ...current]);
+
+    // Post-action, and only ever here: this is the moment somebody has just
+    // done the thing the site is for, which is the one place an ask is worth
+    // making twice. Whether it is actually shown is FirstFlushNote's business.
+    setHasFlushed(true);
   };
 
   // Fetch the newest page of the feed.
@@ -1252,21 +1197,27 @@ export default function Home() {
           <p className={styles.description}>
             Currently flushing? Tell the world.
           </p>
-          {/* The running total, seeded once from the index and moved by the
-              same socket the feed is already listening to. It is left out
-              entirely when the seed never arrived — a counter stuck at zero
-              would be a worse answer than no counter. */}
-          {totalSeedFailed ? null : (
-            <LiveOdometer
-              value={liveTotal}
-              label="flushes and counting"
-              loading={totalSeed === null}
-            />
-          )}
+          {/* The site's stance, in three words, and the only thing in the
+              masthead that is neither a joke nor an ask. It is what makes the
+              bar below it make sense to somebody who never clicks it — and it
+              is deliberately not a link, so the masthead still holds exactly
+              one thing to click. */}
+          <p className={styles.allGender}>{ALL_GENDER_LINE}</p>
           {/* The credit chip that sat here is on the About page now: it is a
               colophon, and a colophon between the tagline and the feed is one
               more thing to read past before anything happens. */}
         </div>
+
+        {/* Where the global flush counter used to sit. The counter was a fact
+            about the site; this is why the site is asking for anything, which
+            is worth more of the one slot the masthead has. /stats still
+            carries the total.
+
+            Outside .headerContent, which is held to a 34ch measure sized for
+            the tagline — about 270px on a phone, which is a fine width for
+            three words and a cramped one for a bar with a number at each end.
+            It is a sibling instead, so it takes its own measure. */}
+        <FundraiserBar href="/donate" />
       </header>
 
       {/* One column on phones and tablets; a sticky composer rail beside the
@@ -1311,6 +1262,12 @@ export default function Home() {
             </Link>
           )}
         </div>
+
+        {/* The one-time line, between the composer and the feed. It renders
+            nothing at all unless a flush has just been posted and this device
+            has never been shown it — so on nearly every visit this is an empty
+            fragment and the feed sits exactly where it always does. */}
+        <FirstFlushNote show={hasFlushed} />
 
         {/* Feed Section */}
         <div className={styles.feedSection}>

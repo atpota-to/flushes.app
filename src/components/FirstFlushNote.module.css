@@ -1,0 +1,107 @@
+/* ==========================================================================
+   First-flush note — Squish
+
+   A row in the flow, not a banner and not a card. It sits between the composer
+   and the feed for the length of one visit and then never appears again, so it
+   is drawn to be read past: the panel surface the rest of the app uses, no
+   accent fill, no icon, and type one step down from the feed rows below it.
+
+   The one thing it does insist on is a target: the dismiss button is 44px, the
+   same as every other control in the system, because the fastest way to make
+   an ask feel like an advert is to make it hard to close.
+   ========================================================================== */
+
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
+  border-radius: var(--r-lg);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  box-shadow: var(--sh-1);
+  /* Arrives the way a feed row does, because that is what it arrives beside.
+     `backwards` per the house rule — a filled-forwards transform would keep
+     asserting itself over anything this element is given later. */
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+}
+
+.copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--ink-2);
+  /* A comfortable measure even in the widest column this ever renders in. */
+  max-width: 62ch;
+  overflow-wrap: break-word;
+}
+
+/* The only thing to click in the sentence, so it is the only thing weighted
+   like a control. Underlined at rest rather than on hover: this is body text,
+   and a link inside a paragraph that announces itself only on hover is one
+   most readers never see. */
+.link {
+  color: var(--sky-text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 2px;
+  white-space: nowrap;
+}
+
+.link:hover {
+  color: var(--sky-text-hover);
+}
+
+/* Quiet, round, and full size. The bare <button> recipe would paint this the
+   logo blue with a hard offset — a sky pill beside a sentence is louder than
+   the sentence, and the dismiss control should never be the loudest thing in
+   its own row. */
+.dismiss {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  /* Pulls the 44px target back level with the first line of copy, so the row
+     does not look bottom-heavy while the target itself stays 44px. */
+  margin: calc(var(--space-2) * -1) calc(var(--space-1) * -1) 0 0;
+  border-radius: var(--r-pill);
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: var(--ink-3);
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+.dismiss:hover:not(:disabled) {
+  background-color: var(--sky-softer);
+  color: var(--ink);
+}
+
+/* The squish recipe on <button> sinks this onto a shadow it does not have,
+   which reads as the glyph sliding down the page. It is a dismiss control; it
+   should just go. */
+.dismiss:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+@media (min-width: 768px) {
+  .note {
+    padding: var(--space-4) var(--space-5);
+  }
+
+  .copy {
+    font-size: var(--text-base);
+  }
+}
