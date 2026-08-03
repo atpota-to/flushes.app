@@ -2,7 +2,11 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
-import { SCOPE_UPGRADE_REQUIRED } from '@/lib/api-client';
+// From the leaf module, not from '@/lib/api-client', which re-exports it: that
+// module imports the AT Protocol SDK at its top, and this component is rendered
+// by the home page, so importing the constant from there put ~130 kB of SDK in
+// the feed's initial bundle. It is the same constant either way.
+import { SCOPE_UPGRADE_REQUIRED } from '@/lib/scope-error';
 import { REACTION_EMOJIS, isAllowedReactionEmoji } from '@/lib/reaction-emoji';
 import type { ReactionEmoji } from '@/lib/reaction-emoji';
 import type { InteractionCounts, StrongRef } from '@/lib/types/interactions';

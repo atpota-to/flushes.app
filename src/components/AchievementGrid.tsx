@@ -146,10 +146,23 @@ export default function AchievementGrid({ achievements, loading = false }: Achie
         <ul className={styles.grid} aria-hidden="true">
           {Array.from({ length: SKELETON_TILES }, (_, index) => (
             <li key={index} className={styles.tile}>
-              <Skeleton width="2rem" height="2rem" radius="var(--radius-sm)" />
+              {/* Sized and shaped as the real .tileEmoji well: 36px, --r-pill.
+                  It was 2rem/--radius-sm, which is the old radius alias and 4px
+                  short in both directions, so the badge face jumped as soon as
+                  the data landed.
+
+                  36px is the single-value compromise: .tileEmoji steps to 44px
+                  from the 480px breakpoint up, and Skeleton takes its size as
+                  an inline style, which no media query in this stylesheet can
+                  override. Under-sizing is the better half of that trade — the
+                  tile is a grid cell whose height is set by the text below, so
+                  a small face settles outward rather than reflowing the row. */}
+              <Skeleton width="36px" height="36px" radius="var(--r-pill)" />
               <Skeleton width="60%" height="1rem" />
               <Skeleton width="85%" height="0.85rem" />
-              <Skeleton width="100%" height="0.5rem" radius="var(--radius-full)" />
+              {/* 10px is .track's own height; 0.5rem was 2px short and the bar
+                  grew when the data arrived. */}
+              <Skeleton width="100%" height="10px" radius="var(--r-pill)" />
             </li>
           ))}
         </ul>

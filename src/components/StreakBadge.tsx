@@ -58,7 +58,11 @@ export default function StreakBadge({
           Loading streak
         </span>
         <div className={styles.hero}>
-          <Skeleton width="2.5rem" height="2.5rem" radius="var(--radius-full)" />
+          {/* --r-pill, not the old --radius-full alias: same value today, but
+              the alias is the design the port replaced. 2.5rem matches .emoji,
+              which is deliberately not stepped up at any breakpoint so this
+              placeholder occupies the real box. */}
+          <Skeleton width="2.5rem" height="2.5rem" radius="var(--r-pill)" />
           <div className={styles.heroText}>
             <Skeleton width="7rem" height="2rem" />
             <Skeleton width="5.5rem" height="0.9rem" />

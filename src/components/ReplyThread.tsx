@@ -2,7 +2,19 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { MAX_REPLY_GRAPHEMES, SCOPE_UPGRADE_REQUIRED, countGraphemes } from '@/lib/api-client';
+// Both from leaf modules rather than from '@/lib/api-client', which re-exports
+// them: that module imports the AT Protocol SDK at its top, so pulling a
+// grapheme counter out of it shipped the whole SDK to every route rendering
+// this component. Same definitions, no dependency.
+import { SCOPE_UPGRADE_REQUIRED } from '@/lib/scope-error';
+// MAX_REPLY_BYTES was a hand-copied 1000 here, with a comment asking for it to
+// be imported once it was exported anywhere. Moving the limits into this module
+// exported it, so this is now the same constant `createReply` throws on. It has
+// to be on screen in some form: it is independent of the grapheme cap (240
+// graphemes of ZWJ emoji is comfortably over 1000 bytes), so a composer showing
+// only the grapheme count has a "why will it not send" state with nothing
+// explaining it.
+import { MAX_REPLY_BYTES, MAX_REPLY_GRAPHEMES, countGraphemes } from '@/lib/reply-limits';
 import { formatRelativeTime } from '@/lib/time-utils';
 import type { HydratedReply, StrongRef } from '@/lib/types/interactions';
 import { Skeleton } from './Skeleton';
@@ -18,19 +30,6 @@ interface ReplyThreadProps {
   viewerDid?: string | null;
   error?: string | null;
 }
-
-/**
- * The lexicon's `maxLength` for `im.flushing.reply.text`, in UTF-8 bytes.
- *
- * `createReply` checks the same number and throws, but it holds it as a
- * module-private constant, so this is a copy rather than an import — if that
- * one is ever exported, delete this and import it. The value has to be here in
- * some form: it is independent of the grapheme cap (240 graphemes of ZWJ
- * emoji is comfortably over 1000 bytes), so a composer that only shows the
- * grapheme count has a "why will it not send" state with nothing on screen
- * explaining it.
- */
-const MAX_REPLY_BYTES = 1000;
 
 /**
  * Past this many UTF-16 code units the composer stops measuring precisely.

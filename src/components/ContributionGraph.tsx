@@ -269,7 +269,13 @@ export default function ContributionGraph({
           <Skeleton
             width="100%"
             height="calc(7 * var(--cg-cell) + 6 * var(--cg-gap))"
-            radius="var(--radius-sm)"
+            /* --r-sm, not the old --radius-sm alias. Nothing reads it today —
+               Skeleton.module.css forces --r-pill with !important, which is the
+               right call for a loading state — but this stylesheet derives
+               --cg-radius from --r-sm precisely so the grid follows the corner
+               scale, and the placeholder should land on the same token if that
+               override is ever lifted. */
+            radius="var(--r-sm)"
           />
         </div>
         <div className={styles.footer} aria-hidden="true">

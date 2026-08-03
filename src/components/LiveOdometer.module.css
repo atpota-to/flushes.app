@@ -1,9 +1,23 @@
-/* Live odometer.
-   Every colour is an existing globals.css token, so nothing here needs a dark
-   block of its own. The one custom property this file declares, --odo-cell, is
-   a geometry, not a colour: it is the same in both themes for the same reason
-   globals.css keeps its type and space scales off the palette, and restating it
-   under a theme selector would only give it somewhere to drift to. */
+/* ==========================================================================
+   Live odometer — Squish
+
+   The global count sits under the wordmark in the home masthead, so it has to
+   read as part of the mark rather than as a number parked beside it. The answer
+   is tiles: one small porcelain chip per digit, capped, each on its own hard
+   blue offset, with the digit strip rolling behind the cut-out. The page ground
+   is a tiled bathroom wall; this is the same object at a different scale, which
+   is what makes the counter belong to the logo rather than to the data.
+
+   Every colour is a globals.css token, so there is no dark block here: --panel,
+   --ink, --ink-2, --ink-3 and --shadow-tint all re-point centrally and this
+   file follows for free.
+
+   The four custom properties it does declare are geometry, not colour, and they
+   are in `em` rather than --space-*. The whole component scales with its own
+   font-size — the tiles have to grow and shrink with the digits at the 600px
+   step at the foot of this file — and a rem-fixed gutter between them would
+   leave the small size looking loose and the large size cramped.
+   ========================================================================== */
 
 /* A <span> that lays out as a block, not a <div>: the caller decides where this
    goes, the brief puts it in a page header, and a <div> inside a <p> or an <h1>
@@ -12,36 +26,50 @@
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
   max-width: 100%;
-  color: var(--text-color);
+  color: var(--ink);
 }
 
-/* The digits and the placeholder that stands in for them share a font-size, so
-   the skeleton occupies the box the number will and the header does not jump
-   when the first count lands.
+/* The digits and the placeholder that stands in for them share a font-size and
+   the geometry below, so the skeleton occupies the box the number will and the
+   header does not jump when the first count lands.
 
-   At --text-2xl a tabular digit is roughly 0.55em, so even an eleven-figure
-   count is ~340px wide; the step down at 600px below keeps that inside a 320px
-   viewport's content box. This app's real counter is six or seven figures. */
+   At --text-2xl a tile is roughly 1em wide, so even an eleven-figure count is
+   ~370px; the step down at 600px keeps that inside a 320px viewport's content
+   box. This app's real counter is six or seven figures. */
 .number,
 .numberSlot {
-  /* One digit window, and the distance a roll travels per digit. Taller than
-     1em so a glyph is never clipped at rest, but tight enough that the digits
-     on either side stay outside the window until the strip moves. */
-  --odo-cell: 1.3em;
+  /* One digit window, and the height of the tile around it. Tall enough that a
+     glyph is never clipped at rest and the digits either side of it stay out of
+     the window: lining figures carry about 0.72em of ink, so at 1.4em a
+     neighbouring digit's nearest ink sits 1.04em from the centre against a
+     0.7em half-window. */
+  --odo-cell: 1.4em;
+  /* The tile's side padding. No width is set anywhere: with tabular figures
+     every cell has the same advance, so every tile comes out identical without
+     being told, whatever face the font stack resolves to. */
+  --odo-pad: 0.24em;
+  /* Between tiles — enough that two hard offsets never touch. */
+  --odo-gap: 0.16em;
+  /* The grouping comma's own column. It is not a tile: the separator is the
+     space between groups of tiles, and giving it a chip of its own would make
+     the number read as eight digits rather than seven and a comma. */
+  --odo-sep: 0.3em;
+
   font-size: var(--text-2xl);
   line-height: 1;
+  /* Rule 5: chunky. */
   font-weight: 700;
   /* tabular-nums is the whole reason the width holds still: with proportional
-     figures 1 is narrower than 8, so every column would breathe as it rolled
-     and the digits to the left of it would slide sideways. lining-nums keeps a
+     figures 1 is narrower than 8, so every tile would breathe as it rolled and
+     the digits to the left of it would slide sideways. lining-nums keeps a
      font's old-style figures — where 3, 4, 5, 7 and 9 hang below the baseline —
      out of a window that is sized for figures that do not. */
   font-variant-numeric: tabular-nums lining-nums;
-  /* 5.85:1 on white and 6.89:1 on the dark card. --primary-color is the brand
-     blue at 2.42:1 and cannot carry text, however large this is. */
-  color: var(--accent-accessible);
+  /* --ink on --panel is the documented 8.59:1 pairing. --sky is a ground and a
+     fill and cannot carry text at any size, however large this gets. */
+  color: var(--ink);
 }
 
 /* Baseline alignment is not available here: an inline-block with hidden
@@ -51,26 +79,50 @@
 .number {
   display: flex;
   align-items: center;
-  /* Each column holds all twenty cells at all times, so a selection dragged
-     across the number would copy "01234567890123456789" per digit. Nothing
+  gap: var(--odo-gap);
+  /* Each column holds all twenty-one cells at all times, so a selection dragged
+     across the number would copy "901234567890123456789" per digit. Nothing
      here is worth copying badly. */
   -webkit-user-select: none;
   user-select: none;
+  /* The one entrance in this component, and it earns its place: this element is
+     mounted by the count arriving, so the animation plays exactly once, when
+     the skeleton is replaced. It does not replay on a tick — React keeps the
+     same element and only the strips inside it move.
+
+     `backwards` rather than `both`, per the house rule: a filled-forwards
+     transform would keep asserting itself over anything this element is ever
+     given later. */
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
 }
 
 .numberSlot {
   display: flex;
 }
 
+/* One digit's tile: a capped --panel chip on a hard offset, with the strip
+   running behind the window cut into it. --sh-1 rather than --sh-2 because
+   there are seven of these in a row and a 4px offset under each reads as a
+   fence; 2px is enough to lift them off the ground.
+
+   --sh-1 carries `inset 0 1px 0 var(--bevel)`, so the top light line comes with
+   it and is not restated here. */
 .column {
   height: var(--odo-cell);
+  padding: 0 var(--odo-pad);
   overflow: hidden;
   flex: none;
+  border-radius: var(--r-sm);
+  background-color: var(--panel);
+  background-image: var(--cap);
+  box-shadow: var(--sh-1);
 }
 
 /* The strip's resting transform is set inline, per column, and always points at
    the first copy of the digit. The animation below may start or finish on the
-   second copy; both paint the same glyph, so the hand-off is invisible. */
+   second copy, and may overshoot into either spare cell; every one of those
+   paints the same glyph the count actually passed through, so no hand-off is
+   ever visible. See LiveOdometer.tsx for how the strip is laid out. */
 .strip {
   display: flex;
   flex-direction: column;
@@ -85,10 +137,14 @@
 }
 
 .separator {
+  width: var(--odo-sep);
   height: var(--odo-cell);
   display: flex;
   align-items: center;
+  justify-content: center;
   flex: none;
+  /* Quieter than the digits it divides: it is punctuation, not a value. */
+  color: var(--ink-3);
 }
 
 @keyframes odoRoll {
@@ -103,8 +159,14 @@
 /* Identical to odoRoll on purpose. Restarting a CSS animation needs the
    animation-name to change, and the component alternates these two so a count
    that ticks faster than the roll re-runs it. The alternative is remounting
-   twenty cells per column per tick to get the same restart, which is a lot of
-   DOM churn for a header that can move several times a second. */
+   twenty-one cells per column per tick to get the same restart, which is a lot
+   of DOM churn for a header that can move several times a second.
+
+   Declared here and referenced by bare name, unlike the shared keyframes in
+   globals.css: the rewrite that makes those need a var() only breaks a name
+   when the module does NOT declare a matching @keyframes. These two are local
+   to this file, so the declaration and the reference are hashed together and
+   still match. */
 @keyframes odoRollAlt {
   from {
     transform: translateY(var(--odo-from));
@@ -114,10 +176,16 @@
   }
 }
 
+/* The system's own spring and entrance duration, so a digit lands the way a
+   feed row or a nav pill does. --spring overshoots its target by about 10%
+   before settling, which over the longest travel a column can make is nearly a
+   full cell past whichever end it was heading for — the strip carries a spare
+   cell at each end so that overshoot always has a real digit under it rather
+   than a gap. LiveOdometer.tsx does that arithmetic and explains it. */
 .rollA,
 .rollB {
-  animation-duration: 380ms;
-  animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+  animation-duration: var(--dur-3);
+  animation-timing-function: var(--spring);
   /* `both` is only safe because cell n and cell n + 10 paint the same glyph:
      whichever end the fill holds is pixel-identical to the resting transform
      underneath it, so neither the first frame nor the last frame of a wrap can
@@ -133,10 +201,14 @@
   animation-name: odoRollAlt;
 }
 
-/* Snap, do not roll. The global rule in globals.css only shortens animations to
-   0.01ms, which still runs them and still fills; dropping the name outright
-   leaves the resting transform — the new digit, immediately — as the only thing
-   painting the column. */
+/* Snap, do not roll.
+   The component itself withholds these classes when the viewer asks for reduced
+   motion — the travel is computed in JS, so that is where the decision has to
+   be made — and this block is the backstop for the window before hydration and
+   for anything without matchMedia. Dropping the name outright rather than
+   leaning on the global 0.01ms rule, which still runs the animation and, with
+   `both` above, still fills from it; without a name the resting transform is
+   the only thing painting the column, which is the new digit, immediately. */
 @media (prefers-reduced-motion: reduce) {
   .rollA,
   .rollB {
@@ -146,7 +218,8 @@
 
 .label {
   font-size: var(--text-sm);
-  color: var(--secondary-foreground);
+  font-weight: 600;
+  color: var(--ink-2);
   text-align: center;
   max-width: 100%;
   /* The caption is whatever the caller passes. Wrap it, including mid-word if

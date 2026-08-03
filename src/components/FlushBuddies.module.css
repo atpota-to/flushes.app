@@ -1,47 +1,80 @@
-/* Flush buddies card.
-   Every colour is a globals.css token, so the card follows the theme without
-   this file declaring a palette — and it adds no custom properties of its own,
-   so there is no second definition to keep in step with the dark block.
-   Nothing here animates either: the one interactive element swaps its
-   background and its colour on hover with no transition, which leaves
-   prefers-reduced-motion nothing to soften. */
+/* ==========================================================================
+   Flush buddies — Squish
+
+   A --panel card carrying a short list of people. Every colour is a
+   globals.css token, so the card follows the theme without this file declaring
+   a palette of its own — and there is no dark-mode block here to drift out of
+   step, because the semantic tokens are re-pointed centrally.
+
+   Rule 2: nothing is outlined. The card is lifted off the page ground by
+   --sh-2 and each row off the card by --sh-1; the hairline that used to run
+   between rows is gone, replaced by space and a --panel-2 band. That is not
+   only a style change — the old `1px solid var(--tile-border)` resolves to
+   transparent in this system and drew no line at all.
+   ========================================================================== */
 
 .card {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  background-color: var(--card-background);
-  border: 1px solid var(--tile-border);
-  border-radius: var(--radius-md);
   padding: var(--space-5);
-  color: var(--text-color);
+  border-radius: var(--r-lg);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  color: var(--ink);
+  box-shadow: var(--sh-2);
+  /* The one animation in the file. A stats panel arriving is exactly the case
+     the redesign reserves an entrance for; the rows inside do not each get one
+     as well, because five springs inside a spring is a pile of motion rather
+     than an arrival. */
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
 }
 
 .heading {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   margin: 0;
   font-size: var(--text-xl);
-  color: var(--title-color);
+  color: var(--ink);
 }
 
+/* The card's mark, in the same round well every other emoji in the app sits
+   in — a bare glyph beside a heading is the shape this component had before
+   the redesign. Quieter than the feed's discs on purpose: --sky-softer rather
+   than a candy fill, because it decorates a heading instead of being the
+   content. */
 .headingEmoji {
-  font-size: 1.5rem;
-  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  background-image: var(--cap-well);
+  box-shadow: var(--sh-1);
+  font-size: var(--text-lg);
+  line-height: 1;
+  /* Centres the glyph optically in the well; the pair is measured per device,
+     see --emoji-lift. */
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
 }
 
-/* The sentence the feature stands on. It is body copy, not a footnote: quiet
-   enough to sit under the heading, never smaller than the app's --text-sm, and
-   measured so it wraps at a readable line length instead of running the width
-   of an 800px column. */
+/* The sentence the feature stands on. "synced 7 times" says nothing at all
+   until the reader knows what one sync is, and there is nowhere else in the UI
+   that could tell them — so this is body copy, not a footnote. It sets at the
+   app's base size in --ink-2 (6.88:1 on --panel), and is measured so it wraps
+   at a readable line length instead of running the width of a wide column. */
 .explainer {
   margin: 0;
   max-width: 60ch;
-  font-size: var(--text-sm);
-  line-height: 1.45;
-  color: var(--secondary-foreground);
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink-2);
 }
 
 .list {
@@ -50,22 +83,21 @@
   padding: 0;
   display: flex;
   flex-direction: column;
+  /* The separator. Space and a band, per the note at the top of the file. */
+  gap: var(--space-2);
 }
 
 .row {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-2) 0;
   /* Flex children are min-width:auto by default, which would let a long handle
      widen the whole card instead of truncating inside it. */
   min-width: 0;
-}
-
-/* A hairline between rows rather than a border around each one: five bordered
-   boxes inside a bordered card is a box in a box in a box. */
-.row + .row {
-  border-top: 1px solid var(--tile-border);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-lg);
+  background-color: var(--panel-2);
+  box-shadow: var(--sh-1);
 }
 
 /* nowrap is the requirement, not a preference. Flexbox breaks lines on each
@@ -92,12 +124,14 @@
   min-width: 0;
   min-height: 44px;
   padding-inline: var(--space-2);
-  /* Pulls the label back to the card's padding edge — without it the @handle
-     sits 8px right of the "Last sync" line directly under it. */
+  /* Pulls the label back to the row's own padding edge — without it the @handle
+     sits 8px right of the "Last sync" line directly under it. The offset stays
+     at --space-2 rather than growing with the row's padding: any further left
+     and the hover pill's top corner would meet the row's --r-lg curve. */
   margin-inline-start: calc(var(--space-2) * -1);
-  border-radius: var(--radius-sm);
-  color: var(--accent-accessible);
-  font-weight: 600;
+  border-radius: var(--r-pill);
+  color: var(--sky-text);
+  font-weight: 700;
   /* Underlined at rest, not only tinted: this column holds two kinds of
      identity — a linked handle and an inert DID — and without the underline the
      accent colour would be the only thing telling a reader which of them can be
@@ -105,16 +139,32 @@
      feed row could be mistaken for one.) */
   text-decoration: underline;
   text-underline-offset: 3px;
+  text-decoration-thickness: 2px;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
 }
 
+/* No lift on hover, unlike the leaderboard's rows: only the handle opens
+   anything, so moving the whole row would advertise a target that is not
+   there. The pill fills instead, which says "this one thing". */
 .handle:hover {
-  background-color: var(--hover-overlay);
-  color: var(--accent-accessible-hover);
+  /* The redesign's quiet-link well, the one .timestampLink wears on the feed
+     and on the profile. Not the --hover-overlay alias: it is a fixed rgba()
+     that globals.css never re-points for dark, so it would be the only colour
+     in this file that did not follow the theme. */
+  background-color: var(--sky-softer);
+  color: var(--sky-text-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
+/* Restated rather than left to the global ring only to pull the radius back to
+   a pill; the colour and weight are globals.css's. */
 .handle:focus-visible {
-  outline: 2px solid var(--accent-accessible);
+  outline: 3px solid var(--sky-text);
   outline-offset: 2px;
+  border-radius: var(--r-pill);
 }
 
 .did {
@@ -122,8 +172,8 @@
   align-items: center;
   flex: 0 1 auto;
   min-width: 0;
-  color: var(--text-color);
-  font-weight: 600;
+  color: var(--ink);
+  font-weight: 700;
 }
 
 /* text-overflow does nothing to a flex container's own text, so the ellipsis
@@ -139,17 +189,19 @@
 
 .dash {
   flex-shrink: 0;
-  color: var(--secondary-foreground);
+  color: var(--ink-3);
 }
 
 .sync {
   flex-shrink: 0;
   white-space: nowrap;
-  color: var(--text-color);
+  color: var(--ink-2);
+  font-weight: 600;
 }
 
 .count {
-  font-weight: 600;
+  color: var(--ink);
+  font-weight: 700;
   /* Digits share an advance width, so a four-figure count does not make one row
      of the list sit differently from the rest. */
   font-variant-numeric: tabular-nums;
@@ -162,25 +214,29 @@
   gap: var(--space-2);
   margin: 0;
   font-size: var(--text-sm);
-  color: var(--secondary-foreground);
+  font-weight: 600;
+  color: var(--ink-3);
 }
 
 .separator {
-  color: var(--secondary-foreground);
+  color: var(--ink-3);
 }
 
-/* A nudge, not a failure: dashed like the locked achievement tiles, which is
-   this app's existing shape for "a real slot with nothing in it yet", and at
-   --text-color rather than the muted grey because it is the only sentence in
-   the card that is about the reader. */
+/* A nudge, not a failure. It was a dashed box, which this system has no room
+   for — rule 2, and the border token draws nothing anyway. A recessed well
+   says the same thing in the new language: a real slot with nothing in it yet.
+   At --ink rather than the muted tone, because it is the only sentence in the
+   card that is about the reader. */
 .empty {
   margin: 0;
   padding: var(--space-4);
-  border: 1px dashed var(--tile-border);
-  border-radius: var(--radius-md);
-  font-size: var(--text-sm);
+  border-radius: var(--r-lg);
+  background-color: var(--sky-softer);
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
+  font-size: var(--text-base);
+  font-weight: 600;
   line-height: 1.5;
-  color: var(--text-color);
+  color: var(--ink);
 }
 
 /* Same height as a real .line so the swap from placeholder to data does not
@@ -212,9 +268,12 @@
 
   .heading {
     font-size: var(--text-lg);
+    gap: var(--space-2);
   }
 
   .headingEmoji {
-    font-size: 1.25rem;
+    width: 32px;
+    height: 32px;
+    font-size: var(--text-base);
   }
 }

@@ -47,6 +47,17 @@ const USER_AGENT = 'flushes.app';
 const PDS_CACHE_TTL_MS = 10 * 60 * 1000;
 const PDS_CACHE_MAX_ENTRIES = 1000;
 
+/**
+ * How long a *negative* PDS answer is held.
+ *
+ * Much shorter than the positive TTL, and only ever written when a DID document
+ * was actually read and had no usable `#atproto_pds` entry. Even then it is a
+ * statement about a document that someone may be in the middle of fixing, so
+ * thirty seconds is enough to stop a thread re-asking once per record without
+ * making the mistake sticky.
+ */
+const PDS_NEGATIVE_TTL_MS = 30 * 1000;
+
 /** DID -> verified handle. Same reasoning; a busy thread repeats a handful of DIDs. */
 const HANDLE_CACHE_TTL_MS = 10 * 60 * 1000;
 const HANDLE_CACHE_MAX_ENTRIES = 1000;
@@ -246,7 +257,69 @@ function discardBody(res: Response): void {
 }
 
 /**
- * Fetch JSON, or null on anything that isn't a 2xx with a JSON body.
+ * Why a fetch did not produce a body.
+ *
+ * `null` used to be the only answer this file had, and it conflated four very
+ * different events: an `AbortError` from the caller's 5s budget expiring, a DNS
+ * or TLS blip, an upstream 5xx, and a genuine "there is no such thing". Only
+ * the last of those is a fact about the DID; the other three are facts about
+ * this one request, and caching them as if they were the first is what turned a
+ * single slow lookup into ten minutes of generic OG cards and 404s for a flush
+ * that plainly exists.
+ *
+ * This is the same distinction §4 of the spec draws for Constellation with
+ * `indexAvailable`: "empty" and "we could not ask" are different answers.
+ */
+export type FetchFailureReason =
+  /** The caller's `AbortSignal` fired — a budget, not an upstream verdict. */
+  | 'aborted'
+  /** DNS, TLS, connection reset: we never got an HTTP response. */
+  | 'network'
+  /** A 3xx we refuse to follow (see below), which is also not an answer. */
+  | 'redirect'
+  /** A non-2xx status. A 404 is a real answer; a 503 is not — see `isMiss`. */
+  | 'http'
+  /** 2xx, but the body was not JSON. */
+  | 'parse';
+
+/** Either a decoded JSON body, or the reason there isn't one. */
+type FetchOutcome =
+  | { ok: true; body: unknown }
+  | { ok: false; reason: FetchFailureReason; status?: number };
+
+/**
+ * Did this failure mean "the thing is not there", as opposed to "we could not
+ * find out"?
+ *
+ * Only a 404 or a 410 from a server that answered us qualifies. Everything else
+ * — an abort, a network error, a 5xx, a refused redirect, an unparseable body —
+ * is this request going wrong, and must not be remembered as a property of the
+ * DID.
+ */
+function isMiss(outcome: FetchOutcome): boolean {
+  return !outcome.ok && outcome.reason === 'http' && (outcome.status === 404 || outcome.status === 410);
+}
+
+/**
+ * Say out loud that an outbound request failed.
+ *
+ * Every failure path in this file used to be silent, which made the caching bug
+ * above undiagnosable from production: the OG route served a generic card, the
+ * permalink 404'd a real flush, and nothing anywhere recorded that a fetch had
+ * failed. `console.warn` rather than `error` because a single unreachable PDS is
+ * an expected outcome on a network of strangers' servers, not an incident.
+ */
+function logFetchFailure(url: string, outcome: FetchOutcome, error?: unknown): void {
+  if (outcome.ok) return;
+  const status = outcome.status !== undefined ? ` status=${outcome.status}` : '';
+  console.warn(
+    `[pds] fetch failed reason=${outcome.reason}${status} url=${url}`,
+    error instanceof Error ? error.message : error ?? '',
+  );
+}
+
+/**
+ * Fetch JSON, reporting *why* when there is no body.
  *
  * `cache: 'no-store'` is explicit because Next's patched fetch defaults to
  * caching in the App Router, and a silently cached DID document would pin a
@@ -267,10 +340,10 @@ function discardBody(res: Response): void {
  * body is parsed and its `uri`/`cid`/`value.text` are echoed back in the
  * reactions and replies responses.
  *
- * Returns `unknown` rather than `any`: every caller below narrows the shape it
- * needs, because all of this is third-party data.
+ * The body is `unknown` rather than `any`: every caller below narrows the shape
+ * it needs, because all of this is third-party data.
  */
-async function fetchJson(url: string, signal: AbortSignal): Promise<unknown> {
+async function fetchJsonOutcome(url: string, signal: AbortSignal): Promise<FetchOutcome> {
   try {
     const res = await fetch(url, {
       signal,
@@ -292,24 +365,58 @@ async function fetchJson(url: string, signal: AbortSignal): Promise<unknown> {
     // `discardBody`).
     if (res.status >= 300 && res.status < 400) {
       discardBody(res);
-      return null;
+      const outcome: FetchOutcome = { ok: false, reason: 'redirect', status: res.status };
+      logFetchFailure(url, outcome);
+      return outcome;
     }
     // Belt and braces for the same thing under a different runtime: the fetch
     // spec also permits an opaque-redirect placeholder (status 0) for manual
     // mode, and `redirected` catches a runtime that ignored the option.
     if (res.type === 'opaqueredirect' || res.redirected) {
       discardBody(res);
-      return null;
+      const outcome: FetchOutcome = { ok: false, reason: 'redirect', status: res.status };
+      logFetchFailure(url, outcome);
+      return outcome;
     }
 
     if (!res.ok) {
       discardBody(res);
-      return null;
+      const outcome: FetchOutcome = { ok: false, reason: 'http', status: res.status };
+      // A 404 is the upstream answering the question, so it is not worth a line
+      // in the log the way a 5xx or a 429 is.
+      if (!isMiss(outcome)) logFetchFailure(url, outcome);
+      return outcome;
     }
-    return await res.json();
-  } catch {
-    return null;
+
+    try {
+      return { ok: true, body: await res.json() };
+    } catch (error) {
+      const outcome: FetchOutcome = { ok: false, reason: 'parse' };
+      logFetchFailure(url, outcome, error);
+      return outcome;
+    }
+  } catch (error) {
+    // `AbortError` is the route budget expiring, not the upstream saying no —
+    // the single most important thing this function now reports, because it is
+    // what `resolvePdsEndpoint` must never cache.
+    const aborted =
+      signal.aborted || (error instanceof Error && error.name === 'AbortError');
+    const outcome: FetchOutcome = { ok: false, reason: aborted ? 'aborted' : 'network' };
+    logFetchFailure(url, outcome, error);
+    return outcome;
   }
+}
+
+/**
+ * `fetchJsonOutcome` for the callers that genuinely cannot act on the reason.
+ *
+ * Resolving a handle either produces a handle or does not; there is no cache to
+ * poison and nothing to retry differently. `resolvePdsEndpoint` is the one place
+ * the distinction changes behaviour, and it uses the outcome form directly.
+ */
+async function fetchJson(url: string, signal: AbortSignal): Promise<unknown> {
+  const outcome = await fetchJsonOutcome(url, signal);
+  return outcome.ok ? outcome.body : null;
 }
 
 /**
@@ -319,21 +426,27 @@ async function fetchJson(url: string, signal: AbortSignal): Promise<unknown> {
  * `get` returns `undefined` for a miss. Callers store `string | null`, so a
  * cached negative ("this DID has no usable PDS") is distinguishable from a
  * miss and is not re-fetched on every record in a thread.
+ *
+ * `set` takes an optional per-entry TTL. A positive answer is a fact that
+ * changes rarely and is worth the full ten minutes; a negative one is a claim
+ * about an absence, and holding it that long makes a DID that has just been
+ * given a PDS — or a document we read while an upstream was mid-migration —
+ * invisible for the rest of the window. See `NEGATIVE_TTL_MS`.
  */
 function createTtlCache<V>(ttlMs: number, maxEntries: number) {
-  const store = new Map<string, { at: number; value: V }>();
+  const store = new Map<string, { expiresAt: number; value: V }>();
 
   return {
     get(key: string): V | undefined {
       const hit = store.get(key);
       if (!hit) return undefined;
-      if (Date.now() - hit.at > ttlMs) {
+      if (Date.now() > hit.expiresAt) {
         store.delete(key);
         return undefined;
       }
       return hit.value;
     },
-    set(key: string, value: V): void {
+    set(key: string, value: V, entryTtlMs: number = ttlMs): void {
       // A Map iterates in insertion order, so the first key is the oldest
       // write — good enough eviction for a cache whose entries all expire
       // anyway.
@@ -341,7 +454,7 @@ function createTtlCache<V>(ttlMs: number, maxEntries: number) {
         const oldest = store.keys().next();
         if (!oldest.done) store.delete(oldest.value);
       }
-      store.set(key, { at: Date.now(), value });
+      store.set(key, { expiresAt: Date.now() + entryTtlMs, value });
     },
   };
 }
@@ -398,21 +511,32 @@ function didWebDocUrl(did: string): string | null {
   return isSafeHttpsUrl(url) ? url : null;
 }
 
-/** Fetch a DID document (the W3C shape, with `service` as an array). */
-async function fetchDidDocument(did: string, signal: AbortSignal): Promise<unknown> {
+/**
+ * Fetch a DID document (the W3C shape, with `service` as an array).
+ *
+ * Returns the outcome rather than the body, because `resolvePdsEndpoint` has to
+ * know whether it read a document or merely failed to.
+ */
+async function fetchDidDocument(did: string, signal: AbortSignal): Promise<FetchOutcome> {
   if (did.startsWith('did:plc:')) {
     // The document, not `/data`. plc.directory serves both: `/data` is PLC's
     // own operation state, where services are an object keyed by name with an
     // `endpoint` field, while the bare path serves the standard DID document
     // every other atproto implementation reads. Only one of those shapes is
     // worth teaching this app.
-    return fetchJson(`${PLC_DIRECTORY}/${encodeURIComponent(did)}`, signal);
+    return fetchJsonOutcome(`${PLC_DIRECTORY}/${encodeURIComponent(did)}`, signal);
   }
   if (did.startsWith('did:web:')) {
     const url = didWebDocUrl(did);
-    return url ? fetchJson(url, signal) : null;
+    // An unusable did:web is a settled fact about the DID string itself — no
+    // request was made and none ever will succeed — so it reports as a 404-ish
+    // miss rather than as a transient failure.
+    return url
+      ? fetchJsonOutcome(url, signal)
+      : { ok: false, reason: 'http', status: 404 };
   }
-  return null;
+  // A DID method we do not implement. Also settled, also not transient.
+  return { ok: false, reason: 'http', status: 404 };
 }
 
 /** Read the claimed handle out of the DID document. */
@@ -513,6 +637,21 @@ export async function resolveDidToHandleCached(
  * service id/type pair stops us picking up some unrelated service the DID
  * also advertises, and the address check stops the DID's owner from pointing
  * us at something inside our own network.
+ *
+ * **A failure to ask is never cached.** This is the whole reason `fetchJson`
+ * grew an outcome type. The previous version wrote `null` into `pdsCache` for
+ * any failure at all, so one aborted lookup — and aborts are routine, since
+ * `mapWithConcurrency` runs these under a 5s route budget — recorded "this DID
+ * has no usable PDS" for ten minutes. Measured: a cold-start burst of 60
+ * concurrent requests for one real flush's OG card served the generic fallback
+ * 25 times, and a serial run poisoned the cache on its first failure and then
+ * served the generic PNG for every subsequent card until the process restarted.
+ * A `notFound()` on the permalink page and a dropped author in a reply thread
+ * came from the same line.
+ *
+ * So only an answer counts: a document we actually read that contained no
+ * usable service entry, or an upstream 404/410 saying the DID is not there.
+ * Anything else returns null uncached, and the next request tries again.
  */
 export async function resolvePdsEndpoint(
   did: string,
@@ -521,9 +660,23 @@ export async function resolvePdsEndpoint(
   const cached = pdsCache.get(did);
   if (cached !== undefined) return cached;
 
-  const doc = await fetchDidDocument(did, signal);
-  const endpoint = pdsFromDidDocument(doc);
+  const outcome = await fetchDidDocument(did, signal);
+
+  if (!outcome.ok) {
+    // A 404/410 is the directory answering; anything else is us failing to ask.
+    if (isMiss(outcome)) pdsCache.set(did, null, PDS_NEGATIVE_TTL_MS);
+    return null;
+  }
+
+  const endpoint = pdsFromDidDocument(outcome.body);
   const safe = endpoint !== null && isSafeHttpsUrl(endpoint) ? endpoint : null;
+
+  if (safe === null) {
+    // We read the document and it does not advertise a PDS we are willing to
+    // talk to. That is a real negative, but a short-lived one.
+    pdsCache.set(did, null, PDS_NEGATIVE_TTL_MS);
+    return null;
+  }
 
   pdsCache.set(did, safe);
   return safe;

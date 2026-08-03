@@ -1,18 +1,38 @@
-/* Contribution grid.
-   Every colour here resolves from a globals.css token, including the five
-   shades of the scale, so this file names no colour and the whole card follows
-   the theme without a dark-mode block of its own. See the ramp note further
-   down for why that is not just tidiness. */
+/* ==========================================================================
+   Contribution grid — Squish
+
+   A --panel card on the page ground, and 371 little porcelain tiles inside it.
+
+   The old version drew every cell with a 1px outline, because at 1.19:1 the
+   lightest swatch was a shape you could lose against the card. That device is
+   gone: --tile-border resolves to transparent now (globals.css rule 2), so the
+   outline drew nothing at all and the grid was a smear of pale blue. Shape here
+   comes from the same places it comes from everywhere else in the system — a
+   fill, a recess, and a highlight.
+
+   Every colour resolves from a globals.css token, including the five shades of
+   the scale, so this file names no colour and the whole card follows the theme
+   without a dark-mode block of its own. See the ramp note further down for why
+   that is not just tidiness.
+   ========================================================================== */
 
 .card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  background-color: var(--card-background);
-  border: 1px solid var(--tile-border);
-  border-radius: var(--radius-md);
+  gap: var(--space-4);
+  background-color: var(--panel);
+  /* The soft sheen every flat panel in the app carries. A near no-op on a white
+     light-theme surface by construction; it is what stops the dark card reading
+     as a flat rectangle. */
+  background-image: var(--sheen);
+  border-radius: var(--r-lg);
   padding: var(--space-5);
-  color: var(--text-color);
+  color: var(--ink);
+  box-shadow: var(--sh-2);
+  /* The profile's hero panel arriving. `backwards` rather than `both`: a
+     filled-forwards transform would keep asserting itself over anything that
+     moves inside the card afterwards. */
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
 
   /* Grid geometry. These are lengths, not colours, so unlike the palette they
      have nothing to switch between themes — the same reason globals.css keeps
@@ -20,13 +40,35 @@
      Prefixed because CSS Modules hash class names but *not* custom property
      names: an unprefixed --cell-size would be a global, inherited into and out
      of every other module rendered on the same page. */
-  --cg-cell: 11px;
+  --cg-cell: 12px;
   --cg-gap: 3px;
-  /* var(--radius-sm) is 4px, which on an 11px square is a circle. */
-  --cg-radius: 2px;
+  /* Rule 3 says nothing is sharper than --r-sm, and --r-sm on a 12px square is
+     a circle. A third of it is the same instruction at this scale: 4px on 12px
+     is unmistakably a rounded tile and still unmistakably a square. Derived
+     rather than written down so it follows if the corner scale is ever
+     retuned. */
+  --cg-radius: calc(var(--r-sm) / 3);
+
+  /* The porcelain highlight, at a quarter of the size the round wells wear it.
+     --cap-well itself is not usable here: its glass cap is a hard 45%/46% step,
+     which on a 12px tile is a flat white band over the top five pixels and
+     reads as damage rather than as shine. A single soft off-centre catch is the
+     same idea at a size that can carry it. Scaled off --well-a so it follows
+     the theme (0.24 in light, 0.08 in dark) rather than blowing the dark tiles
+     out.
+
+     Deliberately weak. At full --well-a a level-1 tile's hotspot lands within a
+     few points of an empty one, and the first step of the ramp — the step that
+     tells you a day happened at all — is the one that cannot afford to be
+     blurred. */
+  --cg-glaze: radial-gradient(
+    115% 90% at 30% 16%,
+    rgba(255, 255, 255, calc(var(--well-a) * 0.34)),
+    rgba(255, 255, 255, 0) 64%
+  );
 
   /* A flex or grid item's automatic minimum size is its content's, not zero,
-     and the content here is a 740px grid. Dropped into a flex column — which
+     and the content here is an ~800px grid. Dropped into a flex column — which
      is how the profile page stacks its cards — a card that never shrinks below
      its content takes a 360px phone sideways with it, and it is the page that
      scrolls, not .scroller. These two say "shrink; the scroller has this". */
@@ -42,17 +84,29 @@
      the page's own horizontal scroll — on iOS that is the back gesture, fired
      halfway through reading a year of history. */
   overscroll-behavior-x: contain;
-  /* Keeps a classic (non-overlay) scrollbar off the Saturday row. */
-  padding-bottom: var(--space-1);
+  /* Keeps a classic (non-overlay) scrollbar off the Saturday row. --space-2
+     rather than --space-1 because it is also the headroom the bottom row needs
+     when a cell pops on hover: the overflow clip is the padding box, so a tile
+     that grows ~4px past its own edge is clipped at 4px of padding and not at
+     8px. */
+  padding-bottom: var(--space-2);
+  /* No background, so this radius is invisible at rest. It exists so the focus
+     ring below lands round: globals.css deliberately does not set a radius on
+     :focus-visible, because an outline already follows the element's own
+     corners and forcing one there would reshape the element the moment a
+     keyboard reached it. Giving the box the radius permanently is how you get a
+     round ring without a shape change. */
+  border-radius: var(--r-md);
 }
 
 /* The container is focusable so it can be scrolled from the keyboard; a focus
    ring is the whole reason that is worth doing, since an invisible focus stop
-   is just a tab press that appears to do nothing. */
+   is just a tab press that appears to do nothing. Matches the global ring
+   rather than inventing a quieter one — the grid is the widest thing on the
+   page and the ring has to bound all of it. */
 .scroller:focus-visible {
-  outline: 2px solid var(--accent-accessible);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
+  outline: 3px solid var(--sky-text);
+  outline-offset: 3px;
 }
 
 /*      col 1        col 2
@@ -64,7 +118,10 @@
   display: grid;
   grid-template-columns: auto auto;
   column-gap: var(--space-2);
-  row-gap: var(--space-1);
+  /* The same headroom the scroller keeps at the bottom, for the same reason:
+     the top row of tiles pops into this gap on hover, and at --space-1 the ring
+     would have clipped the month labels above it. */
+  row-gap: var(--space-2);
   /* max-content, so the grid keeps its real width inside the scroller. Left to
      stretch it would be squeezed to the card and 53 columns would collapse
      into a smear. */
@@ -81,14 +138,15 @@
      label over the week it names. */
   grid-auto-columns: var(--cg-cell);
   column-gap: var(--cg-gap);
-  font-size: var(--text-xs);
+  font-size: var(--text-2xs);
+  font-weight: 700;
   line-height: 1;
-  color: var(--secondary-foreground);
+  color: var(--ink-3);
 }
 
 .month {
   grid-row: 1;
-  /* "September" is nine times the width of the 11px column it is anchored to.
+  /* "September" is nine times the width of the 12px column it is anchored to.
      Letting it overflow keeps the column grid aligned with the cells; making
      the track fit the text would push every following month one week to the
      right of the days it describes. */
@@ -102,9 +160,10 @@
   grid-template-rows: repeat(7, var(--cg-cell));
   row-gap: var(--cg-gap);
   align-items: center;
-  font-size: var(--text-xs);
+  font-size: var(--text-2xs);
+  font-weight: 700;
   line-height: 1;
-  color: var(--secondary-foreground);
+  color: var(--ink-3);
 }
 
 .weekday {
@@ -130,16 +189,12 @@
   height: var(--cg-cell);
 }
 
+/* A tile: rounded, filled, glazed, and with no line anywhere on it. */
 .cell,
 .swatch {
   display: block;
   border-radius: var(--cg-radius);
-  /* A hairline so the lightest swatch still reads as a square: level 0 is
-     1.19:1 against the card in both themes, which is a shape you can lose.
-     outline rather than border, because a 1px border on each side would take
-     2 of the cell's 11px. */
-  outline: 1px solid var(--tile-border);
-  outline-offset: -1px;
+  background-image: var(--cg-glaze);
 }
 
 /* Out of range, not a zero day. The library distinguishes the two and so does
@@ -153,80 +208,138 @@
 /* ==========================================================================
    The five shades
 
-   Mixed from --chart-bar rather than written down, so the scale is whatever
-   the theme's chart colour is:
+   Mixed from --sky rather than written down, so the scale is the brand blue
+   wherever the theme puts it:
 
-     levels 1-2 mix TOWARD --card-background — the surface the cells sit on, so
-       a quiet day stays close to an empty one;
-     levels 3-4 mix TOWARD --foreground-rgb — the text colour, i.e. as far from
-       the surface as this theme goes.
+     level 0  an empty well — --skeleton, flat, with a recessed lip;
+     levels 1-2 climb from the surface toward --sky, level 2 landing on it;
+     levels 3-4 carry on past --sky toward --ink — the text colour, i.e. as far
+       from the surface as this theme goes.
 
-   Both targets flip with the theme, so the ramp runs light-to-dark in light
-   mode and dark-to-light in dark mode without a second set of values to keep
-   in sync. What matters is that it is monotone in *luminance* both ways rather
+   Both mix targets flip with the theme, so the ramp runs light-to-dark in light
+   mode and dark-to-light in dark mode without a second set of values to keep in
+   sync. What matters is that it is monotone in *luminance* both ways rather
    than a walk through hues: that is what keeps the five steps ordered for a
    reader with any dichromacy, in greyscale, and on a bad projector.
 
    Contrast ratio between adjacent shades — level 1 against level 0, level 2
    against level 1, and so on:
-     light  1.27  1.32  1.29  2.03   (L0 e6ebf0 -> L4, span 4.38:1)
-     dark   2.29  1.78  1.45  1.30   (L0 2c2c2c -> L4, span 7.68:1)
-   For scale, GitHub's own first step is about 1.22.
+     light  1.43  1.38  1.40  1.46   (L0 dceaf5 -> L4 3575a9, span 4.03:1)
+     dark   2.86  1.77  1.26  1.25   (L0 21374b -> L4 add6f7, span 8.01:1)
+   For scale, GitHub's own first step is about 1.22, and nothing here is under
+   1.25. Level 0 itself sits at 1.23:1 against the card in light and 1.21:1 in
+   dark, which is deliberately near-invisible as a *fill* — the lip below is
+   what draws it.
+
+   Light is the even ramp and dark is front-loaded, and that is the palette
+   rather than a mistake: --sky is fixed in both themes, so in light it is only
+   2.42:1 above the panel and three steps have to share that, while in dark it
+   is 6.14:1 above the panel and the first two steps take most of the range.
+   Both directions stay ordered and separable, which is the property that
+   matters.
 
    The rgba() line under each is the fallback for engines without color-mix
    (pre-2023). Alpha over the card is the same arithmetic as mixing with it, so
    the bottom half could be matched exactly — but alpha cannot reach past the
    solid bar, and the top two shades are mixed the other way, toward the text
-   colour. The four alphas are re-spread rather than copied so that the
-   fallback still has five separable steps instead of two exact ones and two
-   that collide. Without any fallback the declaration is dropped outright and
-   every active day paints nothing: a busy year rendering as a blank grid is
-   not a worse-looking graph, it is a false one.
+   colour. So the four alphas are re-spread rather than copied: 0.44/0.63/0.82/1
+   is the spread that maximises the *smallest* adjacent step across both themes,
+   which lands the light ramp at a flat 1.18 four times over rather than leaving
+   one pair at 1.14 and the rest with range to spare. Without any fallback the
+   declaration is dropped outright and every active day paints nothing: a busy
+   year rendering as a blank grid is not a worse-looking graph, it is a false
+   one.
    ========================================================================== */
 
+/* An empty day is an empty well, not a grey box: the flat recessed fill the
+   rest of the app uses for inputs and the emoji reel, with the same inset lip
+   at the top edge. That lip is what replaces the hairline — it is the one part
+   of the cell that is genuinely darker than the card, so it draws the tile's
+   shape without an outline the system no longer allows.
+
+   background-image is stood back down here on purpose: the glaze is what a
+   *filled* tile does with light, and on level 0 it would push the top-left back
+   toward the panel colour and dissolve the very square the lip just drew. Same
+   specificity as the .cell rule above, so this wins on source order — keep it
+   below. */
 .level0 {
   background-color: var(--skeleton);
+  background-image: none;
+  box-shadow: inset 0 1px 0 var(--shadow-tint);
 }
 
 .level1 {
-  background-color: rgba(var(--primary-rgb), 0.4);
-  background-color: color-mix(in srgb, var(--chart-bar) 50%, var(--card-background));
+  background-color: rgba(var(--primary-rgb), 0.44);
+  background-color: color-mix(in srgb, var(--sky) 65%, var(--panel));
 }
 
+/* Written as a no-op mix rather than as a bare `var(--sky)`, which is the same
+   colour and would be the obvious way to say it. A bare var() is valid
+   everywhere, so it would never fall back — and then on a pre-color-mix engine
+   this level alone would resolve while 3 and 4 dropped to alpha, leaving the
+   top of the ramp reading sky, lighter, sky. A ramp that reverses is worse than
+   a flat one, because it is still legible and it is wrong. Spelling it as a mix
+   keeps all four declarations standing or falling together. */
 .level2 {
-  background-color: rgba(var(--primary-rgb), 0.65);
-  background-color: color-mix(in srgb, var(--chart-bar) 80%, var(--card-background));
+  background-color: rgba(var(--primary-rgb), 0.63);
+  background-color: color-mix(in srgb, var(--sky) 100%, var(--panel));
 }
 
 .level3 {
-  background-color: rgba(var(--primary-rgb), 0.85);
-  background-color: color-mix(in srgb, var(--chart-bar) 95%, var(--foreground-rgb));
+  background-color: rgba(var(--primary-rgb), 0.82);
+  background-color: color-mix(in srgb, var(--sky) 70%, var(--ink));
 }
 
 .level4 {
   background-color: rgb(var(--primary-rgb));
-  background-color: color-mix(in srgb, var(--chart-bar) 50%, var(--foreground-rgb));
+  background-color: color-mix(in srgb, var(--sky) 40%, var(--ink));
 }
 
-/* Hover strengthens the hairline so it is obvious which cell the title tooltip
-   belongs to — at a 14px pitch the pointer covers three of them. Pointer-only:
-   on a touch screen :hover sticks to the last tapped cell. */
+/* Hover pops the tile out of the grid, so it is obvious which cell the title
+   tooltip belongs to — at a 15px pitch the pointer covers three of them.
+
+   The old version thickened the cell's hairline, which is not available any
+   more and would not have survived rule 2 anyway. A tile that lifts is the
+   system's own answer: it grows, it cuts itself out of its neighbours with the
+   wordmark's panel-coloured halo, and it sits on a hard offset like everything
+   else that is raised. z-index because a grid item only paints above its later
+   siblings if it asks to, and the halo has to cover the neighbours rather than
+   be covered by them.
+
+   The halo is written out at 2px rather than taken from --halo, which is 3px:
+   the gap between two cells is 3px, so the system value would close it
+   completely and the popped tile would sit in a puddle of panel colour with its
+   neighbours' edges eaten. 2px leaves a hairline of gap showing on each side,
+   which is what makes it read as one tile lifted off a grid rather than as a
+   hole punched in one.
+
+   Pointer-only: on a touch screen :hover sticks to the last tapped cell, which
+   would leave one tile permanently inflated. The legend swatches are excluded
+   by selector — they sit inside a line of text, and text that jumps when the
+   mouse crosses it is worse than no affordance. */
 @media (hover: hover) {
   .cell {
-    transition: outline-color 120ms ease;
+    transition:
+      transform var(--dur-1) var(--spring),
+      box-shadow var(--dur-1) var(--spring);
   }
 
+  /* 1.3, not more. The tile grows ~1.8px a side and its ring another ~2.6px,
+     which is the 4px of headroom the gaps above and below were widened to
+     carry; a bigger pop starts being clipped by the scroller instead. */
   .cell:hover {
-    outline-color: var(--foreground-rgb);
+    transform: scale(1.3);
+    box-shadow: 0 0 0 2px var(--panel), 0 2px 0 var(--shadow-tint);
+    z-index: 1;
   }
 }
 
-/* Repeated locally rather than left to the global reduced-motion rule, so the
-   component stays correct if it is ever lifted out of this app. Ordered after
-   the hover block because both selectors have the same specificity. */
+/* globals.css already flattens durations; this is the transform, which a
+   0.01ms transition would still land on. The ring stays, so the cell under the
+   pointer is still identified — it just does not move to say so. */
 @media (prefers-reduced-motion: reduce) {
-  .cell {
-    transition: none;
+  .cell:hover {
+    transform: none;
   }
 }
 
@@ -246,7 +359,8 @@
   gap: var(--space-2);
   min-width: 0;
   font-size: var(--text-sm);
-  color: var(--secondary-foreground);
+  font-weight: 600;
+  color: var(--ink-2);
   /* Digits share an advance width, so the busiest-day figure does not shuffle
      the line when it ticks over. */
   font-variant-numeric: tabular-nums;
@@ -257,8 +371,9 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: var(--text-xs);
-  color: var(--secondary-foreground);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  color: var(--ink-3);
 }
 
 .legendRow {
@@ -275,7 +390,8 @@
 .unavailable {
   margin: 0;
   font-size: var(--text-sm);
-  color: var(--secondary-foreground);
+  font-weight: 600;
+  color: var(--ink-2);
 }
 
 /* Stacks the placeholders the way .plot stacks the real month row and grid.
@@ -302,6 +418,7 @@
 @media (max-width: 600px) {
   .card {
     padding: var(--space-4);
+    border-radius: var(--r-md);
   }
 
   /* The stats line and the legend stop competing for one row and stack, rather

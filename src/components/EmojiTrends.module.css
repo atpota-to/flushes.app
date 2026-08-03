@@ -1,13 +1,17 @@
-/* Emoji trends.
-   Every colour is a globals.css token, so the list follows the theme without
-   this file declaring a palette of its own — and there are no new custom
-   properties to keep in sync across the light and dark blocks.
+/* ==========================================================================
+   Emoji trends — Squish
 
-   The component paints no card. /stats drops it inside an existing
-   `.emojiSection`, which is already --card-background with a border, and a card
-   inside a card reads as a nesting mistake. The rows are --input-background
-   tiles instead, matching the `.statCard` / `.emojiCard` treatment that page
-   already uses for content sitting on one of its sections. */
+   The component still paints no card of its own. /stats drops it into a
+   section that is already a --panel surface at --r-xl with --sh-2, and a card
+   inside a card reads as a nesting mistake. What it paints is the banding: each
+   row is a --panel-2 tile lifted off that surface by --sh-1 and separated from
+   its neighbours by space, in place of the hairline the old list drew between
+   them. Rule 2 — and that hairline asked for `1px solid var(--tile-border)`,
+   which resolves to transparent here and drew nothing at all.
+
+   Every colour is a globals.css token, so the list follows the theme without
+   this file declaring a palette and without a dark-mode block to keep in sync.
+   ========================================================================== */
 
 .wrap {
   display: flex;
@@ -29,26 +33,78 @@
    baseline of three ("1,284 uses / was 3 / ▲ +1,281 / +42,700%"). Those two
    blocks do not both fit on one line in a 320px column, and fixed grid tracks
    would have kept them on that line and let them overlap. Wrapping drops the
-   change block onto its own line, still flush right. */
+   change block onto its own line, still flush right.
+
+   Padding is asymmetric for the same reason the leaderboard's is: the emoji
+   well is a 44px disc that wants to sit near the row's edge, while the change
+   chip on the right is inset text. */
 .row {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   flex-wrap: wrap;
-  background-color: var(--input-background);
-  border: 1px solid var(--tile-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-4);
-  color: var(--text-color);
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
+  border-radius: var(--r-lg);
+  background-color: var(--panel-2);
+  color: var(--ink);
+  box-shadow: var(--sh-1);
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+  transition:
+    transform var(--dur-2) var(--spring),
+    box-shadow var(--dur-2) var(--spring);
 }
 
+/* Staggered arrival, capped at eight so an expanded list does not crawl in.
+   The rows revealed by "Show N more" mount fresh, so they spring in too. */
+.row:nth-child(2) { animation-delay: 40ms; }
+.row:nth-child(3) { animation-delay: 80ms; }
+.row:nth-child(4) { animation-delay: 120ms; }
+.row:nth-child(5) { animation-delay: 160ms; }
+.row:nth-child(6) { animation-delay: 200ms; }
+.row:nth-child(7) { animation-delay: 240ms; }
+.row:nth-child(8) { animation-delay: 280ms; }
+.row:nth-child(n + 9) { animation-delay: 320ms; }
+
+/* The row carries a `title` describing the whole movement as one sentence, so
+   there is something under the pointer worth acknowledging. Lift 2px, shadow
+   grows 2px: the bottom edge stays where it was. */
+.row:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sh-2);
+}
+
+/* The same 44px coloured disc the feed rows, the favourites grid and the stats
+   breakdown use. The fill is keyed off the glyph itself (lib/emoji-tone.ts), so
+   an emoji that is coral in the breakdown directly above this list is coral
+   here too — which is the whole point of hashing the emoji rather than the row
+   position. Candy accents are fills only and never carry text. */
 .emoji {
-  font-size: 1.75rem;
-  line-height: 1;
+  background-image: var(--cap-well);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
   /* Never squashed: the glyph is the row's identity and the allowlist upstream
      guarantees it is a single emoji, so there is nothing here to shrink. */
   flex-shrink: 0;
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+  box-shadow: var(--sh-1);
+  font-size: var(--text-xl);
+  line-height: 1;
+  /* Centres the glyph optically in the well; the pair is measured per device,
+     see --emoji-lift. */
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
 }
+
+.emoji[data-tone='0'] { background-color: var(--em-a-2); }
+.emoji[data-tone='1'] { background-color: var(--em-b-2); }
+.emoji[data-tone='2'] { background-color: var(--em-a-1); }
+.emoji[data-tone='3'] { background-color: var(--em-b-1); }
+.emoji[data-tone='4'] { background-color: var(--em-a-3); }
+.emoji[data-tone='5'] { background-color: var(--em-b-3); }
 
 .metric {
   display: flex;
@@ -69,7 +125,8 @@
 
 .count {
   font-size: var(--text-lg);
-  font-weight: 600;
+  font-weight: 700;
+  color: var(--ink);
   /* Digits share an advance width, so the counts line up down the column
      instead of drifting with whichever figures each row happens to contain. */
   font-variant-numeric: tabular-nums;
@@ -78,17 +135,22 @@
 
 .unit {
   font-size: var(--text-sm);
-  color: var(--secondary-foreground);
+  font-weight: 600;
+  color: var(--ink-2);
 }
 
+/* The baseline is what makes the interesting rows legible: "+42,700%" beside
+   "was 3" is instantly recognisable as one person discovering an emoji. */
 .baseline {
   font-size: var(--text-xs);
-  color: var(--secondary-foreground);
+  font-weight: 600;
+  color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 
 /* margin-left:auto keeps this block flush right on the row it shares with the
-   count, and also on its own line once the row has wrapped. */
+   count, and also on its own line once the row has wrapped. The direction
+   classes below paint it; .delta and .percent both inherit that colour. */
 .change {
   display: flex;
   flex-direction: column;
@@ -99,14 +161,21 @@
   text-align: right;
 }
 
+/* The movement, as a chip. A pill on a soft semantic fill is how this system
+   states a status (the feed's success and error banners, the live indicator),
+   and it gives the number an edge to sit against on a row that is otherwise
+   all text. */
 .delta {
   display: flex;
   align-items: baseline;
   gap: var(--space-1);
-  font-size: var(--text-base);
-  font-weight: 600;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-pill);
+  font-size: var(--text-sm);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  box-shadow: var(--sh-1);
 }
 
 .arrow {
@@ -115,94 +184,147 @@
 }
 
 .percent {
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-/* --success-text and --error-text, not --success-color and --error-color: the
-   bright pair is the 3:1 green and red for borders and fills, and --success-color
-   measures 2.54:1 as text. These are normal-size text. On --input-background:
-   5.13:1 / 6.54:1 in light, 10.8:1 / 5.12:1 in dark.
+/* --ok and --bad, the semantic pair, rather than the --success-text /
+   --error-text compatibility aliases that pointed at them.
+
+   Measured on the --panel-2 row, which is where .percent sits: --ok is 5.04:1
+   in light and 6.00:1 in dark, --bad 5.63:1 and 5.26:1. On the chip fills
+   below, 4.55:1 and 4.88:1 in light, 4.99:1 and 4.65:1 in dark.
 
    The colour is the second signal, never the only one. The ▲/▼/▶ glyph and the
    explicit +/- sign both carry direction on their own, so the row still reads
    correctly printed in greyscale or by someone who cannot separate the two. */
 .up {
-  color: var(--success-text);
+  color: var(--ok);
 }
 
 .down {
-  color: var(--error-text);
+  color: var(--bad);
 }
 
 .flat {
-  color: var(--secondary-foreground);
+  color: var(--ink-2);
+}
+
+/* The soft fills are opaque in light but translucent in dark, so on their own
+   they take the lightness of whatever they are laid over — and laid over a
+   --panel-2 row in dark they land at 4.42:1 for --ok and 4.09:1 for --bad, both
+   under the bar for normal text. Compositing the tint over --panel with a
+   same-colour gradient fixes the chip's ground wherever the component is
+   dropped: the light theme is unchanged, because an opaque fill covers the base
+   completely, and dark comes back to 4.99:1 and 4.65:1. */
+.up .delta {
+  background-color: var(--panel);
+  background-image: linear-gradient(var(--ok-soft), var(--ok-soft));
+}
+
+.down .delta {
+  background-color: var(--panel);
+  background-image: linear-gradient(var(--bad-soft), var(--bad-soft));
+}
+
+/* No movement, so no semantic colour: the quiet well every neutral chip in the
+   app wears. */
+.flat .delta {
+  background-color: var(--sky-softer);
 }
 
 /* "new" deliberately does not take the direction colour it is nested in. It is
    a statement about the baseline, not about movement, and painting it green
-   would claim a rise of an amount nobody measured. */
+   would claim a rise of an amount nobody measured — but it is not a null
+   either. An emoji nobody had used before is the most interesting thing this
+   list can report, so it gets the one accent in the palette that is neither
+   blue nor semantic: --lemon, the light end of the coral family.
+
+   --on-sky as the label. The accent quartet is theme-independent (--em-* is
+   declared once and never re-pointed), so the ink on it has to be dark in both
+   themes, which --on-sky is — #0e3555 light, #0a2437 dark, 7.65:1 and better.
+   --ink would invert to near-white in dark and vanish. */
 .newPill {
   display: inline-block;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-full);
-  background-color: var(--hover-overlay);
-  color: var(--text-color);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-pill);
+  background-color: var(--lemon);
+  color: var(--on-sky);
   font-size: var(--text-xs);
-  font-weight: 500;
-  line-height: 1.6;
+  font-weight: 700;
+  line-height: 1.4;
   white-space: nowrap;
+  box-shadow: var(--sh-1);
 }
 
+/* A recessed well rather than a bare line: an empty state is a real slot with
+   nothing in it yet, which is the shape this system uses for that everywhere
+   else. */
 .empty {
   margin: 0;
-  font-size: var(--text-sm);
-  color: var(--secondary-foreground);
-  line-height: 1.4;
+  padding: var(--space-4);
+  border-radius: var(--r-lg);
+  background-color: var(--sky-softer);
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink);
 }
 
-/* The only control in the component. 44px is the floor, and the quiet button
-   palette rather than the accent fill because this sits inside a section whose
-   heading it should not compete with. */
+/* The only control in the component, and the only tab stop it adds. 44px is the
+   floor. The quiet well palette rather than the --sky fill the bare <button>
+   rule would give it, because this sits inside a section whose heading it
+   should not compete with; the glass cap from globals.css survives, since
+   nothing here repaints background-image. */
 .moreButton {
+  width: 100%;
   /* min-height is what reaches 44px — the label alone is about 39px — and the
      flex centring is what keeps it looking deliberate rather than top-aligned
      in the extra space. */
   min-height: 44px;
-  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: var(--button-background);
-  color: var(--button-text);
-  border: 1px solid var(--input-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  color: var(--sky-text);
   font-size: var(--text-sm);
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 0.2s;
+  font-weight: 700;
+  box-shadow: var(--sh-2);
+  transition:
+    transform var(--dur-2) var(--spring),
+    box-shadow var(--dur-2) var(--spring),
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
 }
 
-.moreButton:hover {
-  background-color: var(--button-hover);
+/* Without this the bare-button hover in globals.css would repaint the face
+   --sky and leave --sky-text on top of it at 1.9:1. */
+.moreButton:hover:not(:disabled) {
+  background-color: var(--sky-soft);
+  color: var(--sky-text-hover);
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
+}
+
+/* The squish: the face sinks by exactly the amount the shadow loses, so the
+   bottom edge stays put. */
+.moreButton:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
 }
 
 /* The replacement for the ring, not another `outline: none` with nothing after
-   it: this is the only tab stop the component adds, and losing it would make
-   the list unusable from the keyboard for the rows it hides. */
+   it: losing this would make the list unusable from the keyboard for the rows
+   it hides. Restated only to pull the radius back to a pill. */
 .moreButton:focus-visible {
-  outline: 2px solid var(--accent-accessible);
-  outline-offset: 2px;
-}
-
-/* Repeated locally rather than left to the global reduced-motion rule, so the
-   button stays honest wherever this component is imported. */
-@media (prefers-reduced-motion: reduce) {
-  .moreButton {
-    transition: none;
-  }
+  outline: 3px solid var(--sky-text);
+  outline-offset: 3px;
+  border-radius: var(--r-pill);
 }
 
 /* Announces the loading state while the skeleton rows stay aria-hidden, and
@@ -221,11 +343,18 @@
 
 @media (max-width: 600px) {
   .row {
-    padding: var(--space-3);
     gap: var(--space-2);
+    padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
   }
+}
 
-  .emoji {
-    font-size: 1.5rem;
+/* Rule: any module that moves a thing on :hover or :active stands its
+   transforms down here. globals.css only neutralises duration, and a spring
+   that completes in 0.01ms still lands on its final transform. */
+@media (prefers-reduced-motion: reduce) {
+  .row:hover,
+  .moreButton:hover:not(:disabled),
+  .moreButton:active:not(:disabled) {
+    transform: none;
   }
 }

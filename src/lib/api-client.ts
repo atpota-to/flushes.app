@@ -2,6 +2,8 @@ import { OAuthSession } from '@atproto/oauth-client-browser';
 import { Agent } from '@atproto/api';
 import { toFlushEmoji } from './flush-emoji';
 import { toReactionEmoji } from './reaction-emoji';
+import { SCOPE_UPGRADE_REQUIRED } from './scope-error';
+import { MAX_REPLY_BYTES, MAX_REPLY_GRAPHEMES, countGraphemes } from './reply-limits';
 import { parseAtUri } from './types/flush';
 import type {
   HydratedReaction,
@@ -193,18 +195,22 @@ export async function updateFlushRecord(
  * ---------------------------------------------------------------------- */
 
 /**
- * Thrown (as a plain `Error` with exactly this message) when a write is
- * refused because the session predates the wider scope.
+ * Re-exported, not defined here.
  *
- * `src/lib/oauth/scopes.ts` gained `repo:im.flushing.reaction` and
- * `repo:im.flushing.reply`, but a grant is fixed at authorization time — every
- * session issued before that change carries the old, flush-only scope, and
- * refreshing it does not widen it. Those users are signed in and look fine
- * right up until their first reaction, which the PDS rejects. The only fix is
- * a fresh authorization, so the UI turns this message into "Sign out and back
- * in to enable reactions" rather than showing a raw XRPC error.
+ * `SCOPE_UPGRADE_REQUIRED`, `MAX_REPLY_GRAPHEMES` and `countGraphemes` are all
+ * things a *component* needs — the reaction bar matches the first against its
+ * `error` prop, the reply composer renders the other two as a live counter —
+ * and none of them needs an atproto agent. But this module imports
+ * `@atproto/oauth-client-browser` and `@atproto/api` at the top, so importing
+ * any of them from here dragged ~130 kB of SDK into the initial bundle of every
+ * route rendering those components, defeating the `await import()` calls the
+ * pages use for exactly this reason. They now live in dependency-free leaf
+ * modules and are re-exported here so §3 still has one source of truth and any
+ * existing `from '@/lib/api-client'` import keeps working. New component code
+ * should import from the leaf module directly.
  */
-export const SCOPE_UPGRADE_REQUIRED = 'SCOPE_UPGRADE_REQUIRED';
+export { SCOPE_UPGRADE_REQUIRED } from './scope-error';
+export { MAX_REPLY_GRAPHEMES, countGraphemes } from './reply-limits';
 
 /**
  * Does this failure look like the PDS refusing the write for lack of scope?
@@ -245,50 +251,6 @@ function rethrowWrite(error: unknown): never {
     throw new Error(SCOPE_UPGRADE_REQUIRED);
   }
   throw error;
-}
-
-/** The lexicon's `maxGraphemes` for `im.flushing.reply.text`. */
-export const MAX_REPLY_GRAPHEMES = 240;
-
-/**
- * The lexicon's `maxLength` for the same field. Lexicon `maxLength` counts
- * UTF-8 *bytes*, not characters, and the two limits are not redundant: 240
- * graphemes of family-emoji ZWJ sequences is comfortably over 1000 bytes, so a
- * reply can satisfy the grapheme cap and still be rejected by a PDS that
- * validates the record. Checking both here means the user finds out in the
- * composer instead of after pressing send.
- */
-const MAX_REPLY_BYTES = 1000;
-
-/**
- * A segmenter is stateless and creating one is not free, so it is built once.
- * `Intl.Segmenter` is missing on older Safari and on Firefox before 125; the
- * fallback counts code points, which is still strictly better than `.length`
- * (it at least keeps a non-BMP emoji as one unit) even though it over-counts
- * ZWJ sequences and combining marks.
- */
-const graphemeSegmenter =
-  typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
-    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-    : null;
-
-/**
- * Count user-perceived characters.
- *
- * The flush composer caps its text with `String.length`, which counts UTF-16
- * code units: 🚽 costs 2 and 👨‍👩‍👧‍👦 costs 11, so an emoji-heavy status hits the
- * limit at a fraction of the advertised length. That is a known bug (see
- * TODO.md) and is not reproduced here — `maxGraphemes` in the lexicon means
- * graphemes, and this is what counts them.
- *
- * Exported so the reply composer displays the same number this function will
- * enforce; a counter that disagrees with the validator is its own bug.
- */
-export function countGraphemes(text: string): number {
-  if (graphemeSegmenter) {
-    return Array.from(graphemeSegmenter.segment(text)).length;
-  }
-  return Array.from(text).length;
 }
 
 /**

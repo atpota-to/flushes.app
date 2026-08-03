@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react';
 import { Skeleton } from './Skeleton';
+import { toneFor } from '@/lib/emoji-tone';
 import styles from './EmojiTrends.module.css';
 import type { EmojiTrend } from '@/lib/types/stats';
 
@@ -188,8 +189,15 @@ function TrendRow({ movement }: { movement: Movement }): JSX.Element {
           its own Unicode name is the correct reading — and hiding it would
           leave the row as a set of numbers about nothing. The button-shaped
           case, where the glyph IS the accessible name, is the one that needs a
-          spoken-name map (see EditFlushModal and ReactionBar). */}
-      <span className={styles.emoji}>{emoji}</span>
+          spoken-name map (see EditFlushModal and ReactionBar).
+
+          data-tone is presentation only: it picks one of the six emoji-well
+          fills, keyed off the glyph exactly as the stats page's own emoji
+          breakdown and the profile's favourites grid key theirs, so a given
+          face wears the same colour in all three places. */}
+      <span className={styles.emoji} data-tone={toneFor(emoji)}>
+        {emoji}
+      </span>
 
       <div className={styles.metric}>
         <span className={styles.headline}>
@@ -257,7 +265,9 @@ export default function EmojiTrends({ trends, loading = false, limit = DEFAULT_L
         <ul className={styles.list} aria-hidden="true">
           {Array.from({ length: SKELETON_ROWS }, (_, index) => (
             <li key={index} className={styles.row}>
-              <Skeleton width="1.75rem" height="1.75rem" radius="var(--radius-sm)" />
+              {/* Sized to the emoji well it stands in for, so the row does not
+                  change height when the real data lands. */}
+              <Skeleton width="44px" height="44px" radius="var(--r-pill)" />
               <div className={styles.metric}>
                 <Skeleton width="4.5rem" height="1.1rem" />
                 <Skeleton width="3.5rem" height="0.8rem" />
