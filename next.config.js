@@ -15,6 +15,13 @@ const nextConfig = {
 
   output: 'standalone',
 
+  // The sign-in page moved to /login. Permanent, because the old path was
+  // linked from the app itself and may be bookmarked; the OAuth callback is
+  // unaffected and stays at /auth/callback.
+  async redirects() {
+    return [{ source: '/auth/login', destination: '/login', permanent: true }];
+  },
+
   experimental: {
     // These packages reach for Node/browser APIs that shouldn't be bundled
     // into the server components graph.

@@ -9,6 +9,20 @@ export default function AboutPage() {
         <p className={styles.subtitle}>The world&rsquo;s 1st decentralized toilet. </p>
       </div>
 
+      {/* The credit chip from the home masthead. It is a colophon, and a
+          colophon belongs on the page people open to find out who made the
+          thing — not between the tagline and the feed. */}
+      <p className={styles.creditLine}>
+        Made by{' '}
+        <a href="https://bsky.app/profile/dame.is" target="_blank" rel="noopener noreferrer">
+          @dame.is
+        </a>{' '}
+        and{' '}
+        <a href="https://bsky.app/profile/atpota.to" target="_blank" rel="noopener noreferrer">
+          @atpota.to
+        </a>
+      </p>
+
       <div className={styles.section}>
         <h2>Our History</h2>
         <p>
@@ -62,10 +76,6 @@ export default function AboutPage() {
         <p>
           Flushes was created by <a href="https://bsky.app/profile/dame.is" target="_blank" rel="noopener noreferrer">Dame</a> as
           a fun side project exploring the possibilities of the AT Protocol and Bluesky.
-        </p>
-        <p>
-          Our psuedonmyous bathroom technician is <a href="https://bsky.app/profile/plumber.flushes.app" target="_blank" rel="noopener noreferrer">@plumber.flushes.app</a>, 
-          who&rsquo;s always ready to fix your plumbing problems.
         </p>
         <p>
           Flushes is now an experimental social network led by <a href="https://atpota.to/" target="_blank" rel="noopener noreferrer">atpotato</a>.

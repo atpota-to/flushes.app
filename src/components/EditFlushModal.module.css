@@ -5,6 +5,11 @@
    have resolved to nothing there. Stretching it also means a click that lands
    on the dialog itself is unambiguously a click outside the card. */
 .dialog {
+  /* The UA stylesheet gives <dialog> `color: CanvasText`, which cuts the
+     inheritance chain from <body> — so every descendant that does not set its
+     own colour falls back to black, against rule 1. Restated here so the
+     dialog inherits the palette like any other surface. */
+  color: var(--ink);
   position: fixed;
   inset: 0;
   width: 100%;
@@ -12,13 +17,17 @@
   max-width: 100%;
   max-height: 100%;
   margin: 0;
-  padding: var(--space-5);
+  /* Small gutter, generous card: on a phone the card is near-full-width and
+     does its padding on the inside. */
+  padding: var(--space-3);
+  /* `none`, not a token: this is the UA's default 2px dialog border being
+     removed, not decoration being drawn. */
   border: none;
   /* Was rgba(135, 206, 250, 0.74): a 74%-opaque sky-blue wash that tinted the
      page rather than dimming it. */
   background: var(--scrim);
   backdrop-filter: blur(4px);
-  color: var(--text-color);
+  color: var(--ink);
   overflow: hidden;
 }
 
@@ -26,64 +35,86 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  animation: var(--kf-fade-in) var(--dur-3) var(--ease-out);
 }
 
 .dialog::backdrop {
   background: transparent;
 }
 
+/* max-height: 100% resolves against the dialog's content box — the viewport
+   minus its gutter — so the card can never be taller than the screen and the
+   body scrolls instead. */
 .modalContent {
-  background: var(--card-background);
-  background-color: var(--card-background);
-  border: 1px solid var(--tile-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-7);
-  max-width: 600px;
   width: 100%;
-  max-height: 90vh;
+  max-height: 100%;
   overflow-y: auto;
-  /* Was a blue-tinted shadow that only read as a glow against the blue wash. */
-  box-shadow: 0 10px 40px var(--scrim);
+  overscroll-behavior: contain;
+  padding: var(--space-5);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  border-radius: var(--r-xl);
+  /* The one place --sh-float belongs: a floating surface, not an inflated one. */
+  box-shadow: var(--sh-float);
+  animation: var(--kf-spring-up) var(--dur-4) var(--spring-big) backwards;
 }
 
 .modalHeader {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-3);
   margin-bottom: var(--space-5);
 }
 
 .modalHeader h2 {
   margin: 0;
+  min-width: 0;
   font-size: var(--text-xl);
-  color: var(--title-color);
+  color: var(--ink);
 }
 
+/* 44px circle: this was a 5px/10px glyph, well under the minimum target. It is
+   deliberately not a --sky fill — the header should not compete with Save. */
 .closeButton {
-  background: none;
-  background-color: transparent;
-  border: none;
-  font-size: var(--text-xl);
-  cursor: pointer;
-  color: var(--text-color);
-  /* 44px square: this was a 5px/10px glyph, well under the minimum target. */
+  flex-shrink: 0;
+  width: 44px;
   min-width: 44px;
+  height: 44px;
   min-height: 44px;
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0;
+  font-size: var(--text-lg);
   line-height: 1;
-  transition: color 0.2s;
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  color: var(--ink-2);
+  box-shadow: var(--sh-2);
 }
 
-.closeButton:hover {
-  background-color: transparent;
-  color: var(--accent-accessible);
+/* The bare-button hover in globals.css repaints the face --sky; a close affordance
+   should stay quiet. */
+.closeButton:hover:not(:disabled) {
+  background-color: var(--sky-soft);
+  color: var(--ink);
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
+}
+
+/* Sinks by exactly the shadow height (4px resting, 1px pressed) so the bottom
+   edge stays put and only the face moves. */
+.closeButton:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
 }
 
 .closeButton:disabled {
+  background-color: var(--sky-softer);
+  color: var(--ink-3);
   opacity: 0.5;
+  box-shadow: none;
   cursor: not-allowed;
 }
 
@@ -91,71 +122,85 @@
    Tab inside, which only helps if the stop it lands on can be seen. */
 .modalContent button:focus-visible,
 .modalContent input:focus-visible {
-  outline: 2px solid var(--accent-accessible);
-  outline-offset: 2px;
+  outline: 3px solid var(--sky-text);
+  outline-offset: 3px;
 }
 
 /* Was --error-color (#ff5252) on --error-background, which is 2.9:1 in light
-   mode; --error-text is the text-safe pair in both themes. */
+   mode; --bad on --bad-soft is 4.92:1 light / 4.65:1 dark. */
 .error {
-  background: var(--error-background);
-  border: 1px solid var(--error-border);
-  border-radius: var(--radius-sm);
-  color: var(--error-text);
   padding: var(--space-4);
   margin-bottom: var(--space-5);
+  border-radius: var(--r-md);
+  background-color: var(--bad-soft);
+  color: var(--bad);
   font-size: var(--text-sm);
+  font-weight: 700;
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
 }
 
 .formGroup {
   margin-bottom: var(--space-6);
 }
 
+/* .groupLabel is the emoji picker's caption. It is a <span> rather than a
+   <label>, because a <label> with nothing to point htmlFor at labels nothing;
+   the radiogroup references it with aria-labelledby instead. */
 .formGroup label,
 .formGroup .groupLabel {
   display: block;
   margin-bottom: var(--space-2);
-  font-weight: 500;
-  color: var(--text-color);
+  font-weight: 700;
+  color: var(--ink-2);
   font-size: var(--text-sm);
 }
 
+/* Rule 2: the field is a recessed well, not an outlined box. */
 .inputWrapper {
   display: flex;
   align-items: center;
   width: 100%;
-  position: relative;
-  border: 1px solid var(--input-border);
-  border-radius: var(--radius-sm);
-  background-color: var(--input-background);
+  min-height: 52px;
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
+  transition: box-shadow var(--dur-2) var(--ease-out);
 }
 
 .inputWrapper:focus-within {
-  border-color: var(--accent-accessible);
+  box-shadow: inset 0 0 0 3px var(--sky);
 }
 
 .inputPrefix {
-  padding: var(--space-3);
+  flex-shrink: 0;
+  padding-left: var(--space-5);
+  padding-right: var(--space-2);
   font-size: var(--text-base);
-  color: var(--text-color);
-  font-weight: 500;
-  background-color: var(--input-prefix-background);
-  border-right: 1px solid var(--input-border);
-  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  font-weight: 700;
+  color: var(--ink-2);
 }
 
+/* min-width: 0 plus the ellipsis keeps a long status from widening the flex row
+   past the card at 360px. */
 .inputWithPrefix {
   flex: 1;
-  border: none;
-  padding: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) var(--space-5) var(--space-3) 0;
   font-size: var(--text-base);
   background: transparent;
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  color: var(--text-color);
+  border-radius: var(--r-pill);
+  color: var(--ink);
   font-family: inherit;
-  /* Keeps the field itself on a 44px line even though its border lives on the
-     wrapper. */
+  text-overflow: ellipsis;
+  /* Keeps the field itself on a 44px line even though the well is the wrapper. */
   min-height: 44px;
+}
+
+/* The wrapper already carries the focus ring; without this the global input
+   rule paints a second one inside it. */
+.inputWithPrefix:focus {
+  outline: none;
+  box-shadow: none;
 }
 
 .inputWithPrefix:disabled {
@@ -165,240 +210,401 @@
 
 .charCount {
   text-align: right;
+  padding-right: var(--space-4);
   font-size: var(--text-xs);
-  color: var(--timestamp-color);
-  margin-top: var(--space-1);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+  margin-top: var(--space-2);
 }
 
+/* 44px is the floor at every breakpoint; only the gap and padding tighten. */
 .emojiGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
   gap: var(--space-2);
   margin-top: var(--space-2);
   padding: var(--space-3);
-  border: 1px solid var(--input-border);
-  border-radius: var(--radius-md);
-  background-color: var(--emoji-grid-bg);
+  border-radius: var(--r-lg);
+  background-color: var(--sky-softer);
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
 }
 
 .emojiButton {
   position: relative;
-  background: var(--emoji-button-bg);
-  background-color: var(--emoji-button-bg);
-  border: 1px solid var(--emoji-button-border);
-  border-radius: var(--radius-sm);
-  padding: var(--space-2);
-  /* The global `button` rule now sets a light-on-accent colour, which is the
-     fallback glyph colour where the emoji has no colour presentation. */
-  color: var(--text-color);
-  font-size: var(--text-lg);
-  cursor: pointer;
-  transition: all 0.2s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  aspect-ratio: 1/1;
+  aspect-ratio: 1 / 1;
   /* Was 2rem (32px), below the 44px minimum touch target. */
   min-width: 44px;
   min-height: 44px;
-}
-
-.emojiButton:hover {
-  background: var(--button-hover);
-  background-color: var(--button-hover);
-  transform: scale(1.05);
-}
-
-.emojiButton.selected {
-  background: rgba(var(--primary-rgb), 0.2);
-  background-color: rgba(var(--primary-rgb), 0.2);
-  /* Border width, not just border colour, so the selected radio is still
-     identifiable without perceiving the blue. The 1px lost to the thicker
-     border comes back off the padding so nothing shifts. */
-  border: 2px solid var(--accent-accessible);
-  padding: calc(var(--space-2) - 1px);
-}
-
-/* The other half of the non-colour indicator: a check badge on the chosen
-   emoji, since scaling alone reads as a hover state. */
-.emojiButton.selected::after {
-  content: '\2713';
-  position: absolute;
-  right: 2px;
-  bottom: 2px;
-  font-size: var(--text-xs);
+  /* The two vertical steps fold in the measured correction, which centres
+     the glyph optically inside the round chip. */
+  padding: calc(var(--space-1) + var(--emoji-pad-top)) var(--space-1)
+    calc(var(--space-1) + var(--emoji-pad-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-xl);
   line-height: 1;
-  padding: 1px 3px;
-  border-radius: var(--radius-full);
-  background-color: var(--accent-accessible);
-  color: var(--on-accent);
+  border-radius: var(--r-pill);
+  background-color: var(--panel);
+  background-image: var(--cap-well);
+  /* The fallback glyph colour where an emoji has no colour presentation. */
+  color: var(--ink);
+  box-shadow: var(--sh-2);
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+}
+
+/* Staggered arrival, capped at the eighth cell so 28 emoji do not crawl in over
+   a second. */
+.emojiButton:nth-child(2) { animation-delay: 30ms; }
+.emojiButton:nth-child(3) { animation-delay: 60ms; }
+.emojiButton:nth-child(4) { animation-delay: 90ms; }
+.emojiButton:nth-child(5) { animation-delay: 120ms; }
+.emojiButton:nth-child(6) { animation-delay: 150ms; }
+.emojiButton:nth-child(7) { animation-delay: 180ms; }
+.emojiButton:nth-child(8) { animation-delay: 210ms; }
+.emojiButton:nth-child(n + 9) { animation-delay: 240ms; }
+
+/* The bare-button hover in globals.css repaints the face --sky, which would
+   drop an unselected emoji onto a sky ground for no reason. */
+.emojiButton:hover:not(:disabled) {
+  background-color: var(--panel);
+  background-image: var(--cap-well);
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
+}
+
+.emojiButton:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
+}
+
+/* Roving tabindex means arrow keys move focus between the radios, so the ring
+   has to be unmistakable as it travels. */
+.emojiButton:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 3px;
 }
 
 .emojiButton:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+  box-shadow: none;
 }
 
+/* Selection is a --sky fill inside the wordmark's white halo.
+
+   No tick: it is not needed to satisfy "not by colour alone". The chip goes
+   from --panel to --sky, which is a luminance change (relative luminance 1.00
+   to 0.38), not a change of hue — so it stays legible to anyone who cannot
+   separate the two blues, the same way a filled checkbox does. aria-checked
+   carries it for assistive tech. --on-sky, not white: white here is 2.42:1. */
+.emojiButton.selected,
+.emojiButton.selected:hover:not(:disabled) {
+  background-color: var(--sky);
+  color: var(--on-sky);
+  transform: none;
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel), var(--halo);
+}
+
+.emojiButton.selected:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: 0 0 0 var(--sky-shadow), var(--halo);
+}
+
+/* The offsets are percentages, not pixels, because this picker is the one place
+   that grows its chips (52px minimum at 1080px, so cells land near 59px). A
+   fixed 5px/2px corner is measured off a rectangle; on a circle that pushes the
+   tick past the fill and onto the well behind it once the chip passes ~50px.
+   Percentages resolve against the chip, so the tick stays on the diagonal
+   inside the --sky face at every cell size. */
+/* Rule 2: the actions are separated by space rather than a rule. Stacked on a
+   phone so every target is full width; the row returns at 480px. */
 .modalActions {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: var(--space-3);
-  margin-top: var(--space-6);
-  padding-top: var(--space-6);
-  border-top: 1px solid var(--border);
+  margin-top: var(--space-7);
 }
 
 .rightActions {
   display: flex;
+  flex-direction: column;
   gap: var(--space-3);
 }
 
-/* Destructive actions carry the error colour; the two safe actions next to
-   them stay neutral. Both were #c62828, which is fixed regardless of theme. */
+/* Destructive actions carry --bad; the two safe actions next to them stay
+   neutral. Both were #c62828, which is fixed regardless of theme.
+
+   Delete is told apart from Save by four things, not just hue: it is tinted
+   rather than filled, it sits alone on the opposite end of the row, its label
+   names the object it destroys, and the actual deletion needs a second press on
+   .confirmDeleteButton. --bad on --bad-soft is 4.92:1 light / 4.65:1 dark. */
 .deleteButton {
-  background: transparent;
-  background-color: transparent;
-  color: var(--error-text);
-  border: 1px solid var(--error-border);
-  border-radius: var(--radius-sm);
+  width: 100%;
   padding: var(--space-3) var(--space-6);
   min-height: 44px;
+  border-radius: var(--r-pill);
+  background-color: var(--bad-soft);
+  color: var(--bad);
   font-size: var(--text-base);
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
+  font-weight: 700;
+  box-shadow: var(--sh-2);
 }
 
-.deleteButton:hover {
-  background-color: var(--error-text);
-  color: var(--on-accent);
+.deleteButton:hover:not(:disabled) {
+  background-color: var(--bad-soft);
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
 }
 
+.deleteButton:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
+}
+
+/* Restates the tint so the app-wide disabled fill in globals.css does not strip
+   this button of the one thing that marks it as the destructive one. */
 .deleteButton:disabled {
+  background-color: var(--bad-soft);
+  color: var(--bad);
   opacity: 0.5;
   cursor: not-allowed;
+  box-shadow: none;
 }
 
 .cancelButton {
-  background-color: var(--button-background);
-  color: var(--button-text);
-  border: 1px solid var(--input-border);
-  border-radius: var(--radius-sm);
+  width: 100%;
   padding: var(--space-3) var(--space-6);
   min-height: 44px;
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  color: var(--ink);
   font-size: var(--text-base);
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
+  font-weight: 700;
+  box-shadow: var(--sh-2);
 }
 
-.cancelButton:hover {
-  background: var(--button-hover);
-  background-color: var(--button-hover);
+.cancelButton:hover:not(:disabled) {
+  background-color: var(--sky-soft);
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
+}
+
+.cancelButton:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
 }
 
 .cancelButton:disabled {
+  background-color: var(--sky-softer);
+  color: var(--ink-2);
   opacity: 0.5;
   cursor: not-allowed;
+  box-shadow: none;
 }
 
-/* Was --primary-color with hardcoded white text: 2.42:1. */
+/* The primary action: the only filled --sky face in the dialog. Was
+   --primary-color with hardcoded white text, which is 2.42:1; --on-sky is
+   5.23:1. */
 .saveButton {
-  background-color: var(--accent-accessible);
-  color: var(--on-accent);
-  border: none;
-  border-radius: var(--radius-sm);
+  width: 100%;
   padding: var(--space-3) var(--space-6);
   min-height: 44px;
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+  color: var(--on-sky);
   font-size: var(--text-base);
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
+  font-weight: 700;
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
 }
 
 .saveButton:hover:not(:disabled) {
-  background-color: var(--accent-accessible-hover);
+  background-color: var(--sky);
   transform: translateY(-2px);
+  box-shadow: 0 5px 0 var(--sky-shadow);
+}
+
+.saveButton:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: 0 0 0 var(--sky-shadow);
 }
 
 .saveButton:disabled {
-  background-color: var(--button-disabled);
-  color: var(--button-disabled-text);
   cursor: not-allowed;
   transform: none;
+  box-shadow: none;
 }
 
+/* The destructive step gets its own well so it does not read as a caption to
+   the form above it. --ink on --bad-soft is 7.1:1 light / 10.0:1 dark. */
 .deleteConfirmation {
   width: 100%;
+  padding: var(--space-4);
+  border-radius: var(--r-lg);
+  background-color: var(--bad-soft);
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
 }
 
 .deleteConfirmation p {
   margin: 0 0 var(--space-4) 0;
-  color: var(--text-color);
-  font-size: var(--text-sm);
+  color: var(--ink);
+  font-size: var(--text-base);
+  font-weight: 600;
 }
 
 .confirmButtons {
   display: flex;
+  flex-direction: column;
   gap: var(--space-3);
-  justify-content: flex-end;
 }
 
-/* The one irreversible button in the app: filled rather than outlined, and
-   heavier than the Cancel it sits beside, so the two do not read as a pair of
-   equivalent choices. --on-accent inverts per theme; white would fail on the
-   lighter red the dark palette uses. */
+/* Inside the tinted well the pale Cancel chip needs a lighter face to read as
+   raised, the same way an emoji chip sits on the picker's well. */
+.confirmButtons .cancelButton,
+.confirmButtons .cancelButton:hover:not(:disabled) {
+  background-color: var(--panel);
+  background-image: var(--sheen);
+}
+
+/* The one irreversible button in the app: filled rather than tinted, heavier
+   than the Cancel it sits beside, and last in the row, so the two do not read
+   as a pair of equivalent choices. --panel as the label inverts per theme;
+   white would fail on the lighter red the dark palette uses. 5.9:1 light,
+   6.0:1 dark. */
 .confirmDeleteButton {
-  background: var(--error-text);
-  background-color: var(--error-text);
-  color: var(--on-accent);
-  border: 2px solid var(--error-text);
-  border-radius: var(--radius-sm);
+  width: 100%;
   padding: var(--space-3) var(--space-6);
   min-height: 44px;
+  border-radius: var(--r-pill);
+  background-color: var(--bad);
+  color: var(--panel);
   font-size: var(--text-base);
   font-weight: 700;
-  cursor: pointer;
-  transition: all 0.2s;
+  /* No red offset token exists, so the hard offset is the system's blue-black
+     tint, which reads as a darker red through the fill. */
+  box-shadow: var(--sh-2);
 }
 
-/* The hover keeps the fill and rings it instead of shifting the red: every
-   lighter red available as a token drops the label below 4.5:1 on it. */
+/* The hover keeps the fill and rings it in the halo instead of shifting the
+   red: every lighter red available as a token drops the label below 4.5:1. */
 .confirmDeleteButton:hover:not(:disabled) {
+  background-color: var(--bad);
   transform: translateY(-2px);
-  box-shadow: 0 0 0 2px var(--card-background), 0 0 0 4px var(--error-border);
+  box-shadow: var(--sh-3), var(--halo);
 }
 
+.confirmDeleteButton:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press), var(--halo);
+}
+
+/* Stays red while the delete is in flight — the label reads "Deleting..." and
+   the button greying out would look like the action had been cancelled. */
 .confirmDeleteButton:disabled {
+  background-color: var(--bad);
+  color: var(--panel);
   opacity: 0.5;
   cursor: not-allowed;
   transform: none;
+  box-shadow: none;
 }
 
-@media (max-width: 640px) {
-  .dialog {
-    padding: var(--space-2);
-  }
+/* ==========================================================================
+   Breakpoints — min-width only
+   ========================================================================== */
 
+/* Large phone: the action row fits side by side, so Delete can go back to the
+   far end away from Save. */
+@media (min-width: 480px) {
   .modalContent {
-    padding: var(--space-5);
-    max-height: 95vh;
+    padding: var(--space-6);
   }
 
   .modalActions {
-    flex-direction: column;
-    align-items: stretch;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
   }
 
   .rightActions {
-    flex-direction: column;
+    flex-direction: row;
   }
 
+  .confirmButtons {
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+
+  /* Tighter horizontal padding than the stacked state: at 480px the row has
+     408px to work with, and three buttons at var(--space-6) each side need
+     more than that, so the labels would wrap to two lines for the first ~25px
+     above the breakpoint. Trimming the padding is what buys the room —
+     nowrap would only trade the wrap for horizontal overflow. */
   .deleteButton,
   .cancelButton,
   .saveButton,
   .confirmDeleteButton {
-    width: 100%;
+    width: auto;
+    padding: var(--space-3) var(--space-4);
+  }
+}
+
+@media (min-width: 768px) {
+  .dialog {
+    padding: var(--space-6);
+  }
+
+  .modalContent {
+    max-width: 600px;
+    padding: var(--space-7);
+    border-radius: var(--r-xl);
+  }
+
+  .modalHeader h2 {
+    font-size: var(--text-2xl);
+  }
+}
+
+/* Desktop: the extra width goes into the card and into bigger emoji targets
+   rather than into empty gutters. */
+@media (min-width: 1080px) {
+  .dialog {
+    padding: var(--space-8);
+  }
+
+  .modalContent {
+    max-width: 720px;
+  }
+
+  .emojiGrid {
+    grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+
+  .emojiButton {
+    font-size: var(--text-2xl);
+  }
+}
+
+/* globals.css already collapses animation duration; these are the transforms
+   this module adds on top, which a near-zero duration would still land. */
+@media (prefers-reduced-motion: reduce) {
+  .closeButton:hover:not(:disabled),
+  .closeButton:active:not(:disabled),
+  .emojiButton:hover:not(:disabled),
+  .emojiButton:active:not(:disabled),
+  .emojiButton.selected:active:not(:disabled),
+  .deleteButton:hover:not(:disabled),
+  .deleteButton:active:not(:disabled),
+  .cancelButton:hover:not(:disabled),
+  .cancelButton:active:not(:disabled),
+  .saveButton:hover:not(:disabled),
+  .saveButton:active:not(:disabled),
+  .confirmDeleteButton:hover:not(:disabled),
+  .confirmDeleteButton:active:not(:disabled) {
+    transform: none;
   }
 }

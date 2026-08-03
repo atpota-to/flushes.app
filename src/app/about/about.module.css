@@ -1,146 +1,323 @@
+/* ==========================================================================
+   About — Squish
+   Prose page: a bare header on the sky ground, then a stack of panel cards
+   that arrive in reading order. Mobile first; 1080px turns the stack into two
+   masonry columns rather than widening the measure past comfortable reading.
+   ========================================================================== */
+
 .container {
-  max-width: 800px;
-  margin: 0 auto;
-  padding: 2rem 1.5rem;
-  color: var(--foreground-rgb);
+  width: 100%;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
 }
 
+/* ==========================================================================
+   Header — sits on the ground, not in a card, so the first panel below it
+   reads as the start of the content.
+   ========================================================================== */
 .header {
   text-align: center;
-  margin-bottom: 2rem;
+  margin-bottom: var(--space-2);
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
 }
 
 .title {
-  font-size: 2.5rem;
-  font-weight: 800;
-  margin-bottom: 0.5rem;
-  color: var(--primary-color);
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  margin-bottom: var(--space-2);
+  /* The logo blue as text: 4.53:1 on the --sky-soft ground. */
+  color: var(--sky-text);
+  overflow-wrap: anywhere;
 }
 
 .subtitle {
-  font-size: 1.25rem;
-  color: var(--secondary-foreground);
-  max-width: 600px;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--ink-2);
+  max-width: 42ch;
   margin: 0 auto;
+  line-height: 1.5;
+  text-wrap: balance;
 }
 
+/* The colophon chip, moved here from the home masthead. A pill on the ground
+   rather than a panel: it belongs to the header above it, not to the stack of
+   cards below. align-self keeps it at its own width in the flex column. */
+.creditLine {
+  align-self: center;
+  margin: 0;
+  padding: var(--space-2) var(--space-5);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  border-radius: var(--r-pill);
+  box-shadow: var(--sh-1);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink-3);
+  text-align: center;
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) 40ms backwards;
+}
+
+/* ==========================================================================
+   Sections
+   ========================================================================== */
 .section {
-  margin-bottom: 2rem;
-  background-color: var(--card-background);
-  border-radius: 1rem;
-  padding: 2rem;
-  border: 1px solid var(--tile-border);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  border-radius: var(--r-lg);
+  padding: var(--space-5) var(--space-4);
+  box-shadow: var(--sh-2);
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+  transition:
+    transform var(--dur-2) var(--spring),
+    box-shadow var(--dur-2) var(--spring);
+}
+
+/* Reading-order stagger, capped so the run is over inside 360ms. */
+.section:nth-child(2) { animation-delay: 60ms; }
+.section:nth-child(3) { animation-delay: 120ms; }
+.section:nth-child(4) { animation-delay: 180ms; }
+.section:nth-child(5) { animation-delay: 240ms; }
+.section:nth-child(6) { animation-delay: 300ms; }
+.section:nth-child(n + 7) { animation-delay: 360ms; }
+
+.section:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
 }
 
 .section h2 {
-  margin-top: 0;
-  margin-bottom: 1.25rem;
-  font-size: 1.5rem;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
   font-weight: 700;
-  color: var(--primary-color);
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin-top: 0;
+  margin-bottom: var(--space-4);
+  overflow-wrap: anywhere;
 }
 
 .section p {
-  margin-bottom: 1.25rem;
-  line-height: 1.6;
-}
-
-.section a {
-  color: var(--link-color);
-  text-decoration: none;
+  font-size: var(--text-base);
   font-weight: 500;
-  transition: color 0.2s ease;
+  color: var(--ink-2);
+  /* Comfortable measure, so a wide card never runs prose past ~66ch. */
+  max-width: 66ch;
+  line-height: 1.7;
+  margin-bottom: var(--space-4);
+  overflow-wrap: break-word;
 }
 
-.section a:hover {
+.section p:last-child {
+  margin-bottom: 0;
+}
+
+/* :not(.actionLink) is load-bearing, not tidiness. The action pills at the
+   bottom of "Get Involved" are <a>s inside a .section, so a bare `.section a`
+   (0,1,1) outranks `.actionLink` (0,1,0) whatever the source order, and would
+   repaint the pills' label --sky-text on their --sky fill: 2.23:1 light,
+   1.27:1 dark. The hover arm would also re-add the underline the pill
+   explicitly removes. */
+.section a:not(.actionLink) {
+  color: var(--sky-text);
+  font-weight: 700;
+  text-decoration: none;
+  transition: color var(--dur-2) var(--ease-out);
+}
+
+.section a:not(.actionLink):hover {
+  color: var(--sky-text-hover);
   text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 2px;
 }
 
-.featureList, .pressList {
-  margin: 1.5rem 0;
-  padding-left: 1.5rem;
+/* ==========================================================================
+   Lists — rule 2 again: the marker is a solid sky shape, not a hairline
+   bullet the browser draws for us.
+   ========================================================================== */
+.featureList,
+.pressList {
+  list-style: none;
+  padding-left: 0;
+  margin: var(--space-5) 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 66ch;
 }
 
-.featureList li, .pressList li {
-  line-height: 1.6;
-  margin-bottom: 0.75rem;
-}
-
-.videoContainer {
+.featureList li,
+.pressList li {
   position: relative;
+  padding-left: var(--space-7);
+  font-size: var(--text-base);
+  font-weight: 500;
+  color: var(--ink-2);
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+
+.featureList li::before,
+.pressList li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.5em;
+  height: 12px;
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+}
+
+/* A dot for a plain fact, a longer pill for a citation. */
+.featureList li::before {
+  width: 12px;
+}
+
+.pressList li::before {
+  width: 20px;
+}
+
+/* ==========================================================================
+   Video — an aspect-ratio box, so a 16:9 embed cannot push the card wider
+   than the viewport at 360px.
+   ========================================================================== */
+.videoContainer {
   width: 100%;
-  padding-bottom: 56.25%; /* 16:9 aspect ratio */
-  height: 0;
-  margin: 1.5rem 0;
+  aspect-ratio: 16 / 9;
+  margin: var(--space-5) 0 0;
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  background-color: var(--sky-softer);
+  box-shadow: var(--sh-2);
 }
 
 .videoContainer iframe {
-  position: absolute;
-  top: 0;
-  left: 0;
+  display: block;
   width: 100%;
   height: 100%;
-  border-radius: 0.5rem;
+  border: 0;
 }
 
+/* ==========================================================================
+   Action pills
+   ========================================================================== */
 .actionLinks {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
-  margin-top: 1.5rem;
-  padding-top: 1rem;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
 }
 
 .actionLink {
-  background-color: var(--card-background);
-  border: 1px solid var(--primary-color);
-  color: var(--primary-color);
-  padding: 0.75rem 1.25rem;
-  border-radius: 0.5rem;
+  background-image: var(--cap);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+  color: var(--on-sky);       /* 5.23:1 — white here would be 2.42:1 */
+  font-size: var(--text-base);
+  font-weight: 700;
+  text-align: center;
   text-decoration: none;
-  font-weight: 500;
-  transition: all 0.2s ease;
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring);
 }
 
+/* Lift on hover; the shadow grows by the same 2px so the face is what moves. */
 .actionLink:hover {
-  background-color: var(--primary-color);
-  color: white;
+  color: var(--on-sky);
+  text-decoration: none;
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 var(--sky-shadow);
 }
 
-/* Responsive styles */
-@media (max-width: 768px) {
-  .container {
-    padding: 1.5rem 1rem;
+/* Sink onto the shadow: travel and shadow height stay equal in both states. */
+.actionLink:active {
+  transform: translateY(var(--squish));
+  box-shadow: 0 0 0 var(--sky-shadow);
+}
+
+/* ==========================================================================
+   Large phone
+   ========================================================================== */
+@media (min-width: 480px) {
+  .title {
+    font-size: var(--text-4xl);
   }
 
   .section {
-    padding: 1.5rem;
-  }
-
-  .title {
-    font-size: 2rem;
-  }
-
-  .subtitle {
-    font-size: 1.1rem;
+    padding: var(--space-6) var(--space-5);
   }
 }
 
-@media (max-width: 480px) {
-  .title {
-    font-size: 1.75rem;
+/* ==========================================================================
+   Tablet
+   ========================================================================== */
+@media (min-width: 768px) {
+  .container {
+    gap: var(--space-6);
+  }
+
+  .header {
+    margin-bottom: var(--space-3);
+  }
+
+  .section {
+    padding: var(--space-7) var(--space-6);
   }
 
   .section h2 {
-    font-size: 1.3rem;
+    font-size: var(--text-2xl);
   }
 
-  .actionLinks {
-    flex-direction: column;
+  .section p {
+    font-size: var(--text-lg);
+  }
+}
+
+/* ==========================================================================
+   Desktop — two masonry columns. Multi-column rather than a grid because
+   these cards are wildly different heights and grid rows would leave a hole
+   under every short one. The measure per column lands near 55ch, which is
+   why the prose is allowed to fill it.
+   ========================================================================== */
+@media (min-width: 1080px) {
+  .container {
+    display: block;
+    columns: 2;
+    column-gap: var(--space-6);
   }
 
-  .actionLink {
-    width: 100%;
-    text-align: center;
+  .header {
+    column-span: all;
+    margin-bottom: var(--space-8);
+  }
+
+  .section {
+    break-inside: avoid;
+    margin-bottom: var(--space-6);
+  }
+}
+
+/* ==========================================================================
+   Reduced motion — globals.css already flattens the animations; these are the
+   transforms this module adds on top.
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .section:hover,
+  .actionLink:hover,
+  .actionLink:active {
+    transform: none;
   }
 }

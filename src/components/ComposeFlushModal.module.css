@@ -1,0 +1,324 @@
+/* ==========================================================================
+   Compose flush — Squish
+
+   A bottom sheet on a phone and a centred dialog from 640px up. Both are the
+   same <dialog> in the top layer, so neither can move the feed behind them.
+   ========================================================================== */
+
+/* The dialog element is the full-viewport layer; .sheet is the visible panel.
+   Padding rather than margin so the panel can be pinned to the bottom edge on
+   a phone and centred above it. */
+.dialog {
+  /* The UA stylesheet gives <dialog> `color: CanvasText`, which cuts the
+     inheritance chain from <body> — so every descendant that does not set its
+     own colour falls back to black, against rule 1. Restated here so the
+     dialog inherits the palette like any other surface. */
+  color: var(--ink);
+  width: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+/* The UA hides a closed <dialog> with `dialog:not([open]) { display: none }`,
+   but that is a user-agent rule and the author-origin `display: flex` above
+   beats it whatever the specificity says — origin wins first. So the closed
+   sheet was laying itself out at the end of <body>, a full viewport tall, with
+   the panel parked at the bottom of every page whether or not anyone was
+   signed in. The composer only ever opens from the "Post a flush" button above
+   the feed; the rest of the time it is not there at all. */
+.dialog:not([open]) {
+  display: none;
+}
+
+/* The literal is a var() fallback, not a separate declaration: older engines
+   do not inherit custom properties into ::backdrop, and an unresolved
+   var(--scrim) would be invalid at computed-value time and land on
+   `transparent` rather than on anything declared above it. Same deep blue wash
+   --scrim resolves to — never a neutral black. */
+.dialog::backdrop {
+  background-color: var(--scrim, rgba(16, 48, 74, 0.5));
+  animation: var(--kf-fade-in) var(--dur-3) var(--ease-out);
+}
+
+.sheet {
+  width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  /* Rounded at the top only: it is anchored to the bottom edge on a phone, and
+     rounding corners that sit off-screen just wastes them. */
+  border-radius: var(--r-xl) var(--r-xl) 0 0;
+  padding: var(--space-4) var(--space-4) var(--space-6);
+  /* Clears the home indicator on a phone; resolves to 0 everywhere else. */
+  padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+  box-shadow: var(--sh-float);
+  animation: var(--kf-spring-up) var(--dur-4) var(--spring-big) backwards;
+}
+
+/* ==========================================================================
+   Header
+   ========================================================================== */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin: 0;
+}
+
+.closeButton {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  color: var(--ink-2);
+  box-shadow: var(--sh-2);
+}
+
+.closeButton:hover:not(:disabled) {
+  background-color: var(--sky-soft);
+  color: var(--ink);
+}
+
+.closeButton:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
+}
+
+/* ==========================================================================
+   Form
+   ========================================================================== */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.formGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.formGroup label,
+.formGroup .groupLabel {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.error {
+  background-color: var(--bad-soft);
+  color: var(--bad);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-lg);
+  margin-bottom: var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.45;
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+}
+
+/* ==========================================================================
+   Emoji reel
+   ========================================================================== */
+.emojiGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--r-lg);
+  background-color: var(--sky-softer);
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
+}
+
+.emojiButton {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  min-width: 44px;
+  min-height: 44px;
+  /* The two vertical steps fold in the measured correction, which centres the
+     glyph optically inside the round chip. */
+  padding: calc(var(--space-1) + var(--emoji-pad-top)) var(--space-1)
+    calc(var(--space-1) + var(--emoji-pad-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-xl);
+  line-height: 1;
+  border-radius: var(--r-pill);
+  background-color: var(--panel);
+  background-image: var(--cap-well);
+  color: var(--ink);
+  box-shadow: var(--sh-2);
+}
+
+/* The bare-button hover in globals.css repaints the face --sky, which would
+   drop an unselected emoji onto a sky ground for no reason. */
+.emojiButton:hover:not(:disabled) {
+  background-color: var(--panel);
+  background-image: var(--cap-well);
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
+}
+
+.emojiButton:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
+}
+
+.emojiButton:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 3px;
+}
+
+/* Selection is a --sky fill inside the wordmark's white halo.
+
+   No tick: it is not needed to satisfy "not by colour alone". The chip goes
+   from --panel to --sky, which is a luminance change (relative luminance 1.00
+   to 0.38), not a change of hue — so it stays legible to anyone who cannot
+   separate the two blues, the same way a filled checkbox does. aria-checked
+   carries it for assistive tech. --on-sky, not white: white here is 2.42:1. */
+.selectedEmoji,
+.selectedEmoji:hover:not(:disabled) {
+  background-color: var(--sky);
+  color: var(--on-sky);
+  transform: none;
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel), var(--halo);
+}
+
+.selectedEmoji:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: 0 0 0 var(--sky-shadow), var(--halo);
+}
+
+/* ==========================================================================
+   Text field
+   ========================================================================== */
+.inputWrapper {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 52px;
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
+  transition: box-shadow var(--dur-2) var(--ease-out);
+}
+
+.inputWrapper:focus-within {
+  box-shadow: inset 0 0 0 3px var(--sky);
+}
+
+.inputPrefix {
+  padding-left: var(--space-5);
+  padding-right: var(--space-2);
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--ink-2);
+  flex-shrink: 0;
+}
+
+.inputWithPrefix {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-3) var(--space-5) var(--space-3) 0;
+  font-size: var(--text-base);
+  background: transparent;
+  border-radius: var(--r-pill);
+  color: var(--ink);
+}
+
+.inputWithPrefix:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.charCount {
+  align-self: flex-end;
+  padding-right: var(--space-4);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+
+/* ==========================================================================
+   Submit
+   ========================================================================== */
+.submitButton {
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-3) var(--space-6);
+  font-size: var(--text-lg);
+}
+
+/* ==========================================================================
+   640px — off the bottom edge, centred
+   ========================================================================== */
+@media (min-width: 640px) {
+  .dialog {
+    justify-content: center;
+    align-items: center;
+    padding: var(--space-5);
+  }
+
+  .sheet {
+    max-width: 30rem;
+    border-radius: var(--r-xl);
+    padding: var(--space-6);
+    padding-bottom: var(--space-6);
+  }
+
+  .title {
+    font-size: var(--text-2xl);
+  }
+}
+
+@media (min-width: 1080px) {
+  .emojiGrid {
+    grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+}
+
+/* Rule: any module that moves a thing on :hover or :active stands its
+   transforms down here. globals.css only neutralises animation. */
+@media (prefers-reduced-motion: reduce) {
+  .emojiButton:hover:not(:disabled),
+  .emojiButton:active:not(:disabled),
+  .selectedEmoji:active:not(:disabled),
+  .closeButton:active:not(:disabled) {
+    transform: none;
+  }
+}

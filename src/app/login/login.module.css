@@ -1,0 +1,534 @@
+/* Sign-in: one reassuring card, vertically centred, arriving with springUp.
+   The page renders inside globals' <main>, so the side gutter comes from
+   there and this container adds none of its own. */
+
+.container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 70vh;
+  padding-block: var(--space-4) var(--space-7);
+  color: var(--ink);
+}
+
+.loginBox {
+  width: 100%;
+  max-width: 440px;
+  padding: var(--space-6) var(--space-5);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  border-radius: var(--r-xl);
+  box-shadow: var(--sh-3);
+  animation: var(--kf-spring-up) var(--dur-4) var(--spring) both;
+}
+
+/* The logo blue is a ground and a fill, never a heading colour: --sky on
+   --panel is 2.42:1. The title is ink. */
+.title {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  text-align: center;
+}
+
+.subtitle {
+  margin: 0 0 var(--space-6);
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--ink-2);
+  text-align: center;
+}
+
+.form {
+  margin-bottom: var(--space-5);
+}
+
+.inputGroup {
+  margin-bottom: var(--space-5);
+}
+
+/* Centred over the field rather than tucked against its left edge: the card is
+   a centred column of one control, and the note under the button is centred
+   too — a left-aligned label was the only thing off the axis. */
+.label {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: center;
+  color: var(--ink);
+}
+
+/* Rule 2: the field is a recessed pill well, not an outlined box — the inset
+   offset is what reads as depth. If a prefix element is ever put beside it,
+   flatten the two facing corners so the pair still reads as one pill. */
+.input {
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-3) var(--space-5);
+  border: none;
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  color: var(--ink);
+  font-family: var(--font-round);
+  font-size: var(--text-base);
+  font-weight: 600;
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
+  transition: box-shadow var(--dur-2) var(--ease-out);
+}
+
+.input::placeholder {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+
+.input:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--sky);
+}
+
+.input:disabled {
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
+
+/* globals' :focus-visible sets a --r-sm radius for its outline; these three
+   are pills and must not square off when they take keyboard focus. */
+.input:focus-visible,
+.submitButton:focus-visible,
+.backButton:focus-visible {
+  border-radius: var(--r-pill);
+}
+
+/* ==========================================================================
+   Handle typeahead
+
+   The field is a combobox: the panel below hangs off this wrapper rather than
+   sitting in flow, so a list appearing does not shove the hint, the error and
+   the Sign In button down the card while somebody is typing.
+   ========================================================================== */
+.comboField {
+  position: relative;
+}
+
+/* A floating panel, so --sh-float rather than the hard offsets used by things
+   that sit on the page.
+
+   No `display` property anywhere on this rule: the element carries the
+   `hidden` attribute instead of being unmounted, and any display value here
+   would override it and leave the list permanently on screen. */
+.suggestions {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: var(--space-2);
+  padding: var(--space-2);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-float);
+  max-height: 300px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  z-index: 10;
+  transform-origin: top center;
+  animation: var(--kf-spring-up) var(--dur-2) var(--spring-soft) backwards;
+}
+
+.suggestionsList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* The options are the list items themselves: role="option" has to be a direct
+   child of the listbox, and a focusable control inside one fights
+   aria-activedescendant for focus. */
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-pill);
+  color: var(--ink);
+  cursor: pointer;
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring-soft) backwards;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--spring),
+    box-shadow var(--dur-2) var(--spring);
+}
+
+/* Staggered arrival, capped so a long list never crawls. The API asks for 5,
+   so the cap is mostly insurance. */
+.suggestion:nth-child(1) { animation-delay: 0ms; }
+.suggestion:nth-child(2) { animation-delay: 40ms; }
+.suggestion:nth-child(3) { animation-delay: 80ms; }
+.suggestion:nth-child(4) { animation-delay: 120ms; }
+.suggestion:nth-child(5) { animation-delay: 160ms; }
+.suggestion:nth-child(n + 6) { animation-delay: 200ms; }
+
+.suggestion:hover {
+  background-color: var(--sky-soft);
+  transform: translateY(-2px);
+  box-shadow: var(--sh-1);
+}
+
+/* The keyboard-highlighted option, told apart by more than colour: it is the
+   only row that fills in as a solid pill, the only one carrying the dot marker
+   below, and its handle goes to 700. The compound selector is deliberate — it
+   has to outrank :hover, which is one class heavier than a bare class. */
+.suggestion.suggestionActive,
+.suggestion.suggestionActive:hover {
+  background-color: var(--sky);
+  color: var(--on-sky);
+  transform: translateY(-2px);
+  box-shadow: var(--sh-2);
+}
+
+/* Present on every row so highlighting cannot reflow the handle beside it;
+   only the active row shows it. */
+.suggestion::after {
+  content: '';
+  flex: 0 0 auto;
+  margin-left: auto;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--r-pill);
+  background-color: var(--on-sky);
+  opacity: 0;
+  transform: scale(0.4);
+  transition:
+    opacity var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--spring);
+}
+
+.suggestion.suggestionActive::after {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* The halo is invisible on the panel and draws a clean edge once the row
+   fills in. */
+.avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-pill);
+  object-fit: cover;
+  flex-shrink: 0;
+  box-shadow: var(--halo);
+}
+
+/* Candy fills, cycled by position — the same treatment the emoji circles get.
+   They never carry text, which is the only reason these hues are allowed. */
+.avatarPlaceholder {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-pill);
+  background-color: var(--grape);
+  flex-shrink: 0;
+  box-shadow: var(--halo);
+}
+
+.suggestion:nth-child(4n + 1) .avatarPlaceholder { background-color: var(--gum); }
+.suggestion:nth-child(4n + 2) .avatarPlaceholder { background-color: var(--mint); }
+.suggestion:nth-child(4n + 3) .avatarPlaceholder { background-color: var(--lemon); }
+
+/* --sky-text is 5.39:1 on the panel; the logo blue itself would be 2.42:1. */
+.suggestionHandle {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--sky-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* On the filled row the handle has to leave --sky-text behind: it is 2.23:1
+   on --sky, where --on-sky is 5.23:1. */
+.suggestion.suggestionActive .suggestionHandle {
+  color: var(--on-sky);
+  font-weight: 700;
+}
+
+/* Not "no results": the directory only indexes accounts Bluesky has seen, and
+   a handle it has never heard of is still perfectly signable-in. */
+.noResults {
+  padding: var(--space-4);
+  text-align: center;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink-3);
+}
+
+.loadingRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+
+.loadingDot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+  animation: var(--kf-live-pulse) 1.1s var(--ease-out) infinite;
+}
+
+/* The dots are children 2-4: the announced label is the first. */
+.loadingDot:nth-child(3) { animation-delay: 0.2s; }
+.loadingDot:nth-child(4) { animation-delay: 0.4s; }
+
+/* Announced, not drawn: the dots are aria-hidden, so the status region needs
+   words in it to be worth anything. */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Sits under Sign In, not under the field: it describes what pressing the
+   button does. Centred and inset to the button's own curve, so it reads as a
+   footnote to the action rather than as a third form control. */
+.hint {
+  margin: var(--space-4) 0 0;
+  padding-inline: var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: pretty;
+  color: var(--ink-3);
+}
+
+.error {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-lg);
+  background-color: var(--bad-soft);
+  color: var(--bad);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) both;
+}
+
+/* The big squish primary. Colour, hover and the sink on :active all come from
+   globals' <button> recipe; only the size and the full-width layout differ. */
+.submitButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-3) var(--space-6);
+  border-radius: var(--r-pill);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+/* Named for the old rotating ring; it is now a chunky pulsing dot, because a
+   2px border ring is a hairline and rule 5 does not allow one. */
+.spinner {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--r-pill);
+  background-color: currentColor;
+  animation: var(--kf-live-pulse) 900ms var(--ease-out) infinite;
+}
+
+/* Not rendered by the page today, kept because the markup may return. */
+.info {
+  margin-bottom: var(--space-5);
+  padding: var(--space-5);
+  border-radius: var(--r-lg);
+  background-color: var(--sky-softer);
+}
+
+.info h3 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.info ul {
+  margin: 0;
+  padding-left: var(--space-6);
+  color: var(--ink-2);
+}
+
+.info li {
+  margin-bottom: var(--space-2);
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+/* Rule 2 again: the old hairline rule above this row is gone; space separates
+   it from the form instead. */
+.footer {
+  display: flex;
+  justify-content: center;
+  padding-top: var(--space-2);
+}
+
+/* The quiet way out: same squish, softer ground, so it never competes with
+   Sign In. The :not(:disabled) is load-bearing — without it globals' own
+   button:hover would out-specify this and repaint the pill sky blue, which
+   would leave --sky-text sitting on --sky. */
+.backButton {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  color: var(--sky-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  box-shadow: var(--sh-2);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring),
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+.backButton:hover:not(:disabled) {
+  background-color: var(--sky-soft);
+  color: var(--sky-text-hover);
+  text-decoration: none;
+}
+
+/* Sinks by exactly the shadow it loses (4px -> 1px), so the bottom edge holds
+   still and only the face moves. */
+.backButton:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backButton:active:not(:disabled),
+  .suggestion:hover,
+  .suggestion.suggestionActive,
+  .suggestion.suggestionActive:hover,
+  .suggestion::after,
+  .suggestion.suggestionActive::after {
+    transform: none;
+  }
+}
+
+/* ==========================================================================
+   Larger phone
+   ========================================================================== */
+@media (min-width: 480px) {
+  .loginBox {
+    max-width: 460px;
+    padding: var(--space-7) var(--space-6);
+  }
+}
+
+/* ==========================================================================
+   Tablet
+   ========================================================================== */
+@media (min-width: 768px) {
+  .container {
+    min-height: 76vh;
+  }
+
+  .loginBox {
+    max-width: 520px;
+    padding: var(--space-8) var(--space-7);
+  }
+
+  .title {
+    font-size: var(--text-3xl);
+  }
+
+  .subtitle {
+    font-size: var(--text-lg);
+  }
+
+  .input,
+  .submitButton {
+    min-height: 56px;
+  }
+}
+
+/* ==========================================================================
+   Desktop — the card stops being a tall column and splits: the greeting and
+   the way back occupy the left, the form the full height of the right.
+   ========================================================================== */
+@media (min-width: 1080px) {
+  .container {
+    min-height: 78vh;
+  }
+
+  .loginBox {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: var(--space-8);
+    max-width: 880px;
+    padding: var(--space-8);
+  }
+
+  .title {
+    grid-column: 1;
+    grid-row: 1;
+    margin-bottom: var(--space-3);
+    font-size: var(--text-4xl);
+    text-align: left;
+  }
+
+  .subtitle {
+    grid-column: 1;
+    grid-row: 2;
+    margin-bottom: 0;
+    text-align: left;
+  }
+
+  .form {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    margin-bottom: 0;
+  }
+
+  .footer {
+    grid-column: 1;
+    grid-row: 3;
+    align-self: end;
+    justify-content: flex-start;
+    padding-top: var(--space-6);
+  }
+
+  /* If the info block ever comes back it gets its own full-width row rather
+     than fighting the two columns above. */
+  .info {
+    grid-column: 1 / -1;
+    margin: var(--space-7) 0 0;
+  }
+}

@@ -40,7 +40,6 @@ type Stats = {
   flushesPerDay: number;
   chartData: { date: string; count: number }[];
   leaderboard: { did: string; count: number; handle?: string }[];
-  plumberFlushCount: number;
   totalFlushers: number;
   monthlyActiveFlushers: number;
   dailyActiveFlushers: number;
@@ -111,7 +110,6 @@ function mockStats(): Stats {
       count: 10 - i,
       handle: `mock${i + 1}.example.com`,
     })),
-    plumberFlushCount: 15,
     totalFlushers: 28,
     monthlyActiveFlushers: 18,
     dailyActiveFlushers: 5.2,

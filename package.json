@@ -20,6 +20,7 @@
     "@atproto/oauth-types": "^0.7.5",
     "@supabase/supabase-js": "^2.49.1",
     "@vercel/analytics": "^1.5.0",
+    "lucide-react": "^1.28.0",
     "next": "^14.1.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0"

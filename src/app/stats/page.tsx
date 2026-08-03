@@ -4,13 +4,13 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import styles from './stats.module.css';
 import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
+import { toneFor } from '@/lib/emoji-tone';
 
 interface StatsData {
   totalCount: number;
   flushesPerDay: number;
   chartData: { date: string; count: number }[];
   leaderboard: { did: string; count: number; handle?: string; supabaseCount?: number }[];
-  plumberFlushCount: number;
   totalFlushers: number;
   monthlyActiveFlushers: number;
   dailyActiveFlushers: number;
@@ -65,7 +65,7 @@ export default function StatsPage() {
   return (
     <div className={styles.container}>
       <div className={styles.statsHeader}>
-        <h2>Plumbing Stats 🪠</h2>
+        <h2>Plumbing Stats</h2>
         <p className={styles.statsSubtitle}>
           Global statistics for the Flushes network
         </p>
@@ -98,31 +98,29 @@ export default function StatsPage() {
       ) : statsData ? (
         <div className={styles.statsContent}>
           {/* Overall Stats */}
+          {/* toLocaleString because the redesign sets these at --text-4xl:
+              an unseparated "184227" is genuinely hard to read that large. */}
           <section className={styles.overallStats}>
             <h2>Overall Flush Activity</h2>
             <div className={styles.statsGrid}>
               <div className={styles.statCard}>
-                <div className={styles.statValue}>{statsData.totalCount}</div>
+                <div className={styles.statValue}>{statsData.totalCount.toLocaleString()}</div>
                 <div className={styles.statLabel}>Total flushes</div>
               </div>
               <div className={styles.statCard}>
-                <div className={styles.statValue}>{statsData.flushesPerDay}</div>
+                <div className={styles.statValue}>{statsData.flushesPerDay.toLocaleString()}</div>
                 <div className={styles.statLabel}>Flushes per day</div>
               </div>
               <div className={styles.statCard}>
-                <div className={styles.statValue}>{statsData.plumberFlushCount}</div>
-                <div className={styles.statLabel}>Plumber test flushes</div>
-              </div>
-              <div className={styles.statCard}>
-                <div className={styles.statValue}>{statsData.totalFlushers}</div>
+                <div className={styles.statValue}>{statsData.totalFlushers.toLocaleString()}</div>
                 <div className={styles.statLabel}>Total flushers</div>
               </div>
               <div className={styles.statCard}>
-                <div className={styles.statValue}>{statsData.monthlyActiveFlushers}</div>
+                <div className={styles.statValue}>{statsData.monthlyActiveFlushers.toLocaleString()}</div>
                 <div className={styles.statLabel}>Monthly active flushers</div>
               </div>
               <div className={styles.statCard}>
-                <div className={styles.statValue}>{statsData.dailyActiveFlushers}</div>
+                <div className={styles.statValue}>{statsData.dailyActiveFlushers.toLocaleString()}</div>
                 <div className={styles.statLabel}>Daily active flushers (avg)</div>
               </div>
             </div>
@@ -220,7 +218,9 @@ export default function StatsPage() {
               <div className={styles.emojiGrid}>
                 {statsData.emojiStats.map((emojiStat, index) => (
                   <div key={index} className={styles.emojiCard}>
-                    <div className={styles.emoji}>{emojiStat.emoji}</div>
+                    <div className={styles.emoji} data-tone={toneFor(emojiStat.emoji)}>
+                      {emojiStat.emoji}
+                    </div>
                     <div className={styles.emojiCount}>{emojiStat.count}</div>
                   </div>
                 ))}
