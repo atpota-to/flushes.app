@@ -176,7 +176,7 @@ function describe(movement: Movement): string {
       : `${movement.direction} ${formatCount(Math.abs(movement.change))}`;
   const from = movement.prevCount > 0 ? `from ${formatCount(movement.prevCount)}` : 'from none';
   const pct = movement.percent === null ? 'new' : formatPercent(movement.percent);
-  return `${movement.emoji} — ${uses}, ${direction} ${from} (${pct})`;
+  return `${movement.emoji}: ${uses}, ${direction} ${from} (${pct})`;
 }
 
 function TrendRow({ movement }: { movement: Movement }): JSX.Element {
@@ -293,7 +293,7 @@ export default function EmojiTrends({ trends, loading = false, limit = DEFAULT_L
   if (rows.length === 0) {
     return (
       <p className={styles.empty}>
-        Nothing has moved yet — trends need at least one flush in the last 60 days to compare.
+        Nothing has moved yet. Trends need at least one flush in the last 60 days to compare.
       </p>
     );
   }

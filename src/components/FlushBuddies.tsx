@@ -131,7 +131,7 @@ function BuddyRow({ buddy }: { buddy: FlushBuddy }): JSX.Element {
           </span>
         )}
         <span className={styles.dash} aria-hidden="true">
-          —
+          ·
         </span>
         <span className={styles.sync}>
           {syncs === 1 ? (
@@ -215,7 +215,7 @@ export default function FlushBuddies({ buddies, loading = false }: FlushBuddiesP
 
       <p className={styles.explainer}>
         A buddy is someone whose flushes keep landing within {BUDDY_WINDOW_MINUTES} minutes of this
-        profile&rsquo;s — once is a coincidence, twice or more is a habit.
+        profile&rsquo;s. Once is a coincidence; twice or more is a habit.
       </p>
 
       {loading ? (
@@ -238,7 +238,7 @@ export default function FlushBuddies({ buddies, loading = false }: FlushBuddiesP
         </>
       ) : rows.length === 0 ? (
         <p className={styles.empty}>
-          No regular sync-ups yet — it takes two near-simultaneous flushes with the same person
+          No regular sync-ups yet. It takes two near-simultaneous flushes with the same person
           before anyone turns up here.
         </p>
       ) : (

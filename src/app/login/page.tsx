@@ -111,7 +111,7 @@ export default function LoginPage() {
     // on it and blame the handle.
     const trimmed = normalizeHandle(handle);
     if (!trimmed) {
-      setError('Please enter your handle or DID');
+      setError('Enter your handle or DID.');
       return;
     }
 
@@ -124,7 +124,7 @@ export default function LoginPage() {
       await signIn(trimmed);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Failed to start login process',
+        err instanceof Error ? err.message : 'Could not start that login.',
       );
       setIsLoading(false);
     }
@@ -135,7 +135,7 @@ export default function LoginPage() {
       <div className={styles.loginBox}>
         <h1 className={styles.title}>Atmosphere Login</h1>
         <p className={styles.subtitle}>
-          Sign in using your Bluesky or Atmosphere account
+          Sign in with your Bluesky account, or any other AT Protocol account
         </p>
 
         <form onSubmit={handleLogin} className={styles.form}>
@@ -228,7 +228,7 @@ export default function LoginPage() {
 
                 {!loading && suggestions.length === 0 && (
                   <div className={styles.noResults} role="status">
-                    No accounts match that yet — you can still type it in full.
+                    No accounts match that yet. You can still type it in full.
                   </div>
                 )}
               </div>
@@ -258,14 +258,15 @@ export default function LoginPage() {
           </button>
 
           <p id={noteId} className={styles.hint}>
-            You&apos;ll be redirected to your account host&apos;s access portal
-            to approve access using secure OAuth. We never see your credentials.
+            Signing in sends you to whoever hosts your account, and you approve
+            Flushes there. Your password is typed on their page, never on this
+            one, and Flushes is handed a token instead of it.
           </p>
         </form>
 
         <div className={styles.footer}>
           <button onClick={() => router.push('/')} className={styles.backButton}>
-            ← Back to Home
+            ← Back to the feed
           </button>
         </div>
       </div>

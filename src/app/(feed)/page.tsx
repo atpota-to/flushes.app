@@ -948,7 +948,7 @@ export default function Home() {
 
     const wait = rateLimitWaitMs();
     if (wait > 0) {
-      return `${RATE_LIMIT_MAX} flushes in half an hour is plenty — any more and it\u2019s plunger territory. 🪠 Try again in ${formatWait(wait)}.`;
+      return `${RATE_LIMIT_MAX} flushes in half an hour is plenty. Any more and it\u2019s plunger territory. 🪠 Try again in ${formatWait(wait)}.`;
     }
 
     return null;
@@ -1565,11 +1565,11 @@ export default function Home() {
                 </>
               ) : (
                 <div className={styles.emptyState}>
-                  <p>The bowl is empty — nobody has flushed recently.</p>
+                  <p>The bowl is empty. Nobody has flushed recently.</p>
                   {/* No "above" in the copy below: from 1080px the composer is
                       a rail to the left of this feed, not a card over it. */}
                   {isAuthenticated ? (
-                    <p>Be the first — post a flush.</p>
+                    <p>Be the first. Post a flush.</p>
                   ) : (
                     <p>
                       <Link href="/login">Log in</Link> and be the first to flush.

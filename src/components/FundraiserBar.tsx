@@ -153,7 +153,7 @@ export default function FundraiserBar({
                sentence means. Both are announced, in that order, because
                "62 percent" on its own is a share of something the reader has
                not been told. */
-            aria-valuetext={`${percent}% — ${raised} of ${goal} raised for ${ORG_NAME}`}
+            aria-valuetext={`${percent}%, ${raised} of ${goal} raised for ${ORG_NAME}`}
           >
             {/* Inline width because it is data, not styling: it is the one
                 number in this component that cannot be written in a

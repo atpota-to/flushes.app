@@ -377,7 +377,7 @@ export function computeAchievements(
       {
         id: 'social',
         name: 'Social Flusher',
-        description: 'Sync up with 5 different flushers',
+        description: 'Flush within 5 minutes of 5 different people, twice each',
         emoji: '🤝',
       },
       buddyCount,

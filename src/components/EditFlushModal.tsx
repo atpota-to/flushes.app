@@ -5,6 +5,15 @@ import { createPortal } from 'react-dom';
 import styles from './EditFlushModal.module.css';
 import { violatesPostingRules, sanitizeText, isAllowedEmoji } from '@/lib/content-filter';
 import { FLUSH_EMOJIS as APPROVED_EMOJIS, DEFAULT_FLUSH_EMOJI } from '@/lib/flush-emoji';
+import { MAX_FLUSH_LENGTH } from './ComposeFlushModal';
+
+/**
+ * The two words every flush starts with, and the reason this file's limits are
+ * three characters short of the composer's: the composer keeps the prefix in
+ * its own text state, and this one adds it back on save. One stated limit, two
+ * places that have to subtract differently to honour it.
+ */
+const IS_PREFIX = 'is ';
 
 interface EditFlushModalProps {
   isOpen: boolean;
@@ -195,15 +204,19 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
       return;
     }
 
-    // Check character limit (text + "is " = 56 + 3 = 59)
-    if (text.length > 56) {
-      setError('Your flush status is too long! Please keep it under 56 characters (59 total with "is").');
+    // The same limit the composer enforces, stated the same way. `text` here
+    // is the body without the "is " the composer keeps in its own state, so
+    // the prefix comes off the constant rather than out of a second number.
+    if (text.length > MAX_FLUSH_LENGTH - IS_PREFIX.length) {
+      setError(
+        `That flush runs long. The limit is ${MAX_FLUSH_LENGTH} characters, counting the "is".`,
+      );
       return;
     }
 
     // Validate emoji
     if (!isAllowedEmoji(selectedEmoji)) {
-      setError('Please select a valid emoji from the list.');
+      setError('Pick one of the emoji above.');
       return;
     }
 
@@ -215,7 +228,7 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
       onClose();
     } catch (err) {
       console.error('Error updating flush:', err);
-      setError(messageOf(err, 'Failed to update flush. Please try again.'));
+      setError(messageOf(err, 'Could not save that edit. Try again.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -229,7 +242,7 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
       onClose();
     } catch (err) {
       console.error('Error deleting flush:', err);
-      setError(messageOf(err, 'Failed to delete flush. Please try again.'));
+      setError(messageOf(err, 'Could not delete that flush. Try again.'));
     } finally {
       setIsSubmitting(false);
       setShowDeleteConfirm(false);
@@ -332,7 +345,7 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
         <div className={styles.formGroup}>
           <label htmlFor="flush-text">What&rsquo;s your status? (optional)</label>
           <div className={styles.inputWrapper}>
-            <span className={styles.inputPrefix}>is </span>
+            <span className={styles.inputPrefix}>{IS_PREFIX}</span>
             <input
               id="flush-text"
               ref={textInputRef}
@@ -340,13 +353,13 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder="flushing"
-              maxLength={56}
+              maxLength={MAX_FLUSH_LENGTH - IS_PREFIX.length}
               disabled={isSubmitting}
               className={styles.inputWithPrefix}
             />
           </div>
           <div className={styles.charCount}>
-            {text.length + 3}/59
+            {text.length + IS_PREFIX.length}/{MAX_FLUSH_LENGTH}
           </div>
         </div>
 
