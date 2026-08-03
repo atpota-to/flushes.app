@@ -1,0 +1,459 @@
+/* ==========================================================================
+   Flush permalink — Squish
+
+   Three stacked cards on the --sky-soft ground: the flush, its reactions, its
+   replies. The third is ReplyThread's own --panel card, so the two above it are
+   cut to match — same face, same sheen, same hard offset — and the page reads as
+   one object rather than as a hero followed by two widgets.
+
+   The flush card is the exception the brief asks for: --r-xl rather than the
+   --r-lg the other two wear, because it is the thing the link was shared for and
+   the extra roundness is what says so. Its emoji sits in the same glazed round
+   well the feed gives every row, at the same six fills and hashed from the same
+   URI — so a flush is one colour in the timeline, in its unfurl, and here.
+
+   Nothing in this file is outlined. Every colour is a globals.css token, so
+   there is no dark-mode block: the semantic tokens are re-pointed centrally and
+   this follows for free.
+   ========================================================================== */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+  min-width: 0;
+}
+
+/* The way back out. A permalink is the one page people arrive at from
+   elsewhere, so it cannot assume there is history to go back through — this is a
+   link to the feed, not a browser Back. Quiet: a pill-shaped hover well rather
+   than a filled button, because it is orientation, not an action. The negative
+   inline margin pulls the label out to the column's text edge, which the 44px
+   target's padding would otherwise indent it from. */
+.backLink {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding-inline: var(--space-4);
+  margin-inline-start: calc(var(--space-4) * -1);
+  border-radius: var(--r-pill);
+  color: var(--sky-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+.backLink:hover {
+  /* The redesign's quiet-link well, matching .timestampLink on the feed and on
+     the profile. Not the --hover-overlay alias, which is a fixed rgba() that
+     globals.css never re-points for dark. */
+  background-color: var(--sky-softer);
+  color: var(--sky-text-hover);
+  /* The well says "target" here; the underline globals.css adds on a:hover would
+     be a second, noisier way of saying the same thing on a pill. */
+  text-decoration: none;
+}
+
+.backLink:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 3px;
+  border-radius: var(--r-pill);
+}
+
+/* ==========================================================================
+   The flush
+   ========================================================================== */
+
+.flushCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-5);
+  border-radius: var(--r-xl);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  color: var(--ink);
+  box-shadow: var(--sh-2);
+  /* The one entrance on the page. The flush arriving is what the reader came
+     for; the two cards under it do not each spring in as well, because three
+     springs in a column is a pile of motion rather than an arrival. (ReplyThread
+     runs its own, which lands after its fetch and therefore reads as the thread
+     appearing rather than as part of this.) */
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+}
+
+.flushHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* The feed's emoji disc, at permalink size: this is the hero of the page, so it
+   takes --sh-2 rather than the row's --sh-1 and sits a step further off the
+   card. The optical correction is the measured one every emoji in the app
+   carries; see --emoji-lift in globals.css. */
+.emoji {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+  /* The porcelain glaze: glass cap plus an off-centre highlight. */
+  background-image: var(--cap-well);
+  box-shadow: var(--sh-2);
+  font-size: var(--text-2xl);
+  line-height: 1;
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
+}
+
+/* Two families, three shades each, dealt out by a hash of the flush's own URI —
+   the same table and the same order as the feed's rows. Fills only; the glyph
+   sits on them and nothing else ever does. */
+.emoji[data-tone='0'] { background-color: var(--em-a-2); }
+.emoji[data-tone='1'] { background-color: var(--em-b-2); }
+.emoji[data-tone='2'] { background-color: var(--em-a-1); }
+.emoji[data-tone='3'] { background-color: var(--em-b-1); }
+.emoji[data-tone='4'] { background-color: var(--em-a-3); }
+.emoji[data-tone='5'] { background-color: var(--em-b-3); }
+
+.identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* The page's only <h1>, and deliberately smaller than the global 2xl it would
+   otherwise take. It is a byline, not a banner: the flush text under it is the
+   content, and a heading set larger than the thing it introduces inverts the
+   hierarchy of the whole page. */
+.title {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: 1.25;
+  color: var(--ink);
+  /* A handle can be 253 characters and contain no space at all. */
+  overflow-wrap: anywhere;
+}
+
+.authorLink {
+  color: var(--sky-text);
+  font-weight: 700;
+}
+
+.authorLink:hover {
+  color: var(--sky-text-hover);
+}
+
+.authorLink:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 3px;
+  border-radius: var(--r-sm);
+}
+
+/* --ink-2 is 6.88:1 on --panel. Quieter than the handle beside it, because the
+   handle is the part that opens something. */
+.titleVerb {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+/* The absolute date, and the relative one after hydration fills it in. --ink-3
+   is 5.45:1 on --panel; tabular figures so the two halves do not jitter when the
+   relative time lands. */
+.byline {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+
+.text {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+  /* A flush is free text from a stranger's repo: `anywhere` because a
+     60-character unbroken word would otherwise push the card wider than the
+     page. */
+  overflow-wrap: anywhere;
+}
+
+/* ==========================================================================
+   Card footer — the ordinal, and the way to share this
+   ========================================================================== */
+
+/* The ordinal on the left and the copy button pushed to the right by its own
+   auto margin, rather than by `justify-content: space-between` — which would
+   need a placeholder element in the markup to hold the button out there on the
+   ~99 flushes in 100 that have no badge to sit opposite. */
+.cardFooter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  /* The card's own gap already separates this from the text; this is the extra
+     air a footer wants under a paragraph. */
+  margin-top: var(--space-1);
+}
+
+/* The milestone badge, cut to the feed's: a chip on the card rather than a
+   second tint over it. --warn on --panel is 5.9:1 light and 7.0:1 dark. Not a
+   target and not pressable, so it takes --sh-1 and no squish, and it sits below
+   the 44px floor on purpose — a 44px badge reads as a button that does nothing.
+
+   It appears when the ordinal lands, a beat after the card itself, which is the
+   one moment on this page that earns a second entrance. */
+.milestone {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--r-pill);
+  background-color: var(--warn-soft);
+  background-image: var(--cap);
+  color: var(--warn);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.3;
+  box-shadow: var(--sh-1);
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+}
+
+.milestoneEmoji {
+  font-size: var(--text-base);
+  line-height: 1;
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
+}
+
+/* An ordinary flush's ordinal. A line of text, not a chip: roughly ninety-nine
+   flushes in a hundred land here, and giving all of them a badge is what would
+   make the milestone above worth nothing. */
+.ordinal {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+
+/* The quiet pill the app uses for a control that is not the primary one — a
+   --sky-softer face on a hard offset. Every part is restated because the global
+   `button` rule fills every button with --sky and paints its label --on-sky,
+   which would make "Copy link" the loudest thing on the page. */
+.copyButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+  min-height: 44px;
+  padding-inline: var(--space-5);
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  background-image: var(--cap);
+  color: var(--sky-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: var(--sh-2);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring),
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+/* Lift 2px, shadow grows 2px: the bottom edge stays where it was. */
+.copyButton:hover:not(:disabled) {
+  background-color: var(--sky-soft);
+  background-image: var(--cap);
+  color: var(--sky-text-hover);
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
+}
+
+.copyButton:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
+}
+
+.copyButton:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 3px;
+  border-radius: var(--r-pill);
+}
+
+.copyGlyph {
+  font-size: var(--text-base);
+  line-height: 1;
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
+}
+
+/* ==========================================================================
+   Reactions
+   Cut to ReplyThread's card so the two sections below the flush read as a pair:
+   same face, same radius, same offset, same round-well heading mark.
+   ========================================================================== */
+
+.reactionsCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-5);
+  border-radius: var(--r-lg);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  color: var(--ink);
+  box-shadow: var(--sh-2);
+}
+
+.sectionHeading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: var(--text-xl);
+  color: var(--ink);
+}
+
+/* The section's mark, in the same round well every other emoji in the app sits
+   in. --sky-softer rather than a candy fill, because it decorates a heading
+   instead of being the content. */
+.headingEmoji {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  background-image: var(--cap-well);
+  box-shadow: var(--sh-1);
+  font-size: var(--text-lg);
+  line-height: 1;
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
+}
+
+/* ==========================================================================
+   The index is down
+   Shown when Constellation could answer for neither the counts nor the thread.
+   An empty answer and an unreadable one are different facts, and without this
+   line the page would silently claim a busy flush had nothing on it. The
+   --warn-soft well is the same one the app uses everywhere for "look at this",
+   and --ink on it is 7.5:1 light / 9.7:1 dark.
+   ========================================================================== */
+
+.indexNotice {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-md);
+  background-color: var(--warn-soft);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.45;
+  box-shadow: var(--sh-1);
+}
+
+/* Carries the copy confirmation to assistive tech while the button carries it
+   visually. Duplicated per module, as the other modules in this codebase do. */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ==========================================================================
+   768px — tablet
+   ========================================================================== */
+@media (min-width: 768px) {
+  .page {
+    gap: var(--space-6);
+  }
+
+  .flushCard,
+  .reactionsCard {
+    padding: var(--space-6);
+  }
+
+  .emoji {
+    width: 80px;
+    height: 80px;
+    font-size: var(--text-3xl);
+  }
+
+  .title {
+    font-size: var(--text-xl);
+  }
+
+  .text {
+    font-size: var(--text-2xl);
+    line-height: 1.3;
+  }
+}
+
+/* ==========================================================================
+   1080px — desktop
+   `main` widens to 1080px here because Stats and Profile genuinely use it. A
+   flush and its thread do not, so the column is capped at the same 44rem the
+   home feed caps itself at, and centred.
+   ========================================================================== */
+@media (min-width: 1080px) {
+  .page {
+    max-width: 44rem;
+    margin-inline: auto;
+  }
+}
+
+/* ==========================================================================
+   360px — small phone
+   The footer stops trying to hold the ordinal and the button on one line; at
+   this width the button would otherwise be squeezed under its 44px floor.
+   ========================================================================== */
+@media (max-width: 360px) {
+  .cardFooter {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .copyButton {
+    justify-content: center;
+    margin-inline-start: 0;
+  }
+}
+
+/* Rule: any module that moves a thing on :hover or :active stands its transforms
+   down here. globals.css only neutralises animation. */
+@media (prefers-reduced-motion: reduce) {
+  .copyButton:hover:not(:disabled),
+  .copyButton:active:not(:disabled) {
+    transform: none;
+  }
+}

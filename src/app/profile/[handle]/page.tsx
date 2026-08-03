@@ -1,19 +1,52 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import Image from 'next/image';
+import Link from 'next/link';
 import styles from './profile.module.css';
 import { sanitizeText, containsBannedWords } from '@/lib/content-filter';
 import { formatRelativeTime } from '@/lib/time-utils';
 import { useAuth } from '@/lib/auth-context';
 import EditFlushModal from '@/components/EditFlushModal';
 import { Skeleton, FeedRowSkeleton } from '@/components/Skeleton';
+import StreakBadge from '@/components/StreakBadge';
+import ContributionGraph from '@/components/ContributionGraph';
+import AchievementGrid from '@/components/AchievementGrid';
+import FlushBuddies from '@/components/FlushBuddies';
+import { computeAchievements } from '@/lib/achievements';
 import { isAllowedEmoji } from '@/lib/flush-emoji';
+import { parseAtUri } from '@/lib/types/flush';
 import type { FlushEntry } from '@/lib/types/flush';
+import type { ProfileStats } from '@/lib/types/stats';
 import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
 import { useFlushActions } from '@/lib/useFlushActions';
 import { toneFor } from '@/lib/emoji-tone';
+
+/**
+ * ## Why this page has two data sources
+ *
+ * The flush list is crawled straight from the account's own PDS
+ * (`com.atproto.repo.listRecords`, below). That repo is the only authority on
+ * *what this person wrote*: it is their data, it is current the instant they
+ * write it, and it stays readable whether or not our index is up. Everything
+ * rendered as a flush — the text, the emoji, the edit and delete controls —
+ * comes from there and nowhere else.
+ *
+ * The streak, the year grid, the badges and the buddy list come instead from
+ * `/api/flushes/profile-stats`, which reads the Supabase mirror. Those are
+ * questions about *how much, when, and alongside whom*, and two of them cannot
+ * be answered from one repo at all: a buddy is a coincidence between two
+ * people's timelines, and finding it needs every flusher's rows, not this
+ * one's. The rest could in principle be recomputed here from the crawl, but
+ * the index has already done it in SQL over the whole history rather than over
+ * the most recent MAX_PROFILE_RECORDS, so it is both cheaper and more complete.
+ *
+ * The two can therefore disagree — a flush written seconds ago is in the repo
+ * before the firehose consumer has mirrored it, so the list can be one ahead of
+ * the streak. That is the right way round: the newer, smaller number is the one
+ * attached to the thing you can see.
+ */
 
 /**
  * Ceiling on the profile crawl. The loop had no cap at all, so a PDS that
@@ -121,10 +154,16 @@ export default function ProfilePage() {
   const handle = params.handle as string;
   const { session, isAuthenticated } = useAuth();
 
+  const activityHeadingId = useId();
+
   const [entries, setEntries] = useState<FlushEntry[]>([]);
   const [visibleCount, setVisibleCount] = useState(FEED_PAGE_SIZE);
   const [totalCount, setTotalCount] = useState<number>(0);
   const [loading, setLoading] = useState(true);
+  /** The account's DID, as resolved by the crawl below. Null until it lands. */
+  const [did, setDid] = useState<string | null>(null);
+  const [profileStats, setProfileStats] = useState<ProfileStats | null>(null);
+  const [statsFailed, setStatsFailed] = useState(false);
   const [profileLoading, setProfileLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -171,6 +210,48 @@ export default function ProfilePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [handle]);
 
+  /**
+   * The index side of the page, fired once the crawl has resolved a DID —
+   * which is the only identifier `/api/flushes/profile-stats` accepts, and the
+   * reason this hangs off `did` rather than off `handle`.
+   *
+   * Unlike the `/api/flush/*` interaction routes, this one is not the
+   * always-200 kind: it answers 400 for a DID it will not accept and 500 when
+   * the RPC fails, and neither body carries any of the fields below. `fetchJson`
+   * is what checks `response.ok` before parsing — a plain `await res.json()`
+   * here would hand `{ error }` to `computeAchievements` as if it were stats.
+   * A failure takes the whole block out of the DOM rather than rendering an
+   * empty streak and an empty graph, which would read as "this person has never
+   * flushed" on a page listing their flushes.
+   */
+  useEffect(() => {
+    if (!did) return;
+
+    const controller = new AbortController();
+
+    const load = async () => {
+      try {
+        // The 200 body IS the ProfileStats object, at the top level. This route
+        // is the odd one out: its siblings wrap in { interactions } /
+        // { reactions } / { replies } / { ordinals }, so there is nothing to
+        // destructure here.
+        const stats = await fetchJson<ProfileStats>(
+          `/api/flushes/profile-stats?did=${encodeURIComponent(did)}`,
+          { signal: controller.signal },
+        );
+        if (controller.signal.aborted) return;
+        setProfileStats(stats);
+      } catch (err) {
+        if (isAbortError(err)) return;
+        console.error('Error fetching profile stats:', err);
+        setStatsFailed(true);
+      }
+    };
+
+    void load();
+    return () => controller.abort();
+  }, [did]);
+
   // Function to fetch the user's profile data directly
   const fetchProfileData = async (signal?: AbortSignal) => {
     try {
@@ -213,6 +294,13 @@ export default function ProfilePage() {
       setChartData([]);
       setEmojiStats([]);
       setFlushesPerDay(0);
+      // Clearing the DID is what retires the previous profile's stats: the
+      // effect above is keyed on it, so the index block drops back to its
+      // loading state instead of leaving one account's streak under another
+      // account's name.
+      setDid(null);
+      setProfileStats(null);
+      setStatsFailed(false);
 
       // Step 1: Resolve handle to DID
       console.log(`Resolving handle ${handle} to DID...`);
@@ -222,6 +310,10 @@ export default function ProfilePage() {
       );
       const did = resolveData.did;
       console.log(`Resolved handle ${handle} to DID: ${did}`);
+      // Published as state as well as used locally: it is what the index-side
+      // effect above waits on, and it is available here long before the crawl
+      // has finished paging, so the two requests overlap.
+      setDid(did);
 
       // Step 2: Get PDS endpoint from PLC directory
       console.log(`Getting PDS endpoint for DID ${did}...`);
@@ -535,6 +627,41 @@ export default function ProfilePage() {
   // Nothing to show yet: skeletons stand in for the rows that are coming.
   const showFeedSkeletons = loading && entries.length === 0;
 
+  /**
+   * The permalink route resolves its `<handle>` segment through
+   * `com.atproto.identity.resolveHandle`, which does not take a DID — so a
+   * profile opened as `/profile/did:plc:…` cannot build one until the Bluesky
+   * profile request has come back with the real handle, and links to nowhere
+   * until it does rather than to a page that 404s.
+   */
+  const permalinkHandle =
+    profileData?.handle || (handle.startsWith('did:') ? null : handle);
+
+  const flushPermalink = (uri: string): string | null => {
+    if (!permalinkHandle) return null;
+    const rkey = parseAtUri(uri)?.rkey;
+    if (!rkey) return null;
+    return `/flush/${encodeURIComponent(permalinkHandle)}/${encodeURIComponent(rkey)}`;
+  };
+
+  // Recomputed only when the stats change, not on every page of the crawl:
+  // fifteen badges over five arrays is cheap, but the crawl re-renders this
+  // component once per hundred records.
+  const achievements = useMemo(
+    () => (profileStats ? computeAchievements(profileStats) : []),
+    [profileStats],
+  );
+
+  /**
+   * Three states, not two. The block is skeletons while the DID is resolving
+   * and the request is out; it is gone entirely when the index could not answer
+   * (a 400, a 500, a dead network) or when the handle never resolved to a DID
+   * at all, because there is then nothing to ask about. It never renders zeroes
+   * it did not get from the index.
+   */
+  const statsUnavailable = statsFailed || (error !== null && did === null);
+  const statsLoading = profileStats === null;
+
   return (
     <div className={styles.container}>
 
@@ -569,7 +696,9 @@ export default function ProfilePage() {
         <div className={styles.profileInfo}>
           <div className={styles.identity}>
             {profileLoading ? (
-              <Skeleton width="64px" height="64px" radius="var(--radius-full)" />
+              // --r-pill, not the old --radius-full alias; 64px is the avatar's
+              // own intrinsic size, so nothing reflows when it lands.
+              <Skeleton width="64px" height="64px" radius="var(--r-pill)" />
             ) : profileData?.avatar ? (
               // Fixed intrinsic size: the avatar is fetched over the network and
               // would otherwise reflow the heading next to it when it lands.
@@ -631,6 +760,42 @@ export default function ProfilePage() {
       </div>
 
       {error && <div className={styles.error}>{error}</div>}
+
+      {/* The index side of the page. Everything below this block is the PDS
+          crawl; see the note at the top of the file for which owns what. */}
+      {!statsUnavailable && (
+        <div className={styles.insights}>
+          <section className={styles.activity} aria-labelledby={activityHeadingId}>
+            <h2 id={activityHeadingId} className={styles.activityHeading}>
+              Streak and activity
+            </h2>
+
+            <div className={styles.activityCards}>
+              <StreakBadge
+                currentStreak={profileStats?.currentStreak ?? 0}
+                longestStreak={profileStats?.longestStreak ?? 0}
+                activeToday={profileStats?.streakActiveToday ?? false}
+                loading={statsLoading}
+              />
+
+              {/* The grid itself is laid out by `buildContributionGraph`, which
+                  this component calls on the `days` it is handed — the library
+                  is the only thing in the app that does date arithmetic for
+                  this, and it does it in UTC. Building it here as well would be
+                  a second copy of that layout with nowhere to send it. */}
+              <ContributionGraph
+                days={profileStats?.days ?? []}
+                loading={statsLoading}
+                className={styles.graph}
+              />
+            </div>
+          </section>
+
+          <AchievementGrid achievements={achievements} loading={statsLoading} />
+
+          <FlushBuddies buddies={profileStats?.buddies ?? []} loading={statsLoading} />
+        </div>
+      )}
 
       {!loading && !error && (
         <section className={styles.statsSection}>
@@ -787,7 +952,11 @@ export default function ProfilePage() {
         </div>
       ) : entries.length > 0 ? (
         <div className={styles.feedList}>
-          {visibleEntries.map((entry) => (
+          {visibleEntries.map((entry) => {
+            const relativeTime = formatRelativeTime(entry.createdAt);
+            const permalink = flushPermalink(entry.uri);
+
+            return (
               <div
                 key={entry.id}
                 className={styles.feedItem}
@@ -815,9 +984,21 @@ export default function ProfilePage() {
                     </span>
                   </div>
                   <div className={styles.contentRight}>
-                    <span className={styles.timestamp}>
-                      {formatRelativeTime(entry.createdAt)}
-                    </span>
+                    {/* The timestamp is the row's way through to the flush's
+                        own page. "3d ago" says nothing about where it goes, so
+                        the link carries its destination in an aria-label; the
+                        visible text is unchanged. */}
+                    {permalink ? (
+                      <Link
+                        href={permalink}
+                        className={`${styles.timestamp} ${styles.timestampLink}`}
+                        aria-label={`Open this flush, posted ${relativeTime}`}
+                      >
+                        {relativeTime}
+                      </Link>
+                    ) : (
+                      <span className={styles.timestamp}>{relativeTime}</span>
+                    )}
                     {isOwnProfile() && isAuthenticated && (
                       <button
                         className={styles.editButton}
@@ -834,7 +1015,8 @@ export default function ProfilePage() {
                   </div>
                 </div>
               </div>
-          ))}
+            );
+          })}
 
           {loading && (
             <p role="status" className={styles.feedStatus}>

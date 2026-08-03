@@ -348,6 +348,57 @@
   box-shadow: var(--sh-3);
 }
 
+/* A row in use is lifted above its neighbours.
+ *
+ * The reaction bar in the footer opens its popover downwards, over the row
+ * below. That popover carries z-index 30, which is enough on its own — until
+ * the row it belongs to is hovered, because the hover above applies a
+ * transform and a transformed element makes a stacking context, trapping the
+ * popover's z-index inside a row that is itself z-index auto. The next row
+ * would then paint over it.
+ *
+ * Both states are needed and neither is redundant: :hover covers the pointer,
+ * and :focus-within covers the keyboard — ReactionBar moves focus into the
+ * popover when it opens, whichever way it was opened, so this holds the row up
+ * for exactly as long as the popover is there. */
+.feedItem:hover,
+.feedItem:focus-within {
+  z-index: 2;
+}
+
+/* A milestone flush — their first, their hundredth, their thousandth.
+ *
+ * Roughly one row in a hundred, which is what makes the treatment worth having
+ * at all, so it is a tint and a soft double ring rather than a new colour:
+ * --warn-soft is the same well the app uses everywhere for "look at this", and
+ * it re-points in dark mode with everything else. The white halo between the
+ * two is the wordmark's own device, which is what makes the row read as a
+ * sticker on the page rather than as a highlighted table cell.
+ *
+ * Deliberately quieter than .newFeedItem below, which is a 6px --sky ring and
+ * outranks this on specificity: a row that is both new and a milestone wears
+ * the arrival halo for its four seconds and settles into this afterwards. */
+.milestoneItem {
+  background-color: var(--warn-soft);
+  box-shadow: var(--sh-2), var(--halo), 0 0 0 5px var(--warn-soft);
+}
+
+/* .feedItem:hover replaces the whole box-shadow, ring included, so the lift is
+   restated here with the ring kept. Without this the marker blinks off under
+   the pointer. */
+.milestoneItem:hover {
+  box-shadow: var(--sh-3), var(--halo), 0 0 0 5px var(--warn-soft);
+}
+
+/* --ink-3 is 4.46:1 on the tinted row in dark mode — a hair under AA for
+   12px text — so the two quiet greys step up one on these rows. Everything
+   else in the row already clears it: --ink is 7.5:1 light / 9.5:1 dark, and
+   --sky-text 4.8:1 / 5.8:1. */
+.milestoneItem .timestamp,
+.milestoneItem .timestampLink {
+  color: var(--ink-2);
+}
+
 /* Rows that replace the skeleton.
  *
  * The placeholder rows are the same pill, at the same size, on the same
@@ -548,6 +599,38 @@
   white-space: nowrap;
 }
 
+/* The timestamp, when there is a flush page to open.
+ *
+ * Same type and same tone as the plain .timestamp it replaces, so a row with a
+ * permalink and a row without do not read as two different designs — rows whose
+ * handle the firehose worker never resolved keep the inert span. What it gains
+ * is a 44px target and a well on hover; the height falls into the padding the
+ * pill already has, so no row gets taller for it.
+ *
+ * No text-decoration override: the underline globals.css puts on a:hover is
+ * wanted here. This sits next to a duration in the same colour, and colour
+ * alone is not enough to say "this one is a link". */
+.timestampLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: var(--space-2);
+  border-radius: var(--r-pill);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+  white-space: nowrap;
+  transition:
+    color var(--dur-2) var(--ease-out),
+    background-color var(--dur-2) var(--ease-out);
+}
+
+.timestampLink:hover {
+  color: var(--sky-text);
+  background-color: var(--sky-softer);
+}
+
 .editButton {
   width: 44px;
   height: 44px;
@@ -580,6 +663,138 @@
 .editButton:active:not(:disabled) {
   transform: translateY(var(--squish));
   box-shadow: var(--sh-press);
+}
+
+/* ==========================================================================
+   Row footer — milestone, reactions, replies
+   A strip under the flush text holding everything you can do to somebody
+   else's flush.
+
+   Under, not beside: the reaction trigger and the reply pill are 44px targets
+   apiece, and putting them on the right of the row next to the timestamp and
+   the edit button leaves a 320px phone about 40px for the handle and the
+   status. Indented to the text column so the row still reads as one block
+   rather than two.
+
+   The row stays a pill. A three-line pill sounds like a shape that would clip
+   its own corners, and it would if anything sat in them — but the two things
+   near the ends are both circles (the emoji well and the edit button) and both
+   fit comfortably inside the end curve, while the handle, the text and this
+   strip all start past it. What it does mean is that a real row is now taller
+   than FeedRowSkeleton's placeholder, so the reveal is a little less exact than
+   it was; .settleItem still fades rather than bouncing, which is what that
+   class is actually for.
+   ========================================================================== */
+
+.rowFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  /* The emoji well's 44px track plus .contentLeft's column gap: the actions
+     line up under the flush text, not under the emoji. */
+  padding-inline-start: calc(44px + var(--space-3));
+  /* Above .authorLink's stretched ::after, exactly as .contentRight is. That
+     pseudo-element is absolutely positioned to the whole row, so it paints over
+     anything in normal flow underneath it — without this the reply pill would
+     open the author's profile instead. (ReactionBar's own wrapper is already
+     positioned and escapes on its own; this covers the rest of the strip.)
+
+     Positive z-index rather than `position: relative` alone, so the reaction
+     popover inside still clears the rows below: this box becomes a stacking
+     context either way, and at z-index 1 the whole context paints above every
+     row that is sitting at z-index auto. */
+  position: relative;
+  z-index: 1;
+}
+
+/* The badge. A chip on the tinted row, not a second tint on top of it: --warn
+   on --panel is 5.9:1 in light and 7.0:1 in dark. Not a target and not
+   pressable, so it takes --sh-1 and no squish, and it sits below the 44px floor
+   on purpose — a 44px badge would read as a button that does nothing. */
+.milestone {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--r-pill);
+  background-color: var(--panel);
+  background-image: var(--cap);
+  color: var(--warn);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: var(--sh-1);
+  /* It appears when the ordinal lands, a beat after the row itself — which is
+     the one moment on this page that earns an entrance. */
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+}
+
+.milestoneEmoji {
+  font-size: var(--text-base);
+  line-height: 1;
+  /* The measured optical correction every emoji in the app carries. */
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
+}
+
+/* Replies live on the flush's own page, so this is a way there rather than a
+   control. Cut to ReactionBar's compact trigger — same face, same offset, same
+   squish — so the two sit as a pair rather than as two unrelated pills. */
+.replyLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: var(--space-4);
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  background-image: var(--cap);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: var(--sh-2);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring),
+    background-color var(--dur-2) var(--ease-out);
+}
+
+/* Lift 2px, shadow grows 2px: the bottom edge stays where it was. */
+.replyLink:hover {
+  background-color: var(--sky-soft);
+  color: var(--ink);
+  text-decoration: none;
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
+}
+
+.replyLink:active {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
+}
+
+.replyLink:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 3px;
+  border-radius: var(--r-pill);
+}
+
+.replyGlyph {
+  font-size: var(--text-lg);
+  line-height: 1;
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
+}
+
+.replyCount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .loadMoreButton {
@@ -788,6 +1003,8 @@
   .composeTrigger:active:not(:disabled),
   .editButton:hover:not(:disabled),
   .editButton:active:not(:disabled),
+  .replyLink:hover,
+  .replyLink:active,
   .loadMoreButton:hover:not(:disabled),
   .loadMoreButton:active:not(:disabled),
   .signedOutButton:hover,
