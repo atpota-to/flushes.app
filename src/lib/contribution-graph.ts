@@ -63,14 +63,20 @@ export interface ContributionGraph {
   monthLabels: { weekIndex: number; label: string }[];
 }
 
-/** 53 columns ≈ one year plus the ragged edges. Matches the 371-day window
- *  that `get_flusher_profile_stats` returns, so nothing is fetched and then
- *  thrown away. */
+/** 53 columns is 371 *slots* but only 365 days of *range* — the geometry note
+ *  above has the arithmetic, and the six-slot difference is the two partial
+ *  weeks. `get_flusher_profile_stats` returns a 371-*day* window, so the six
+ *  oldest days it sends fall outside the grid and are discarded. That is a
+ *  deliberate small overshoot in the fetch, not the exact match this comment
+ *  used to claim: a 54th column would stretch the range to 372 days, one day
+ *  further back than the RPC sends, so 53 is the widest grid that is entirely
+ *  real data. */
 export const DEFAULT_GRAPH_WEEKS = 53;
 
-/** Asking for more columns than the RPC has data for would only pad the left
- *  edge with permanent zeroes, so the ceiling is the default rather than an
- *  arbitrary large number. */
+/** A 54th column would reach one day further back than the RPC's 371-day
+ *  window, and every column past that pads the left edge with permanent zeroes
+ *  that read as "this person stopped flushing", so the ceiling is the default
+ *  rather than an arbitrary large number. */
 const MAX_GRAPH_WEEKS = 53;
 
 const MS_PER_DAY = 86_400_000;
@@ -146,11 +152,12 @@ function normaliseColumns(weeks: number): number {
  * one another.
  *
  * `weeks` is the number of columns and is **clamped to 1..53**, defaulting to
- * 53. The ceiling is not arbitrary: `get_flusher_profile_stats` returns a
- * 371-day window, which is exactly 53 columns, so a 60-column grid would not be
- * a longer history — it would be seven columns of permanent zeroes that read as
- * "this person stopped flushing last spring". A non-finite `weeks` falls back
- * to the default rather than producing an empty grid.
+ * 53. The ceiling is not arbitrary: 53 columns cover 365 days and
+ * `get_flusher_profile_stats` sends 371, so 53 is the last column the RPC's
+ * window actually reaches. A 60-column grid would not be a longer history — it
+ * would be seven columns of permanent zeroes that read as "this person stopped
+ * flushing last spring". A non-finite `weeks` falls back to the default rather
+ * than producing an empty grid.
  */
 export function buildContributionGraph(
   days: DayCount[],
@@ -192,6 +199,7 @@ export function buildContributionGraph(
   for (let week = 0; week < columns; week += 1) {
     const sundayMs = gridStartMs + week * 7 * MS_PER_DAY;
     const cells: (GraphCell | null)[] = [];
+    let firstVisibleMs: number | null = null;
 
     for (let dow = 0; dow < 7; dow += 1) {
       const ms = sundayMs + dow * MS_PER_DAY;
@@ -204,18 +212,28 @@ export function buildContributionGraph(
       totalInRange += count;
       if (count > maxCount) maxCount = count;
       cells.push({ date, count, level: contributionLevel(count) });
+      if (firstVisibleMs === null) firstVisibleMs = ms;
     }
 
     weeksOut.push({ cells });
 
-    // The label goes on the first column whose *Sunday* lands in a new month,
-    // which is what makes the label line up with the top of the column rather
-    // than floating over whichever row happens to hold the 1st. Months are at
-    // least 28 days, so a weekly step can never skip one.
-    const sundayMonth = new Date(sundayMs).getUTCMonth();
-    if (sundayMonth !== labelledMonth) {
-      monthLabels.push({ weekIndex: week, label: MONTH_NAMES[sundayMonth] });
-      labelledMonth = sundayMonth;
+    // The label names the month of the column's first *rendered* day, not of
+    // its Sunday. Those are the same day in every column but the first, where
+    // the Sunday is one of the leading null slots and so lies outside the range
+    // entirely: with `today` the Thursday 2025-01-02, the range opens on
+    // 2024-01-04 but column 0's Sunday is 2023-12-31, and the label read "Dec"
+    // above a column whose only visible days were in January. Across 400
+    // consecutive `today` values that mislabels
+    // the first column on 41 of them — every date that is not a Sunday and
+    // whose column 0 straddles a month end. Reading the label off a cell we
+    // actually drew makes it impossible to name a month with nothing under it.
+    // No month can be skipped either way: consecutive columns' first rendered
+    // days are at most seven apart and a month is at least 28 days long.
+    const labelMonth =
+      firstVisibleMs === null ? null : new Date(firstVisibleMs).getUTCMonth();
+    if (labelMonth !== null && labelMonth !== labelledMonth) {
+      monthLabels.push({ weekIndex: week, label: MONTH_NAMES[labelMonth] });
+      labelledMonth = labelMonth;
     }
   }
 

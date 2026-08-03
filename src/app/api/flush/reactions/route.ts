@@ -71,7 +71,6 @@ export async function GET(request: NextRequest) {
   }
 
   const limit = parseLimit(params.get('limit'));
-  if (limit === null) return badRequest(`limit must be between 1 and ${MAX_LIMIT}`);
 
   const listing = new AbortController();
   const listingTimer = setTimeout(() => listing.abort(), LISTING_BUDGET_MS);
@@ -201,12 +200,23 @@ function tallyEmoji(reactions: HydratedReaction[]): { emoji: string; count: numb
   );
 }
 
-/** Null means the caller sent something that isn't a usable limit. */
-function parseLimit(raw: string | null): number | null {
-  if (raw === null) return DEFAULT_LIMIT;
+/**
+ * Clamp rather than reject.
+ *
+ * `limit` is a hint about how many reactions to hydrate, and the contract
+ * describes it as "default 100, max 200" — the language of a bound, not of a
+ * validation rule. Rejecting `?limit=1000` with a 400 turned a client asking
+ * for too much into a reaction list that would not load at all, which is a
+ * worse answer than the 200 it was going to get anyway. A missing, blank or
+ * unparseable value falls back to the default; a number out of range is pulled
+ * to the nearest bound. `uri` still 400s, because there is no sensible
+ * substitute for a target we cannot use. Matches `/api/flush/replies`.
+ */
+function parseLimit(raw: string | null): number {
+  if (raw === null || raw.trim() === '') return DEFAULT_LIMIT;
   const value = Number(raw);
-  if (!Number.isInteger(value) || value < 1 || value > MAX_LIMIT) return null;
-  return value;
+  if (!Number.isFinite(value)) return DEFAULT_LIMIT;
+  return Math.min(Math.max(Math.floor(value), 1), MAX_LIMIT);
 }
 
 function badRequest(error: string) {

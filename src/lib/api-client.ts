@@ -292,7 +292,8 @@ export function countGraphemes(text: string): number {
 }
 
 /**
- * Validate one end of a reply's `replyRef`, or the subject of a reaction.
+ * Validate one end of a reply's `replyRef`, or the subject of a reaction, and
+ * fill in its `cid` if the caller does not have one.
  *
  * Both fields are `com.atproto.repo.strongRef`, and both are read back by
  * Constellation as an exact string match on `.reply.root.uri` / `.subject.uri`.
@@ -300,22 +301,50 @@ export function countGraphemes(text: string): number {
  * written successfully and then never appears in any thread or count, because
  * nothing queries for that string. Checking at write time is the only place
  * the mistake is still cheap.
+ *
+ * The `cid` is the half that cannot simply be rejected. Jetstream's commit
+ * messages do not always carry one, so `src/lib/useFlushStream.ts` builds live
+ * feed rows with `cid: commit.cid ?? ''` — which means the flush that just
+ * arrived in the feed, the one people actually react to, reached this function
+ * with an empty cid and got an exception instead of a reaction. Refusing was
+ * the wrong trade: the cid is a fact about a public record, so we can go and
+ * look it up. One `getRecord` against the flush's own repo, only on the empty
+ * path, and the throw is kept for the case where that lookup fails too — a
+ * strongRef with no cid is not something to write, since it is what lets a
+ * reader tell the record we meant from a later edit of it.
  */
-function checkedRef(
+async function resolvedRef(
+  agent: Agent,
   ref: StrongRef,
   label: string,
   allowedCollections: readonly string[],
-): StrongRef {
+): Promise<StrongRef> {
   const parsed = parseAtUri(ref.uri);
   if (!parsed || !allowedCollections.includes(parsed.collection)) {
     throw new Error(
       `${label} must be an at:// URI in ${allowedCollections.join(' or ')}`,
     );
   }
-  if (typeof ref.cid !== 'string' || ref.cid.length === 0) {
+  if (typeof ref.cid === 'string' && ref.cid.length > 0) {
+    return { uri: ref.uri, cid: ref.cid };
+  }
+
+  let resolved: string | undefined;
+  try {
+    const { data } = await agent.com.atproto.repo.getRecord({
+      repo: parsed.repo,
+      collection: parsed.collection,
+      rkey: parsed.rkey,
+    });
+    resolved = data.cid;
+  } catch (error) {
+    console.error(`Failed to resolve a cid for ${label}:`, error);
+  }
+
+  if (typeof resolved !== 'string' || resolved.length === 0) {
     throw new Error(`${label} is missing a cid`);
   }
-  return { uri: ref.uri, cid: ref.cid };
+  return { uri: ref.uri, cid: resolved };
 }
 
 /**
@@ -336,7 +365,7 @@ export async function createReaction(
   }
 
   const agent = new Agent(session);
-  const subject = checkedRef(opts.subject, 'subject', [FLUSHING_NSID]);
+  const subject = await resolvedRef(agent, opts.subject, 'subject', [FLUSHING_NSID]);
 
   // Narrowed rather than validated-and-rejected: an unrecognised emoji falls
   // back to 🚽 instead of throwing, because the eight options come from our own
@@ -434,8 +463,16 @@ export async function createReply(
   // A root that is not a flush would orphan the whole thread: the replies route
   // queries Constellation for `.reply.root.uri` equal to the flush URI, so a
   // reply rooted anywhere else is unreachable from the flush it belongs to.
-  const root = checkedRef(opts.root, 'root', [FLUSHING_NSID]);
-  const parent = checkedRef(opts.parent, 'parent', [FLUSHING_NSID, REPLY_NSID]);
+  //
+  // A top-level reply passes the same flush as both root and parent, so the two
+  // are resolved in sequence and the second reuses the first when the URIs
+  // match — otherwise the commonest reply of all would pay two `getRecord`
+  // lookups to answer one question.
+  const root = await resolvedRef(agent, opts.root, 'root', [FLUSHING_NSID]);
+  const parent =
+    opts.parent.uri === root.uri
+      ? { uri: root.uri, cid: root.cid }
+      : await resolvedRef(agent, opts.parent, 'parent', [FLUSHING_NSID, REPLY_NSID]);
 
   // `emoji` is optional in the lexicon and stays absent when not supplied.
   // Running an omitted value through `toReactionEmoji` would stamp 🚽 onto

@@ -169,11 +169,19 @@ export function computeAchievements(
   const hours = asArray(stats.hourHistogram);
   const weekdays = asArray(stats.weekdayHistogram);
 
-  // A zero-count row would be a bug upstream, but counting it as "an emoji
-  // this person has used" would be a bug here.
-  const distinctEmoji = asArray(stats.emojiStats).filter(
-    (e) => nonNegative(e?.count) > 0,
-  ).length;
+  // Distinct *values*, not rows. `get_flusher_profile_stats` groups by emoji,
+  // so today one row is one emoji and the two counts agree — but this module
+  // re-guards every array and every number it is handed precisely because the
+  // RPC returns jsonb and nothing enforces its shape at runtime, and counting
+  // rows was the one place that trust was still extended. Fifteen rows all
+  // carrying 🚽 unlocked "Use 15 different emoji" with the detail "15 emoji".
+  // A zero-count row is dropped for the same reason: it is not an emoji this
+  // person has used.
+  const distinctEmoji = new Set(
+    asArray(stats.emojiStats)
+      .filter((e) => typeof e?.emoji === 'string' && e.emoji !== '' && nonNegative(e?.count) > 0)
+      .map((e) => e.emoji),
+  ).size;
 
   const buddyCount = asArray(stats.buddies).length;
 

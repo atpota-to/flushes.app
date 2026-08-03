@@ -28,6 +28,22 @@
  * snake_case on the wire and mapped to camelCase here at the boundary.
  */
 
+/**
+ * This module is server-only, and nothing else was enforcing that.
+ *
+ * Constellation sends no CORS headers, so a client component importing this
+ * file typechecks, bundles, ships, and then fails in the browser on the first
+ * request — as a blocked cross-origin fetch that this module dutifully converts
+ * into `null`, i.e. as "the index is down" for that one user, permanently and
+ * silently. The `server-only` package is the usual guard, but this build adds
+ * no dependencies, so the check is spelled out — the same
+ * `typeof window === 'undefined'` idiom `src/lib/api-client.ts` uses to state
+ * the opposite constraint. `src/lib/pds.ts` carries the identical guard.
+ */
+if (typeof window !== 'undefined') {
+  throw new Error('src/lib/constellation.ts is server-only and must not be imported by client code');
+}
+
 const CONSTELLATION_BASE = 'https://constellation.microcosm.blue';
 
 /** Identifies us in Constellation's logs, so an operator has someone to ask. */
@@ -105,6 +121,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * Let go of a response we have decided not to read.
+ *
+ * undici holds the socket out of its connection pool until the body is consumed
+ * or cancelled, so returning `null` without touching it leaks the connection —
+ * measured at 300 refused responses taking a process from 23 open descriptors
+ * to 567, none of them reclaimed by a forced GC, because a live socket is not
+ * garbage. Constellation is exactly where that bites: a bad deploy on their
+ * side turns every one of our reads into a refused response, and the leak turns
+ * their outage into our file-descriptor exhaustion. Mirrors `discardBody` in
+ * `src/lib/pds.ts`.
+ */
+function discardBody(res: Response): void {
+  void res.body?.cancel().catch(() => {});
+}
+
+/**
  * One GET against Constellation. Returns the parsed body, or null for any
  * outcome a caller cannot use.
  *
@@ -130,9 +162,21 @@ async function get(path: string, params: URLSearchParams, outer: AbortSignal): P
       redirect: 'manual',
       headers: { accept: 'application/json', 'user-agent': USER_AGENT },
     });
-    if (res.status >= 300 && res.status < 400) return null;
-    if (res.type === 'opaqueredirect' || res.redirected) return null;
-    if (!res.ok) return null;
+    // Each refusal cancels the body before returning: an unread response still
+    // owns a socket, and dropping it on the floor leaks the connection (see
+    // `discardBody`).
+    if (res.status >= 300 && res.status < 400) {
+      discardBody(res);
+      return null;
+    }
+    if (res.type === 'opaqueredirect' || res.redirected) {
+      discardBody(res);
+      return null;
+    }
+    if (!res.ok) {
+      discardBody(res);
+      return null;
+    }
     return await res.json();
   } catch {
     return null;

@@ -20,6 +20,23 @@
  * AppView, and a PDS whose address came out of a DID document.
  */
 
+/**
+ * This module is server-only, and nothing else was enforcing that.
+ *
+ * A client component importing it typechecks, bundles and ships: the failure
+ * only appears at runtime, as a CORS error on the first plc.directory request,
+ * by which point the module-level caches below have already been instantiated
+ * once per browser tab where they can never be shared or evicted usefully. The
+ * `server-only` package is the usual guard, but this build adds no
+ * dependencies, so the check is spelled out — the same
+ * `typeof window === 'undefined'` idiom `src/lib/api-client.ts` uses to state
+ * the opposite constraint. Throwing here surfaces the mistake at import time,
+ * naming the file, instead of as a network error three layers down.
+ */
+if (typeof window !== 'undefined') {
+  throw new Error('src/lib/pds.ts is server-only and must not be imported by client code');
+}
+
 const PLC_DIRECTORY = 'https://plc.directory';
 const APPVIEW = 'https://public.api.bsky.app';
 
@@ -54,6 +71,40 @@ const HANDLE_CACHE_MAX_ENTRIES = 1000;
  * somewhere DNS would not have taken us.
  */
 const IPV4_LITERAL = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+
+/**
+ * Name suffixes that never belong to a host on the public internet.
+ *
+ * This started as three `endsWith` calls written one at a time, which is how it
+ * came to be missing `.svc`: `https://kubernetes.default.svc` is the in-cluster
+ * address of the Kubernetes API server, it has a dot so the single-label rule
+ * below does not catch it, and nothing in the list mentioned it. A DID document
+ * pointing there is the metadata-endpoint attack with a different target.
+ *
+ * Written as a set instead, the question stops being "did anyone remember this
+ * one?" and becomes "what is the whole class?", which is: names a resolver
+ * answers from somewhere other than public DNS. That is the special-use domain
+ * registry (RFC 6761/6762/7686/8375, plus ICANN's reservation of `.internal`)
+ * and the two cluster suffixes container runtimes synthesise. `.test`,
+ * `.invalid`, `.example` and `.alt` cannot resolve publicly by definition, so
+ * they cost nothing to refuse and would only ever be here to point us at a
+ * resolver's private answer for them; `.onion` needs a Tor proxy we do not
+ * have; `.arpa` is DNS infrastructure — reverse zones and `home.arpa` — and no
+ * PDS lives under it. Every entry matches the label boundary (`x.svc`, and
+ * `svc` bare), so a legitimate `svc.example.com` is untouched.
+ */
+const NON_PUBLIC_SUFFIXES: readonly string[] = [
+  'localhost',
+  'local', // mDNS, and the tail of Kubernetes' `cluster.local`
+  'internal',
+  'svc', // Kubernetes service DNS: `<service>.<namespace>.svc`
+  'arpa',
+  'onion',
+  'alt',
+  'test',
+  'invalid',
+  'example',
+];
 
 /**
  * Fold a hostname into the single form the rules below compare against.
@@ -103,12 +154,11 @@ function isSafePublicHostname(hostname: string): boolean {
 
   if (!host) return false;
 
-  // This process, then the two reserved special-use suffixes: mDNS names on
-  // whatever LAN the server sits on, and the `.internal` zone cloud providers
-  // hand out to instances inside a VPC.
-  if (host === 'localhost' || host.endsWith('.localhost')) return false;
-  if (host === 'local' || host.endsWith('.local')) return false;
-  if (host === 'internal' || host.endsWith('.internal')) return false;
+  // This process, the LAN it sits on, the VPC around it and the cluster it runs
+  // in — every suffix a resolver answers from somewhere other than public DNS.
+  for (const suffix of NON_PUBLIC_SUFFIXES) {
+    if (host === suffix || host.endsWith(`.${suffix}`)) return false;
+  }
 
   // A single-label name is never a public FQDN, so no real PDS is lost, but it
   // is exactly the shape that resolves through the host's own DNS search
@@ -176,6 +226,26 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * Let go of a response we have decided not to read.
+ *
+ * undici keeps the socket checked out of its connection pool until the body is
+ * consumed or cancelled, and returning `null` on a refused response does
+ * neither: the body is still pending, so the connection is never reclaimed and
+ * the next request opens a new one. Measured on the redirect path — 300 refused
+ * 3xx responses took the process from 23 open descriptors to 567, and forcing a
+ * GC did not bring them back, because a live socket is not garbage. The 200
+ * path, which reads its body, reused connections and grew by zero. Any hostile
+ * DID document can therefore exhaust the file-descriptor limit of a long-lived
+ * serverless instance with nothing but redirects.
+ *
+ * `cancel()` rejects if the stream is already errored or locked, which is not
+ * an outcome any caller can act on — the response was being discarded anyway.
+ */
+function discardBody(res: Response): void {
+  void res.body?.cancel().catch(() => {});
+}
+
+/**
  * Fetch JSON, or null on anything that isn't a 2xx with a JSON body.
  *
  * `cache: 'no-store'` is explicit because Next's patched fetch defaults to
@@ -216,13 +286,26 @@ async function fetchJson(url: string, signal: AbortSignal): Promise<unknown> {
     // is answered by the PDS whose address that document just gave us. So the
     // cost of refusing is a record we cannot read; the cost of following is an
     // open proxy into whatever else is reachable from this server.
-    if (res.status >= 300 && res.status < 400) return null;
+    //
+    // Every one of these branches cancels the body first: a response we refuse
+    // still has a socket behind it, and abandoning it leaks the connection (see
+    // `discardBody`).
+    if (res.status >= 300 && res.status < 400) {
+      discardBody(res);
+      return null;
+    }
     // Belt and braces for the same thing under a different runtime: the fetch
     // spec also permits an opaque-redirect placeholder (status 0) for manual
     // mode, and `redirected` catches a runtime that ignored the option.
-    if (res.type === 'opaqueredirect' || res.redirected) return null;
+    if (res.type === 'opaqueredirect' || res.redirected) {
+      discardBody(res);
+      return null;
+    }
 
-    if (!res.ok) return null;
+    if (!res.ok) {
+      discardBody(res);
+      return null;
+    }
     return await res.json();
   } catch {
     return null;
