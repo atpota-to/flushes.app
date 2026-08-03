@@ -72,10 +72,27 @@ export default function FundraiserBar({
   const { loading, total } = useFundraiserTotal();
 
   const percent = progressPercent(total);
+  /**
+   * Whether there is progress to draw, which is not the same question as
+   * whether there is a total.
+   *
+   * A live read of a fundraiser nobody has given to yet returns a perfectly
+   * good `raisedUsd: 0`, and drawing that is an empty track — which says
+   * "nobody has given to this" in the loudest way the component has, on
+   * exactly the day when what is true is "this opened an hour ago". Declining
+   * to draw a 0% bar asserts nothing: the label above it still says what is
+   * being raised for and what the goal is, and the track appears by itself
+   * with the first donation.
+   */
+  const hasProgress = total !== null && total.raisedUsd > 0;
   // The record carries its own goal so it can be moved without a deploy; the
   // constant is what to say before the record has been read.
   const goal = formatUsd(total?.goalUsd ?? GOAL_USD);
   const raised = total === null ? null : formatUsd(total.raisedUsd);
+  // Only a hand-published figure carries a date, and only a hand-published
+  // figure needs one: a live read is current to within the route's cache, and
+  // stamping today's date on it every day would be noise dressed as rigour.
+  // `updatedAt` is absent for `source: 'live'`, so this falls out on its own.
   const asOf = formatAsOf(total?.updatedAt ?? null);
 
   return (
@@ -92,7 +109,10 @@ export default function FundraiserBar({
             // roughly the box "$1,234 of $5,000" will and the line does not
             // reflow when the figures land.
             <Skeleton width="9em" height="1.4em" />
-          ) : raised === null ? (
+          ) : !hasProgress ? (
+            // Nothing raised yet, or nothing known. Either way the honest
+            // line is what is being aimed at — "$0 of $5,000" is a true
+            // sentence that reads as a verdict.
             <span className={styles.goalOnly}>{goal} goal</span>
           ) : (
             <>
@@ -103,15 +123,15 @@ export default function FundraiserBar({
         </span>
       </p>
 
-      {/* The track's slot. A placeholder of the same height while the record
-          is being read, the real thing once it has been, and nothing at all if
-          there turned out to be no total — which is the only one of the three
-          that moves the page, and only until the first record is written. */}
+      {/* The track's slot. A placeholder of the same height while the figures
+          are being read, the real thing once they are in, and nothing at all
+          until somebody has actually given something — see `hasProgress`. */}
       {loading ? (
         <Skeleton width="100%" height="14px" />
       ) : (
         percent !== null &&
-        raised !== null && (
+        raised !== null &&
+        hasProgress && (
           <div
             className={styles.track}
             role="progressbar"

@@ -10,8 +10,9 @@
  * Two kinds of thing live in this module and both are here for the same reason
  * — so a change happens once rather than five times:
  *
- *   1. The campaign's facts. The link, the goal, the running total. All of it
- *      is edited by hand; see RAISED_USD for why there is no API call.
+ *   1. The campaign's facts, and how to read its running total. The total is
+ *      not a constant here any more; see "The running total" below for the two
+ *      sources and the order they are tried in.
  *   2. The copy. The ask is three sentences and it is written once here, so the
  *      home masthead, /donate, /about, /stats and the post-flush line cannot
  *      drift into saying five slightly different things.
@@ -45,13 +46,45 @@ export const ORG_URL = 'https://www.thetrevorproject.org/';
 export const FUNDRAISER_URL: string | null = 'https://give.thetrevorproject.org/flushes';
 
 /**
- * The same page by its numeric id, which is what /flushes redirects to.
+ * The fundraising page's numeric id on GoFundMe Pro, which is what /flushes
+ * redirects to.
  *
- * Written down because it is where the two hand-maintained numbers below come
- * from, and because a vanity alias can be re-pointed while an id cannot. Not
- * linked from anywhere — the readable URL is the one people should see.
+ * The id and not the alias, wherever a machine is doing the reading: a vanity
+ * alias is a label the account holder can re-point or release, and the id is
+ * the page.
  */
-export const FUNDRAISER_SOURCE = 'https://give.thetrevorproject.org/fundraiser/7428487';
+export const FUNDRAISER_PAGE_ID = 7428487;
+
+/**
+ * The same page by its id, for a person to open.
+ *
+ * Linked from /admin, so whoever is checking the figures can see the source
+ * this app is reading. The readable /flushes URL is the one donors get.
+ */
+export const FUNDRAISER_SOURCE = `https://give.thetrevorproject.org/fundraiser/${FUNDRAISER_PAGE_ID}`;
+
+/**
+ * Where the total is read from, automatically.
+ *
+ * GoFundMe Pro is Classy rebranded, and this is the same unauthenticated
+ * endpoint the public fundraiser page calls to draw its own progress bar —
+ * served from the charity's own white-labelled domain, no key, no account, no
+ * scraping of markup. It answers with the page's `total_raised`, `goal` and
+ * `currency_code`, which is exactly the three things this app prints.
+ *
+ * What it is not: documented, or promised. Classy's documented API
+ * (api.classy.org) is OAuth-only and issues credentials to the organization
+ * running the campaign, which is The Trevor Project and not us. So this is a
+ * public endpoint being used the way the public page uses it, and the code
+ * around it is written on the assumption that it can disappear without notice:
+ * every read is behind a timeout, every field is checked, and a failure falls
+ * back to the hand-published record rather than to an error.
+ *
+ * It is read at most once every few minutes for the whole site — see the cache
+ * on /api/fundraiser/total. That is the other half of using somebody else's
+ * endpoint politely: never per visitor.
+ */
+export const FUNDRAISER_API_URL = `https://give.thetrevorproject.org/frs-api/fundraising-pages/${FUNDRAISER_PAGE_ID}`;
 
 /**
  * Where every "donate" link on /donate actually goes.
@@ -80,17 +113,30 @@ export const GOAL_USD = 5_000;
    The total is not in this file, and that is the point. It used to be a
    constant here, which meant the only way to say "we have raised another
    forty dollars" was a commit and a deploy — so in practice the number would
-   have gone stale and a stale total is worse than none.
+   have gone stale, and a stale total is worse than none.
 
-   It lives in a record instead: `im.flushing.fundraiser`, rkey `self`, in the
-   repo of the account that runs the site. The account signs in, types the new
-   figure into /admin, and every surface picks it up. Nothing here is a
-   database: the record is public, it is in the site's own repo on its own PDS,
-   anybody can read it with `com.atproto.repo.getRecord`, and it is a
-   transcription of a total held by the charity rather than a ledger of
-   anything Flushes has touched.
+   There are two sources now, and they are tried in this order:
 
-   Read path:  /api/fundraiser/total -> lib/pds getRecord -> parseFundraiserTotal
+   1. LIVE. FUNDRAISER_API_URL, GoFundMe Pro's own endpoint for the page. This
+      is the real answer: nobody types anything, nobody remembers to, and the
+      figure on this site is the figure on theirs give or take the cache.
+
+   2. THE RECORD. `im.flushing.fundraiser`, rkey `self`, in the repo of the
+      account that runs the site — published by hand through /admin. It exists
+      because (1) is somebody else's undocumented endpoint and will eventually
+      change shape, move, or be turned off, and the failure that should follow
+      is "the number is a few days old" rather than "the bar disappeared".
+
+   The record is also the override. If the live figure is ever wrong — a
+   correction, an offline gift, a page that got re-pointed — turning the live
+   read off is a one-line change to FUNDRAISER_API_URL and the record takes
+   over immediately.
+
+   Nothing here is a database, and nothing here is money. Both sources are
+   transcriptions of a total the charity holds; Flushes never touches a penny
+   of it.
+
+   Read path:  /api/fundraiser/total -> live, else lib/pds getRecord
    Write path: /admin -> lib/api-client writeFundraiserTotal -> putRecord
    ========================================================================== */
 
@@ -122,18 +168,62 @@ export const ADMIN_HANDLE = 'flushes.app';
  */
 export const FUNDRAISER_RKEY = 'self';
 
-/** The published figures, once they have been read and found sound. */
-export interface FundraiserTotal {
+/** Exactly what the published record stores. */
+export interface FundraiserRecord {
   /** Whole US dollars raised. */
   raisedUsd: number;
   /** Whole US dollars being aimed at. */
   goalUsd: number;
-  /** When the figures were read off the fundraiser page, as an ISO datetime. */
+  /** When a person transcribed the figures, as an ISO datetime. */
   updatedAt: string;
 }
 
+/** Where a figure on screen came from. */
+export type FundraiserSource = 'live' | 'record';
+
 /**
- * Narrow a record body into figures worth printing, or null.
+ * The figures as the app shows them, and where they came from.
+ *
+ * `source` is not decoration. A live figure is current to within the cache and
+ * needs no date beside it; a transcribed one is as old as whenever somebody
+ * last typed it and would be a small lie without one. The bar reads this to
+ * decide whether to print "Updated …" at all, and /admin reads it to say
+ * whether the automatic sync is working.
+ */
+export interface FundraiserTotal {
+  raisedUsd: number;
+  goalUsd: number;
+  source: FundraiserSource;
+  /** Only ever set for `source: 'record'`. */
+  updatedAt?: string;
+}
+
+/**
+ * A money figure off the wire, as whole dollars, or null.
+ *
+ * Accepts a number or a numeric string, because the fundraiser API is not
+ * consistent about which it sends — `total_raised` arrives as a number and
+ * `raw_goal` as "5000.000" in the same response — and a total that stopped
+ * rendering because a field changed from 4200 to "4200.000" would be a silly
+ * way to lose the bar.
+ *
+ * Rounded DOWN, always. This app prints whole dollars, and of the two
+ * directions to be wrong by under a dollar, the one that never claims more
+ * than was actually given is the only one worth having.
+ */
+function toWholeDollars(value: unknown): number | null {
+  const amount =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && value.trim() !== ''
+        ? Number(value)
+        : NaN;
+  if (!Number.isFinite(amount) || amount < 0) return null;
+  return Math.floor(amount);
+}
+
+/**
+ * Narrow a PDS record body into figures worth printing, or null.
  *
  * Nothing enforces a lexicon on the way out of a PDS — `getRecord` types the
  * body `unknown` for exactly this reason — so every field is checked rather
@@ -145,7 +235,7 @@ export interface FundraiserTotal {
  * The one thing deliberately NOT rejected is a total larger than the goal.
  * Passing the goal is the good outcome, and the bar caps its own fill.
  */
-export function parseFundraiserTotal(value: unknown): FundraiserTotal | null {
+export function parseFundraiserRecord(value: unknown): FundraiserRecord | null {
   if (typeof value !== 'object' || value === null) return null;
   const body = value as Record<string, unknown>;
 
@@ -164,6 +254,75 @@ export function parseFundraiserTotal(value: unknown): FundraiserTotal | null {
     goalUsd: Math.floor(goal),
     updatedAt,
   };
+}
+
+/** The record, as something to display. */
+export function recordToTotal(record: FundraiserRecord): FundraiserTotal {
+  return {
+    raisedUsd: record.raisedUsd,
+    goalUsd: record.goalUsd,
+    source: 'record',
+    updatedAt: record.updatedAt,
+  };
+}
+
+/**
+ * Narrow a GoFundMe Pro fundraising-page response into figures, or null.
+ *
+ * Three fields out of about forty, and every one of them checked. This is
+ * somebody else's undocumented endpoint: it can change shape at any time, and
+ * the correct response to a shape it has changed into is to return null and
+ * let the caller fall back to the record — never to print half of it.
+ *
+ * The currency check is the one that is easy to leave out and expensive to
+ * miss. Every figure this app prints is formatted with a dollar sign, so a
+ * page that ever reported CAD or GBP would be rendered as USD and be wrong by
+ * whatever the exchange rate is that day. If it is not USD we do not know how
+ * to say it, so we do not.
+ */
+export function parseLiveFundraiser(value: unknown): FundraiserTotal | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const body = value as Record<string, unknown>;
+
+  if (body.currency_code !== 'USD') return null;
+
+  const raisedUsd = toWholeDollars(body.total_raised);
+  const goalUsd = toWholeDollars(body.goal);
+
+  if (raisedUsd === null) return null;
+  // A goal of zero is a page with no goal set, which the bar cannot draw a
+  // share of. The record's goal, or the constant, is a better answer than a
+  // division by nothing.
+  if (goalUsd === null || goalUsd <= 0) return null;
+
+  return { raisedUsd, goalUsd, source: 'live' };
+}
+
+/**
+ * Narrow what /api/fundraiser/total answered with.
+ *
+ * The browser re-checks the route's own output rather than trusting it: the
+ * response is CDN-cached, so a copy minted by an older deployment can outlive
+ * the code that made it, and this is what stops a shape from back then
+ * reaching a component that expects today's.
+ */
+export function parseFundraiserTotal(value: unknown): FundraiserTotal | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const body = value as Record<string, unknown>;
+
+  const raisedUsd = toWholeDollars(body.raisedUsd);
+  const goalUsd = toWholeDollars(body.goalUsd);
+  if (raisedUsd === null || goalUsd === null || goalUsd <= 0) return null;
+
+  const source: FundraiserSource = body.source === 'live' ? 'live' : 'record';
+  const updatedAt =
+    typeof body.updatedAt === 'string' && !Number.isNaN(new Date(body.updatedAt).getTime())
+      ? body.updatedAt
+      : undefined;
+
+  // A record with no usable date is still a total; it just cannot say how old
+  // it is, and the bar prints no "Updated …" for it.
+  return { raisedUsd, goalUsd, source, ...(updatedAt ? { updatedAt } : {}) };
 }
 
 /**

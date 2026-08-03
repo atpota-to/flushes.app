@@ -16,8 +16,8 @@ import {
   ADMIN_DID,
   FUNDRAISER_RKEY,
   FUNDRAISER_SOURCE,
-  parseFundraiserTotal,
-  type FundraiserTotal,
+  parseFundraiserRecord,
+  type FundraiserRecord,
 } from './fundraiser';
 
 // API client for OAuth session using @atproto/api Agent
@@ -618,7 +618,7 @@ export async function listMyReactions(
  */
 export async function readFundraiserTotal(
   session: OAuthSession,
-): Promise<FundraiserTotal | null> {
+): Promise<FundraiserRecord | null> {
   if (typeof window === 'undefined') {
     throw new Error('API client can only be used on the client side');
   }
@@ -631,7 +631,7 @@ export async function readFundraiserTotal(
       collection: FUNDRAISER_NSID,
       rkey: FUNDRAISER_RKEY,
     });
-    return parseFundraiserTotal(data.value);
+    return parseFundraiserRecord(data.value);
   } catch (error) {
     // getRecord throws RecordNotFound rather than returning an empty result,
     // so "there is no record yet" arrives here as an exception and is the
@@ -661,7 +661,7 @@ export async function readFundraiserTotal(
 export async function writeFundraiserTotal(
   session: OAuthSession,
   figures: { raisedUsd: number; goalUsd: number },
-): Promise<FundraiserTotal> {
+): Promise<FundraiserRecord> {
   if (typeof window === 'undefined') {
     throw new Error('API client can only be used on the client side');
   }
