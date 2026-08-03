@@ -24,6 +24,138 @@
    ========================================================================== */
 
 /* ==========================================================================
+   decoy, with its vertical metrics corrected
+
+   decoy ships two DISAGREEING sets of vertical metrics and sets the OS/2
+   USE_TYPO_METRICS flag, which asks a browser to prefer the second set:
+
+     hhea / usWin   ascent 1187, descent 296   (sum 1.483em)
+     OS/2 sTypo     ascent  750, descent 250   (sum 1.000em)
+     capHeight 735, unitsPerEm 1000
+
+   Honouring that flag is not a settled matter. It is decided by the platform
+   font backend as much as by the engine: Gecko takes the typo set everywhere,
+   CoreText hands Blink and WebKit the hhea set on Apple platforms, and Skia's
+   FreeType backend reads the flag and takes typo — measured here, not assumed:
+   headless Chromium on Linux set at 100px/2 put its baseline 125.000px down a
+   200px line box, which is the typo prediction to three decimal places (hhea
+   would have put it at 144.550).
+
+   Where the ink lands: centring a line box puts the baseline at
+   halfLeading + ascent from its top, so text sits BELOW the box's centre by
+   (ascent - descent - capHeight) / 2 — a quantity line-height cannot touch,
+   because half-leading is split evenly above and below it.
+
+     hhea set   (1187 - 296 - 735) / 2 = +0.078em  (ink sits low)
+     typo set    (750 - 250 - 735) / 2 = -0.118em  (ink sits high)
+
+   0.196em apart — 3px on a button label, 5.5px on the wordmark, in opposite
+   directions, on a split no CSS feature can query. That is the "reads too high
+   in Firefox" report, and it is why the wordmark's hand-tuned -0.12em could
+   never have been right: whichever rendering it was measured against, it
+   doubled the error on the other one.
+
+   The overrides below replace the font's own metrics in every engine, so all of
+   them agree, and choose values that make the expression zero:
+
+     descent 29.6%  the deepest thing decoy draws below the baseline (yMin -296)
+     ascent 103.1%  = capHeight + descent, which is what zeroes it
+     lineGap 0%
+
+   735 is worth trusting here: it is the declared sCapHeight AND where the flat
+   caps actually sit — F, A, B and E all land on 735 exactly, with round caps and
+   the lowercase ascenders overshooting only to 745-747. Decoy has no meaningful
+   ascender-above-cap, so there is no second candidate for "the top of a label".
+
+   Verified against painted pixels, not just the arithmetic: a 16px label in a
+   44px pill, rendered at 8x and scanned for ink, sat 2.75px high before and
+   0.75px high after. The 0.75px that is left is engine rounding, not a residual
+   metric error — it does not scale with the type. Measured across sizes it is
+   -0.047em at 16px, -0.002em at 64px, and +0.006em at 128px: a fixed sub-pixel
+   quantity of about a pixel that changes SIGN, which no ascent value can cancel
+   and which would visibly drag large text off centre if one tried.
+
+   Cap-height text is now centred by construction, and nothing needs a `top`.
+   This is what `text-box-edge: cap alphabetic` would do, once every engine has
+   it — Blink shipped it in 133 and Firefox is default-on in 154, so this block
+   can be retired when that floor is acceptable.
+
+   One knock-on: --emoji-lift is measured against a line box this font struts,
+   so the stored value from a visit before this change is stale by a pixel or
+   two. components/EmojiLift re-measures on every visit and overwrites it, so it
+   corrects itself on the first load and no action is needed here.
+
+   Loaded from Typekit's own URLs because the licence forbids self-hosting.
+   Those URLs move when the kit is republished, which is why this is a SEPARATE
+   family rather than a redeclaration of `decoy`: --font-round lists this first
+   and Typekit's `decoy` immediately after, so a stale URL costs the correction
+   and falls back to the same typeface, not to a system sans. All five faces the
+   kit ships are declared for the same reason — CSS picks a face within the
+   first family that has any, so a missing italic here would synthesise an
+   oblique rather than reach the real one.
+   ========================================================================== */
+
+@font-face {
+  font-family: 'decoy-centred';
+  src: url("https://use.typekit.net/af/5a6e14/00000000000000007735eba2/30/l?primer=7cdcb44be4a7db8877ffa5c0007b8dd865b3bbc383831fe2ea177f62257a9191&fvd=n4&v=3") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-stretch: normal;
+  font-display: auto;
+  ascent-override: 103.1%;
+  descent-override: 29.6%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'decoy-centred';
+  src: url("https://use.typekit.net/af/609ffe/00000000000000007735eb9c/30/l?primer=7cdcb44be4a7db8877ffa5c0007b8dd865b3bbc383831fe2ea177f62257a9191&fvd=i4&v=3") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-stretch: normal;
+  font-display: auto;
+  ascent-override: 103.1%;
+  descent-override: 29.6%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'decoy-centred';
+  src: url("https://use.typekit.net/af/977621/00000000000000007735eb9a/30/l?primer=7cdcb44be4a7db8877ffa5c0007b8dd865b3bbc383831fe2ea177f62257a9191&fvd=n7&v=3") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-stretch: normal;
+  font-display: auto;
+  ascent-override: 103.1%;
+  descent-override: 29.6%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'decoy-centred';
+  src: url("https://use.typekit.net/af/736454/00000000000000007735eb97/30/l?primer=7cdcb44be4a7db8877ffa5c0007b8dd865b3bbc383831fe2ea177f62257a9191&fvd=i7&v=3") format("woff2");
+  font-weight: 700;
+  font-style: italic;
+  font-stretch: normal;
+  font-display: auto;
+  ascent-override: 103.1%;
+  descent-override: 29.6%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'decoy-centred';
+  src: url("https://use.typekit.net/af/c8ac29/00000000000000007735eb9b/30/l?primer=7cdcb44be4a7db8877ffa5c0007b8dd865b3bbc383831fe2ea177f62257a9191&fvd=n9&v=3") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-stretch: normal;
+  font-display: auto;
+  ascent-override: 103.1%;
+  descent-override: 29.6%;
+  line-gap-override: 0%;
+}
+
+/* ==========================================================================
    Scales — theme-independent, declared once
    ========================================================================== */
 :root {
@@ -83,13 +215,17 @@
 
   /* decoy first, everywhere. It is the wordmark's typeface and therefore part
      of the logo — the app must not render in a different face than its own
-     mark. The fallback chain is the pre-redesign one, unchanged.
+     mark. The system chain after it is the pre-redesign one, unchanged.
 
      Squish changes the WEIGHTS decoy is set at (600/700 rather than a flat
-     400), not the family. */
-  --font-round: 'decoy', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-    Oxygen, Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
+     400), not the family.
+
+     'decoy-centred' is that same font with corrected vertical metrics — see the
+     @font-face block above. Typekit's own 'decoy' sits behind it as the safety
+     net for the day those URLs move. */
+  --font-round: 'decoy-centred', 'decoy', -apple-system, BlinkMacSystemFont,
+    'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans',
+    'Helvetica Neue', sans-serif;
   --font-display: var(--font-round);
 
   /* ------------------------------------------------------------------------
