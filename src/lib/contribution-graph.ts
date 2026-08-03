@@ -15,26 +15,29 @@ import type { DayCount } from './types/stats';
  *
  * ## The geometry
  *
- * `weeks` is the number of *columns*, not the number of days. Columns run
- * Sunday→Saturday, and the last column is the week containing `today`, so the
- * grid is anchored to the right-hand edge the way a calendar heat map should
- * be. That fixes the rest:
+ * The window is stated in **days** and the columns are derived from it, which
+ * is the opposite of how this file used to read. Columns run Sunday→Saturday,
+ * the last column is the week containing `today`, and the grid is padded out to
+ * whole weeks at both ends:
  *
- *   grid  = weeks * 7 slots            (53 columns → 371 slots)
- *   range = (weeks - 1) * 7 + 1 days   (53 columns → 365 days, ending today)
+ *   range   = rangeDays, ending today          (365 → a year)
+ *   grid    = range + leading pad + trailing pad, always a multiple of 7
+ *   columns = grid / 7                         (365 days → 53 columns)
  *
- * The six slots that separate those two numbers are the partial weeks at each
- * end: `today.getUTCDay()` empty slots before the range starts in column 0,
- * and `6 - today.getUTCDay()` after it ends in the final column. They are
- * `null`, not zero-count cells, because "this day is outside the window" and
- * "this day had no flushes" are different statements and the renderer draws
- * them differently — a null slot is blank space, a zero cell is a swatch.
- * Whichever weekday `today` is, exactly six slots are null and the two partial
- * weeks always account for all of them.
+ * The pad slots are `null`, not zero-count cells, because "this day is outside
+ * the window" and "this day had no flushes" are different statements and the
+ * renderer draws them differently — a null slot is blank space, a zero cell is
+ * a swatch. At 365 days the two pads always come to six between them, whatever
+ * weekday `today` is, because 365 is 52 weeks plus a day.
+ *
+ * Stating the range first is what stops the two numbers drifting apart. When
+ * the column count was the constant, the range was a thing you had to derive to
+ * find out — `(weeks - 1) * 7 + 1` — and the derivation quietly disagreed with
+ * the window the data was fetched over. See `GRAPH_RANGE_DAYS`.
  *
  * ## Why `today` is a parameter
  *
- * So this function is a pure mapping from (days, today, weeks) to a grid, and
+ * So this function is a pure mapping from (days, today, rangeDays) to a grid, and
  * a test can assert the exact contents of a graph built for a Tuesday in March
  * without waiting for a Tuesday in March. Nothing here calls `new Date()`, and
  * nothing should start to.
@@ -61,23 +64,52 @@ export interface ContributionGraph {
   maxCount: number;
   /** Which column each month name belongs above. */
   monthLabels: { weekIndex: number; label: string }[];
+  /**
+   * Days the grid actually covers — the window `totalInRange` is a total *of*.
+   * Returned rather than left to be inferred from the column count so that any
+   * surface printing the total can print the window in the same breath.
+   */
+  rangeDays: number;
 }
 
-/** 53 columns is 371 *slots* but only 365 days of *range* — the geometry note
- *  above has the arithmetic, and the six-slot difference is the two partial
- *  weeks. `get_flusher_profile_stats` returns a 371-*day* window, so the six
- *  oldest days it sends fall outside the grid and are discarded. That is a
- *  deliberate small overshoot in the fetch, not the exact match this comment
- *  used to claim: a 54th column would stretch the range to 372 days, one day
- *  further back than the RPC sends, so 53 is the widest grid that is entirely
- *  real data. */
-export const DEFAULT_GRAPH_WEEKS = 53;
+/**
+ * The window the graph draws: one year, ending today.
+ *
+ * This is the number the UI names ("595 in the last year"), and it is the only
+ * definition of the window in the client. It used to be expressed as 53
+ * *columns*, from which the range had to be worked back out as
+ * `(53 - 1) * 7 + 1 = 365` — and that indirection is how the defect below
+ * survived a review.
+ *
+ * ## The 371 / 365 mismatch
+ *
+ * `get_flusher_profile_stats` returns `days[]` over a **371-day** window (53×7,
+ * the column count read as if it were a day count). The grid has only ever
+ * drawn 365 of them, so the six oldest days the RPC sends have always been
+ * dropped on the floor. On a live account measured on 2026-08-03 that is a real
+ * discrepancy and not a rounding: the RPC's `days[]` sums to 605, the grid draws
+ * 595, and the account's true all-time total is 720.
+ *
+ * A previous reviewer found this and corrected the *comment* — the prose here
+ * used to explain the six-day overshoot as deliberate. It was not deliberate,
+ * it was arithmetic that had come apart, and describing it accurately did not
+ * stop ten flushes going missing between the fetch and the picture.
+ *
+ * The durable fix is in SQL: `days[]` should cover 365 days, not 371. That is
+ * one line of a migration and is not this file's to make. Until it is made, the
+ * client closes the gap at the seam instead — `daysInGraphWindow` below trims
+ * the RPC's array to exactly this window as it arrives, so the discarded days
+ * are discarded once, in the open, and no surface can total a window it is not
+ * drawing. Both halves are then talking about the same 365 days.
+ */
+export const GRAPH_RANGE_DAYS = 365;
 
-/** A 54th column would reach one day further back than the RPC's 371-day
- *  window, and every column past that pads the left edge with permanent zeroes
- *  that read as "this person stopped flushing", so the ceiling is the default
- *  rather than an arbitrary large number. */
-const MAX_GRAPH_WEEKS = 53;
+/**
+ * The widest window the data can support: `get_flusher_profile_stats` sends
+ * 371 days and nothing can conjure a 372nd. Anything past this would pad the
+ * left edge with permanent zeroes that read as "this person stopped flushing".
+ */
+const MAX_RANGE_DAYS = 371;
 
 const MS_PER_DAY = 86_400_000;
 
@@ -134,12 +166,60 @@ function toUtcDateKey(ms: number): string {
   ].join('-');
 }
 
-function normaliseColumns(weeks: number): number {
-  if (!Number.isFinite(weeks)) return DEFAULT_GRAPH_WEEKS;
-  const n = Math.floor(weeks);
+function normaliseRange(rangeDays: number): number {
+  if (!Number.isFinite(rangeDays)) return GRAPH_RANGE_DAYS;
+  const n = Math.floor(rangeDays);
   if (n < 1) return 1;
-  if (n > MAX_GRAPH_WEEKS) return MAX_GRAPH_WEEKS;
+  if (n > MAX_RANGE_DAYS) return MAX_RANGE_DAYS;
   return n;
+}
+
+/**
+ * The `YYYY-MM-DD` keys of the first and last day the grid will draw.
+ *
+ * Exported so a caller can cut a fetched array down to the window before it
+ * reaches state, rather than handing the grid more than it draws and trusting
+ * it to ignore the rest. Null when `today` is an Invalid Date, which is the one
+ * case where there is no window to speak of.
+ */
+export function graphWindow(
+  today: Date,
+  rangeDays: number = GRAPH_RANGE_DAYS,
+): { first: string; last: string } | null {
+  const todayMs = utcMidnightMs(today);
+  if (todayMs === null) return null;
+  const range = normaliseRange(rangeDays);
+  return {
+    first: toUtcDateKey(todayMs - (range - 1) * MS_PER_DAY),
+    last: toUtcDateKey(todayMs),
+  };
+}
+
+/**
+ * The subset of `days` the grid will actually draw.
+ *
+ * `get_flusher_profile_stats` sends a wider window than the grid renders — see
+ * `GRAPH_RANGE_DAYS` — and an array that reaches further back than the picture
+ * is an invitation to total it and print a number the picture contradicts. This
+ * is where that array stops being wider.
+ *
+ * Comparison is lexicographic on the `YYYY-MM-DD` keys, which is exactly
+ * chronological because every field is zero-padded to a fixed width (including
+ * the year, per `toUtcDateKey` — this dataset contains a row claiming 1 AD).
+ * An unparseable or absent key is dropped: it cannot be placed on the grid
+ * either, so keeping it would only let it be counted somewhere the grid is not.
+ */
+export function daysInGraphWindow(
+  days: DayCount[],
+  today: Date,
+  rangeDays: number = GRAPH_RANGE_DAYS,
+): DayCount[] {
+  const window = graphWindow(today, rangeDays);
+  if (window === null) return [];
+  return (days ?? []).filter(
+    (day) =>
+      typeof day?.date === 'string' && day.date >= window.first && day.date <= window.last,
+  );
 }
 
 /**
@@ -151,25 +231,24 @@ function normaliseColumns(weeks: number): number {
  * lookup is by date key, and duplicate keys are summed rather than clobbering
  * one another.
  *
- * `weeks` is the number of columns and is **clamped to 1..53**, defaulting to
- * 53. The ceiling is not arbitrary: 53 columns cover 365 days and
- * `get_flusher_profile_stats` sends 371, so 53 is the last column the RPC's
- * window actually reaches. A 60-column grid would not be a longer history — it
- * would be seven columns of permanent zeroes that read as "this person stopped
- * flushing last spring". A non-finite `weeks` falls back to the default rather
- * than producing an empty grid.
+ * `rangeDays` is the length of the window in days and is **clamped to 1..371**,
+ * defaulting to `GRAPH_RANGE_DAYS`. The ceiling is the RPC's own window: asking
+ * for more history than was fetched does not produce more history, it produces
+ * columns of permanent zeroes that read as "this person stopped flushing last
+ * spring". A non-finite `rangeDays` falls back to the default rather than
+ * producing an empty grid.
  */
 export function buildContributionGraph(
   days: DayCount[],
   today: Date,
-  weeks: number = DEFAULT_GRAPH_WEEKS,
+  rangeDays: number = GRAPH_RANGE_DAYS,
 ): ContributionGraph {
   const todayMs = utcMidnightMs(today);
   if (todayMs === null) {
-    return { weeks: [], totalInRange: 0, maxCount: 0, monthLabels: [] };
+    return { weeks: [], totalInRange: 0, maxCount: 0, monthLabels: [], rangeDays: 0 };
   }
 
-  const columns = normaliseColumns(weeks);
+  const range = normaliseRange(rangeDays);
 
   const counts = new Map<string, number>();
   for (const day of days ?? []) {
@@ -178,13 +257,21 @@ export function buildContributionGraph(
     counts.set(day.date, (counts.get(day.date) ?? 0) + n);
   }
 
-  // 0 = Sunday. This one number decides the whole layout: it is how far into
-  // its column `today` sits, which is both the number of null slots before the
-  // range opens and (as 6 - it) the number after it closes.
-  const todayDow = new Date(todayMs).getUTCDay();
+  // 0 = Sunday, for each end of the range. `todayDow` decides how many slots
+  // trail the last column past today; `startDow` decides how many lead the
+  // first column in before the range opens. At a 365-day range they are the
+  // same number — 365 is 52 weeks and a day, so the range starts on the same
+  // weekday it ends — but the layout does not depend on that, and any other
+  // range would have two different pads.
+  const todayMsDow = new Date(todayMs).getUTCDay();
 
-  const rangeStartMs = todayMs - (columns - 1) * 7 * MS_PER_DAY;
-  const gridStartMs = rangeStartMs - todayDow * MS_PER_DAY;
+  const rangeStartMs = todayMs - (range - 1) * MS_PER_DAY;
+  const startDow = new Date(rangeStartMs).getUTCDay();
+  const gridStartMs = rangeStartMs - startDow * MS_PER_DAY;
+
+  // Sunday of the range's first week through Saturday of its last: a whole
+  // number of weeks by construction, so the division is exact.
+  const columns = (range + startDow + (6 - todayMsDow)) / 7;
 
   const weeksOut: GraphWeek[] = [];
   const monthLabels: { weekIndex: number; label: string }[] = [];
@@ -237,5 +324,5 @@ export function buildContributionGraph(
     }
   }
 
-  return { weeks: weeksOut, totalInRange, maxCount, monthLabels };
+  return { weeks: weeksOut, totalInRange, maxCount, monthLabels, rangeDays: range };
 }

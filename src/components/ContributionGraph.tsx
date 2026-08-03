@@ -55,6 +55,26 @@ function countPhrase(count: number): string {
 }
 
 /**
+ * The window, in words, for the sentence the total sits in.
+ *
+ * Every number this component prints is a total *of the last year*, and a bare
+ * figure under a heat map reads as a lifetime count — which on a live account
+ * measured on 2026-08-03 would be 595 where the truth is 720, because the first
+ * 125 flushes predate the grid. GitHub says "N contributions in the last year"
+ * for precisely this reason, and it is why nobody misreads that graph.
+ *
+ * A year is named as a year rather than as 365 days: the number is the window's
+ * implementation, and "in the last 365 days" invites the reader to work out
+ * which day fell off. 366 is here for the leap-year window, should the range
+ * ever be derived from the calendar rather than fixed.
+ */
+function windowPhrase(rangeDays: number): string {
+  if (rangeDays >= 365 && rangeDays <= 366) return 'in the last year';
+  if (rangeDays === 1) return 'today';
+  return `in the last ${formatCount(rangeDays)} days`;
+}
+
+/**
  * "12 March 2026" from a `YYYY-MM-DD` key.
  *
  * Split rather than parsed: `new Date('2026-03-12')` is midnight *UTC* and
@@ -129,8 +149,6 @@ interface RangeSummary {
   /** Earliest day hitting `maxCount`; stable when several days tie. */
   busiestDate: string | null;
   activeDays: number;
-  /** Days in range, which is not `weeks * 7` — six slots are out of range. */
-  rangeDays: number;
 }
 
 function summarise(graph: GraphData): RangeSummary {
@@ -138,12 +156,10 @@ function summarise(graph: GraphData): RangeSummary {
   let lastDate: string | null = null;
   let busiestDate: string | null = null;
   let activeDays = 0;
-  let rangeDays = 0;
 
   for (const week of graph.weeks) {
     for (const cell of week.cells) {
       if (!cell) continue;
-      rangeDays += 1;
       if (firstDate === null) firstDate = cell.date;
       lastDate = cell.date;
       if (cell.count > 0) {
@@ -153,7 +169,7 @@ function summarise(graph: GraphData): RangeSummary {
     }
   }
 
-  return { firstDate, lastDate, busiestDate, activeDays, rangeDays };
+  return { firstDate, lastDate, busiestDate, activeDays };
 }
 
 /**
@@ -165,9 +181,13 @@ function summarise(graph: GraphData): RangeSummary {
  * window, how concentrated, and which direction the shading runs.
  */
 function describeGraph(graph: GraphData, summary: RangeSummary): string {
-  const { firstDate, lastDate, busiestDate, activeDays, rangeDays } = summary;
+  const { firstDate, lastDate, busiestDate, activeDays } = summary;
+  const rangeDays = graph.rangeDays;
   if (firstDate === null || lastDate === null) return 'Flush activity heat map.';
 
+  // Both ends named outright rather than "in the last year": this is the whole
+  // accessible content of the picture, and the exact dates are what a sighted
+  // reader gets from the month labels along the top.
   const range = `between ${formatDayLabel(firstDate)} and ${formatDayLabel(lastDate)}`;
   if (graph.totalInRange <= 0) {
     return `Flush activity heat map. No flushes ${range}. Each square is one day.`;
@@ -299,13 +319,19 @@ export default function ContributionGraph({
   }
 
   const hasFlushes = graph.totalInRange > 0;
+  // Not named `window`: this is a render body, and shadowing the global there
+  // is a trap for whoever next reaches for `window.matchMedia` in it.
+  const windowLabel = windowPhrase(graph.rangeDays);
   const stats = hasFlushes
     ? [
-        countPhrase(graph.totalInRange),
+        // The window travels with the total, in the same breath, because this
+        // figure sits on a profile beside an all-time count it does not match
+        // and cannot be allowed to be read as a second opinion about it.
+        `${countPhrase(graph.totalInRange)} ${windowLabel}`,
         `${formatCount(summary.activeDays)} active ${summary.activeDays === 1 ? 'day' : 'days'}`,
         `busiest ${formatCount(graph.maxCount)} in a day`,
       ]
-    : [`No flushes in the last ${formatCount(summary.rangeDays)} days`];
+    : [`No flushes ${windowLabel}`];
 
   return (
     <div className={cardClass}>

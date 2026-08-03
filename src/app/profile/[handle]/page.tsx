@@ -1,6 +1,14 @@
 'use client';
 
-import { useState, useEffect, useId, useMemo } from 'react';
+import {
+  useCallback,
+  useState,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  type CSSProperties,
+} from 'react';
 import { useParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -9,15 +17,27 @@ import { sanitizeText, containsBannedWords } from '@/lib/content-filter';
 import { formatRelativeTime } from '@/lib/time-utils';
 import { useAuth } from '@/lib/auth-context';
 import EditFlushModal from '@/components/EditFlushModal';
+import EngagementDrawer from '@/components/EngagementDrawer';
 import { Skeleton, FeedRowSkeleton } from '@/components/Skeleton';
 import StreakBadge from '@/components/StreakBadge';
 import ContributionGraph from '@/components/ContributionGraph';
 import AchievementGrid from '@/components/AchievementGrid';
 import FlushBuddies from '@/components/FlushBuddies';
 import { computeAchievements } from '@/lib/achievements';
+import { daysInGraphWindow } from '@/lib/contribution-graph';
 import { isAllowedEmoji } from '@/lib/flush-emoji';
+import { milestoneFor } from '@/lib/milestones';
+import { stickerPlacementFor } from '@/lib/sticker-placement';
+import { FLUSHING_NSID } from '@/lib/oauth/scopes';
+import { toReactionEmoji, type ReactionEmoji } from '@/lib/reaction-emoji';
 import { parseAtUri } from '@/lib/types/flush';
 import type { FlushEntry } from '@/lib/types/flush';
+import type {
+  HydratedReaction,
+  HydratedReply,
+  InteractionCounts,
+  StrongRef,
+} from '@/lib/types/interactions';
 import type { ProfileStats } from '@/lib/types/stats';
 import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
 import { useFlushActions } from '@/lib/useFlushActions';
@@ -46,6 +66,33 @@ import { toneFor } from '@/lib/emoji-tone';
  * before the firehose consumer has mirrored it, so the list can be one ahead of
  * the streak. That is the right way round: the newer, smaller number is the one
  * attached to the thing you can see.
+ *
+ * ## They disagree by more than a few seconds, and the page has to say so
+ *
+ * The lag above is the benign case. The real one is that the firehose consumer
+ * filling `flushing_records` is maintained **outside this repository**: nothing
+ * here can fix it, and it both misses creates and fails to apply deletes, so
+ * the mirror drifts from the repo permanently rather than transiently. Counted
+ * on 2026-08-03, index total against the account's own repo:
+ *
+ *     xan.lol                 1041 vs 1043    -2
+ *     zschamis.com             720 vs  719    +1
+ *     dennis.plumbob.social    312 vs  301   +11
+ *     dame.is                  120 vs  123    -3
+ *     plumber.flushes.app       34 vs   44   -10
+ *     alice.mosphere.at         22 vs   22     0
+ *
+ * It runs in both directions and reaches eleven, which is far too large to be
+ * the indexing lag. So there is exactly one headline total on this page and it
+ * is `totalCount` from the crawl — the repo is the user's own data and is the
+ * only thing here that can be called correct.
+ *
+ * The index-derived aggregates stay, because there is no other way to compute
+ * them: a contribution grid needs every day, a buddy needs everyone else's
+ * timeline. What they must not do is present their count as though it were the
+ * headline, so the block carries a one-line qualifier naming where its numbers
+ * come from, and names both figures when they are far enough apart to be
+ * noticed. See `indexNote` below.
  */
 
 /**
@@ -71,10 +118,101 @@ const FEED_PAGE_SIZE = 25;
  */
 const MAX_CHART_MONTHS = 24;
 
+/** Both batch routes cap at 25 uris. Their query shapes differ and nothing
+ *  hides it: `/api/flush/interactions` wants `uri` REPEATED, `/api/flushes/
+ *  ordinals` wants one comma-separated `uris`. Getting it the wrong way round
+ *  is a 400. */
+const BATCH_URIS = 25;
+
+/** Rows arrive a crawl page at a time, so the queue is drained on a short timer
+ *  rather than per render — otherwise a hundred-record account fires four
+ *  batches for what one pass could ask about together. */
+const BATCH_DELAY_MS = 300;
+
+/**
+ * How far the index may drift from the repo before the qualifier names both
+ * numbers rather than merely naming its source.
+ *
+ * One percent. Of the six accounts measured above, it mutes the two that are
+ * out by one or two in a thousand — which is indistinguishable from the
+ * indexing lag and not worth a reader's attention — and speaks up for the three
+ * that are out by 2.5% to 29%, which are not lag and would otherwise leave two
+ * unexplained totals on one page.
+ */
+const INDEX_DRIFT_TOLERANCE = 0.01;
+
 // Interface for emoji statistics
 interface EmojiStat {
   emoji: string;
   count: number;
+}
+
+/** Anything off the wire can be absent, negative or NaN; a count cannot. */
+function safeCount(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+}
+
+/** Anything off the wire can be absent, negative or NaN; a depth cannot. */
+function depthOf(reply: HydratedReply): number {
+  const raw = reply.depth;
+  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+}
+
+/**
+ * One row's conversation: what the index returned, what this tab has written
+ * that the index has not caught up with, and what it has deleted that the index
+ * is still returning.
+ *
+ * Held per flush rather than per page because every open drawer on this page is
+ * a separate thread, and a single "replies" array would have to be re-fetched
+ * from scratch each time a different row was opened.
+ */
+interface ThreadState {
+  fetched: HydratedReply[];
+  own: HydratedReply[];
+  removed: string[];
+  loading: boolean;
+}
+
+const EMPTY_THREAD: ThreadState = { fetched: [], own: [], removed: [], loading: true };
+
+/**
+ * Put a reply written this session where the server would eventually put it.
+ *
+ * `/api/flush/replies` returns the thread in pre-order — every reply
+ * immediately followed by its own subtree — and `ReplyThread` renders that
+ * order as it stands. Appending a local reply would be correct for a top-level
+ * one and wrong for a nested one, which would appear at the bottom of the
+ * thread indented under a stranger. So it goes directly after its parent's
+ * subtree: walk forward from the parent while the rows are deeper than it, and
+ * insert at the first row that is not.
+ *
+ * The same rule as `FlushPageClient`'s copy, and deliberately a copy: that one
+ * is a module-private function of a page component, and lifting it somewhere
+ * shared is a change to a file this task does not own.
+ */
+function insertReply(list: readonly HydratedReply[], reply: HydratedReply): HydratedReply[] {
+  const parentIndex = list.findIndex((row) => row.uri === reply.parentUri);
+  if (parentIndex === -1) return [...list, reply];
+
+  const parentDepth = depthOf(list[parentIndex]);
+  let at = parentIndex + 1;
+  while (at < list.length && depthOf(list[at]) > parentDepth) at += 1;
+
+  return [...list.slice(0, at), reply, ...list.slice(at)];
+}
+
+/** The thread as it should appear: the index's copy, minus what this tab has
+ *  deleted, plus what it has written that has not come back yet. */
+function mergeThread(state: ThreadState): HydratedReply[] {
+  const removed = new Set(state.removed);
+  let merged = state.fetched.filter((reply) => !removed.has(reply.uri));
+  for (const own of state.own) {
+    if (removed.has(own.uri)) continue;
+    if (merged.some((reply) => reply.uri === own.uri)) continue;
+    merged = insertReply(merged, own);
+  }
+  return merged;
 }
 
 /** One record as com.atproto.repo.listRecords returns it. */
@@ -200,6 +338,78 @@ export default function ProfilePage() {
   }
   const [profileData, setProfileData] = useState<ProfileData | null>(null);
 
+  /* ---------------------------------------------------------------------
+   * The interaction layer
+   *
+   * Same shape as the home feed's: two batched requests per page of rows, one
+   * read of the viewer's own reactions per session, and nothing at all per row.
+   * A request inside the row map is what took /api/bluesky/stats to ~1,500
+   * outbound calls a page view before the audit, and it is exactly what the two
+   * batch routes exist to prevent.
+   *
+   * The threads are the exception, and deliberately so: a reply thread is only
+   * fetched when its drawer is opened, which on a profile listing 25 rows is
+   * one request instead of 25 for a panel nobody has looked at.
+   * ------------------------------------------------------------------ */
+
+  const [counts, setCounts] = useState<Record<string, InteractionCounts>>({});
+  const [ordinals, setOrdinals] = useState<Record<string, number>>({});
+  const [myReactions, setMyReactions] = useState<
+    Record<string, { uri: string; emoji: string }>
+  >({});
+  /** Flush uri -> why the last reaction attempt on that row failed. Per row, so
+   *  one refusal does not put an error under every flush on the page. */
+  const [reactionErrors, setReactionErrors] = useState<Record<string, string>>({});
+  const [threads, setThreads] = useState<Record<string, ThreadState>>({});
+  const [reactors, setReactors] = useState<Record<string, HydratedReaction[]>>({});
+
+  /**
+   * Which row's drawer is open, and which rows still have one in the DOM.
+   *
+   * Two pieces of state rather than one because the drawer animates shut. The
+   * open row is the only one expanded; a row that has been opened keeps its
+   * (collapsed) drawer mounted, because unmounting the contents in the same
+   * commit that starts the collapse leaves the grid track with nothing to
+   * shrink and the panel vanishes instead of closing.
+   */
+  const [openUri, setOpenUri] = useState<string | null>(null);
+  const [mountedUris, setMountedUris] = useState<string[]>([]);
+
+  /** Base for the `id`/`aria-controls` pair on every row. */
+  const rowIdBase = useId();
+
+  /**
+   * The clock the contribution grid is anchored to, read once per mount.
+   *
+   * Both the trim below and the grid itself need "today", and they must be the
+   * same day or the trim will cut the day the grid is about to draw at its left
+   * edge. Reading `new Date()` twice is normally the same answer; across UTC
+   * midnight on a page that has been open a while, it is not.
+   */
+  const [graphToday] = useState(() => new Date());
+
+  // URIs already sent to the batch routes, so a re-render never re-asks.
+  const askedFor = useRef<Set<string>>(new Set());
+  // URIs whose thread has been fetched, so re-opening a drawer does not re-ask.
+  const askedThreads = useRef<Set<string>>(new Set());
+  const askQueue = useRef<string[]>([]);
+  const askTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // One controller for every batch request this mount makes, so leaving the
+  // page cancels whatever is still in flight.
+  const batchAbort = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    batchAbort.current = controller;
+    return () => {
+      controller.abort();
+      if (askTimer.current !== null) {
+        clearTimeout(askTimer.current);
+        askTimer.current = null;
+      }
+    };
+  }, []);
+
   useEffect(() => {
     // Abort both on unmount or when the handle changes, so navigating between
     // profiles can't let a slow earlier crawl overwrite the newer one.
@@ -240,7 +450,17 @@ export default function ProfilePage() {
           { signal: controller.signal },
         );
         if (controller.signal.aborted) return;
-        setProfileStats(stats);
+        // `days` comes back over a 371-day window; the grid draws 365 and always
+        // has, so six days of it used to be fetched and dropped without anyone
+        // saying so — ten flushes on the account this was measured against. The
+        // array is cut to the graph's own window here, at the seam, so the two
+        // are talking about the same year and no later reader can total a
+        // window nothing on the page is drawing. `GRAPH_RANGE_DAYS` has the
+        // arithmetic and the SQL change that would make this line unnecessary.
+        setProfileStats({
+          ...stats,
+          days: daysInGraphWindow(Array.isArray(stats.days) ? stats.days : [], graphToday),
+        });
       } catch (err) {
         if (isAbortError(err)) return;
         console.error('Error fetching profile stats:', err);
@@ -250,7 +470,383 @@ export default function ProfilePage() {
 
     void load();
     return () => controller.abort();
-  }, [did]);
+    // `graphToday` is a mount-time constant held in state — listing it changes
+    // nothing about when this runs, and it keeps the rule quiet.
+  }, [did, graphToday]);
+
+  /**
+   * One page of rows, two requests.
+   *
+   * The query strings are different shapes and there is no wrapper hiding it —
+   * see `BATCH_URIS`. They also fail differently: the interactions route is
+   * contracted never to 5xx (an unreadable index still answers 200 with
+   * `indexAvailable: false`), whereas ordinals talks to our own database and a
+   * failure there really is a 500. `fetchJson` throws on any non-2xx, so both
+   * land in the same catch; neither is worth a banner, because a missing
+   * sticker or a missing count is a row that simply says less.
+   */
+  const loadBatch = useCallback(async (uris: string[]) => {
+    const signal = batchAbort.current?.signal;
+
+    const countParams = new URLSearchParams();
+    for (const uri of uris) countParams.append('uri', uri);
+
+    const ordinalParams = new URLSearchParams();
+    ordinalParams.set('uris', uris.join(','));
+
+    await Promise.all([
+      fetchJson<{ interactions?: Record<string, InteractionCounts> }>(
+        `/api/flush/interactions?${countParams.toString()}`,
+        { signal },
+      )
+        .then((data) => {
+          // A URI absent from the map is "we could not ask about that one", not
+          // zero, so absent keys are left absent and the row renders no number
+          // rather than a confident nought.
+          if (!data.interactions) return;
+          setCounts((current) => ({ ...current, ...data.interactions }));
+        })
+        .catch((err) => {
+          if (isAbortError(err)) return;
+          console.error('Failed to load interaction counts:', err);
+        }),
+
+      fetchJson<{ ordinals?: Record<string, number> }>(
+        `/api/flushes/ordinals?${ordinalParams.toString()}`,
+        { signal },
+      )
+        .then((data) => {
+          if (!data.ordinals) return;
+          setOrdinals((current) => ({ ...current, ...data.ordinals }));
+        })
+        .catch((err) => {
+          if (isAbortError(err)) return;
+          console.error('Failed to load flush ordinals:', err);
+        }),
+    ]);
+  }, []);
+
+  const drainAskQueue = useCallback(() => {
+    askTimer.current = null;
+    const queued = askQueue.current;
+    askQueue.current = [];
+    for (let start = 0; start < queued.length; start += BATCH_URIS) {
+      void loadBatch(queued.slice(start, start + BATCH_URIS));
+    }
+  }, [loadBatch]);
+
+  /**
+   * What the viewer has already reacted to, read from their own PDS.
+   *
+   * Not from Constellation: the backlink index lags the firehose by seconds, so
+   * straight after reacting it still reports nothing and the button would
+   * flicker back to unpressed. The user's own repo is authoritative and
+   * immediate. One call per session, not one per row — and note this is the
+   * *viewer's* repo, which on someone else's profile is a different account
+   * from the one the page is about.
+   */
+  useEffect(() => {
+    if (!session) {
+      // Functional form so React can bail out: signing out has to clear both,
+      // but a signed-out first render must not schedule a second one to replace
+      // an empty object with another empty object.
+      setMyReactions((current) => (Object.keys(current).length === 0 ? current : {}));
+      setReactionErrors((current) => (Object.keys(current).length === 0 ? current : {}));
+      return;
+    }
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { listMyReactions } = await import('@/lib/api-client');
+        const mine = await listMyReactions(session);
+        if (cancelled) return;
+
+        const newest = new Map<string, { uri: string; emoji: string; createdAt: string }>();
+        for (const reaction of mine) {
+          // Nothing stops a repo holding two reactions to the same flush, and
+          // listRecords is not ordered by anything useful here, so the most
+          // recent wins rather than whichever page it arrived on.
+          const held = newest.get(reaction.subjectUri);
+          if (held && held.createdAt >= reaction.createdAt) continue;
+          newest.set(reaction.subjectUri, {
+            uri: reaction.uri,
+            emoji: reaction.emoji,
+            createdAt: reaction.createdAt,
+          });
+        }
+
+        const next: Record<string, { uri: string; emoji: string }> = {};
+        for (const [subjectUri, reaction] of newest) {
+          next[subjectUri] = { uri: reaction.uri, emoji: reaction.emoji };
+        }
+        setMyReactions(next);
+      } catch (err) {
+        // Signed in but unreadable: the bars render as "not reacted", which is
+        // recoverable — reacting again just writes another record.
+        console.error('Failed to read your existing reactions:', err);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
+
+  const setReactionError = (uri: string, message: string | null) => {
+    setReactionErrors((current) => {
+      if (message === null) {
+        if (!(uri in current)) return current;
+        const next = { ...current };
+        delete next[uri];
+        return next;
+      }
+      return { ...current, [uri]: message };
+    });
+  };
+
+  /**
+   * React to a flush, or swap the reaction already on it.
+   *
+   * Committed after the write rather than before it, exactly as the home feed
+   * does: `ReactionBar` holds the button inert for the round trip, so the
+   * feedback is immediate either way, and an optimistic flip that had to be
+   * reverted would tell the bar the count moved twice.
+   */
+  const handleReact = async (entry: FlushEntry, emoji: ReactionEmoji) => {
+    if (!session) return;
+    const previous = myReactions[entry.uri] ?? null;
+    setReactionError(entry.uri, null);
+
+    try {
+      const { createReaction, deleteReaction } = await import('@/lib/api-client');
+      const created = await createReaction(session, {
+        subject: { uri: entry.uri, cid: entry.cid },
+        emoji,
+      });
+      setMyReactions((current) => ({
+        ...current,
+        [entry.uri]: { uri: created.uri, emoji },
+      }));
+
+      // Changing your mind: the new record is already the one on screen, so the
+      // old one is cleaned up afterwards and a failure to remove it costs an
+      // extra count rather than the reaction the user just asked for.
+      if (previous && previous.uri !== created.uri) {
+        try {
+          await deleteReaction(session, previous.uri);
+        } catch (err) {
+          console.error('Failed to remove the reaction being replaced:', err);
+        }
+      }
+    } catch (err) {
+      console.error('Failed to react:', err);
+      // The message may be SCOPE_UPGRADE_REQUIRED, which the drawer turns into
+      // the sign-out-and-back-in notice, so it is passed straight through.
+      setReactionError(entry.uri, errorMessage(err));
+    }
+  };
+
+  const handleUnreact = async (entry: FlushEntry) => {
+    if (!session) return;
+    const existing = myReactions[entry.uri];
+    if (!existing) return;
+    setReactionError(entry.uri, null);
+
+    try {
+      const { deleteReaction } = await import('@/lib/api-client');
+      await deleteReaction(session, existing.uri);
+      setMyReactions((current) => {
+        const next = { ...current };
+        delete next[entry.uri];
+        return next;
+      });
+    } catch (err) {
+      console.error('Failed to remove reaction:', err);
+      setReactionError(entry.uri, errorMessage(err));
+    }
+  };
+
+  /**
+   * The thread and the reactor list for one row, fetched when its drawer opens.
+   *
+   * `/api/flush/reactions` is the only source of who reacted — the batch route
+   * counts, it does not name — and it is a hydration per reaction against each
+   * author's PDS, which is precisely the cost a feed row must not pay and a
+   * deliberately-opened panel can.
+   */
+  const loadThread = useCallback(async (uri: string) => {
+    const signal = batchAbort.current?.signal;
+
+    setThreads((current) =>
+      current[uri] ? current : { ...current, [uri]: { ...EMPTY_THREAD } },
+    );
+
+    const [replyData, reactionData] = await Promise.all([
+      fetchJson<{ replies?: HydratedReply[] }>(
+        `/api/flush/replies?uri=${encodeURIComponent(uri)}`,
+        { signal },
+      ).catch((err: unknown) => {
+        if (!isAbortError(err)) console.error('Failed to load replies:', err);
+        return null;
+      }),
+      fetchJson<{ reactions?: HydratedReaction[]; byEmoji?: { emoji: string; count: number }[] }>(
+        `/api/flush/reactions?uri=${encodeURIComponent(uri)}`,
+        { signal },
+      ).catch((err: unknown) => {
+        if (!isAbortError(err)) console.error('Failed to load reactions:', err);
+        return null;
+      }),
+    ]);
+
+    if (signal?.aborted) return;
+
+    if (reactionData && Array.isArray(reactionData.reactions)) {
+      setReactors((current) => ({ ...current, [uri]: reactionData.reactions ?? [] }));
+    }
+
+    // `byEmoji` is the one thing the batch route does not return — it counts,
+    // it does not break the total down — and full-mode `ReactionBar` puts a
+    // tally under each of the eight wells. Merged into the row's counts rather
+    // than passed separately so the bar has one source for every number it
+    // shows. The aggregate fields are left alone: this route's `total` is
+    // reaction records, and `reactors` (distinct DIDs) it does not know at all.
+    if (reactionData && Array.isArray(reactionData.byEmoji)) {
+      const byEmoji = reactionData.byEmoji;
+      setCounts((current) => {
+        const held = current[uri];
+        if (!held) return current;
+        return { ...current, [uri]: { ...held, byEmoji } };
+      });
+    }
+
+    setThreads((current) => {
+      const held = current[uri] ?? EMPTY_THREAD;
+      // Stored exactly as the route ordered it — pre-order depth-first, siblings
+      // oldest first, orphans last. Re-sorting here by `createdAt` or by `depth`
+      // would flatten the thread and detach every nested reply from its parent.
+      const fetched = replyData && Array.isArray(replyData.replies) ? replyData.replies : held.fetched;
+      const known = new Set(fetched.map((reply) => reply.uri));
+      return {
+        ...current,
+        [uri]: {
+          fetched,
+          // Anything of ours the index has caught up with stops being held
+          // locally, so the merge has less to do and the two copies cannot
+          // diverge. Same for a deletion it has stopped returning.
+          own: held.own.filter((reply) => !known.has(reply.uri)),
+          removed: held.removed.filter((removed) => known.has(removed)),
+          loading: false,
+        },
+      };
+    });
+  }, []);
+
+  /**
+   * Open a row's drawer, or close it. Only one is ever open: opening a second
+   * closes the first, so the page never becomes a column of expanded panels
+   * with the flush list lost between them.
+   */
+  const toggleDrawer = useCallback(
+    (uri: string) => {
+      setOpenUri((current) => (current === uri ? null : uri));
+      setMountedUris((current) => (current.includes(uri) ? current : [...current, uri]));
+      // Guarded by a ref rather than by looking at `threads`, so the fetch is
+      // fired from the event handler and not from inside a state updater —
+      // React may run an updater twice, and this one would send the request
+      // twice with it. Closing and re-opening a row does not re-fetch: the
+      // thread is already there and a reply or a deletion refreshes it itself.
+      if (!askedThreads.current.has(uri)) {
+        askedThreads.current.add(uri);
+        void loadThread(uri);
+      }
+    },
+    [loadThread],
+  );
+
+  /**
+   * Post a reply, and show it immediately.
+   *
+   * Genuinely optimistic, unlike the reaction path above, because nothing here
+   * derives a number from the index: the row is additive and a reply that
+   * failed to send is simply never added. It rethrows on failure so
+   * `ReplyThread` can keep the draft in the box and explain.
+   */
+  const handleReply = useCallback(
+    async (subject: StrongRef, text: string, emoji: string | undefined, parent: StrongRef) => {
+      if (!session) throw new Error('Sign in to reply.');
+
+      const { createReply } = await import('@/lib/api-client');
+      const created = await createReply(session, { text, emoji, root: subject, parent });
+
+      const thread = mergeThread(threads[subject.uri] ?? EMPTY_THREAD);
+      const parentRow = thread.find((reply) => reply.uri === parent.uri) ?? null;
+      const depth = parent.uri === subject.uri ? 0 : parentRow ? depthOf(parentRow) + 1 : 0;
+
+      setThreads((current) => {
+        const held = current[subject.uri] ?? EMPTY_THREAD;
+        return {
+          ...current,
+          [subject.uri]: {
+            ...held,
+            own: [
+              ...held.own,
+              {
+                uri: created.uri,
+                cid: created.cid,
+                authorDid: session.sub,
+                // Left null rather than resolved: the "You" badge beside it
+                // already covers the label, and the fetched copy arrives with
+                // the verified handle once indexed.
+                authorHandle: null,
+                // Trimmed and sanitised, which is what `createReply` wrote and
+                // what the replies route will hand back — so the text does not
+                // change under the reader when the server's copy replaces this.
+                text: sanitizeText(text.trim()),
+                ...(emoji ? { emoji: toReactionEmoji(emoji) } : {}),
+                rootUri: subject.uri,
+                parentUri: parent.uri,
+                createdAt: new Date().toISOString(),
+                depth,
+              },
+            ],
+          },
+        };
+      });
+
+      void loadThread(subject.uri);
+    },
+    [session, threads, loadThread],
+  );
+
+  const handleDeleteReply = useCallback(
+    async (subjectUri: string, replyUri: string) => {
+      if (!session) throw new Error('Sign in to delete your reply.');
+
+      const { deleteReply } = await import('@/lib/api-client');
+      await deleteReply(session, replyUri);
+
+      // Held rather than merely dropped: the index will keep returning this
+      // reply for a few seconds, and without the suppression the next fetch
+      // would put it back.
+      setThreads((current) => {
+        const held = current[subjectUri] ?? EMPTY_THREAD;
+        return {
+          ...current,
+          [subjectUri]: {
+            ...held,
+            own: held.own.filter((reply) => reply.uri !== replyUri),
+            removed: held.removed.includes(replyUri)
+              ? held.removed
+              : [...held.removed, replyUri],
+          },
+        };
+      });
+
+      void loadThread(subjectUri);
+    },
+    [session, loadThread],
+  );
 
   // Function to fetch the user's profile data directly
   const fetchProfileData = async (signal?: AbortSignal) => {
@@ -301,6 +897,20 @@ export default function ProfilePage() {
       setDid(null);
       setProfileStats(null);
       setStatsFailed(false);
+      // The interaction layer is keyed by flush uri, and no uri survives a
+      // handle change — but `askedFor` would, and a row this page has already
+      // asked about is never asked about again, so leaving it populated is the
+      // one piece of this that would silently break on the second profile.
+      askedFor.current = new Set();
+      askedThreads.current = new Set();
+      askQueue.current = [];
+      setCounts({});
+      setOrdinals({});
+      setThreads({});
+      setReactors({});
+      setReactionErrors({});
+      setOpenUri(null);
+      setMountedUris([]);
 
       // Step 1: Resolve handle to DID
       console.log(`Resolving handle ${handle} to DID...`);
@@ -622,10 +1232,39 @@ export default function ProfilePage() {
   // Hoisted out of the bar loop, which recomputed the maximum once per bar.
   const chartMax = chartData.reduce((max, point) => Math.max(max, point.count), 0);
 
-  const visibleEntries = entries.slice(0, visibleCount);
+  // Memoised because the batch effect below depends on it: a fresh array every
+  // render would re-run that effect on every render, including the ones the
+  // crawl fires once per hundred records.
+  const visibleEntries = useMemo(
+    () => entries.slice(0, visibleCount),
+    [entries, visibleCount],
+  );
   const remainingCount = entries.length - visibleEntries.length;
   // Nothing to show yet: skeletons stand in for the rows that are coming.
   const showFeedSkeletons = loading && entries.length === 0;
+
+  // Queue anything on screen we have not asked the two batch routes about yet.
+  useEffect(() => {
+    const fresh: string[] = [];
+    for (const entry of visibleEntries) {
+      if (askedFor.current.has(entry.uri)) continue;
+      const parsed = parseAtUri(entry.uri);
+      if (!parsed || parsed.collection !== FLUSHING_NSID) continue;
+      askedFor.current.add(entry.uri);
+      fresh.push(entry.uri);
+    }
+    askQueue.current.push(...fresh);
+
+    // Armed from the queue's length rather than from `fresh`, so a run that
+    // adds nothing new still re-arms a timer that was cancelled out from under
+    // it. Strict Mode does exactly that on mount — it tears the controller
+    // effect down and builds it again, and its cleanup clears this timer — and
+    // without the re-arm the first page's counts would never be asked for in
+    // development.
+    if (askQueue.current.length > 0 && askTimer.current === null) {
+      askTimer.current = setTimeout(drainAskQueue, BATCH_DELAY_MS);
+    }
+  }, [visibleEntries, drainAskQueue]);
 
   /**
    * The permalink route resolves its `<handle>` segment through
@@ -661,6 +1300,26 @@ export default function ProfilePage() {
    */
   const statsUnavailable = statsFailed || (error !== null && did === null);
   const statsLoading = profileStats === null;
+
+  /**
+   * The qualifier over the index block.
+   *
+   * Always names where those numbers come from, because a streak and a badge
+   * are counted from the mirror and the headline total a screen above them is
+   * not — see the note at the top of this file. It names the second figure only
+   * when the two are far enough apart for a reader to notice, and it is a plain
+   * line of prose in the section's own voice rather than a warning: the drift
+   * is a fact about how the site is plumbed, not a fault the reader can act on.
+   *
+   * Only compared once the crawl has finished. `totalCount` climbs a page at a
+   * time while it runs, so comparing mid-crawl would show every account a large
+   * drift that shrinks to nothing as the pages land.
+   */
+  const indexTotal = profileStats ? safeCount(profileStats.totalCount) : null;
+  const showIndexDrift =
+    !loading &&
+    indexTotal !== null &&
+    Math.abs(indexTotal - totalCount) > Math.max(1, totalCount * INDEX_DRIFT_TOLERANCE);
 
   return (
     <div className={styles.container}>
@@ -765,6 +1424,16 @@ export default function ProfilePage() {
           crawl; see the note at the top of the file for which owns what. */}
       {!statsUnavailable && (
         <div className={styles.insights}>
+          <p className={styles.indexNote}>
+            {showIndexDrift && indexTotal !== null
+              ? `Counted from the flushes.app index, which has ${indexTotal.toLocaleString(
+                  'en-US',
+                )} flushes for this account against ${totalCount.toLocaleString(
+                  'en-US',
+                )} in the repo.`
+              : 'Counted from the flushes.app index.'}
+          </p>
+
           <section className={styles.activity} aria-labelledby={activityHeadingId}>
             <h2 id={activityHeadingId} className={styles.activityHeading}>
               Streak and activity
@@ -782,9 +1451,13 @@ export default function ProfilePage() {
                   this component calls on the `days` it is handed — the library
                   is the only thing in the app that does date arithmetic for
                   this, and it does it in UTC. Building it here as well would be
-                  a second copy of that layout with nowhere to send it. */}
+                  a second copy of that layout with nowhere to send it.
+                  `today` is passed rather than left to the component's own
+                  fallback so that the array it draws and the window it was
+                  trimmed to are anchored to the same day. */}
               <ContributionGraph
                 days={profileStats?.days ?? []}
+                today={graphToday}
                 loading={statsLoading}
                 className={styles.graph}
               />
@@ -800,6 +1473,11 @@ export default function ProfilePage() {
       {!loading && !error && (
         <section className={styles.statsSection}>
           <h2 className={styles.statsHeader}>Flushing Statistics</h2>
+          {/* The page's one headline total, and it is the crawl's — the count of
+              records actually in this account's repository. The index disagrees
+              with it by up to eleven; the note at the top of this file has the
+              measurements and why the repo wins. Nothing else on the page states
+              an all-time total, and nothing else should. */}
           <p className={styles.statDetails}>
             {totalCount} total {totalCount === 1 ? 'flush' : 'flushes'}
             {flushesPerDay > 0 && `, averaging ${flushesPerDay} ${flushesPerDay === 1 ? 'flush' : 'flushes'} per active day`}
@@ -956,61 +1634,196 @@ export default function ProfilePage() {
             const relativeTime = formatRelativeTime(entry.createdAt);
             const permalink = flushPermalink(entry.uri);
 
+            // Everything below is a lookup in maps the batch effect filled.
+            // Nothing in this map fetches; a drawer's thread is fetched on tap.
+            //
+            // The id is built from the uri rather than from the row's position:
+            // an id is only useful if it names the same element for as long as
+            // that element exists, and "Load more" renumbers every row below it.
+            // Stripped to alphanumerics because a DID contains colons, which are
+            // legal in an id but a trap for anything that later wants to select
+            // one.
+            const rowId = `${rowIdBase}-${entry.uri.replace(/[^A-Za-z0-9]/g, '')}`;
+            const drawerId = `${rowId}-drawer`;
+            const isOpen = openUri === entry.uri;
+            const rowCounts = counts[entry.uri] ?? null;
+            const reactionCount = safeCount(rowCounts?.reactions);
+            const replyCount = safeCount(rowCounts?.replies);
+            const ordinal = ordinals[entry.uri];
+            const milestone = typeof ordinal === 'number' ? milestoneFor(ordinal) : null;
+            // Placement and tilt are hashed from the flush's own uri, never from
+            // its position — see lib/sticker-placement.ts. Rows here are stable,
+            // but the sticker has to sit in the same place on this page as it
+            // does in a feed that prepends, and the same key is what guarantees
+            // that.
+            const sticker = milestone ? stickerPlacementFor(entry.uri) : null;
+            const mine = myReactions[entry.uri] ?? null;
+            const thread = threads[entry.uri] ?? null;
+            const subject: StrongRef = { uri: entry.uri, cid: entry.cid };
+
             return (
               <div
                 key={entry.id}
-                className={styles.feedItem}
+                className={`${styles.feedItem} ${milestone ? styles.milestoneItem : ''} ${
+                  isOpen ? styles.openItem : ''
+                }`}
               >
-                <div className={styles.content}>
-                  <div className={styles.contentLeft}>
-                    <span className={styles.emoji} data-tone={toneFor(entry.uri)}>
-                      {entry.emoji}
+                {/* Overhangs the card, tilted, in one of five hashed positions.
+                    It is decoration with words in it, so it is left in the
+                    reading order — the label says what happened and there is no
+                    other copy of that anywhere on the row. */}
+                {milestone && sticker && (
+                  <span
+                    className={styles.sticker}
+                    data-slot={sticker.slot}
+                    style={{ '--sticker-tilt': `${sticker.rotation}deg` } as CSSProperties}
+                    title={`This was their ${milestone.label}`}
+                  >
+                    <span aria-hidden="true" className={styles.stickerEmoji}>
+                      {milestone.emoji}
                     </span>
-                    <span className={styles.author}>@{handle}</span>
-                    <span className={styles.text}>
-                      {entry.text ? (
-                        handle && handle.endsWith('.is') ?
-                          // For handles ending with .is, remove the "is" prefix if it exists
-                          (sanitizeText(entry.text).toLowerCase().startsWith('is ') ?
-                            (entry.text.length > 63 ? `${sanitizeText(entry.text.substring(3, 63))}...` : sanitizeText(entry.text.substring(3))) :
+                    {milestone.label}
+                  </span>
+                )}
+
+                <div className={styles.rowHead}>
+                  {/* The row's tap opens the drawer, so it belongs to a real
+                      <button>: aria-expanded states what it does, aria-controls
+                      names what it opens, and Enter and Space work because it is
+                      a button rather than a div wearing an onClick. It is
+                      stretched over the head of the card only — never over the
+                      drawer it just revealed. */}
+                  <button
+                    type="button"
+                    id={rowId}
+                    className={styles.rowToggle}
+                    aria-expanded={isOpen}
+                    aria-controls={drawerId}
+                    aria-label={`Reactions and replies on the flush posted ${relativeTime}`}
+                    onClick={() => toggleDrawer(entry.uri)}
+                  />
+
+                  <div className={styles.content}>
+                    <div className={styles.contentLeft}>
+                      <span className={styles.emoji} data-tone={toneFor(entry.uri)}>
+                        {entry.emoji}
+                      </span>
+                      <span className={styles.author}>@{handle}</span>
+                      <span className={styles.text}>
+                        {entry.text ? (
+                          handle && handle.endsWith('.is') ?
+                            // For handles ending with .is, remove the "is" prefix if it exists
+                            (sanitizeText(entry.text).toLowerCase().startsWith('is ') ?
+                              (entry.text.length > 63 ? `${sanitizeText(entry.text.substring(3, 63))}...` : sanitizeText(entry.text.substring(3))) :
+                              (entry.text.length > 60 ? `${sanitizeText(entry.text.substring(0, 60))}...` : sanitizeText(entry.text))
+                            ) :
+                            // For regular handles, display normal text
                             (entry.text.length > 60 ? `${sanitizeText(entry.text.substring(0, 60))}...` : sanitizeText(entry.text))
-                          ) :
-                          // For regular handles, display normal text
-                          (entry.text.length > 60 ? `${sanitizeText(entry.text.substring(0, 60))}...` : sanitizeText(entry.text))
-                      ) : (
-                        handle && handle.endsWith('.is') ?
-                          'flushing' : 'is flushing'
+                        ) : (
+                          handle && handle.endsWith('.is') ?
+                            'flushing' : 'is flushing'
+                        )}
+                      </span>
+                    </div>
+                    <div className={styles.contentRight}>
+                      {/* At rest the row says only how much there is, beside the
+                          time. Nothing at all when there is nothing: a column of
+                          "🚽 0 · 💬 0" would be forty rows of noise saying the
+                          same thing. The wells themselves are in the drawer. */}
+                      {reactionCount + replyCount > 0 && (
+                        <span className={styles.counts}>
+                          {reactionCount > 0 && (
+                            <span className={styles.count}>
+                              <span aria-hidden="true" className={styles.countGlyph}>
+                                🚽
+                              </span>
+                              {reactionCount.toLocaleString('en-US')}
+                              <span className={styles.visuallyHidden}>
+                                {reactionCount === 1 ? ' reaction' : ' reactions'}
+                              </span>
+                            </span>
+                          )}
+                          {reactionCount > 0 && replyCount > 0 && (
+                            <span aria-hidden="true" className={styles.countDot}>
+                              ·
+                            </span>
+                          )}
+                          {replyCount > 0 && (
+                            <span className={styles.count}>
+                              <span aria-hidden="true" className={styles.countGlyph}>
+                                💬
+                              </span>
+                              {replyCount.toLocaleString('en-US')}
+                              <span className={styles.visuallyHidden}>
+                                {replyCount === 1 ? ' reply' : ' replies'}
+                              </span>
+                            </span>
+                          )}
+                        </span>
                       )}
-                    </span>
+                      {/* The timestamp is the row's way through to the flush's
+                          own page. "3d ago" says nothing about where it goes, so
+                          the link carries its destination in an aria-label; the
+                          visible text is unchanged. */}
+                      {permalink ? (
+                        <Link
+                          href={permalink}
+                          className={`${styles.timestamp} ${styles.timestampLink}`}
+                          aria-label={`Open this flush, posted ${relativeTime}`}
+                        >
+                          {relativeTime}
+                        </Link>
+                      ) : (
+                        <span className={styles.timestamp}>{relativeTime}</span>
+                      )}
+                      {isOwnProfile() && isAuthenticated && (
+                        <button
+                          className={styles.editButton}
+                          onClick={() => setEditingFlush(entry)}
+                          aria-label="Edit flush"
+                          title="Edit or delete this flush"
+                        >
+                          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                          </svg>
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className={styles.contentRight}>
-                    {/* The timestamp is the row's way through to the flush's
-                        own page. "3d ago" says nothing about where it goes, so
-                        the link carries its destination in an aria-label; the
-                        visible text is unchanged. */}
-                    {permalink ? (
-                      <Link
-                        href={permalink}
-                        className={`${styles.timestamp} ${styles.timestampLink}`}
-                        aria-label={`Open this flush, posted ${relativeTime}`}
-                      >
-                        {relativeTime}
-                      </Link>
-                    ) : (
-                      <span className={styles.timestamp}>{relativeTime}</span>
-                    )}
-                    {isOwnProfile() && isAuthenticated && (
-                      <button
-                        className={styles.editButton}
-                        onClick={() => setEditingFlush(entry)}
-                        aria-label="Edit flush"
-                        title="Edit or delete this flush"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-                        </svg>
-                      </button>
+                </div>
+
+                {/* The wrapper exists on every row whether or not anything is in
+                    it, because `aria-controls` has to point at something that is
+                    in the document. It is a one-row grid animating 0fr → 1fr,
+                    which is what lets the panel open to its own height with no
+                    hardcoded max-height to be wrong about; `.drawerClip` carries
+                    the `overflow: hidden` that makes a grid item's automatic
+                    minimum size zero, without which the row never collapses. */}
+                <div
+                  id={drawerId}
+                  className={`${styles.drawerWrap} ${isOpen ? styles.drawerWrapOpen : ''}`}
+                >
+                  <div className={styles.drawerClip}>
+                    {mountedUris.includes(entry.uri) && (
+                      <EngagementDrawer
+                        subject={subject}
+                        counts={rowCounts}
+                        replies={thread ? mergeThread(thread) : []}
+                        loading={thread?.loading ?? true}
+                        signedIn={isAuthenticated}
+                        viewerDid={session?.sub ?? null}
+                        myReactionUri={mine?.uri ?? null}
+                        myEmoji={mine?.emoji ?? null}
+                        onReact={(emoji) => handleReact(entry, emoji)}
+                        onUnreact={() => handleUnreact(entry)}
+                        onReply={(text, emoji, parent) =>
+                          handleReply(subject, text, emoji, parent)
+                        }
+                        onDeleteReply={(replyUri) => handleDeleteReply(entry.uri, replyUri)}
+                        error={reactionErrors[entry.uri] ?? null}
+                        reactors={reactors[entry.uri] ?? []}
+                      />
                     )}
                   </div>
                 </div>

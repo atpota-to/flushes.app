@@ -1,7 +1,11 @@
 /* ==========================================================================
    Contribution grid — Squish
 
-   A --panel card on the page ground, and 371 little porcelain tiles inside it.
+   A --panel card on the page ground, and a year of little porcelain tiles
+   inside it: 365 of them, in a grid of 371 slots. The six that are not tiles
+   are the partial weeks at either end — see the geometry note in
+   lib/contribution-graph.ts, and note that the two numbers are different on
+   purpose and have been mistaken for each other before.
 
    The old version drew every cell with a 1px outline, because at 1.19:1 the
    lightest swatch was a shape you could lose against the card. That device is
