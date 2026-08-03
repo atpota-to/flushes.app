@@ -1,0 +1,312 @@
+/* Contribution grid.
+   Every colour here resolves from a globals.css token, including the five
+   shades of the scale, so this file names no colour and the whole card follows
+   the theme without a dark-mode block of its own. See the ramp note further
+   down for why that is not just tidiness. */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  background-color: var(--card-background);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-5);
+  color: var(--text-color);
+
+  /* Grid geometry. These are lengths, not colours, so unlike the palette they
+     have nothing to switch between themes — the same reason globals.css keeps
+     its type and space scales out of the dark block.
+     Prefixed because CSS Modules hash class names but *not* custom property
+     names: an unprefixed --cell-size would be a global, inherited into and out
+     of every other module rendered on the same page. */
+  --cg-cell: 11px;
+  --cg-gap: 3px;
+  /* var(--radius-sm) is 4px, which on an 11px square is a circle. */
+  --cg-radius: 2px;
+
+  /* A flex or grid item's automatic minimum size is its content's, not zero,
+     and the content here is a 740px grid. Dropped into a flex column — which
+     is how the profile page stacks its cards — a card that never shrinks below
+     its content takes a 360px phone sideways with it, and it is the page that
+     scrolls, not .scroller. These two say "shrink; the scroller has this". */
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* The one thing on the page allowed to overflow horizontally. */
+.scroller {
+  overflow-x: auto;
+  overflow-y: hidden;
+  /* Without this, a swipe that reaches the end of the grid keeps going into
+     the page's own horizontal scroll — on iOS that is the back gesture, fired
+     halfway through reading a year of history. */
+  overscroll-behavior-x: contain;
+  /* Keeps a classic (non-overlay) scrollbar off the Saturday row. */
+  padding-bottom: var(--space-1);
+}
+
+/* The container is focusable so it can be scrolled from the keyboard; a focus
+   ring is the whole reason that is worth doing, since an invisible focus stop
+   is just a tab press that appears to do nothing. */
+.scroller:focus-visible {
+  outline: 2px solid var(--accent-accessible);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/*      col 1        col 2
+   row 1  (empty)     months
+   row 2  weekdays    cells
+   Every child is placed by hand, so the empty corner needs no filler element
+   and column 1 is sized by the weekday letters alone. */
+.plot {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: var(--space-2);
+  row-gap: var(--space-1);
+  /* max-content, so the grid keeps its real width inside the scroller. Left to
+     stretch it would be squeezed to the card and 53 columns would collapse
+     into a smear. */
+  width: max-content;
+}
+
+.months {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  /* No template: each label is placed on its own column by index, which
+     creates the implicit tracks up to the last labelled month. They are sized
+     and spaced exactly like the cell columns below, which is what keeps a
+     label over the week it names. */
+  grid-auto-columns: var(--cg-cell);
+  column-gap: var(--cg-gap);
+  font-size: var(--text-xs);
+  line-height: 1;
+  color: var(--secondary-foreground);
+}
+
+.month {
+  grid-row: 1;
+  /* "September" is nine times the width of the 11px column it is anchored to.
+     Letting it overflow keeps the column grid aligned with the cells; making
+     the track fit the text would push every following month one week to the
+     right of the days it describes. */
+  white-space: nowrap;
+}
+
+.weekdays {
+  grid-column: 1;
+  grid-row: 2;
+  display: grid;
+  grid-template-rows: repeat(7, var(--cg-cell));
+  row-gap: var(--cg-gap);
+  align-items: center;
+  font-size: var(--text-xs);
+  line-height: 1;
+  color: var(--secondary-foreground);
+}
+
+.weekday {
+  text-align: right;
+}
+
+.cells {
+  grid-column: 2;
+  grid-row: 2;
+  display: grid;
+  grid-template-rows: repeat(7, var(--cg-cell));
+  grid-auto-columns: var(--cg-cell);
+  /* Column-major, which is the order the library hands the weeks over in: one
+     column per week, Sunday at the top. */
+  grid-auto-flow: column;
+  gap: var(--cg-gap);
+}
+
+.cell,
+.swatch,
+.pad {
+  width: var(--cg-cell);
+  height: var(--cg-cell);
+}
+
+.cell,
+.swatch {
+  display: block;
+  border-radius: var(--cg-radius);
+  /* A hairline so the lightest swatch still reads as a square: level 0 is
+     1.19:1 against the card in both themes, which is a shape you can lose.
+     outline rather than border, because a 1px border on each side would take
+     2 of the cell's 11px. */
+  outline: 1px solid var(--tile-border);
+  outline-offset: -1px;
+}
+
+/* Out of range, not a zero day. The library distinguishes the two and so does
+   this: the six slots in the partial weeks at either end are blank space, and
+   drawing them as empty swatches would claim six days of data the window does
+   not cover. */
+.pad {
+  visibility: hidden;
+}
+
+/* ==========================================================================
+   The five shades
+
+   Mixed from --chart-bar rather than written down, so the scale is whatever
+   the theme's chart colour is:
+
+     levels 1-2 mix TOWARD --card-background — the surface the cells sit on, so
+       a quiet day stays close to an empty one;
+     levels 3-4 mix TOWARD --foreground-rgb — the text colour, i.e. as far from
+       the surface as this theme goes.
+
+   Both targets flip with the theme, so the ramp runs light-to-dark in light
+   mode and dark-to-light in dark mode without a second set of values to keep
+   in sync. What matters is that it is monotone in *luminance* both ways rather
+   than a walk through hues: that is what keeps the five steps ordered for a
+   reader with any dichromacy, in greyscale, and on a bad projector.
+
+   Contrast ratio between adjacent shades — level 1 against level 0, level 2
+   against level 1, and so on:
+     light  1.27  1.32  1.29  2.03   (L0 e6ebf0 -> L4, span 4.38:1)
+     dark   2.29  1.78  1.45  1.30   (L0 2c2c2c -> L4, span 7.68:1)
+   For scale, GitHub's own first step is about 1.22.
+
+   The rgba() line under each is the fallback for engines without color-mix
+   (pre-2023). Alpha over the card is the same arithmetic as mixing with it, so
+   the bottom half could be matched exactly — but alpha cannot reach past the
+   solid bar, and the top two shades are mixed the other way, toward the text
+   colour. The four alphas are re-spread rather than copied so that the
+   fallback still has five separable steps instead of two exact ones and two
+   that collide. Without any fallback the declaration is dropped outright and
+   every active day paints nothing: a busy year rendering as a blank grid is
+   not a worse-looking graph, it is a false one.
+   ========================================================================== */
+
+.level0 {
+  background-color: var(--skeleton);
+}
+
+.level1 {
+  background-color: rgba(var(--primary-rgb), 0.4);
+  background-color: color-mix(in srgb, var(--chart-bar) 50%, var(--card-background));
+}
+
+.level2 {
+  background-color: rgba(var(--primary-rgb), 0.65);
+  background-color: color-mix(in srgb, var(--chart-bar) 80%, var(--card-background));
+}
+
+.level3 {
+  background-color: rgba(var(--primary-rgb), 0.85);
+  background-color: color-mix(in srgb, var(--chart-bar) 95%, var(--foreground-rgb));
+}
+
+.level4 {
+  background-color: rgb(var(--primary-rgb));
+  background-color: color-mix(in srgb, var(--chart-bar) 50%, var(--foreground-rgb));
+}
+
+/* Hover strengthens the hairline so it is obvious which cell the title tooltip
+   belongs to — at a 14px pitch the pointer covers three of them. Pointer-only:
+   on a touch screen :hover sticks to the last tapped cell. */
+@media (hover: hover) {
+  .cell {
+    transition: outline-color 120ms ease;
+  }
+
+  .cell:hover {
+    outline-color: var(--foreground-rgb);
+  }
+}
+
+/* Repeated locally rather than left to the global reduced-motion rule, so the
+   component stays correct if it is ever lifted out of this app. Ordered after
+   the hover block because both selectors have the same specificity. */
+@media (prefers-reduced-motion: reduce) {
+  .cell {
+    transition: none;
+  }
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.stats {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--secondary-foreground);
+  /* Digits share an advance width, so the busiest-day figure does not shuffle
+     the line when it ticks over. */
+  font-variant-numeric: tabular-nums;
+}
+
+.legend {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--secondary-foreground);
+}
+
+.legendRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.swatches {
+  display: flex;
+  gap: var(--cg-gap);
+}
+
+.unavailable {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--secondary-foreground);
+}
+
+/* Stacks the placeholders the way .plot stacks the real month row and grid.
+   Their heights are calculated from the same --cg-* geometry, so the card is
+   the same height before and after the data lands and nothing below it jumps. */
+.skeletonPlot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Announces the load while the skeletons themselves stay aria-hidden. */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 600px) {
+  .card {
+    padding: var(--space-4);
+  }
+
+  /* The stats line and the legend stop competing for one row and stack, rather
+     than the legend wrapping between its own swatches. */
+  .footer {
+    justify-content: flex-start;
+  }
+}

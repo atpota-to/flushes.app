@@ -1,0 +1,220 @@
+/* Flush buddies card.
+   Every colour is a globals.css token, so the card follows the theme without
+   this file declaring a palette — and it adds no custom properties of its own,
+   so there is no second definition to keep in step with the dark block.
+   Nothing here animates either: the one interactive element swaps its
+   background and its colour on hover with no transition, which leaves
+   prefers-reduced-motion nothing to soften. */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  background-color: var(--card-background);
+  border: 1px solid var(--tile-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-5);
+  color: var(--text-color);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-xl);
+  color: var(--title-color);
+}
+
+.headingEmoji {
+  font-size: 1.5rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+/* The sentence the feature stands on. It is body copy, not a footnote: quiet
+   enough to sit under the heading, never smaller than the app's --text-sm, and
+   measured so it wraps at a readable line length instead of running the width
+   of an 800px column. */
+.explainer {
+  margin: 0;
+  max-width: 60ch;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--secondary-foreground);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) 0;
+  /* Flex children are min-width:auto by default, which would let a long handle
+     widen the whole card instead of truncating inside it. */
+  min-width: 0;
+}
+
+/* A hairline between rows rather than a border around each one: five bordered
+   boxes inside a bordered card is a box in a box in a box. */
+.row + .row {
+  border-top: 1px solid var(--tile-border);
+}
+
+/* nowrap is the requirement, not a preference. Flexbox breaks lines on each
+   item's max-content width, so with wrapping allowed a long handle pushes
+   "synced 7 times" onto its own line before it ever truncates — and the count
+   is the row's whole payload, so it has to stay beside the name.
+   min-height matches the link's touch target, which also keeps DID rows (no
+   link, so nothing else setting a height) the same height as linked ones. */
+.line {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+}
+
+.handle {
+  display: inline-flex;
+  align-items: center;
+  /* Shrinks and truncates; the sync count beside it does not. */
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: var(--space-2);
+  /* Pulls the label back to the card's padding edge — without it the @handle
+     sits 8px right of the "Last sync" line directly under it. */
+  margin-inline-start: calc(var(--space-2) * -1);
+  border-radius: var(--radius-sm);
+  color: var(--accent-accessible);
+  font-weight: 600;
+  /* Underlined at rest, not only tinted: this column holds two kinds of
+     identity — a linked handle and an inert DID — and without the underline the
+     accent colour would be the only thing telling a reader which of them can be
+     opened. (The feed's author links can stay undecorated; nothing else in a
+     feed row could be mistaken for one.) */
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.handle:hover {
+  background-color: var(--hover-overlay);
+  color: var(--accent-accessible-hover);
+}
+
+.handle:focus-visible {
+  outline: 2px solid var(--accent-accessible);
+  outline-offset: 2px;
+}
+
+.did {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--text-color);
+  font-weight: 600;
+}
+
+/* text-overflow does nothing to a flex container's own text, so the ellipsis
+   lives on this inner span — a block-level flex item — rather than on the link
+   that carries the 44px target. */
+.identityText {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash {
+  flex-shrink: 0;
+  color: var(--secondary-foreground);
+}
+
+.sync {
+  flex-shrink: 0;
+  white-space: nowrap;
+  color: var(--text-color);
+}
+
+.count {
+  font-weight: 600;
+  /* Digits share an advance width, so a four-figure count does not make one row
+     of the list sit differently from the rest. */
+  font-variant-numeric: tabular-nums;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--secondary-foreground);
+}
+
+.separator {
+  color: var(--secondary-foreground);
+}
+
+/* A nudge, not a failure: dashed like the locked achievement tiles, which is
+   this app's existing shape for "a real slot with nothing in it yet", and at
+   --text-color rather than the muted grey because it is the only sentence in
+   the card that is about the reader. */
+.empty {
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px dashed var(--tile-border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--text-color);
+}
+
+/* Same height as a real .line so the swap from placeholder to data does not
+   move the rows underneath. */
+.skeletonRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+}
+
+/* Announces the loading state while the skeleton rows stay aria-hidden.
+   Duplicated per module, as the other modules in this codebase do. */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 600px) {
+  .card {
+    padding: var(--space-4);
+  }
+
+  .heading {
+    font-size: var(--text-lg);
+  }
+
+  .headingEmoji {
+    font-size: 1.25rem;
+  }
+}

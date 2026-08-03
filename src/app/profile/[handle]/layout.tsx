@@ -1,0 +1,91 @@
+/**
+ * Metadata for `/profile/[handle]`, and nothing else.
+ *
+ * `page.tsx` is a client component — it owns the OAuth session, the PDS crawl
+ * and every interactive control on the page — and a client component cannot
+ * export `generateMetadata`. So the title, the description and the link to the
+ * card in `opengraph-image.tsx` are hung off this layout instead, which is a
+ * server component by default and leaves the page exactly as it was.
+ *
+ * The layout renders a fragment rather than a wrapper `<div>`. The profile
+ * page's stylesheet has selectors that depend on where its container sits, and
+ * an extra element between `<main>` and `.container` is the kind of change that
+ * shows up as a broken layout rather than as an error.
+ */
+
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import { getProfileForOg, ogIdentityLabel } from '@/lib/og-data';
+
+/**
+ * The rendered shell is the same for everybody — the page fetches its own data
+ * in the browser — so the only thing that varies per request is the metadata
+ * below, and holding it for five minutes matches the `s-maxage` on
+ * `/api/flushes/profile-stats`, which is where the same numbers come from.
+ * Without this the route has no revalidation window at all and a total
+ * described in the `<meta>` tags can outlive its truth indefinitely.
+ */
+export const revalidate = 300;
+
+/** Pinned to en-US, for the same reason the cards pin it: one string per profile. */
+const NUMBER_FORMAT = new Intl.NumberFormat('en-US');
+
+export async function generateMetadata({
+  params,
+}: {
+  params: { handle: string };
+}): Promise<Metadata> {
+  // Blocking: metadata has to be in the first bytes of the HTML, because the
+  // crawlers this exists for do not run JavaScript and never see what the
+  // client component fetches afterwards. `getProfileForOg` bounds itself to
+  // five seconds and returns null rather than throwing, so the worst case is a
+  // slower response with a generic description, not a failed page.
+  const profile = await getProfileForOg(params.handle);
+  const label = ogIdentityLabel(profile?.handle ?? params.handle, 40);
+
+  const title = `${label} on Flushes`;
+  const description = profile
+    ? describe(label, profile.totalCount, profile.currentStreak)
+    : `Flush counts, streaks and history for ${label} on Flushes.`;
+
+  return {
+    // `opengraph-image.tsx` next to this file is picked up by filename, so its
+    // URL arrives relative and Next needs a base to make it absolute. With none
+    // set it falls back to localhost in development and to the deployment's own
+    // hostname in production; the root layout never needed one because it
+    // writes its `og:image` as an absolute URL, and this is the origin it hardcodes.
+    metadataBase: new URL('https://flushes.app'),
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      type: 'profile',
+      siteName: 'Flushes',
+      // Built from the resolved identity, never from the URL segment, and
+      // omitted entirely when nothing resolved: a canonical URL assembled out
+      // of whatever was typed would point crawlers at a profile that does not
+      // exist, under our domain, with our name on it.
+      ...(profile ? { url: `https://flushes.app/profile/${encodeURIComponent(profile.handle)}` } : {}),
+    },
+    twitter: { card: 'summary_large_image', title, description },
+  };
+}
+
+/**
+ * The description states the counts and nothing else. A profile that resolved
+ * but has never flushed says so plainly: "0 flushes" is a fact about a real
+ * account, and it is the description a new user's first shared link will carry.
+ */
+function describe(label: string, totalCount: number, currentStreak: number): string {
+  const flushes = `${NUMBER_FORMAT.format(totalCount)} ${totalCount === 1 ? 'flush' : 'flushes'}`;
+  const streak =
+    currentStreak > 0
+      ? ` Currently on a ${NUMBER_FORMAT.format(currentStreak)}-day streak.`
+      : '';
+  return `${label} has ${flushes} on Flushes.${streak}`;
+}
+
+export default function ProfileLayout({ children }: { children: ReactNode }) {
+  return <>{children}</>;
+}

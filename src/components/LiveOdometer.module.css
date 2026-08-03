@@ -1,0 +1,177 @@
+/* Live odometer.
+   Every colour is an existing globals.css token, so nothing here needs a dark
+   block of its own. The one custom property this file declares, --odo-cell, is
+   a geometry, not a colour: it is the same in both themes for the same reason
+   globals.css keeps its type and space scales off the palette, and restating it
+   under a theme selector would only give it somewhere to drift to. */
+
+/* A <span> that lays out as a block, not a <div>: the caller decides where this
+   goes, the brief puts it in a page header, and a <div> inside a <p> or an <h1>
+   is invalid markup that the parser silently reshapes around. */
+.odometer {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  color: var(--text-color);
+}
+
+/* The digits and the placeholder that stands in for them share a font-size, so
+   the skeleton occupies the box the number will and the header does not jump
+   when the first count lands.
+
+   At --text-2xl a tabular digit is roughly 0.55em, so even an eleven-figure
+   count is ~340px wide; the step down at 600px below keeps that inside a 320px
+   viewport's content box. This app's real counter is six or seven figures. */
+.number,
+.numberSlot {
+  /* One digit window, and the distance a roll travels per digit. Taller than
+     1em so a glyph is never clipped at rest, but tight enough that the digits
+     on either side stay outside the window until the strip moves. */
+  --odo-cell: 1.3em;
+  font-size: var(--text-2xl);
+  line-height: 1;
+  font-weight: 700;
+  /* tabular-nums is the whole reason the width holds still: with proportional
+     figures 1 is narrower than 8, so every column would breathe as it rolled
+     and the digits to the left of it would slide sideways. lining-nums keeps a
+     font's old-style figures — where 3, 4, 5, 7 and 9 hang below the baseline —
+     out of a window that is sized for figures that do not. */
+  font-variant-numeric: tabular-nums lining-nums;
+  /* 5.85:1 on white and 6.89:1 on the dark card. --primary-color is the brand
+     blue at 2.42:1 and cannot carry text, however large this is. */
+  color: var(--accent-accessible);
+}
+
+/* Baseline alignment is not available here: an inline-block with hidden
+   overflow uses its bottom margin edge as its baseline, which would sit every
+   digit window a descender's height above the separators between them. Each
+   child is instead exactly one cell tall and they align by box. */
+.number {
+  display: flex;
+  align-items: center;
+  /* Each column holds all twenty cells at all times, so a selection dragged
+     across the number would copy "01234567890123456789" per digit. Nothing
+     here is worth copying badly. */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.numberSlot {
+  display: flex;
+}
+
+.column {
+  height: var(--odo-cell);
+  overflow: hidden;
+  flex: none;
+}
+
+/* The strip's resting transform is set inline, per column, and always points at
+   the first copy of the digit. The animation below may start or finish on the
+   second copy; both paint the same glyph, so the hand-off is invisible. */
+.strip {
+  display: flex;
+  flex-direction: column;
+}
+
+.cell {
+  height: var(--odo-cell);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.separator {
+  height: var(--odo-cell);
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+
+@keyframes odoRoll {
+  from {
+    transform: translateY(var(--odo-from));
+  }
+  to {
+    transform: translateY(var(--odo-to));
+  }
+}
+
+/* Identical to odoRoll on purpose. Restarting a CSS animation needs the
+   animation-name to change, and the component alternates these two so a count
+   that ticks faster than the roll re-runs it. The alternative is remounting
+   twenty cells per column per tick to get the same restart, which is a lot of
+   DOM churn for a header that can move several times a second. */
+@keyframes odoRollAlt {
+  from {
+    transform: translateY(var(--odo-from));
+  }
+  to {
+    transform: translateY(var(--odo-to));
+  }
+}
+
+.rollA,
+.rollB {
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+  /* `both` is only safe because cell n and cell n + 10 paint the same glyph:
+     whichever end the fill holds is pixel-identical to the resting transform
+     underneath it, so neither the first frame nor the last frame of a wrap can
+     flash a digit the count did not pass through. */
+  animation-fill-mode: both;
+}
+
+.rollA {
+  animation-name: odoRoll;
+}
+
+.rollB {
+  animation-name: odoRollAlt;
+}
+
+/* Snap, do not roll. The global rule in globals.css only shortens animations to
+   0.01ms, which still runs them and still fills; dropping the name outright
+   leaves the resting transform — the new digit, immediately — as the only thing
+   painting the column. */
+@media (prefers-reduced-motion: reduce) {
+  .rollA,
+  .rollB {
+    animation-name: none;
+  }
+}
+
+.label {
+  font-size: var(--text-sm);
+  color: var(--secondary-foreground);
+  text-align: center;
+  max-width: 100%;
+  /* The caption is whatever the caller passes. Wrap it, including mid-word if
+     it comes as one long token, rather than let it set the width of the header
+     the odometer is sitting in. */
+  overflow-wrap: anywhere;
+}
+
+/* Carries the total for screen readers while the digits themselves are hidden
+   from them. Duplicated per module rather than shared, as the other modules in
+   this codebase do. */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 600px) {
+  .number,
+  .numberSlot {
+    font-size: var(--text-xl);
+  }
+}
