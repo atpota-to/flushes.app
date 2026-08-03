@@ -10,6 +10,7 @@ import ProfileSearch from './ProfileSearch';
 import ThemeToggle from './ThemeToggle';
 import { useAuth } from '@/lib/auth-context';
 import { isAbortError } from '@/lib/fetch-json';
+import { ADMIN_DID, NAV_ASK, NAV_NOTE } from '@/lib/fundraiser';
 
 /** The fixed destinations, in bar order. Profile is appended when signed in. */
 const DESTINATIONS = [
@@ -137,6 +138,14 @@ export default function NavigationBar() {
           },
         ]
       : []),
+    // The account that publishes the fundraiser total gets the way to it. Only
+    // that account: for everybody else /admin is a page saying it is not for
+    // them, and a permanent nav item leading somewhere that says no is worse
+    // than no item. Compared by DID rather than by the handle resolved above,
+    // which is a claim that arrives a round trip later.
+    ...(session?.sub === ADMIN_DID
+      ? [{ href: '/admin', label: 'Admin', active: isActive('/admin') }]
+      : []),
   ];
 
   return (
@@ -235,6 +244,30 @@ export default function NavigationBar() {
           <div className={styles.navSearch}>
             <ProfileSearch onNavigate={closeMenu} />
           </div>
+
+          {/* The fundraiser, at the bottom of the open panel and below the
+              search field.
+
+              Two lines, and the second one is the whole reason this is not
+              just a fifth destination pill reading "Donate". A donate button
+              in a site's own menu means "give money to this site" to anybody
+              who has ever seen one, and that is the one thing it must not
+              mean here: the money goes to the charity, on the charity's own
+              platform, and Flushes never touches it. The label names who gets
+              it and the line under it names who does not.
+
+              It goes to /donate rather than straight out, like every other
+              internal surface: the outbound link lives on one page, so there
+              is one place to change it and one place that explains what it is
+              for before somebody arrives at a payment form.
+
+              Hidden from 1080px up, where this panel is laid out inline as a
+              single nowrap row that is already close to full — see the module.
+              The footer carries the ask at that width. */}
+          <Link href="/donate" className={styles.navDonate} onClick={closeMenu}>
+            <span className={styles.navDonateLabel}>{NAV_ASK}</span>
+            <span className={styles.navDonateNote}>{NAV_NOTE}</span>
+          </Link>
         </div>
       </div>
     </nav>

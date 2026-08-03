@@ -58,6 +58,21 @@ export const REACTION_NSID = 'im.flushing.reaction';
 export const REPLY_NSID = 'im.flushing.reply';
 
 /**
+ * The collection the fundraiser's running total lives in.
+ *
+ * Unlike the three above, this is written by exactly one account — the one
+ * that runs the site — and read by everybody. It is in the scope for all
+ * sessions anyway, because a scope is fixed at authorization time and cannot
+ * be requested per account; what stops anyone else's total from being read is
+ * that the reader only ever looks in one repo (`ADMIN_DID` in lib/fundraiser),
+ * not that other people are unable to write the record in their own.
+ *
+ * Somebody writing an `im.flushing.fundraiser` record in their own repo is
+ * therefore possible and completely inert: nothing in this app reads it.
+ */
+export const FUNDRAISER_NSID = 'im.flushing.fundraiser';
+
+/**
  * Advertised in the client metadata document and requested at sign-in. These
  * must agree: per the atproto OAuth PAR spec the requested scope has to be a
  * subset of what the metadata advertises, and here it is the same string.
@@ -66,6 +81,7 @@ export const REPLY_NSID = 'im.flushing.reply';
  *   repo:im.flushing.right.now   create, update and delete on that collection
  *   repo:im.flushing.reaction    create, update and delete on that collection
  *   repo:im.flushing.reply       create, update and delete on that collection
+ *   repo:im.flushing.fundraiser  create, update and delete on that collection
  *
  * Widening this string is a breaking change for sessions already in the wild.
  * An existing session carries the grant it was issued, not the one this
@@ -74,5 +90,15 @@ export const REPLY_NSID = 'im.flushing.reply';
  * refusal and raises `SCOPE_UPGRADE_REQUIRED`, which the UI turns into a
  * "sign out and back in" prompt — the only way to obtain the wider grant is a
  * fresh authorization.
+ *
+ * The fundraiser grant is the one addition whose blast radius is nearly zero,
+ * and it is worth writing down why. Adding a collection does not invalidate
+ * anything an existing session can already do: the three collections above are
+ * still in every old grant, so every user keeps flushing, reacting and
+ * replying without noticing. The only write that an old session cannot make is
+ * one to the new collection, and exactly one account ever makes it. Whoever is
+ * signed in as that account signs out and back in once; nobody else is
+ * affected, and the consent screen simply enumerates four collections instead
+ * of three from here on.
  */
-export const SCOPE = `atproto repo:${FLUSHING_NSID} repo:${REACTION_NSID} repo:${REPLY_NSID}`;
+export const SCOPE = `atproto repo:${FLUSHING_NSID} repo:${REACTION_NSID} repo:${REPLY_NSID} repo:${FUNDRAISER_NSID}`;

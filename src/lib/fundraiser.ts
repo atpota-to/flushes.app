@@ -63,53 +63,117 @@ export const FUNDRAISER_SOURCE = 'https://give.thetrevorproject.org/fundraiser/7
 export const DONATE_URL: string = FUNDRAISER_URL ?? ORG_URL;
 
 /**
- * What the campaign is aiming at, in whole dollars.
+ * What the campaign is aiming at, in whole dollars, when nothing better is
+ * known.
  *
  * $5,000, which is what the fundraiser page itself declares — it is the
- * `goal_normalized` on FUNDRAISER_SOURCE. If the goal is raised over there,
- * raise it here too, or the bar will read past 100% and stay pinned full.
+ * `goal_normalized` on FUNDRAISER_SOURCE. It is only a fallback: the published
+ * record below carries its own `goalUsd`, and that wins wherever it exists, so
+ * the goal moving does not need a deploy either.
  */
 export const GOAL_USD = 5_000;
 
-/**
- * What the fundraiser has raised, in whole dollars, or null while there is no
- * number worth printing.
- *
- * Typed by hand off the fundraiser page, because there is no public API to
- * read it from and hitting a charity's donation page on every page view is not
- * something to do to somebody else's server. So this is a number a human
- * updates, and TOTAL_AS_OF is printed beside it wherever it appears — a total
- * with no date on it reads as live, and this one is not.
- *
- * TO UPDATE: open FUNDRAISER_SOURCE, read the raised figure, put it here, and
- * set TOTAL_AS_OF to today. Both, every time: a total whose date is months old
- * is a different kind of wrong from no total at all, but it is still visibly
- * honest, which is the point of printing the date.
- *
- * It is null rather than 0 today, and that is a judgement rather than a gap in
- * the data — the page reported $0 raised against the $5,000 goal when this
- * shipped, which is simply what a fundraiser looks like on the day it opens.
- * The bar renders null as the goal and the ask with no track at all, and an
- * empty track on launch day says "nobody has given" far louder than it says
- * "this is new". Put the real number in the moment there is one.
- */
-export const RAISED_USD: number | null = null;
+/* ==========================================================================
+   The running total
+   ==========================================================================
+
+   The total is not in this file, and that is the point. It used to be a
+   constant here, which meant the only way to say "we have raised another
+   forty dollars" was a commit and a deploy — so in practice the number would
+   have gone stale and a stale total is worse than none.
+
+   It lives in a record instead: `im.flushing.fundraiser`, rkey `self`, in the
+   repo of the account that runs the site. The account signs in, types the new
+   figure into /admin, and every surface picks it up. Nothing here is a
+   database: the record is public, it is in the site's own repo on its own PDS,
+   anybody can read it with `com.atproto.repo.getRecord`, and it is a
+   transcription of a total held by the charity rather than a ledger of
+   anything Flushes has touched.
+
+   Read path:  /api/fundraiser/total -> lib/pds getRecord -> parseFundraiserTotal
+   Write path: /admin -> lib/api-client writeFundraiserTotal -> putRecord
+   ========================================================================== */
 
 /**
- * When RAISED_USD was last copied across, as an ISO date, or null if there is
- * no total to date. Kept as a plain date string rather than a Date so it
- * formats identically on the server and during hydration.
+ * The repo the total is read from.
+ *
+ * A DID, not a handle, and deliberately: a handle is a claim that resolves
+ * through DNS or a well-known file and can be moved or lost, whereas a DID is
+ * the account. This app has already been bitten once by trusting a handle —
+ * see the note about `alsoKnownAs` in NavigationBar — and "which repo is
+ * authoritative about the money" is the last question to answer with a
+ * mutable name.
+ *
+ * did:plc:omyqslmybfah7a5shue7hnqz is @flushes.app, resolved through
+ * com.atproto.identity.resolveHandle.
  */
-export const TOTAL_AS_OF: string | null = null;
+export const ADMIN_DID = 'did:plc:omyqslmybfah7a5shue7hnqz';
+
+/** The same account, for the one place a person needs to read it. */
+export const ADMIN_HANDLE = 'flushes.app';
+
+/**
+ * There is one of these records and it always has this key.
+ *
+ * `literal:self` in the lexicon, the same singleton convention
+ * `app.bsky.actor.profile` uses — so updating the total is a `putRecord` that
+ * replaces it rather than a `createRecord` that leaves a trail of stale
+ * totals nothing knows how to order.
+ */
+export const FUNDRAISER_RKEY = 'self';
+
+/** The published figures, once they have been read and found sound. */
+export interface FundraiserTotal {
+  /** Whole US dollars raised. */
+  raisedUsd: number;
+  /** Whole US dollars being aimed at. */
+  goalUsd: number;
+  /** When the figures were read off the fundraiser page, as an ISO datetime. */
+  updatedAt: string;
+}
+
+/**
+ * Narrow a record body into figures worth printing, or null.
+ *
+ * Nothing enforces a lexicon on the way out of a PDS — `getRecord` types the
+ * body `unknown` for exactly this reason — so every field is checked rather
+ * than trusted. A record that is missing a field, carries a string where a
+ * number belongs, or claims a negative total is dropped whole rather than
+ * partially believed: half a total is not a smaller truth, it is a different
+ * number.
+ *
+ * The one thing deliberately NOT rejected is a total larger than the goal.
+ * Passing the goal is the good outcome, and the bar caps its own fill.
+ */
+export function parseFundraiserTotal(value: unknown): FundraiserTotal | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const body = value as Record<string, unknown>;
+
+  const raised = body.raisedUsd;
+  const goal = body.goalUsd;
+  const updatedAt = body.updatedAt;
+
+  if (typeof raised !== 'number' || !Number.isFinite(raised) || raised < 0) return null;
+  if (typeof goal !== 'number' || !Number.isFinite(goal) || goal <= 0) return null;
+  if (typeof updatedAt !== 'string' || Number.isNaN(new Date(updatedAt).getTime())) {
+    return null;
+  }
+
+  return {
+    raisedUsd: Math.floor(raised),
+    goalUsd: Math.floor(goal),
+    updatedAt,
+  };
+}
 
 /**
  * How far along the campaign is, 0-100, or null when there is nothing to
  * measure. Capped at 100 so passing the goal fills the bar rather than
  * overrunning it, and floored at 0 so a typo cannot produce a negative width.
  */
-export function progressPercent(): number | null {
-  if (RAISED_USD === null || GOAL_USD <= 0) return null;
-  return Math.max(0, Math.min(100, Math.round((RAISED_USD / GOAL_USD) * 100)));
+export function progressPercent(total: FundraiserTotal | null): number | null {
+  if (total === null || total.goalUsd <= 0) return null;
+  return Math.max(0, Math.min(100, Math.round((total.raisedUsd / total.goalUsd) * 100)));
 }
 
 /**
@@ -131,13 +195,21 @@ export function formatUsd(amount: number): string {
   return MONEY.format(Math.max(0, Math.round(amount)));
 }
 
-/** "August 3, 2026" from an ISO date, or null if it cannot be read as one. */
+/**
+ * "August 3, 2026" from an ISO datetime, or null if it cannot be read as one.
+ *
+ * The day only, never a time. The figure it dates is transcribed by hand every
+ * few days; printing "14:32" beside it would claim a precision the whole
+ * arrangement does not have.
+ */
 export function formatAsOf(iso: string | null): string | null {
   if (!iso) return null;
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return null;
-  // UTC, so a date entered as a bare "2026-08-03" — which parses as midnight
-  // UTC — does not print as the day before for anyone west of Greenwich.
+  // UTC, and pinned like the locale is: read in the viewer's own zone, the
+  // same instant is "August 3" for some readers and "August 2" for others, and
+  // the server would have rendered whichever the build machine thought — which
+  // is a hydration mismatch on a string that only needs to name a day.
   return parsed.toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'long',
@@ -176,6 +248,19 @@ export const ASK = `If this site made you laugh, put a few dollars toward ${ORG_
  * anywhere in the app.
  */
 export const SHORT_ASK = `Raising for ${ORG_NAME}`;
+
+/**
+ * The navigation panel's button, in two lines.
+ *
+ * Two lines because one cannot do this job. A button in a site's own menu
+ * reading "Donate" means "give money to this site" to every reader who has
+ * ever seen one, and that is the single most important thing this button must
+ * not say — Flushes is not asking for itself and never receives a penny of it.
+ * So the label names the charity, and the line under it says outright who does
+ * not get the money.
+ */
+export const NAV_ASK = `Donate to ${ORG_NAME}`;
+export const NAV_NOTE = 'Our fundraiser. Flushes gets none of it.';
 
 /**
  * The site's stance, sitting under the tagline.

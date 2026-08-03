@@ -8,7 +8,8 @@ import { toneFor } from '@/lib/emoji-tone';
 import EmojiTrends from '@/components/EmojiTrends';
 import FundraiserBar from '@/components/FundraiserBar';
 import LiveOdometer from '@/components/LiveOdometer';
-import { ORG_NAME, RAISED_USD, formatUsd } from '@/lib/fundraiser';
+import { ORG_NAME, formatUsd } from '@/lib/fundraiser';
+import { useFundraiserTotal } from '@/lib/useFundraiserTotal';
 import type { EmojiTrend } from '@/lib/types/stats';
 
 interface StatsData {
@@ -36,6 +37,10 @@ export default function StatsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const trendsHeadingId = useId();
+  // The published fundraiser figures. A separate source from the stats above —
+  // that is our own index, this is a record in the site account's repo — and a
+  // separate request, shared with the bar further down the page.
+  const { total: fundraiser } = useFundraiserTotal();
 
   useEffect(() => {
     // Abort on unmount so a slow stats response can't land on a dead component.
@@ -162,14 +167,20 @@ export default function StatsPage() {
             <h2>The Fundraiser</h2>
             <div className={styles.fundraiserTie}>
               <LiveOdometer value={statsData.totalCount} label="flushes posted" />
+              {/* Reads the published record through the same shared store the
+                  bar below does, so the two cannot disagree and the page still
+                  only makes one request for the figure. While it is loading,
+                  and if there is no total, this says what is true without a
+                  number in it rather than showing a placeholder — it is a
+                  sentence, and half a sentence is not a loading state. */}
               <p className={styles.fundraiserRaised}>
-                {RAISED_USD === null ? (
+                {fundraiser === null ? (
                   <>Flushers are raising money for {ORG_NAME}.</>
                 ) : (
                   <>
                     Flushers have put{' '}
                     <span className={styles.fundraiserAmount}>
-                      {formatUsd(RAISED_USD)}
+                      {formatUsd(fundraiser.raisedUsd)}
                     </span>{' '}
                     toward {ORG_NAME}.
                   </>
