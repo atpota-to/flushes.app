@@ -7,7 +7,7 @@ import FundraiserBar from '@/components/FundraiserBar';
 import { useAuth } from '@/lib/auth-context';
 import { errorMessage } from '@/lib/fetch-json';
 import { SCOPE_UPGRADE_REQUIRED } from '@/lib/scope-error';
-import { setFundraiserTotal } from '@/lib/useFundraiserTotal';
+import { refreshFundraiserTotal, useFundraiserTotal } from '@/lib/useFundraiserTotal';
 import {
   ADMIN_DID,
   ADMIN_HANDLE,
@@ -16,7 +16,7 @@ import {
   ORG_NAME,
   formatAsOf,
   formatUsd,
-  type FundraiserTotal,
+  type FundraiserRecord,
 } from '@/lib/fundraiser';
 
 /**
@@ -44,8 +44,15 @@ export default function AdminPage() {
   const { isAuthenticated, isLoading: authLoading, session } = useAuth();
   const isAdmin = Boolean(session && session.sub === ADMIN_DID);
 
-  /** The record as it currently stands, read straight from the repo. */
-  const [current, setCurrent] = useState<FundraiserTotal | null>(null);
+  /**
+   * What the site is showing everybody else, through the same route and the
+   * same store every other surface reads. Carries which source won, which is
+   * the one thing on this page worth checking regularly.
+   */
+  const live = useFundraiserTotal();
+
+  /** The fallback record as it currently stands, read straight from the repo. */
+  const [current, setCurrent] = useState<FundraiserRecord | null>(null);
   const [reading, setReading] = useState(true);
 
   // Held as strings, not numbers. A controlled number input whose state is a
@@ -109,10 +116,11 @@ export default function AdminPage() {
       const total = await writeFundraiserTotal(session, { raisedUsd, goalUsd });
 
       setCurrent(total);
-      // Push it into the shared store as well, so the preview below and
-      // anything else already mounted shows the new figure now rather than
-      // when the cached route expires.
-      setFundraiserTotal(total);
+      // Ask the route again, past its cache, rather than assuming the figures
+      // just saved are the ones the site will show. With the automatic read
+      // working they are not — the record is the fallback — and this page is
+      // the one place that must not misreport which source is in use.
+      await refreshFundraiserTotal();
       setSaved(true);
     } catch (err) {
       setError(errorMessage(err));
@@ -187,46 +195,82 @@ export default function AdminPage() {
         {/* Not "the {ORG_NAME} fundraiser": the org's own name starts with an
             article, so that reads "the The Trevor Project fundraiser". */}
         <p className={styles.subtitle}>
-          Publish what the fundraiser has raised for {ORG_NAME}.
+          What the fundraiser has raised for {ORG_NAME}, and where the site is
+          reading it from.
         </p>
       </div>
 
+      {/* Which source won, which is the only thing on this page that needs
+          watching day to day. The automatic read is expected to be the answer;
+          seeing "the published record" here means it has stopped working and
+          the figures below are now what the site is showing. */}
       <section className={styles.panel}>
-        <h2 className={styles.panelTitle}>Published now</h2>
-        {reading ? (
-          <p className={styles.muted}>Reading the record&hellip;</p>
-        ) : current === null ? (
+        <h2 className={styles.panelTitle}>Showing on the site now</h2>
+
+        {live.loading ? (
+          <p className={styles.muted}>Checking&hellip;</p>
+        ) : live.total === null ? (
           <p className={styles.muted}>
-            Nothing published yet. Until there is, the bar shows the goal and
-            the ask with no progress on it.
+            Neither source answered, so the bar is showing the goal and the ask
+            with no progress on it. Publishing below will fix that even if the
+            automatic read stays down.
           </p>
         ) : (
-          <p className={styles.published}>
-            <strong>{formatUsd(current.raisedUsd)}</strong> of{' '}
-            {formatUsd(current.goalUsd)}
-            {publishedAt ? <span className={styles.muted}> — {publishedAt}</span> : null}
-          </p>
+          <>
+            <p className={styles.published}>
+              <strong>{formatUsd(live.total.raisedUsd)}</strong> of{' '}
+              {formatUsd(live.total.goalUsd)}
+            </p>
+            <p className={live.total.source === 'live' ? styles.ok : styles.warn}>
+              {live.total.source === 'live' ? (
+                <>
+                  Read automatically from GoFundMe Pro. Nothing below needs
+                  touching — this updates itself within five minutes of a
+                  donation.
+                </>
+              ) : (
+                <>
+                  The automatic read is not answering, so this is the published
+                  record. Keep it current below until it recovers.
+                </>
+              )}
+            </p>
+          </>
         )}
 
-        {/* The bar as everybody else sees it. It reads the same shared store
-            the save writes to, so this is the actual component and not a
-            mock-up of one — what changes here is what changed on the site. */}
+        {/* The bar as everybody else sees it, reading the same shared store —
+            the actual component, not a mock-up of one. */}
         <div className={styles.preview}>
           <FundraiserBar />
         </div>
       </section>
 
       <form className={styles.panel} onSubmit={handleSubmit}>
-        <h2 className={styles.panelTitle}>Update</h2>
+        <h2 className={styles.panelTitle}>Fallback record</h2>
         <p className={styles.help}>
-          Read both figures off{' '}
+          Used only when the automatic read fails. Read both figures off{' '}
           <a href={FUNDRAISER_SOURCE} target="_blank" rel="noopener noreferrer">
             the fundraiser page
           </a>{' '}
           and put them in as whole dollars. Saving writes one record to
-          @{ADMIN_HANDLE}&rsquo;s repo; the date shown beside the total is stamped
-          from when you save.
+          @{ADMIN_HANDLE}&rsquo;s repo, stamped with the time you saved — which is
+          what gets shown beside the total when this record is the one in use.
         </p>
+
+        {reading ? (
+          <p className={styles.muted}>Reading the record&hellip;</p>
+        ) : current === null ? (
+          <p className={styles.muted}>
+            Nothing published yet. Worth doing once, so there is something to
+            fall back to.
+          </p>
+        ) : (
+          <p className={styles.muted}>
+            Currently {formatUsd(current.raisedUsd)} of{' '}
+            {formatUsd(current.goalUsd)}
+            {publishedAt ? <> — saved {publishedAt}</> : null}
+          </p>
+        )}
 
         <div className={styles.fields}>
           <label className={styles.field}>

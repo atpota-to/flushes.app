@@ -207,6 +207,33 @@
    Banners
    ========================================================================== */
 
+/* Which source the site is reading, as a tinted line rather than a banner.
+   It is the normal state of the page — a banner is for something that has
+   just happened, and this has been true since before you opened it. */
+.ok,
+.warn {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-md);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.5;
+  max-width: 60ch;
+}
+
+.ok {
+  background-color: var(--ok-soft);
+  color: var(--ok);
+}
+
+/* --warn, not --bad: the automatic read being down is not a failure of this
+   site, and the fallback it drops to is a figure somebody published on
+   purpose. It wants attention, not alarm. */
+.warn {
+  background-color: var(--warn-soft);
+  color: var(--warn);
+}
+
 .error,
 .success {
   margin: 0;
