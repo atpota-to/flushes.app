@@ -1611,6 +1611,9 @@ export default function ProfilePage() {
                 onClick={() => {
                   // Open a new window to compose a post on Bluesky
                   // Use handle from profile data if available, otherwise use the URL parameter
+                  // The URL stays pinned to production even when this page is
+                  // served from testing.flushes.app: this composes a public
+                  // post, which should never carry a staging link.
                       const shareHandle = profileData?.handle || handle;
                       const statsText = `I've made ${totalCount} decentralized ${totalCount === 1 ? 'flush' : 'flushes'}${flushesPerDay > 0 ? ` (averaging ${flushesPerDay} per active day)` : ''} on @flushes.app. Flush with me here: https://flushes.app/profile/${shareHandle}`;
                   window.open(`https://bsky.app/intent/compose?text=${encodeURIComponent(statsText)}`, '_blank');

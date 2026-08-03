@@ -16,6 +16,7 @@ import NavigationBar from '@/components/NavigationBar';
 import EmojiLift from '@/components/EmojiLift';
 import ScrollToTop from '@/components/ScrollToTop';
 import { EMOJI_LIFT_STORAGE_KEY } from '@/lib/emoji-lift';
+import { siteOrigin } from '@/lib/site-url';
 import { Analytics } from "@vercel/analytics/react"
 
 /**
@@ -79,6 +80,18 @@ const emojiLiftScript = `(function(){try{var v=localStorage.getItem(${JSON.strin
   EMOJI_LIFT_STORAGE_KEY,
 )});if(v&&/^-?0?\\.?\\d{1,6}em$/.test(v)){document.documentElement.style.setProperty('--emoji-lift',v)}}catch(e){}})()`;
 
+/**
+ * Read once, at module scope, and interpolated below.
+ *
+ * `siteOrigin()` is `https://flushes.app` unless `SITE_ORIGIN` says otherwise,
+ * which is how the staging deployment at testing.flushes.app ends up
+ * advertising its own card and its own canonical URL instead of pointing every
+ * unfurl back at production. Evaluated at build time for the statically
+ * prerendered pages and at request time for the rest; Vercel exposes project
+ * environment variables to both, so either is correct.
+ */
+const ORIGIN = siteOrigin();
+
 export const metadata: Metadata = {
   title: "Flushes",
   description: 'The Internet\'s Bathroom. Post your flushes, see who else is in there, and keep every record in your own AT Protocol repo.',
@@ -92,11 +105,11 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Flushes',
     description: 'The Internet\'s Bathroom. Post your flushes, see who else is in there, and keep every record in your own AT Protocol repo.',
-    url: 'https://flushes.app',
+    url: ORIGIN,
     siteName: 'Flushes',
     images: [
       {
-        url: 'https://flushes.app/og-image.jpg',
+        url: `${ORIGIN}/og-image.jpg`,
         width: 1200,
         height: 630,
         alt: 'Flushes',
@@ -109,7 +122,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Flushes',
     description: 'The Internet\'s Bathroom. Post your flushes, see who else is in there, and keep every record in your own AT Protocol repo.',
-    images: ['https://flushes.app/og-image.jpg'],
+    images: [`${ORIGIN}/og-image.jpg`],
   }
 };
 

@@ -27,6 +27,7 @@ import { notFound } from 'next/navigation';
 import { sanitizeText } from '@/lib/content-filter';
 import { getFlushForOg, ogIdentityLabel, truncateOgText } from '@/lib/og-data';
 import { parseAtUri } from '@/lib/types/flush';
+import { siteOrigin } from '@/lib/site-url';
 import FlushPageClient from './FlushPageClient';
 
 /**
@@ -99,7 +100,7 @@ export async function generateMetadata({ params }: FlushPageProps): Promise<Meta
      * absolute. Setting `openGraph.images` here by hand would replace that
      * automatic entry with a worse one — the image route is the card.
      */
-    metadataBase: new URL('https://flushes.app'),
+    metadataBase: new URL(siteOrigin()),
     title,
     description,
     openGraph: {
@@ -158,8 +159,15 @@ export default async function FlushPage({ params }: FlushPageProps) {
   );
 }
 
+/**
+ * The origin comes from `siteOrigin()` rather than a literal so that the
+ * staging deployment's `og:url` points at staging. A configured origin, not the
+ * request's Host header: reading headers in `generateMetadata` would opt this
+ * route out of the static rendering that `revalidate` above exists for, and
+ * this is the page that gets shared once and opened by everyone at once.
+ */
 function permalinkUrl(handle: string, rkey: string): string {
-  return `https://flushes.app/flush/${encodeURIComponent(handle)}/${encodeURIComponent(rkey)}`;
+  return `${siteOrigin()}/flush/${encodeURIComponent(handle)}/${encodeURIComponent(rkey)}`;
 }
 
 function formatDate(createdAt: string | null): string | null {

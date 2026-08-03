@@ -280,7 +280,10 @@ export default function StatsPage() {
             <button 
               className={styles.shareButton}
               onClick={() => {
-                // Generate share text
+                // Generate share text. The URL stays pinned to production even
+                // when this page is being served from testing.flushes.app —
+                // this composes a public Bluesky post, and a public post should
+                // never carry a staging link.
                 const statsText = `There have been ${statsData.totalCount} flushes by ${statsData.totalFlushers} unique users on @flushes.app! We have ${statsData.monthlyActiveFlushers} monthly active flushers and ${statsData.dailyActiveFlushers} daily active flushers on average. Check out the stats: https://flushes.app/stats`;
                 window.open(`https://bsky.app/intent/compose?text=${encodeURIComponent(statsText)}`, '_blank');
               }}
