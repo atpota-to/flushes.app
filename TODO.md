@@ -6,9 +6,10 @@ re-checked against the source before being included.
 Checked items are done and on this branch. Everything unchecked is still open,
 with the file to start from.
 
-All four criticals and every high are closed except one (`FlushCard`, noted
-below). Several items were found by the fixes rather than by the audit — those
-are marked where they appear.
+All four criticals are closed. Two highs are not: `FlushCard` is still not
+extracted, and DNS rebinding still defeats the outbound address rules — both
+noted below. Several items were found by the fixes rather than by the audit —
+those are marked where they appear.
 
 ---
 
@@ -46,7 +47,7 @@ are marked where they appear.
 - [x] **Materialized the stats aggregates.** `get_flushing_stats()` does it in one grouped scan; the route is 123 lines instead of 620. The per-user PDS crawl is off the request path — re-adding it as a scheduled job is below.
 - [x] **Extracted `useFlushActions`.** The edit/delete handlers and modal state are shared, and the stale-closure `setEntries(entries.map(...))` is fixed.
 - [ ] **DNS rebinding still defeats the outbound address rules.** `isSafePublicHostname` in `src/lib/pds.ts` validates a *name*, then the socket layer resolves it independently, so a host that answers with a public address for our check can answer `127.0.0.1` for the connection a millisecond later. No denylist can close that gap. The fix is a resolve-then-pin dialer — resolve once, validate every returned address, connect to the pinned address with the `Host` header preserved and redirects still refused — which means a custom `undici` Agent and is a change of its own rather than a tweak to the existing checks. Everything reachable this way is bounded by what a PDS `getRecord` response can carry, and the redirect and literal-address holes (both closed above) were the cheap versions of the same attack.
-- [ ] **Extract `FlushCard`.** The feed-row JSX is still duplicated across the home and profile pages. Blocked on unifying `page.module.css` and `profile.module.css`, whose class names have diverged — worth doing as its own change rather than bolted onto the hook extraction.
+- [ ] **Extract `FlushCard`.** Still not done, and now worse: the feed-row JSX is duplicated across *three* pages rather than two, the flush permalink having been added without it. Blocked on unifying `page.module.css`, `profile.module.css` and `flush.module.css`, whose class names have diverged — worth doing as its own change rather than bolted onto the hook extraction.
 - [x] **Added a shared fetch layer with `AbortController`.** `src/lib/fetch-json.ts`; every caller converted.
 - [x] **Added ESLint, a typecheck script and CI.** Turning it on immediately found the slur-filter bug below.
 
@@ -60,7 +61,7 @@ are marked where they appear.
 - [x] **`createdAt` was accepted unvalidated from the record body.** One live row claims 0001-01-01, which stretched the stats date span to 739,828 days and drove "flushes per day" to 0.0. The worker now falls back to ingest time for implausible values, and the SQL does the same for existing rows.
 - [x] **The stats page re-resolved handles the server already had.** A `Promise.all` hitting plc.directory once per leaderboard row, inside the loading window that gated the whole page render.
 - [x] **`createPost` guessed the emoji by scanning the text**, iterating the list sorted by string length rather than position. Picking 💩 with 🚽 in the text stored 🚽. Now passed as a parameter.
-- [ ] **Records are written with no lexicon validation.** Nothing loads `lexicons/im/flushing/right/now.json` — not imported, not codegen'd — and the two writers build the record independently, so they can drift. The only length check is `text.length > 59`, which counts UTF-16 code units, not graphemes.
+- [ ] **Records are written with no lexicon validation.** Nothing loads `lexicons/im/flushing/right/now.json` — not imported, not codegen'd — and the two writers build the record independently, so they can drift. The only length check is `text.length > 59`, which counts UTF-16 code units, not graphemes. The two new collections are written the same way: `reaction.json` and `reply.json` document a shape that `api-client.ts` reimplements by hand, so there are now three lexicons nothing checks against.
 - [ ] **The profile page reimplements a deleted server route in the browser**, minus every fallback it had, with no page cap on the crawl and no virtualization on render. `src/app/profile/[handle]/page.tsx`
 - [ ] **Write-path controls are client-side only.** On atproto you cannot prevent the write, so enforce at ingest: drop lexicon-invalid records in the worker and apply a per-DID insert budget.
 - [ ] **Use upsert in the worker** to close the check-then-insert race. (`uri` already carries a unique constraint, so the index half of this is done.)
@@ -75,7 +76,7 @@ are marked where they appear.
 
 ### Tooling
 
-- [ ] **Zero automated tests.** The riskiest logic is pure and trivially testable: `content-filter`, the AT-URI parse/build, the grapheme limit, `time-utils`, and the Jetstream event-to-row mapping.
+- [ ] **Zero automated tests.** Still zero, and the case got stronger: `src/lib/achievements.ts`, `src/lib/milestones.ts` and `src/lib/contribution-graph.ts` are pure, dependency-free, React-free, and both take an injected clock precisely so they can be tested — they are now the most testable code in the repo and none of it is tested. Alongside the pre-existing candidates: `content-filter`, the AT-URI parse/build, the grapheme limit, `time-utils`, and the Jetstream event-to-row mapping.
 - [ ] **60 `: any` against `strict: true`**, including `.filter((entry: any): entry is any => …)` — a type guard narrowing `any` to `any`.
 - [ ] **`cbor-web` is a phantom dependency.** The only mention outside `node_modules` is `package.json` itself. `ws` and `dotenv` are app dependencies whose only importer is the worker.
 - [ ] **The README documents four things that don't exist** — `.env.example`, `sql/setup.sql`, the wrong domain, and an MIT licence with no LICENSE file. The app and worker also use different env var names for the same credentials.
@@ -92,7 +93,7 @@ are marked where they appear.
 - [ ] Pagination cursor is passed to `.lt('id', …)` with no `Number()` coercion, so a non-numeric `before=` returns a raw PostgREST error to the client.
 - [ ] No `:focus-visible` rule anywhere, and `outline: none` on six inputs.
 - [ ] No `prefers-reduced-motion` block, despite an infinite spinner and hover transforms on 28 emoji buttons.
-- [ ] `/stats` and `/profile` have no `<h1>`, and heading order skips levels.
+- [x] `/stats` and `/profile` have no `<h1>`, and heading order skips levels. Both pages now open with an `<h1>` and descend without skipping.
 - [x] **tsconfig target es5 → ES2017.**
 - [ ] The OAuth success screen references two CSS classes that do not exist in its stylesheet.
 
@@ -123,8 +124,26 @@ Ranked by leverage per unit of work.
 - [x] **1. Replaced the Refresh button with a browser-side Jetstream subscription.** `src/lib/jetstream.ts` + `src/lib/useFlushStream.ts`. Verified against the live network: replaying from a cursor just before the newest database row delivered that exact record. Opened without a cursor (one makes Jetstream replay at ~90 frames/s) and closed while the tab is hidden (identity/account events stream unconditionally at ~0.4 MiB/hour/tab). Refetches on reconnect to fill the gap. The Refresh button survives as a fallback while the socket is down.
 - [ ] **2. A following-only feed from the viewer's own follow graph.** Every feed surface is global, so a new user's first screen is 20 strangers. The follow graph is public and lives in the user's repo — no new scope, no writes.
 - [ ] **3. Lexicon v2.** `langs` is passed on every flush and silently dropped; edits preserve the original `createdAt` so an edited flush is indistinguishable from an original. Optional `updatedAt`, `via`, `langs`, `facets` and `tz` are additive, so no migration — and `tz` fixes the peak-hour bug.
-- [ ] **4. Reactions as `im.flushing.reaction`, counted via Constellation backlinks.** Reusing `app.bsky.feed.like` is schema-legal but the AppView only hydrates likes whose subject is a post, so you would get zero counts *and* pollute the user's Likes tab.
+- [x] **4. Reactions as `im.flushing.reaction`, counted via Constellation backlinks.** Reusing `app.bsky.feed.like` is schema-legal but the AppView only hydrates likes whose subject is a post, so you would get zero counts *and* pollute the user's Likes tab. Shipped, with `im.flushing.reply` alongside it (`app.bsky.feed.post`'s reply shape verbatim). Read through Constellation plus per-author PDS hydration, because the Supabase index is fed by a consumer outside this repo and will never carry a new collection. Constellation lags the firehose by seconds, so every surface holds optimistic state and the routes distinguish "zero" from "could not ask" via `indexAvailable`. The OAuth scope widened to name all three collections: **sessions issued before this change must sign out and back in before they can react or reply**, which the UI detects and says.
 - [ ] **5. A Bluesky feed generator — of flushers' posts, not flushes.** `getFeedSkeleton` entries are hydrated as `app.bsky.feed.post`, so raw flush URIs are silently dropped. A "Flushers" feed of ordinary posts by DIDs in your table needs zero new writes.
 - [ ] **6. Make `/shortcut` a real documented write path.** `com.atproto.repo.createRecord` on the user's own PDS *is* the API — about 15 lines of curl, working from Shortcuts, Home Assistant, or a Pi wired to a bathroom door.
 - [ ] **7. "N people are flushing right now."** The app is called *I'm flushing right now* but the record has only `createdAt`, so the one thing the name promises is not computable. An optional `endedAt` plus the browser socket gives a live counter.
 - [ ] **8. Export, nuke and import your own history.** Both halves already exist in the code — the profile page crawls the collection, `api-client` deletes a record. Nobody connected them.
+
+---
+
+## Also shipped on this branch
+
+Not audit findings — work that came with the reactions build and is complete.
+
+- [x] **Flush permalinks.** `/flush/<handle>/<rkey>`, server-rendered, with the reaction bar and reply thread on it. Every feed timestamp now links to one.
+- [x] **Contribution graph, streaks, achievements, flush buddies** on the profile page, all from a single `get_flusher_profile_stats` call rather than the browser crawl. Fifteen achievements; buddies are people who flushed within five minutes of you at least twice.
+- [x] **Live odometer** on the home page, seeded from the stats route and moved by the Jetstream socket already open — no second connection.
+- [x] **Milestone highlights** on feed rows, from `get_flush_ordinals`: first, every hundredth, every thousandth, and 69/420.
+- [x] **Emoji trends** on `/stats`: last 30 days against the 30 before, from a new `emojiTrends` key on the existing aggregate.
+- [x] **Generated OG cards** for a flush and for a profile, so a shared link unfurls with content instead of the generic image.
+
+What this section does *not* claim: none of the above is covered by a test, the
+records behind it are written without lexicon validation, and the three pages
+that render a flush row still render three copies of it. Those are the open
+items above, not oversights of this list.
