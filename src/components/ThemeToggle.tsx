@@ -1,14 +1,13 @@
 'use client';
 
-import { useTheme, Theme } from '@/lib/theme-context';
+import { useTheme, Theme, DEFAULT_THEME } from '@/lib/theme-context';
 import React, { useState, useEffect } from 'react';
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 import styles from './ThemeToggle.module.css';
 
 const NEXT_THEME: Record<Theme, Theme> = {
   light: 'dark',
-  dark: 'system',
-  system: 'light',
+  dark: 'light',
 };
 
 export default function ThemeToggle() {
@@ -28,21 +27,18 @@ export default function ThemeToggle() {
     setMounted(true);
   }, []);
 
-  const themeState: Theme = mounted ? theme : 'light';
+  const themeState: Theme = mounted ? theme : DEFAULT_THEME;
 
   const toggleTheme = () => setTheme(NEXT_THEME[themeState]);
 
-  const getIcon = () => {
-    if (themeState === 'light') return <Sun size={18} aria-hidden="true" />;
-    if (themeState === 'dark') return <Moon size={18} aria-hidden="true" />;
-    return <Monitor size={18} aria-hidden="true" />;
-  };
+  const getIcon = () =>
+    themeState === 'light' ? (
+      <Sun size={18} aria-hidden="true" />
+    ) : (
+      <Moon size={18} aria-hidden="true" />
+    );
 
-  const getLabel = () => {
-    if (themeState === 'light') return 'Light';
-    if (themeState === 'dark') return 'Dark';
-    return 'System';
-  };
+  const getLabel = () => (themeState === 'light' ? 'Light' : 'Dark');
 
   return (
     <button

@@ -2,9 +2,11 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 
-export type Theme = 'light' | 'dark' | 'system';
+export type Theme = 'light' | 'dark';
 
 export const THEME_STORAGE_KEY = 'theme';
+
+export const DEFAULT_THEME: Theme = 'light';
 
 export interface ThemeContextType {
   theme: Theme;
@@ -12,43 +14,45 @@ export interface ThemeContextType {
 }
 
 const ThemeContext = createContext<ThemeContextType>({
-  theme: 'system',
+  theme: DEFAULT_THEME,
   setTheme: () => {},
 });
 
 /**
  * How theming works here.
  *
- * globals.css defines the palette three ways:
- *   :root                                     light
- *   [data-theme="dark"]                       explicit dark
- *   @media (prefers-color-scheme: dark)
- *     :root:not([data-theme="light"])         system dark, unless forced light
+ * globals.css defines the palette two ways:
+ *   :root                    light — the default, and what an unset
+ *                            data-theme resolves to
+ *   [data-theme="dark"]      dark
  *
- * So "system" is the *absence* of the attribute and the media query does the
- * work. This provider only has to stamp `data-theme` for the two explicit
- * choices and remove it otherwise.
+ * There used to be a third, "system", which was the *absence* of the attribute
+ * with a prefers-color-scheme media query doing the work. It is gone: the
+ * toggle is light/dark, light wins when nothing is stored, and the OS
+ * preference no longer overrides that. So this provider always stamps
+ * data-theme, and the attribute is now the single source of truth for which
+ * palette is live — which also means the wall, the gloss and the sparkles have
+ * exactly one arm to be tuned in per theme rather than two.
  *
  * The first paint is handled by a blocking script in the document head (see
  * layout.tsx) rather than here — an effect necessarily runs after paint, so
  * doing it here alone is what made the page flash the wrong theme on every
- * load for anyone whose stored preference disagreed with their OS.
- *
- * This used to also toggle a `.dark` class on <html>, in both branches, plus
- * a matchMedia listener whose only action was toggling that class. No CSS
- * file in the project has ever contained a `.dark` selector, so all of it was
- * dead; it is gone.
+ * load for anyone whose stored preference disagreed with the default.
  */
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>('system');
+  const [theme, setThemeState] = useState<Theme>(DEFAULT_THEME);
 
   // Adopt the stored preference. The blocking script has already applied it to
   // the DOM; this just brings React's state into agreement so the toggle shows
   // the right icon.
   useEffect(() => {
-    const stored = localStorage.getItem(THEME_STORAGE_KEY) as Theme | null;
-    if (stored === 'light' || stored === 'dark' || stored === 'system') {
+    const stored = localStorage.getItem(THEME_STORAGE_KEY);
+    // 'system' can still be in storage from before the option was removed;
+    // anything that is not one of the two live values falls to the default.
+    if (stored === 'light' || stored === 'dark') {
       setThemeState(stored);
+    } else {
+      applyTheme(DEFAULT_THEME);
     }
   }, []);
 
@@ -70,12 +74,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 }
 
 function applyTheme(theme: Theme) {
-  const root = document.documentElement;
-  if (theme === 'system') {
-    root.removeAttribute('data-theme');
-  } else {
-    root.setAttribute('data-theme', theme);
-  }
+  document.documentElement.setAttribute('data-theme', theme);
 }
 
 export function useTheme() {

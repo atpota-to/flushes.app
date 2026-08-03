@@ -207,23 +207,45 @@
 
   /* --- The wet finish. -------------------------------------------------
      Chosen from the tile mockup: diamond wall at strength 0.12 / radius 4px,
-     "Wet" gloss. Four alpha dials drive every glossy layer; the dark theme
-     re-tunes only the dials, because white light over a dark ground reads
-     about four times as loud.
+     "Wet" gloss. Three alpha dials drive the glossy layers ON SURFACES, where
+     the light always falls on a coloured or white fill and the only thing
+     that changes per theme is how loud it is allowed to be:
        --cap-hi   the hard-edged glass cap, ending in a shine line at 45%
        --gloss-a  the soft sheen fading from the top edge of flat panels
        --well-a   the porcelain highlight inside round wells
-       --sweep-a  the slow light band drifting across the wall            */
+     The two layers on the WALL are composed gradients rather than alphas —
+     see the block below for why they cannot share one. */
   --cap-hi: 0.48;
   --gloss-a: 0.15;
   --well-a: 0.7;
-  --sweep-a: 0.16;
   --bevel: rgba(255, 255, 255, 0.9);
 
-  /* The sparkle and its bloom. White is invisible on a pale ground, so in
-     light the star is the logo blue and the glow is white; dark inverts it. */
-  --glint: #5badf0;
-  --glint-glow: rgba(255, 255, 255, 0.95);
+  /* --- The shine, per theme. --------------------------------------------
+     Light and dark are not the same problem. The dark ground is #0e1c28, so
+     white light on it has the whole range to work with. The light ground is
+     #dceefb — already at 83% luminance — and white over it can only lift
+     about 13% before it clips, which is why the first pass at both of these
+     was easy to see in dark and nearly invisible in light.
+
+     What reads as shine on a pale ground is CONTRAST, not brightness: the
+     band gets sky-tinted flanks so the bright core has something to be bright
+     against, and the sparkle is a deep blue star with a white core rather
+     than a white star nobody can see. */
+  --sweep:
+    linear-gradient(115deg,
+      transparent 38%,
+      rgba(31, 111, 168, 0.07) 45%,
+      rgba(255, 255, 255, 0.62) 50%,
+      rgba(31, 111, 168, 0.07) 55%,
+      transparent 62%);
+
+  --glint: #2f86cd;
+  --glint-core: #ffffff;
+  /* Where the white core gives way to --glint. Small in light, so the star
+     body stays the deep blue that carries it; generous in dark, where the
+     whole star wants to be hot. */
+  --glint-core-stop: 26%;
+  --glint-glow: rgba(59, 140, 203, 0.55);
 
   /* Flat panels: a weak cap plus the soft sheen. On white light-theme panels
      this is a near no-op by construction (white over white) — the finish
@@ -401,9 +423,16 @@
   --dark-cap-hi: 0.12;
   --dark-gloss-a: 0.045;
   --dark-well-a: 0.24;
-  --dark-sweep-a: 0.075;
   --dark-bevel: rgba(255, 255, 255, 0.16);
+  /* No flanks needed: white on a near-black ground is contrast enough. */
+  --dark-sweep:
+    linear-gradient(115deg,
+      transparent 42%,
+      rgba(255, 255, 255, 0.075) 50%,
+      transparent 58%);
   --dark-glint: #cfe8fb;
+  --dark-glint-core: #ffffff;
+  --dark-glint-core-stop: 62%;
   --dark-glint-glow: rgba(124, 195, 245, 0.95);
   --dark-wall: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'80'%20height%3D'80'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'f'%20x1%3D'0'%20y1%3D'0'%20x2%3D'0'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%231c2a35'%2F%3E%3Cstop%20offset%3D'0.62'%20stop-color%3D'%2312202c'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'80'%20height%3D'80'%20fill%3D'%230d1924'%2F%3E%3Crect%20x%3D'14'%20y%3D'14'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'url(%23f)'%20transform%3D'rotate(45%2040%2040)'%2F%3E%3Crect%20x%3D'-26'%20y%3D'-26'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%200%200)'%2F%3E%3Crect%20x%3D'54'%20y%3D'-26'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%2080%200)'%2F%3E%3Crect%20x%3D'-26'%20y%3D'54'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%200%2080)'%2F%3E%3Crect%20x%3D'54'%20y%3D'54'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%2080%2080)'%2F%3E%3C%2Fsvg%3E");
 }
@@ -451,65 +480,29 @@
   --cap-hi: var(--dark-cap-hi);
   --gloss-a: var(--dark-gloss-a);
   --well-a: var(--dark-well-a);
-  --sweep-a: var(--dark-sweep-a);
   --bevel: var(--dark-bevel);
   --wall: var(--dark-wall);
+  --sweep: var(--dark-sweep);
   --glint: var(--dark-glint);
+  --glint-core: var(--dark-glint-core);
+  --glint-core-stop: var(--dark-glint-core-stop);
   --glint-glow: var(--dark-glint-glow);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --sky: var(--dark-sky);
-    --sky-soft: var(--dark-sky-soft);
-    --sky-softer: var(--dark-sky-softer);
-    --sky-shadow: var(--dark-sky-shadow);
-    --on-sky: var(--dark-on-sky);
-    --sky-text: var(--dark-sky-text);
-    --sky-text-hover: var(--dark-sky-text-hover);
+/* The UA's own furniture — scrollbars, autofill, form widgets, the overscroll
+   gutter — follows color-scheme, not the palette. Stated per theme so it can
+   never disagree with the tokens above.
 
-    --ink: var(--dark-ink);
-    --ink-2: var(--dark-ink-2);
-    --ink-3: var(--dark-ink-3);
-    --panel: var(--dark-panel);
-    --panel-2: var(--dark-panel-2);
+   The whole prefers-color-scheme arm that used to live here is gone with the
+   "system" option: the data-theme attribute is always set now (layout.tsx
+   stamps it before first paint), so one arm per theme is the complete
+   mapping and the OS preference no longer competes with the stored choice. */
+[data-theme='light'] body {
+  color-scheme: light;
+}
 
-        
-    --shadow-tint: var(--dark-shadow-tint);
-    --shadow-tint-strong: var(--dark-shadow-tint-strong);
-
-    --ok: var(--dark-ok);
-    --ok-soft: var(--dark-ok-soft);
-    --warn: var(--dark-warn);
-    --warn-soft: var(--dark-warn-soft);
-    --bad: var(--dark-bad);
-    --bad-soft: var(--dark-bad-soft);
-
-    --skeleton: var(--dark-skeleton);
-    --skeleton-highlight: var(--dark-skeleton-highlight);
-    --scrim: var(--dark-scrim);
-
-    --background-start-rgb: 14, 28, 40;
-    --background-end-rgb: 26, 44, 61;
-    --card-rgb: 23, 41, 58;
-    --button-disabled: var(--dark-button-disabled);
-    --button-disabled-text: var(--dark-button-disabled-text);
-
-    --cap-hi: var(--dark-cap-hi);
-    --gloss-a: var(--dark-gloss-a);
-    --well-a: var(--dark-well-a);
-    --sweep-a: var(--dark-sweep-a);
-    --bevel: var(--dark-bevel);
-    --wall: var(--dark-wall);
-    --glint: var(--dark-glint);
-    --glint-glow: var(--dark-glint-glow);
-  }
-
-  /* Without the guard, forcing light on a dark OS kept the palette light but
-     left the UA drawing scrollbars, autofill and form widgets dark. */
-  :root:not([data-theme='light']) body {
-    color-scheme: dark;
-  }
+[data-theme='dark'] body {
+  color-scheme: dark;
 }
 
 /* ==========================================================================
@@ -631,10 +624,7 @@ body::after {
   inset: -10%;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(115deg,
-    transparent 42%,
-    rgba(255, 255, 255, var(--sweep-a)) 50%,
-    transparent 58%);
+  background: var(--sweep);
   transform: translateX(-60%);
   animation: sweepDrift 11s ease-in-out infinite alternate;
 }
@@ -662,7 +652,7 @@ body::after {
   position: absolute;
   width: var(--glint-size, 26px);
   height: var(--glint-size, 26px);
-  background: radial-gradient(circle at 50% 50%, #ffffff 0%, var(--glint) 58%);
+  background: radial-gradient(circle at 50% 50%, var(--glint-core) 0%, var(--glint) var(--glint-core-stop));
   clip-path: polygon(
     50% 0%, 59% 41%, 100% 50%, 59% 59%,
     50% 100%, 41% 59%, 0% 50%, 41% 41%

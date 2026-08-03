@@ -7,7 +7,7 @@ import './globals.css';
    module's chunk. Without this the 404 and error screens render unstyled. */
 import '@/components/Skeleton.module.css';
 import { AuthProvider } from '@/lib/auth-context';
-import { ThemeProvider, THEME_STORAGE_KEY } from '@/lib/theme-context';
+import { ThemeProvider, THEME_STORAGE_KEY, DEFAULT_THEME } from '@/lib/theme-context';
 import NavigationBar from '@/components/NavigationBar';
 import EmojiLift from '@/components/EmojiLift';
 import { EMOJI_LIFT_STORAGE_KEY } from '@/lib/emoji-lift';
@@ -16,14 +16,20 @@ import { Analytics } from "@vercel/analytics/react"
 /**
  * Applies the stored theme before first paint.
  *
- * "system" is the absence of data-theme (globals.css handles it via
- * prefers-color-scheme), so this only sets the attribute for an explicit
- * choice. Runs synchronously in <head>, ahead of any rendering, which is what
- * stops the wrong-theme flash that the provider's effect could not prevent.
+ * Always stamps the attribute, falling back to light — there is no "system"
+ * any more, so an unset data-theme is a state the palette should never be left
+ * in. Anything other than the two live values (including a 'system' left in
+ * storage from before the option was removed) resolves to the default. Runs
+ * synchronously in <head>, ahead of any rendering, which is what stops the
+ * wrong-theme flash that the provider's effect could not prevent.
  */
 const themeScript = `(function(){try{var t=localStorage.getItem(${JSON.stringify(
   THEME_STORAGE_KEY,
-)});if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t)}}catch(e){}})()`;
+)});document.documentElement.setAttribute('data-theme',t==='dark'?'dark':${JSON.stringify(
+  DEFAULT_THEME,
+)})}catch(e){document.documentElement.setAttribute('data-theme',${JSON.stringify(
+  DEFAULT_THEME,
+)})}})()`;
 
 /**
  * Applies the emoji correction measured on a previous visit, before first paint.
