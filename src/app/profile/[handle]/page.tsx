@@ -13,7 +13,7 @@ import { useParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import styles from './profile.module.css';
-import { sanitizeText, containsBannedWords } from '@/lib/content-filter';
+import { moderateText, sanitizeText } from '@/lib/content-filter';
 import { formatRelativeTime } from '@/lib/time-utils';
 import { useAuth } from '@/lib/auth-context';
 import EditFlushModal from '@/components/EditFlushModal';
@@ -271,8 +271,8 @@ const toFlushEntries = (
 ): FlushEntry[] =>
   records
     .map((record): FlushEntry | null => {
-      const text = record.value.text || '';
-      if (containsBannedWords(text)) return null;
+      const text = moderateText(record.value.text || '');
+      if (text === null) return null;
 
       return {
         id: record.uri,
@@ -280,7 +280,7 @@ const toFlushEntries = (
         cid: record.cid,
         authorDid: did,
         authorHandle: handle,
-        text: sanitizeText(text),
+        text,
         emoji: record.value.emoji || '🚽',
         createdAt: record.value.createdAt,
       };

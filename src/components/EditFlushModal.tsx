@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import styles from './EditFlushModal.module.css';
-import { containsBannedWords, sanitizeText, isAllowedEmoji } from '@/lib/content-filter';
+import { violatesPostingRules, sanitizeText, isAllowedEmoji } from '@/lib/content-filter';
 import { FLUSH_EMOJIS as APPROVED_EMOJIS, DEFAULT_FLUSH_EMOJI } from '@/lib/flush-emoji';
 
 interface EditFlushModalProps {
@@ -187,8 +187,10 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
   const handleSave = async () => {
     setError(null);
 
-    // Validate text
-    if (containsBannedWords(text)) {
+    // Validate text. The strict write-path check, matching the composer: an
+    // edit is a person looking at their own words, so profanity the feed would
+    // merely mask is worth naming here.
+    if (violatesPostingRules(text)) {
       setError('Uh oh, looks like you have a potty mouth. Try again with cleaner language please...');
       return;
     }
