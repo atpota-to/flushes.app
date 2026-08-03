@@ -285,76 +285,75 @@
 
 /* ==========================================================================
    Fundraiser
-   The one full-width thing in the panel, and the only two-line control in the
-   app. Both are deliberate.
+   The progress bar and the ask, as one block at the foot of the open panel.
 
-   Full width because it is not a destination — the row of pills above is
-   where you go, this is a thing you do, and giving it a half-width cell on the
-   same grid would file it under "pages of this website".
-
-   Two lines because one cannot carry the meaning. The label names the charity
-   and the note under it says who does not get the money; see NAV_ASK in
-   lib/fundraiser. That makes it taller than a pill, so it is a rounded card
-   rather than a capsule — a 999px radius on a 60px-tall block reads as a
-   lozenge, not a button.
-
-   --sky-softer rather than the --sky fill the destinations use: this sits
-   below every other control in an open menu and an accent-filled slab at the
-   bottom of the panel would out-shout the page behind it. It is the last thing
-   in the panel and it should read as available, not urgent.
+   A recessed well holding both, rather than two loose controls: the bar is a
+   readout and the button is an action, and a well is what says they are about
+   the same thing. It is also the only part of the panel that is not a pill, so
+   the eye finds it without it having to shout.
    ========================================================================== */
-.navDonate {
+.navFundraiser {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 2px;
+  gap: var(--space-3);
   width: 100%;
   min-width: 0;
-  min-height: 56px;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3);
   border-radius: var(--r-lg);
-  background-color: var(--sky-softer);
+  /* --sky-soft, and NOT --sky-softer like the other wells in this panel.
+     The bar's own track is --sky-softer, so on a --sky-softer ground an empty
+     track is the same colour as the thing behind it and a fundraiser at $0
+     shows no bar at all — only its inset shadow. One step darker (the page
+     ground) puts the track a shade lighter than its surround, which is what
+     makes an unfilled bar read as an unfilled bar. The relationship holds in
+     both themes: --sky-soft is darker than --sky-softer in light and in
+     dark. */
+  background-color: var(--sky-soft);
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
+}
+
+/* Full width because it is not a destination — the row of pills above is where
+   you go, this is a thing you do, and giving it a half-width cell on the same
+   grid would file it under "pages of this website".
+
+   --sky, unlike everything else in this well: it is the one action in the
+   panel rather than a way to somewhere, and inside a recessed well it reads as
+   the thing the well is for rather than as a banner. */
+.navDonate {
   background-image: var(--cap);
-  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+  color: var(--on-sky);       /* 5.23:1 — white here would be 2.42:1 */
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
   text-decoration: none;
-  box-shadow: var(--sh-2);
+  overflow-wrap: break-word;
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
   transition:
     transform var(--dur-1) var(--spring),
-    box-shadow var(--dur-1) var(--spring),
-    background-color var(--dur-2) var(--ease-out);
+    box-shadow var(--dur-1) var(--spring);
 }
 
 .navDonate:hover {
-  background-color: var(--sky-soft);
-  color: var(--ink);
+  color: var(--on-sky);
   text-decoration: none;
   transform: translateY(-2px);
-  box-shadow: var(--sh-3);
+  box-shadow: 0 5px 0 var(--sky-shadow);
 }
 
+/* Sink onto the shadow: travel and shadow height stay equal in both states. */
 .navDonate:active {
-  transform: translateY(2px);
-  box-shadow: var(--sh-press);
-}
-
-.navDonateLabel {
-  font-size: var(--text-base);
-  font-weight: 700;
-  line-height: 1.2;
-  color: var(--ink);
-  overflow-wrap: break-word;
-}
-
-/* Quieter, but never below --ink-3, which is the floor that still clears 4.5:1
-   on --sky-softer. It is a disclaimer and it has to be readable — a disclaimer
-   nobody can read is worse than none, because it looks like one. */
-.navDonateNote {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--ink-3);
-  overflow-wrap: break-word;
+  transform: translateY(var(--squish));
+  box-shadow: 0 0 0 var(--sky-shadow);
 }
 
 /* ==========================================================================
@@ -669,12 +668,13 @@
 
   /* Gone from the bar entirely at this width, not shrunk into it.
      The block above guarantees this row is a single nowrap line that already
-     needs almost exactly the width it has; a two-line control in it would
-     either wrap the bar or squeeze the search field to nothing. The footer is
-     on every page and carries the ask here — and display:none takes this out
-     of the accessibility tree with it, so there is no second Donate for a
-     screen reader to find in a bar that does not show one. */
-  .navDonate {
+     needs almost exactly the width it has; a progress bar and a button in it
+     would either wrap the bar or squeeze the search field to nothing. The
+     footer is on every page and carries the ask here — and display:none takes
+     the whole block out of the accessibility tree with it, so there is no
+     second Donate for a screen reader to find in a bar that does not show
+     one. */
+  .navFundraiser {
     display: none;
   }
 

@@ -59,10 +59,10 @@ interface FundraiserBarProps {
  *
  *   loading  a placeholder the exact height of the track, so nothing under the
  *            bar moves when the answer lands
- *   known    the amounts and a filled track
- *   unknown  the goal and the ask, and NO track — an empty bar is a claim that
- *            nobody has given anything, and "we could not read the record" is
- *            not that claim
+ *   known    the amounts and a track, filled to whatever share has been
+ *            raised — including none of it
+ *   unknown  the goal alone, and NO track. Both sources being down is not a
+ *            statement about the campaign, and a bar at 0% would be one
  */
 export default function FundraiserBar({
   href,
@@ -73,18 +73,20 @@ export default function FundraiserBar({
 
   const percent = progressPercent(total);
   /**
-   * Whether there is progress to draw, which is not the same question as
-   * whether there is a total.
+   * Whether the figures are known — which is the only question that decides
+   * whether a track is drawn.
    *
-   * A live read of a fundraiser nobody has given to yet returns a perfectly
-   * good `raisedUsd: 0`, and drawing that is an empty track — which says
-   * "nobody has given to this" in the loudest way the component has, on
-   * exactly the day when what is true is "this opened an hour ago". Declining
-   * to draw a 0% bar asserts nothing: the label above it still says what is
-   * being raised for and what the goal is, and the track appears by itself
-   * with the first donation.
+   * A zero is a figure. This briefly withheld the track until something had
+   * been raised, on the reasoning that an empty bar reads as "nobody has given
+   * to this"; the call now is that a fundraiser without a bar does not read as
+   * a fundraiser at all, and a bar starting at nothing and filling is the whole
+   * point of the thing. So $0 of $5,000 draws an empty track and says so.
+   *
+   * The one case that still draws nothing is not knowing: both sources down,
+   * `total === null`. That is not a claim about the campaign, and a track at 0%
+   * would be.
    */
-  const hasProgress = total !== null && total.raisedUsd > 0;
+  const hasTotal = total !== null;
   // The record carries its own goal so it can be moved without a deploy; the
   // constant is what to say before the record has been read.
   const goal = formatUsd(total?.goalUsd ?? GOAL_USD);
@@ -109,10 +111,9 @@ export default function FundraiserBar({
             // roughly the box "$1,234 of $5,000" will and the line does not
             // reflow when the figures land.
             <Skeleton width="9em" height="1.4em" />
-          ) : !hasProgress ? (
-            // Nothing raised yet, or nothing known. Either way the honest
-            // line is what is being aimed at — "$0 of $5,000" is a true
-            // sentence that reads as a verdict.
+          ) : !hasTotal ? (
+            // Neither source answered. The goal is the only thing we can still
+            // say truthfully, and "of" needs something to be a share of.
             <span className={styles.goalOnly}>{goal} goal</span>
           ) : (
             <>
@@ -124,14 +125,14 @@ export default function FundraiserBar({
       </p>
 
       {/* The track's slot. A placeholder of the same height while the figures
-          are being read, the real thing once they are in, and nothing at all
-          until somebody has actually given something — see `hasProgress`. */}
+          are being read, the real thing once they are in — including at zero —
+          and nothing at all only when neither source answered. */}
       {loading ? (
         <Skeleton width="100%" height="14px" />
       ) : (
         percent !== null &&
         raised !== null &&
-        hasProgress && (
+        hasTotal && (
           <div
             className={styles.track}
             role="progressbar"

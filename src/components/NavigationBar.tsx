@@ -8,9 +8,10 @@ import { LogIn, LogOut } from 'lucide-react';
 import styles from './NavigationBar.module.css';
 import ProfileSearch from './ProfileSearch';
 import ThemeToggle from './ThemeToggle';
+import FundraiserBar from './FundraiserBar';
 import { useAuth } from '@/lib/auth-context';
 import { isAbortError } from '@/lib/fetch-json';
-import { ADMIN_DID, NAV_ASK, NAV_NOTE } from '@/lib/fundraiser';
+import { ADMIN_DID, NAV_ASK } from '@/lib/fundraiser';
 
 /** The fixed destinations, in bar order. Profile is appended when signed in. */
 const DESTINATIONS = [
@@ -246,28 +247,35 @@ export default function NavigationBar() {
           </div>
 
           {/* The fundraiser, at the bottom of the open panel and below the
-              search field.
+              search field: how far along it is, and the way to add to it.
 
-              Two lines, and the second one is the whole reason this is not
-              just a fifth destination pill reading "Donate". A donate button
-              in a site's own menu means "give money to this site" to anybody
-              who has ever seen one, and that is the one thing it must not
-              mean here: the money goes to the charity, on the charity's own
-              platform, and Flushes never touches it. The label names who gets
-              it and the line under it names who does not.
+              The button goes to /donate rather than straight out, like every
+              other internal surface — the outbound link lives on one page, so
+              there is one place to change it and one place that explains what
+              it is for before somebody arrives at a payment form. It never
+              reads a bare "Donate"; see NAV_ASK for why.
 
-              It goes to /donate rather than straight out, like every other
-              internal surface: the outbound link lives on one page, so there
-              is one place to change it and one place that explains what it is
-              for before somebody arrives at a payment form.
+              The bar is passed no href, so it renders as a readout with no
+              button of its own. Two donate controls stacked in one panel would
+              be one ask too many, and the one that names the charity is the
+              one worth keeping.
 
               Hidden from 1080px up, where this panel is laid out inline as a
               single nowrap row that is already close to full — see the module.
               The footer carries the ask at that width. */}
-          <Link href="/donate" className={styles.navDonate} onClick={closeMenu}>
-            <span className={styles.navDonateLabel}>{NAV_ASK}</span>
-            <span className={styles.navDonateNote}>{NAV_NOTE}</span>
-          </Link>
+          <div className={styles.navFundraiser}>
+            {/* Mounted only while the panel is open, and that is load-bearing
+                rather than tidiness: this component is in the root layout, so
+                an always-mounted bar would fire the fundraiser fetch on every
+                page in the app — /login, /shortcut, every permalink — for a
+                figure nobody on those pages asked to see. The store is
+                module-scoped, so the first open pays for it and every later one
+                reads the answer already sitting there. */}
+            {menuOpen && <FundraiserBar surface="flat" />}
+            <Link href="/donate" className={styles.navDonate} onClick={closeMenu}>
+              {NAV_ASK}
+            </Link>
+          </div>
         </div>
       </div>
     </nav>
