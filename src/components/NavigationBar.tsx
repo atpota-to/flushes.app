@@ -227,7 +227,7 @@ export default function NavigationBar() {
                 Logout
               </button>
             ) : (
-              <Link href="/auth/login" className={styles.authButton}>
+              <Link href="/login" className={styles.authButton}>
                 <LogIn size={18} aria-hidden="true" />
                 Login
               </Link>

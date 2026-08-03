@@ -76,7 +76,7 @@ function CallbackHandler() {
         <div className={styles.errorContainer}>
           <h1>Authentication Error</h1>
           <p className={styles.error}>{error}</p>
-          <button onClick={() => router.push('/auth/login')} className={styles.button}>
+          <button onClick={() => router.push('/login')} className={styles.button}>
             Try Again
           </button>
           <button onClick={() => router.push('/')} className={styles.button}>

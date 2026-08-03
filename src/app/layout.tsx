@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 /* Side-effect import, so the status-screen styles land in the always-loaded
    chunk. not-found.tsx, error.tsx and loading.tsx are the only importers of
@@ -7,11 +7,38 @@ import './globals.css';
    module's chunk. Without this the 404 and error screens render unstyled. */
 import '@/components/Skeleton.module.css';
 import { AuthProvider } from '@/lib/auth-context';
-import { ThemeProvider, THEME_STORAGE_KEY, DEFAULT_THEME } from '@/lib/theme-context';
+import { ThemeProvider } from '@/lib/theme-context';
+// From lib/theme, not lib/theme-context: this is a Server Component, and a
+// plain value imported across a 'use client' boundary arrives as a reference
+// proxy rather than the string. See the note in lib/theme.ts.
+import { THEME_STORAGE_KEY, DEFAULT_THEME } from '@/lib/theme';
 import NavigationBar from '@/components/NavigationBar';
 import EmojiLift from '@/components/EmojiLift';
 import { EMOJI_LIFT_STORAGE_KEY } from '@/lib/emoji-lift';
 import { Analytics } from "@vercel/analytics/react"
+
+/**
+ * viewport-fit=cover is what lets the page own the full screen on a notched
+ * phone. Without it the layout viewport stops below the status bar, so the
+ * fixed tile wall (inset: 0) stops there too and iOS fills the strip above
+ * with a flat band of the canvas colour — a solid bar sitting over a patterned
+ * page. With it, the wall runs edge to edge and content scrolls under the
+ * status bar the way it should. .site-header already holds itself clear of the
+ * notch with env(safe-area-inset-top).
+ *
+ * themeColor is the light ground, and the script below moves it for dark: the
+ * two-value `media` form would key it to the OS preference, which this app
+ * deliberately no longer follows.
+ */
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#dceefb',
+};
+
+/** Kept beside the palette in globals.css — the two grounds, for theme-color. */
+const GROUND = { light: '#dceefb', dark: '#0e1c28' };
 
 /**
  * Applies the stored theme before first paint.
@@ -22,12 +49,19 @@ import { Analytics } from "@vercel/analytics/react"
  * storage from before the option was removed) resolves to the default. Runs
  * synchronously in <head>, ahead of any rendering, which is what stops the
  * wrong-theme flash that the provider's effect could not prevent.
+ *
+ * The constants are interpolated from lib/theme rather than lib/theme-context
+ * for a load-bearing reason — see the note in lib/theme.ts. Importing them
+ * through the client module produced `localStorage.getItem({})` in the built
+ * script, so the stored preference was never read at all.
  */
 const themeScript = `(function(){try{var t=localStorage.getItem(${JSON.stringify(
   THEME_STORAGE_KEY,
-)});document.documentElement.setAttribute('data-theme',t==='dark'?'dark':${JSON.stringify(
-  DEFAULT_THEME,
-)})}catch(e){document.documentElement.setAttribute('data-theme',${JSON.stringify(
+)});var m=t==='dark'?'dark':${JSON.stringify(DEFAULT_THEME)};
+document.documentElement.setAttribute('data-theme',m);
+var e=document.querySelector('meta[name="theme-color"]');
+if(e){e.setAttribute('content',${JSON.stringify(GROUND)}[m])}
+}catch(e){document.documentElement.setAttribute('data-theme',${JSON.stringify(
   DEFAULT_THEME,
 )})}})()`;
 

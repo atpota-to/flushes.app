@@ -231,21 +231,15 @@
      band gets sky-tinted flanks so the bright core has something to be bright
      against, and the sparkle is a deep blue star with a white core rather
      than a white star nobody can see. */
-  --sweep:
-    linear-gradient(115deg,
-      transparent 38%,
-      rgba(31, 111, 168, 0.07) 45%,
-      rgba(255, 255, 255, 0.62) 50%,
-      rgba(31, 111, 168, 0.07) 55%,
-      transparent 62%);
-
-  --glint: #2f86cd;
+  --glint: #8fc4ea;
   --glint-core: #ffffff;
-  /* Where the white core gives way to --glint. Small in light, so the star
-     body stays the deep blue that carries it; generous in dark, where the
-     whole star wants to be hot. */
-  --glint-core-stop: 26%;
-  --glint-glow: rgba(59, 140, 203, 0.55);
+  /* Where the white core gives way to --glint. */
+  --glint-core-stop: 40%;
+  --glint-glow: rgba(91, 173, 240, 0.35);
+  /* Peak opacity of the twinkle. The star is decoration on a wall, so it is
+     capped well under 1 — at full strength it stops being a catch of light on
+     tile and starts being a graphic in front of the reader. */
+  --glint-peak: 0.5;
 
   /* Flat panels: a weak cap plus the soft sheen. On white light-theme panels
      this is a near no-op by construction (white over white) — the finish
@@ -424,16 +418,11 @@
   --dark-gloss-a: 0.045;
   --dark-well-a: 0.24;
   --dark-bevel: rgba(255, 255, 255, 0.16);
-  /* No flanks needed: white on a near-black ground is contrast enough. */
-  --dark-sweep:
-    linear-gradient(115deg,
-      transparent 42%,
-      rgba(255, 255, 255, 0.075) 50%,
-      transparent 58%);
-  --dark-glint: #cfe8fb;
-  --dark-glint-core: #ffffff;
-  --dark-glint-core-stop: 62%;
-  --dark-glint-glow: rgba(124, 195, 245, 0.95);
+  --dark-glint: #a8cfec;
+  --dark-glint-core: #eaf5fe;
+  --dark-glint-core-stop: 45%;
+  --dark-glint-glow: rgba(124, 195, 245, 0.5);
+  --dark-glint-peak: 0.42;
   --dark-wall: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'80'%20height%3D'80'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'f'%20x1%3D'0'%20y1%3D'0'%20x2%3D'0'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%231c2a35'%2F%3E%3Cstop%20offset%3D'0.62'%20stop-color%3D'%2312202c'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'80'%20height%3D'80'%20fill%3D'%230d1924'%2F%3E%3Crect%20x%3D'14'%20y%3D'14'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'url(%23f)'%20transform%3D'rotate(45%2040%2040)'%2F%3E%3Crect%20x%3D'-26'%20y%3D'-26'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%200%200)'%2F%3E%3Crect%20x%3D'54'%20y%3D'-26'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%2080%200)'%2F%3E%3Crect%20x%3D'-26'%20y%3D'54'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%200%2080)'%2F%3E%3Crect%20x%3D'54'%20y%3D'54'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%2080%2080)'%2F%3E%3C%2Fsvg%3E");
 }
 
@@ -482,11 +471,11 @@
   --well-a: var(--dark-well-a);
   --bevel: var(--dark-bevel);
   --wall: var(--dark-wall);
-  --sweep: var(--dark-sweep);
   --glint: var(--dark-glint);
   --glint-core: var(--dark-glint-core);
   --glint-core-stop: var(--dark-glint-core-stop);
   --glint-glow: var(--dark-glint-glow);
+  --glint-peak: var(--dark-glint-peak);
 }
 
 /* The UA's own furniture — scrollbars, autofill, form widgets, the overscroll
@@ -596,10 +585,15 @@ html {
 
 /* ==========================================================================
    The bathroom wall
-   Three fixed layers behind everything, all at z-index -1 so in-flow content
-   paints over them without any module knowing they exist. Painting order
-   among negative layers is tree order: wall (body::before), then the glints
-   (a div in the layout), then the light sweep (body::after) on top.
+   Two fixed layers behind everything, at z-index -1 so in-flow content paints
+   over them without any module knowing they exist: the tile (body::before),
+   then the sparkles (a div in the layout) above it.
+
+   There was a third — a light band drifting across the wall on a loop. It is
+   gone: a straight-edged gradient sliding over a flat tile has nothing in the
+   scene to justify it, so it read as a pass of the mouse rather than as light,
+   and it never stopped moving. The sparkles say the same thing in flashes, and
+   a flash can be missed. Ambient decoration has to be ignorable.
    ========================================================================== */
 
 /* The tile itself: a 40px diamond checker, drawn as an SVG cell per theme.
@@ -613,24 +607,6 @@ body::before {
   pointer-events: none;
   background-image: var(--wall);
   background-size: 40px 40px;
-}
-
-/* The wet finish's slow light band. Behind the panels on purpose: light
-   moving across the tile reads as a clean wall catching the light, where
-   light moving across the content would read as screen glare. */
-body::after {
-  content: '';
-  position: fixed;
-  inset: -10%;
-  z-index: -1;
-  pointer-events: none;
-  background: var(--sweep);
-  transform: translateX(-60%);
-  animation: sweepDrift 11s ease-in-out infinite alternate;
-}
-
-@keyframes sweepDrift {
-  to { transform: translateX(60%); }
 }
 
 /* Sparkle glints on the wall — rendered by layout.tsx, aria-hidden.
@@ -657,7 +633,7 @@ body::after {
     50% 0%, 59% 41%, 100% 50%, 59% 59%,
     50% 100%, 41% 59%, 0% 50%, 41% 41%
   );
-  filter: drop-shadow(0 0 8px var(--glint-glow));
+  filter: drop-shadow(0 0 6px var(--glint-glow));
   opacity: 0;
   animation: glintTwinkle 3.4s ease-in-out infinite;
 }
@@ -666,8 +642,8 @@ body::after {
    in and out reads as a pulsing dot rather than as a catch of light. */
 @keyframes glintTwinkle {
   0%, 58%, 100% { opacity: 0; transform: scale(0.2) rotate(-35deg); }
-  70% { opacity: 1; transform: scale(1.08) rotate(0deg); }
-  80% { opacity: 0.9; transform: scale(0.9) rotate(6deg); }
+  70% { opacity: var(--glint-peak); transform: scale(1.02) rotate(0deg); }
+  80% { opacity: calc(var(--glint-peak) * 0.85); transform: scale(0.88) rotate(6deg); }
   90% { opacity: 0; transform: scale(0.6) rotate(14deg); }
 }
 
@@ -938,9 +914,8 @@ img {
     transform: none;
   }
 
-  /* The ambient layers go entirely, not just still: a frozen light band is a
-     smudge, and the 0.01ms rule above would leave the sweep parked mid-wall. */
-  body::after,
+  /* Gone entirely, not just still: the 0.01ms rule above would leave every
+     sparkle frozen at whatever opacity it happened to be holding. */
   .glints {
     display: none;
   }

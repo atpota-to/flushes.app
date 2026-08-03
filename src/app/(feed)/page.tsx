@@ -520,7 +520,7 @@ export default function Home() {
             // a prompt reading "Got something to flush?" beside a small Log in
             // pill, which asked a question nobody needed answering to find the
             // button.
-            <Link href="/auth/login" className={styles.signedOutButton}>
+            <Link href="/login" className={styles.signedOutButton}>
               <LogIn size={20} aria-hidden="true" />
               Sign In
             </Link>
@@ -655,7 +655,7 @@ export default function Home() {
                     <p>Be the first — post a flush.</p>
                   ) : (
                     <p>
-                      <Link href="/auth/login">Log in</Link> and be the first to flush.
+                      <Link href="/login">Log in</Link> and be the first to flush.
                     </p>
                   )}
                 </div>

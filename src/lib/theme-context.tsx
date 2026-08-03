@@ -1,12 +1,13 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { DEFAULT_THEME, THEME_STORAGE_KEY, type Theme } from './theme';
 
-export type Theme = 'light' | 'dark';
-
-export const THEME_STORAGE_KEY = 'theme';
-
-export const DEFAULT_THEME: Theme = 'light';
+// Re-exported for the client components that already import them from here.
+// The definitions live in lib/theme.ts, outside this 'use client' boundary —
+// see the note there; a Server Component cannot import them through this file.
+export { DEFAULT_THEME, THEME_STORAGE_KEY };
+export type { Theme };
 
 export interface ThemeContextType {
   theme: Theme;
@@ -73,8 +74,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** Matches the GROUND map in layout.tsx, which seeds this before first paint. */
+const GROUND: Record<Theme, string> = { light: '#dceefb', dark: '#0e1c28' };
+
 function applyTheme(theme: Theme) {
   document.documentElement.setAttribute('data-theme', theme);
+  // theme-color tints the browser's own chrome — on iOS, the strip behind the
+  // status bar. Left alone it would keep the light ground after a switch to
+  // dark, which is the one band of the screen the palette cannot reach.
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', GROUND[theme]);
 }
 
 export function useTheme() {
