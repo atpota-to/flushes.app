@@ -119,14 +119,24 @@
     box-shadow var(--dur-1) var(--spring);
 }
 
-/* The full-width form, matching .composeTrigger exactly. .loginButton is the
-   stats page's small header pill and keeps the compact sizing above. */
+/* Sized to its label and centred in the slot, rather than stretched across it.
+   A full-width bar reads as the primary action of the whole page; this is a
+   way in for the minority of readers who are not signed in, and the feed under
+   it is what everyone came for. It keeps the compose trigger's height and type
+   size, so the slot does not change depth when a session lands.
+   .loginButton is the stats page's small header pill and keeps the compact
+   sizing above. */
 .signedOutButton {
-  width: 100%;
   gap: var(--space-3);
-  min-height: 56px;
+  min-height: 52px;
+  padding: var(--space-3) var(--space-8);
   font-size: var(--text-lg);
   animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+}
+
+.composerSlot:has(> .signedOutButton) {
+  display: flex;
+  justify-content: center;
 }
 
 .signedOutButton:hover,

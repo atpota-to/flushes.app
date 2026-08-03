@@ -147,14 +147,12 @@ export default function NavigationBar() {
           across and picked up a job. */}
       <div className={styles.navBar}>
         <Link href="/" className={styles.logo}>
-          <Image
-            src="/flushes-wordmark.png"
-            alt="Flushes"
-            width={1977}
-            height={408}
-            priority
-            className={styles.logoImage}
-          />
+          {/* Set in decoy, not the wordmark PNG. It is the same typeface the
+              mark is drawn in, so it is the mark — and as text it scales
+              without resampling, recolours with the theme, takes the system's
+              own drop shadow, and is selectable and readable by a screen
+              reader without an alt attribute standing in for it. */}
+          <span className={styles.logoWordmark}>Flushes</span>
           {/* The roll rejoins the wordmark only where the menu button that
               normally carries it is gone, so the desktop bar still shows the
               whole lockup and no width ever holds two of them. */}

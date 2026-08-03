@@ -53,9 +53,10 @@
   align-items: center;
   flex: 0 1 auto;
   min-width: 0;
-  max-width: 200px;
-  /* The wordmark is only ~31px tall at this width; the link around it still
-     has to clear the 44px touch floor. */
+  /* No max-width any more: it existed to bound a stretchy <img>, and on text
+     it would only clip the word. */
+  /* The wordmark is only ~34px tall at this size; the link around it still has
+     to clear the 44px touch floor. */
   min-height: 44px;
   padding: var(--space-1) var(--space-2);
   border-radius: var(--r-pill);
@@ -73,11 +74,41 @@
   transition-duration: var(--dur-1);
 }
 
-.logoImage {
+/* The wordmark, set rather than placed.
+ *
+ * Blue letters inside a thick white outline, over a hard offset — the same
+ * three moves every button in the app makes, which is the point: as a PNG the
+ * mark was the one element on the bar with no shadow under it and no way to
+ * take one.
+ *
+ * -webkit-text-stroke draws the outline centred on the glyph edge, so half of
+ * it eats into the letterform; paint-order puts the stroke behind the fill and
+ * gives the blue back. Without that line the letters thin out and, at this
+ * weight, close up entirely.
+ *
+ * White in both themes, not var(--panel): the halo belongs to the mark, not to
+ * the surface it happens to be sitting on. */
+.logoWordmark {
   display: block;
-  width: 100%;
-  height: auto;
-  object-fit: contain;
+  font-family: var(--font-display);
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  color: var(--sky);
+  -webkit-text-stroke: 5px #ffffff;
+  paint-order: stroke fill;
+  text-shadow: 0 var(--squish) 0 var(--sky-shadow);
+}
+
+/* Engines without paint-order would paint the stroke OVER the fill and leave a
+   solid white blob where the word should be. Everything current supports it;
+   this is the escape hatch for anything that does not. */
+@supports not (paint-order: stroke) {
+  .logoWordmark {
+    -webkit-text-stroke: 0;
+  }
 }
 
 /* Hidden wherever the menu button is showing it instead. */
@@ -398,8 +429,8 @@
     gap: 0 var(--space-3);
   }
 
-  .logo {
-    max-width: 200px;
+  .logoWordmark {
+    font-size: 2.375rem;
   }
 }
 
@@ -411,10 +442,6 @@
     margin: var(--space-4) var(--space-4) var(--space-6);
     padding: var(--space-3) var(--space-5);
     gap: 0 var(--space-4);
-  }
-
-  .logo {
-    max-width: 168px;
   }
 
   .authButton {
@@ -459,8 +486,11 @@
     max-width: none;
   }
 
-  .logoImage {
-    width: 120px;
+  /* Smaller than on a phone: here the bar also has to hold four
+     destinations, a search field and two utilities on one line. */
+  .logoWordmark {
+    font-size: 1.75rem;
+    -webkit-text-stroke-width: 4px;
   }
 
   .logoRoll {

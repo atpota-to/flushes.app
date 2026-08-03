@@ -14,6 +14,7 @@ import { ThemeProvider } from '@/lib/theme-context';
 import { THEME_STORAGE_KEY, DEFAULT_THEME } from '@/lib/theme';
 import NavigationBar from '@/components/NavigationBar';
 import EmojiLift from '@/components/EmojiLift';
+import ScrollToTop from '@/components/ScrollToTop';
 import { EMOJI_LIFT_STORAGE_KEY } from '@/lib/emoji-lift';
 import { Analytics } from "@vercel/analytics/react"
 
@@ -146,6 +147,7 @@ export default function RootLayout({
           <span style={{ left: '30%', top: '92%', animationDelay: '0.9s', '--glint-size': '22px' } as React.CSSProperties} />
           <span style={{ left: '73%', top: '88%', animationDelay: '3.6s', '--glint-size': '17px' } as React.CSSProperties} />
         </div>
+        <ScrollToTop />
         <AuthProvider>
           <ThemeProvider>
             <header className="site-header">
