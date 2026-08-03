@@ -293,6 +293,7 @@
 }
 
 .overallStats,
+.fundraiserSection,
 .chartSection,
 .leaderboardSection,
 .emojiSection,
@@ -306,12 +307,14 @@
 }
 
 /* Sections arrive in reading order; the whole run is done inside 300ms. */
-.chartSection { animation-delay: 60ms; }
-.leaderboardSection { animation-delay: 120ms; }
-.emojiSection { animation-delay: 180ms; }
-.trendsSection { animation-delay: 240ms; }
+.fundraiserSection { animation-delay: 60ms; }
+.chartSection { animation-delay: 120ms; }
+.leaderboardSection { animation-delay: 180ms; }
+.emojiSection { animation-delay: 240ms; }
+.trendsSection { animation-delay: 300ms; }
 
 .overallStats h2,
+.fundraiserSection h2,
 .chartSection h2,
 .leaderboardSection h2,
 .emojiSection h2 {
@@ -319,6 +322,66 @@
   font-size: var(--text-xl);
   color: var(--ink);
   text-align: left;
+}
+
+/* ==========================================================================
+   Fundraiser
+   Two facts about the same community, printed next to each other: how much
+   flushing has happened, and what has been raised off the back of it. They
+   stack on a phone and sit side by side from 600px, where the odometer's
+   tiles have room to be a column of their own rather than a banner across the
+   top of the sentence.
+   ========================================================================== */
+.fundraiserTie {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+  padding: var(--space-5) var(--space-4);
+  border-radius: var(--r-lg);
+  /* The recessed well the chart and the emoji reel use, so the pair reads as
+     one readout rather than as two paragraphs. */
+  background-color: var(--sky-softer);
+  box-shadow: var(--sh-2);
+  text-align: center;
+}
+
+.fundraiserRaised {
+  margin: 0;
+  max-width: 34ch;
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink-2);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+/* --sky-text rather than --sky: the logo blue is a ground and a fill, and this
+   is the one word in the sentence carrying a number. */
+.fundraiserAmount {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--sky-text);
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+@media (min-width: 600px) {
+  .fundraiserTie {
+    flex-direction: row;
+    justify-content: center;
+    gap: var(--space-6);
+    text-align: left;
+  }
+
+  .fundraiserRaised {
+    /* Wraps rather than pushing the tiles off the card at 600px exactly. */
+    flex: 0 1 auto;
+    min-width: 0;
+  }
 }
 
 .leaderboardNote {
@@ -986,6 +1049,7 @@
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
     grid-template-areas:
       'stats stats'
+      'fund fund'
       'chart board'
       'emoji board'
       'trends trends'
@@ -995,6 +1059,11 @@
   }
 
   .overallStats { grid-area: stats; }
+  /* Full width, directly under the totals it is measured against. A section
+     with no area named here is auto-placed into an implicit row after every
+     named one, which is how it would end up at the foot of the page under the
+     share button rather than where it belongs. */
+  .fundraiserSection { grid-area: fund; }
   .chartSection { grid-area: chart; }
   .leaderboardSection { grid-area: board; }
   .emojiSection { grid-area: emoji; }
@@ -1006,6 +1075,7 @@
   .shareSection { grid-area: share; }
 
   .overallStats,
+  .fundraiserSection,
   .chartSection,
   .leaderboardSection,
   .emojiSection,

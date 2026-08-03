@@ -6,6 +6,9 @@ import styles from './stats.module.css';
 import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
 import { toneFor } from '@/lib/emoji-tone';
 import EmojiTrends from '@/components/EmojiTrends';
+import FundraiserBar from '@/components/FundraiserBar';
+import LiveOdometer from '@/components/LiveOdometer';
+import { ORG_NAME, RAISED_USD, formatUsd } from '@/lib/fundraiser';
 import type { EmojiTrend } from '@/lib/types/stats';
 
 interface StatsData {
@@ -140,6 +143,42 @@ export default function StatsPage() {
                 <div className={styles.statLabel}>Daily active flushers (avg)</div>
               </div>
             </div>
+          </section>
+
+          {/* The fundraiser, directly under the totals it is measured against.
+              The two numbers are printed side by side because that juxtaposition
+              is the whole point of putting this on a stats page: this is how
+              much flushing has happened, and this is what came of it.
+
+              Deliberately not a per-flush pledge, and the copy is careful not
+              to imply one — nobody's flush generates a donation. They are two
+              true numbers about the same community, next to each other.
+
+              The odometer is the same component the home masthead used to
+              carry. Here it is fed a fixed total rather than a live one, so it
+              paints its tiles and never rolls; the roll only runs when the
+              value it is holding changes. */}
+          <section className={styles.fundraiserSection}>
+            <h2>The Fundraiser</h2>
+            <div className={styles.fundraiserTie}>
+              <LiveOdometer value={statsData.totalCount} label="flushes posted" />
+              <p className={styles.fundraiserRaised}>
+                {RAISED_USD === null ? (
+                  <>Flushers are raising money for {ORG_NAME}.</>
+                ) : (
+                  <>
+                    Flushers have put{' '}
+                    <span className={styles.fundraiserAmount}>
+                      {formatUsd(RAISED_USD)}
+                    </span>{' '}
+                    toward {ORG_NAME}.
+                  </>
+                )}
+              </p>
+            </div>
+            {/* Flat: this is already inside a --panel card, and the bar's own
+                capsule would be a white surface on a white surface. */}
+            <FundraiserBar href="/donate" surface="flat" />
           </section>
 
           {/* Activity Chart */}

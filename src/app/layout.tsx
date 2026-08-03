@@ -13,6 +13,7 @@ import { ThemeProvider } from '@/lib/theme-context';
 // proxy rather than the string. See the note in lib/theme.ts.
 import { THEME_STORAGE_KEY, DEFAULT_THEME } from '@/lib/theme';
 import NavigationBar from '@/components/NavigationBar';
+import SiteFooter from '@/components/SiteFooter';
 import EmojiLift from '@/components/EmojiLift';
 import ScrollToTop from '@/components/ScrollToTop';
 import { EMOJI_LIFT_STORAGE_KEY } from '@/lib/emoji-lift';
@@ -167,6 +168,11 @@ export default function RootLayout({
               <NavigationBar />
             </header>
             <main>{children}</main>
+            {/* Outside <main>, so it is a sibling of the page rather than part
+                of it: a footer inside the main landmark is announced as page
+                content, and this is site furniture. It sets its own measure —
+                see the module. */}
+            <SiteFooter />
           </ThemeProvider>
         </AuthProvider>
         <EmojiLift />
