@@ -6,10 +6,19 @@
  * Production serves its client metadata from `/oauth-client-metadata.json`,
  * generated per-request from the Host header (see
  * `src/app/oauth-client-metadata.json/route.ts`) so the same build works on
- * flushes.app and on Vercel preview deploys. Previously this file hardcoded
+ * flushes.app, on testing.flushes.app, and on Vercel preview deploys.
+ * Previously this file hardcoded
  * `client_id: "https://flushes.app/oauth-client-metadata.json"`, which meant
  * the authorization server rejected the `redirect_uri` anywhere but
  * production — sign-in could only ever be exercised by shipping.
+ *
+ * Everything here is built from `window.location.origin`, so the two halves
+ * cannot drift: the metadata this client claims and the document the
+ * authorization server fetches are derived from the same origin. Sessions are
+ * therefore per-origin as well — the OAuth store is IndexedDB, which is scoped
+ * to the origin — so signing in on staging does not sign you in on production
+ * and vice versa. That is the correct behaviour, since the two are different
+ * OAuth clients holding separately-granted tokens.
  *
  * Development uses the loopback client id the spec provides for localhost, so
  * no tunnel is needed for the authorization server to fetch metadata. Note
@@ -26,6 +35,7 @@
 import type { BrowserOAuthClient } from '@atproto/oauth-client-browser';
 import { SCOPE } from './scopes';
 import { REDIRECT_PATH } from './config';
+import { isAllowedHost } from '@/lib/site-url';
 
 let client: BrowserOAuthClient | null = null;
 let pending: Promise<BrowserOAuthClient> | null = null;
@@ -97,6 +107,17 @@ export async function getOauthClient(): Promise<BrowserOAuthClient> {
         ...hooks,
       });
     } else {
+      // Fail here, with the host named, rather than three redirects later.
+      // `/oauth-client-metadata.json` only answers for hosts on the allowlist,
+      // so on any other origin the authorization server's fetch of our metadata
+      // 400s and the user is left with whatever generic message the PDS chose to
+      // render. This message reaches the login form directly, which is where
+      // someone bringing up a new domain will actually be looking.
+      if (!isAllowedHost(window.location.hostname)) {
+        throw new Error(
+          `Sign-in is not configured for ${window.location.host}. Add it to ALLOWED_HOSTS in src/lib/site-url.ts, or use 127.0.0.1 for local development.`,
+        );
+      }
       client = new Ctor({
         clientMetadata: {
           client_id: `${origin}/oauth-client-metadata.json`,

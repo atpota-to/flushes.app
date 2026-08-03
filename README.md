@@ -62,12 +62,13 @@ npm install
 npm run dev
 ```
 
-Two environment variables, both read only by server-side route handlers:
+Three environment variables, all read only by server-side route handlers:
 
 | Variable | Used for |
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | Reading `flushing_records`; RLS is on and the anon key returns nothing |
+| `SITE_ORIGIN` | Which origin this deployment is. Optional; see [Domains](#domains) |
 
 The `NEXT_PUBLIC_` prefix on the first is a misnomer worth fixing: nothing in
 the browser bundle reads it. Renaming it means updating the Vercel project
@@ -170,9 +171,10 @@ collection to be named literally, and this app never asks for `*`. The consent
 screen at the user's own server shows exactly that.
 
 Client metadata is generated per request from the Host header by
-`src/app/oauth-client-metadata.json/route.ts`, so preview deployments get a
-`client_id` matching the origin they're actually served from. Allowed hosts
-are `flushes.app`, `www.flushes.app`, and any `*.vercel.app` subdomain.
+`src/app/oauth-client-metadata.json/route.ts`, so staging and preview
+deployments get a `client_id` matching the origin they're actually served from.
+The allowlist that bounds what a Host header may claim is `isAllowedHost` in
+`src/lib/site-url.ts` — see [Domains](#domains) below.
 
 ### The wider OAuth scope, and what it breaks
 
@@ -239,13 +241,62 @@ used to sanitise `created_at` against `indexed_at` — one live row claims the y
   last 30 days against the 30 before, with a null percentage where there is no
   baseline to divide by.
 
+## Domains
+
+The same build serves production at `flushes.app`, a staging copy at
+`testing.flushes.app`, and Vercel's per-branch preview deploys. Two mechanisms
+keep them straight, and they deliberately answer the "what origin is this?"
+question differently.
+
+**OAuth reads the Host header.** The client metadata document describes the
+client asking for authorization *right now*, and that client is whichever
+origin the browser is on: `client_id`, `client_uri`, `logo_uri` and
+`redirect_uris` are all built from it. A configured origin would hand a staging
+visitor production's `client_id` and the authorization server would refuse the
+mismatched `redirect_uri`. `isAllowedHost` in `src/lib/site-url.ts` bounds what
+a Host header may claim — `flushes.app`, `www.flushes.app`,
+`testing.flushes.app`, and any `*.vercel.app` subdomain. Anything else gets a
+400 from `/oauth-client-metadata.json`, and the browser client refuses to start
+the flow at all with a message naming the host. Subdomains are listed
+literally rather than matched as `*.flushes.app`: a wildcard would let any
+subdomain that ends up pointing elsewhere mint a `client_id` under our name.
+
+Sessions are per-origin, because the OAuth store is IndexedDB. Signing in on
+staging does not sign you in on production, which is correct — they are
+different OAuth clients holding separately-granted tokens.
+
+**Everything else reads `SITE_ORIGIN`.** `metadataBase`, the canonical
+`og:url`, and `robots.txt` come from `siteOrigin()`, not from the request,
+because calling `headers()` inside `generateMetadata` opts a route out of static
+rendering and `/flush/[handle]/[rkey]` is the page that gets shared once and
+then opened by everybody at the same time.
+
+Set `SITE_ORIGIN=https://testing.flushes.app` on the staging deployment and
+leave it unset in production. It is needed at build time as well as at request
+time, since statically prerendered metadata is evaluated during the build;
+Vercel exposes project environment variables to both. Anything unset,
+unparseable, non-https or off the allowlist falls back to production, which is
+the safe direction: a staging deploy that forgot the variable renders
+production URLs, where a typo'd one would render URLs pointing at nothing.
+
+That fallback is also why `robots.txt` is generated rather than a static file.
+Staging serves production's content from a custom domain, and Vercel only adds
+`X-Robots-Tag: noindex` to its own `*.vercel.app` preview URLs — not to a custom
+domain pointed at a preview branch. So production says `Allow: /` and every
+other origin says `Disallow: /`.
+
+Share links composed in the UI (the "Share My Stats" and Roll Up buttons) stay
+pinned to `https://flushes.app` on purpose. Those post to Bluesky, and a public
+post should never carry a staging URL.
+
 ## Deployment
 
-Vercel, at `flushes.app`. Most of the app is statically prerendered, including
-`/api/bluesky/stats`, which revalidates every five minutes rather than
-recomputing per visitor. Four routes are server-rendered on demand:
-`/profile/[handle]`, `/api/bluesky/feed-simple`, `/api/bluesky/profile`, and
-`/oauth-client-metadata.json` (which reads the Host header).
+Vercel, at `flushes.app`, with `testing.flushes.app` on the `testing` branch.
+Most of the app is statically prerendered, including `/api/bluesky/stats`, which
+revalidates every five minutes rather than recomputing per visitor. Four routes
+are server-rendered on demand: `/profile/[handle]`, `/api/bluesky/feed-simple`,
+`/api/bluesky/profile`, and `/oauth-client-metadata.json` (which reads the Host
+header).
 
 Nothing about the ingest pipeline deploys from here.
 
@@ -253,6 +304,7 @@ Nothing about the ingest pipeline deploys from here.
 
 ```
 src/app/                    routes; /api/bluesky/* are the read endpoints
+src/lib/site-url.ts         the host allowlist and this deployment's origin
 src/lib/oauth/              client, scopes, and the shared redirect constant
 src/lib/api-client.ts       the only code that writes to a PDS
 src/lib/jetstream.ts        browser firehose client
