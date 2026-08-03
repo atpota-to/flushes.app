@@ -268,7 +268,9 @@ const ProfileSearch = forwardRef<HTMLInputElement, ProfileSearchProps>(function 
         </ul>
 
         {!loading && suggestions.length === 0 && (
-          <div className={styles.noResults} role="status">No results found</div>
+          <div className={styles.noResults} role="status">
+            No handle matches that yet. You can still type it in full.
+          </div>
         )}
       </div>
     </div>

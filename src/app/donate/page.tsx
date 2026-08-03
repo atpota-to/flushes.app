@@ -13,10 +13,10 @@ import {
 } from '@/lib/fundraiser';
 
 export const metadata: Metadata = {
-  title: `Donate — Flushes`,
+  title: `Donate · Flushes`,
   description: `${STATEMENT_LEAD} ${ASK}`,
   openGraph: {
-    title: `Donate — Flushes`,
+    title: `Donate · Flushes`,
     description: `${STATEMENT_LEAD} ${ASK}`,
     // Through siteOrigin, not hardcoded: the staging copy has to advertise its
     // own canonical URL or every unfurl from it points at production. See
@@ -86,17 +86,25 @@ export default function DonatePage() {
         <h2>What bathroom bills do</h2>
         <p>
           Bathroom bills are laws that dictate which public restroom a person is
-          allowed to use — typically the one matching the sex on their birth
-          certificate rather than the one matching who they are. Dozens have
-          been filed across US states, and several have passed.
+          allowed to use, typically the one matching the sex on their birth
+          certificate rather than the one matching who they are.{' '}
+          <a
+            href="https://www.mapresearch.org/equality-maps/nondiscrimination/bathroom_bans"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Twenty-one states
+          </a>{' '}
+          have one on the books. In four of them, using the wrong door is a
+          criminal offense in some circumstances.
         </p>
         <p>
-          The practical effect is not abstract. Using a public toilet is
-          something most people do without a thought; under these laws it turns
-          into a calculation about who is watching, whether you will be
-          challenged, and what happens if you are. People avoid drinking water.
-          They plan routes around buildings they know are safe. They hold it
-          all day, which is a medical problem before it is anything else.
+          Using a public toilet is something most people do without a thought.
+          Under these laws it turns into a calculation about who is watching,
+          whether you will be challenged, and what happens if you are. People
+          avoid drinking water. They plan routes around buildings they know are
+          safe. They hold it all day, which is a medical problem before it is
+          anything else.
         </p>
         <p>
           Enforcement lands on anyone who does not look the way a stranger
@@ -110,10 +118,9 @@ export default function DonatePage() {
         <h2>Why {ORG_NAME}</h2>
         <p>
           {ORG_NAME} runs free, confidential crisis support for LGBTQ young
-          people — by phone, by text and by chat, around the clock, staffed by
-          trained counselors. It is the service somebody reaches for on the
-          worst night of their life, and it is the most direct thing a few
-          dollars can pay for.
+          people by phone, by text and by chat, staffed by trained counselors at
+          every hour of every day. Somebody picks up at three in the morning on
+          a public holiday. That is the part donations pay for.
         </p>
         <p>
           They are a US 501(c)(3) nonprofit. You can read about their work and

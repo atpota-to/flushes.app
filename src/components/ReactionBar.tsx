@@ -391,7 +391,7 @@ export default function ReactionBar({
   const summaryText =
     displayTotal === 0
       ? signedIn
-        ? 'No reactions yet — be the first.'
+        ? 'No reactions yet. Be the first.'
         : 'No reactions yet.'
       : reactors > 0
         ? `${reactionPhrase(displayTotal)} from ${formatCount(reactors)} ${

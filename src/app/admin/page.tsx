@@ -225,7 +225,7 @@ export default function AdminPage() {
               {live.total.source === 'live' ? (
                 <>
                   Read automatically from GoFundMe Pro. Nothing below needs
-                  touching — this updates itself within five minutes of a
+                  touching; this updates itself within five minutes of a
                   donation.
                 </>
               ) : (
@@ -253,8 +253,9 @@ export default function AdminPage() {
             the fundraiser page
           </a>{' '}
           and put them in as whole dollars. Saving writes one record to
-          @{ADMIN_HANDLE}&rsquo;s repo, stamped with the time you saved — which is
-          what gets shown beside the total when this record is the one in use.
+          @{ADMIN_HANDLE}&rsquo;s repo, stamped with the time you saved. That
+          stamp is what gets shown beside the total when this record is the one
+          in use.
         </p>
 
         {reading ? (
@@ -268,7 +269,7 @@ export default function AdminPage() {
           <p className={styles.muted}>
             Currently {formatUsd(current.raisedUsd)} of{' '}
             {formatUsd(current.goalUsd)}
-            {publishedAt ? <> — saved {publishedAt}</> : null}
+            {publishedAt ? <>, saved {publishedAt}</> : null}
           </p>
         )}
 
@@ -315,7 +316,7 @@ export default function AdminPage() {
               {error === SCOPE_UPGRADE_REQUIRED ? (
                 <>
                   This session predates the fundraiser record and cannot write
-                  it. Sign out, sign back in, and try again — the new grant only
+                  it. Sign out, sign back in, and try again; the new grant only
                   arrives with a fresh authorization.
                 </>
               ) : (

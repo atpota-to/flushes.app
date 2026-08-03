@@ -11,7 +11,7 @@ import ThemeToggle from './ThemeToggle';
 import FundraiserBar from './FundraiserBar';
 import { useAuth } from '@/lib/auth-context';
 import { isAbortError } from '@/lib/fetch-json';
-import { ADMIN_DID, NAV_ASK } from '@/lib/fundraiser';
+import { ADMIN_DID, NAV_ASK, NAV_SHORT_ASK } from '@/lib/fundraiser';
 
 /** The fixed destinations, in bar order. Profile is appended when signed in. */
 const DESTINATIONS = [
@@ -260,6 +260,13 @@ export default function NavigationBar() {
               be one ask too many, and the one that names the charity is the
               one worth keeping.
 
+              It is passed a different line above the track for the same
+              reason. The bar's own default names the charity, because on the
+              home page nothing else does — but here it is sitting on top of a
+              button that already has, and "The Trevor Project" twice in a box
+              this small reads as a stutter. NAV_SHORT_ASK says what the money
+              is for and lets the button say who gets it.
+
               Hidden from 1080px up, where this panel is laid out inline as a
               single nowrap row that is already close to full — see the module.
               The footer carries the ask at that width. */}
@@ -271,7 +278,7 @@ export default function NavigationBar() {
                 figure nobody on those pages asked to see. The store is
                 module-scoped, so the first open pays for it and every later one
                 reads the answer already sitting there. */}
-            {menuOpen && <FundraiserBar surface="flat" />}
+            {menuOpen && <FundraiserBar surface="flat" lead={NAV_SHORT_ASK} />}
             <Link href="/donate" className={styles.navDonate} onClick={closeMenu}>
               {NAV_ASK}
             </Link>

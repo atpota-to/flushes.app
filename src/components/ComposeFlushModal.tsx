@@ -159,7 +159,9 @@ export default function ComposeFlushModal({
     setError(null);
 
     if (text.length > MAX_FLUSH_LENGTH) {
-      setError(`That flush runs long — keep it under ${MAX_FLUSH_LENGTH} characters.`);
+      setError(
+        `That flush runs long. The limit is ${MAX_FLUSH_LENGTH} characters, counting the "is".`,
+      );
       return;
     }
 

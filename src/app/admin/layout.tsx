@@ -14,7 +14,7 @@ import type { Metadata } from 'next';
  * holds writes to one repo and a PDS will not let anyone else write there.
  */
 export const metadata: Metadata = {
-  title: 'Admin — Flushes',
+  title: 'Admin · Flushes',
   robots: { index: false, follow: false },
 };
 

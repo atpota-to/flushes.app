@@ -1026,7 +1026,7 @@
    row's index. Five slots, read off `data-slot`:
 
      0  above, towards the right      3  below, towards the left
-     1  above, towards the left       4  off the right edge, halfway down
+     1  above, towards the left       4  above centre
      2  below, towards the right
 
    Inert on purpose. It overhangs into the row next door, so leaving it in the
@@ -1068,6 +1068,40 @@
   /* The measured optical correction every emoji in the app carries. */
   padding-top: var(--emoji-pad-top);
   padding-bottom: var(--emoji-pad-bottom);
+}
+
+/* The band the sticker lands in, on whichever edge it hangs off.
+ *
+ * A sticker is about 22px tall and hangs --space-2 past the card's edge, so
+ * roughly 14px of it comes back over a row whose padding is 12px deep, and the
+ * remainder was landing on the words — across the flush text from the bottom
+ * slots, across the handle from the top ones. Reserving the difference on the
+ * sticker's own edge carries the sticker clear of them; the offsets below do
+ * not change, because an absolutely positioned child measures from its
+ * containing block's padding box and this is padding on that block, so the
+ * overhang past the card's edge stays exactly what it was.
+ *
+ * The home feed's copy of this rule carries the full argument — why the padding
+ * goes on the head rather than the card, why the edge is decided here in CSS
+ * rather than handed down from the component, and where the --space-3 and the
+ * emoji term come from. The values are identical on purpose: these two files
+ * are shape-for-shape the same row, and a milestone flush has to look the same
+ * in a profile as it does in the feed. */
+.feedItem {
+  --sticker-reserve: calc(
+    var(--space-3) + var(--emoji-pad-top) + var(--emoji-pad-bottom)
+  );
+}
+
+.rowHead:has(> .sticker[data-slot='0']),
+.rowHead:has(> .sticker[data-slot='1']),
+.rowHead:has(> .sticker[data-slot='4']) {
+  padding-top: var(--sticker-reserve);
+}
+
+.rowHead:has(> .sticker[data-slot='2']),
+.rowHead:has(> .sticker[data-slot='3']) {
+  padding-bottom: var(--sticker-reserve);
 }
 
 /* The four edges are measured from .rowHead, not from the card — the same
