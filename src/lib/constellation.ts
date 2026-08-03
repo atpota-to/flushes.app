@@ -2,13 +2,18 @@
  * A read-only client for Constellation, the AT Protocol backlink index.
  *
  * Flushes reads its own flushes out of Supabase, mirrored there by a firehose
- * consumer maintained outside this repo. We cannot change that ingest, so the
- * two new collections — `im.flushing.reaction` and `im.flushing.reply` — will
- * never appear in that table. What we need instead is the inverse question:
- * *given this flush, which records in the world point at it?* That is exactly
- * what a backlink index answers, and Constellation
+ * consumer maintained outside this repo. When the two new collections —
+ * `im.flushing.reaction` and `im.flushing.reply` — shipped, that ingest carried
+ * only `im.flushing.right.now` and was not ours to change, so what we needed
+ * was the inverse question: *given this flush, which records in the world point
+ * at it?* That is exactly what a backlink index answers, and Constellation
  * (https://constellation.microcosm.blue) answers it for the whole network
  * without us running an indexer.
+ *
+ * The consumer now indexes both collections, so this module is no longer the
+ * only way to answer that question — see TODO.md, "Serve replies and reactions
+ * from our own index". It stays useful regardless: our index only knows what it
+ * saw, and Constellation is the check on what it missed while it was down.
  *
  * Three things follow from that arrangement and are worth stating plainly:
  *
