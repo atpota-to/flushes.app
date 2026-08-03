@@ -74,36 +74,38 @@
   transition-duration: var(--dur-1);
 }
 
-/* The wordmark, set rather than placed.
+/* The wordmark, set rather than placed: blue letters in a thick white halo,
+ * exactly what the PNG showed, and no drop shadow.
  *
- * Blue letters over a hard blue offset — the same two moves every sky-filled
- * button makes, which is the point: as a PNG the mark was the one element on
- * the bar with no shadow under it and no way to take one.
+ * The halo behaves the way it always has rather than the way a CSS outline
+ * usually would. The nav bar is --panel, #ffffff in light, so white-on-white
+ * makes it invisible there and the mark reads as plain blue letters — which is
+ * what the PNG did on the same bar. In dark it separates the mark from the
+ * panel. It is the logo's own device, so it stays white in both themes instead
+ * of following the surface.
  *
- * ONE device, not two. There was a 5px white -webkit-text-stroke here as well,
- * carrying over the halo the PNG has. It did nothing: the nav bar is --panel,
- * which is #ffffff in light, so a white outline on it is white on white. A
- * scanline through a real rendering shows the gaps between letter strokes at
- * exactly the pill's own value. It only ever appeared in dark, which made the
- * mark a different shape per theme — so the halo goes and the shadow, which
- * works on both grounds and is the button language, stays.
+ * -webkit-text-stroke centres the stroke on the glyph edge, so half of it eats
+ * into the letterform; paint-order puts the stroke behind the fill and gives
+ * the blue back. Without that line the letters thin out and at this weight
+ * close up.
  *
- * The `top` offset is optical centring, and the number is measured rather than
- * guessed: in a real decoy rendering the mark sat about 5.5px low in a 36px
- * setting — 70px of bar above it against 36px below, at 3x. "Flushes" has no
- * descenders at all, so the line box reserves depth under the baseline that
- * the word never uses and the ink rides high in it. In em, so it holds at
+ * The `top` offset is optical centring, measured rather than guessed — Typekit
+ * does not load in the sandbox, so the number comes off a real decoy rendering:
+ * the mark sat about 4px low in a 36px setting, 70px of bar above it against
+ * 45px below at 3x, counting letters only. "Flushes" has no descenders at all,
+ * so the line box reserves depth under the baseline the word never uses and the
+ * ink rides high inside a box that is itself centred. In em, so it holds at
  * every size below.
  *
- * A relative offset rather than padding: padding grew the box past the 52px
- * menu button, which made the wordmark rather than the button the tallest
- * thing in the row and added 5px to the whole bar. A relative offset moves the
- * paint and leaves the layout alone. Not a transform either — this element is
- * inside .logo, which scales on hover, and stacking the two would fight. */
+ * Relative, not padding: padding grew the box past the 52px menu button, which
+ * made the wordmark rather than the button the tallest thing in the row and
+ * added 5px to the whole bar. A relative offset moves the paint and leaves the
+ * layout alone. Not a transform either — this sits inside .logo, which scales
+ * on hover, and stacking the two would fight. */
 .logoWordmark {
   display: block;
   position: relative;
-  top: -0.15em;
+  top: -0.12em;
   font-family: var(--font-display);
   font-size: 2.25rem;
   font-weight: 700;
@@ -111,7 +113,17 @@
   letter-spacing: -0.01em;
   white-space: nowrap;
   color: var(--sky);
-  text-shadow: 0 var(--squish) 0 var(--sky-shadow);
+  -webkit-text-stroke: 5px #ffffff;
+  paint-order: stroke fill;
+}
+
+/* Engines without paint-order would paint the stroke OVER the fill and leave a
+   solid white blob where the word should be. Everything current supports it;
+   this is the escape hatch for anything that does not. */
+@supports not (paint-order: stroke) {
+  .logoWordmark {
+    -webkit-text-stroke: 0;
+  }
 }
 
 /* Hidden wherever the menu button is showing it instead. */
@@ -493,6 +505,7 @@
      destinations, a search field and two utilities on one line. */
   .logoWordmark {
     font-size: 1.75rem;
+    -webkit-text-stroke-width: 4px;
   }
 
   .logoRoll {
