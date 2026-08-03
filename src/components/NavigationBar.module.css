@@ -90,7 +90,15 @@
 
 /* The other half of the logo, doing a job. The disc is the well the roll sits
    in; the roll itself is the image, held slightly under the disc's width so it
-   reads as sitting inside rather than filling it. */
+   reads as sitting inside rather than filling it.
+
+   A --sky fill, not --sky-softer. The soft well was nearly the panel's own
+   colour — in dark it was #1a2c3d on a #17293a bar, about 1.1:1, so the only
+   thing saying "button" was a shadow. The logo blue is what every other
+   pressable thing in the app wears, and the roll is white, so it reads as an
+   object sitting in a coloured well rather than a tint on a tint. The halo is
+   the wordmark's own edge device, which is what stops the disc dissolving into
+   the bar at either theme. */
 .menuButton {
   background-image: var(--cap-well);
   flex: 0 0 auto;
@@ -102,8 +110,9 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--r-pill);
-  background-color: var(--sky-softer);
-  box-shadow: var(--sh-2);
+  background-color: var(--sky);
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel),
+    var(--halo);
 }
 
 .menuRoll {
@@ -113,25 +122,43 @@
   /* The roll is the only thing here that must not tint with the button. */
   pointer-events: none;
   transition: transform var(--dur-3) var(--spring);
+  /* A roll that never moves is furniture. This is one nudge every 9 seconds,
+     at a rotation small enough to catch the eye without asking for attention —
+     the affordance is "this can be poked", not "look at me". The name comes
+     through a token because CSS Modules rewrites bare animation identifiers;
+     see the note in globals.css. */
+  animation: var(--kf-nudge) 9s var(--ease-out) 4s infinite;
 }
 
 /* All the way over while the panel is open. A quarter turn on a roll this
    round is ambiguous — half a turn is unmistakably "flipped", and it is the
-   whole of this button's open/closed state. */
+   whole of this button's open/closed state.
+
+   The nudge has to stop for it: both write `transform`, and an animation beats
+   a rule whatever its specificity, so leaving it running would swallow the
+   flip entirely. Nothing needs to advertise a button that is already open. */
 .menuButton[aria-expanded='true'] .menuRoll {
+  animation: none;
   transform: rotate(180deg);
 }
 
+/* Same reason, on the way in: a hover or a press is already the answer to
+   "is this tappable". */
+.menuButton:hover .menuRoll,
+.menuButton:active .menuRoll {
+  animation: none;
+}
+
 .menuButton:hover:not(:disabled) {
-  background-color: var(--sky-soft);
-  color: var(--ink);
+  background-color: var(--sky);
   transform: translateY(-2px);
-  box-shadow: var(--sh-3);
+  box-shadow: 0 calc(var(--squish) * 2) 0 var(--sky-shadow),
+    inset 0 1px 0 var(--bevel), var(--halo);
 }
 
 .menuButton:active:not(:disabled) {
   transform: translateY(var(--squish));
-  box-shadow: var(--sh-press);
+  box-shadow: 0 0 0 var(--sky-shadow), var(--halo);
 }
 
 /* ==========================================================================
@@ -543,5 +570,13 @@
   .authButton:hover:not(:disabled),
   .authButton:active:not(:disabled) {
     transform: none;
+  }
+
+  /* Off entirely, not merely fast: the global 0.01ms rule would collapse the
+     nudge to a single frame and leave the roll parked at whatever rotation it
+     landed on. The flip on open is a transition, not an animation, so it is
+     unaffected and the button keeps its open/closed state. */
+  .menuRoll {
+    animation: none;
   }
 }

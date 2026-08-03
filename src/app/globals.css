@@ -124,6 +124,7 @@
   --kf-shimmer: shimmer;
   --kf-skeleton-pulse: skeletonPulse;
   --kf-wiggle: wiggle;
+  --kf-nudge: nudge;
 }
 
 /* ==========================================================================
@@ -564,6 +565,21 @@
   0%, 100% { transform: rotate(0deg); }
   25%      { transform: rotate(-7deg); }
   75%      { transform: rotate(7deg); }
+}
+
+/* The nav roll's idle nudge. Almost all of the cycle is rest, so at a 9s
+   duration this is one small shake every nine seconds — long enough that it
+   never reads as a loop, short enough to be seen before anyone leaves.
+
+   Two bursts of unequal size and spacing rather than an even wobble: an
+   evenly-spaced shake reads as a mechanism, an uneven one as a thing that
+   moved. It settles at 0deg well before the cycle ends, so nothing is
+   mid-rotation when the panel opens and the flip takes over. */
+@keyframes nudge {
+  0%, 88%, 100% { transform: rotate(0deg); }
+  90%           { transform: rotate(-9deg); }
+  93%           { transform: rotate(6deg); }
+  96%           { transform: rotate(-3deg); }
 }
 
 /* ==========================================================================

@@ -155,8 +155,11 @@
 /* ==========================================================================
    Page head and controls
    ========================================================================== */
+/* Centred on a phone, where the heading and its line sit alone above a stack
+   of full-width panels and a left edge to hang off would be arbitrary. It goes
+   back to flush-left at 768px, where the page has a column to align to. */
 .statsHeader {
-  text-align: left;
+  text-align: center;
   margin-bottom: var(--space-5);
 }
 
@@ -164,6 +167,7 @@
   font-size: var(--text-2xl);
   margin-bottom: var(--space-2);
   color: var(--ink);
+  text-wrap: balance;
 }
 
 .statsSubtitle {
@@ -171,6 +175,7 @@
   font-size: var(--text-base);
   font-weight: 600;
   margin: 0;
+  text-wrap: pretty;
 }
 
 .controls {
@@ -800,6 +805,11 @@
    768px — tablet. Tiles go 3-up and the panels get their full padding.
    ========================================================================== */
 @media (min-width: 768px) {
+  /* Back to flush-left: from here the page reads as a column with an edge. */
+  .statsHeader {
+    text-align: left;
+  }
+
   .header {
     flex-direction: row;
     align-items: flex-start;

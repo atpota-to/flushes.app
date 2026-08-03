@@ -423,9 +423,12 @@
      the button rather than the profile link lying under the whole row. */
   position: relative;
   z-index: 1;
-  /* Keeps the timestamp clear of the pill's curve on a row that has wrapped to
-     two or three lines. */
-  padding-top: var(--space-2);
+  /* Centred against the whole row rather than top-aligned with the handle.
+     .content is align-items: flex-start for the emoji/text block's sake, so
+     without this the timestamp sat level with the first line and read as high
+     on every two-line row. Centring also puts it at the widest part of the
+     pill's end curve, which is what the padding-top nudge here was for. */
+  align-self: center;
 }
 
 .userLine {
@@ -449,6 +452,10 @@
   line-height: 1;
   flex-shrink: 0;
   background-color: var(--sky);
+  /* The porcelain glaze: glass cap plus an off-centre highlight, same as every
+     other round well. The profile and stats discs had it and these did not,
+     which is why the feed's circles read flat next to them. */
+  background-image: var(--cap-well);
   box-shadow: var(--sh-1);
   /* Centres the glyph optically in the well; the pair is measured per device,
      see --emoji-lift. */

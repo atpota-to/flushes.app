@@ -566,9 +566,10 @@
   gap: var(--space-2);
   flex-shrink: 0;
   margin-left: auto;
-  /* Keeps the timestamp clear of the pill's curve on a row that has wrapped to
-     two or three lines. */
-  padding-top: var(--space-2);
+  /* Centred against the whole row, matching the home feed — .content is
+     align-items: flex-start for the emoji/text block's sake, so without this
+     the timestamp sat level with the handle and read as high. */
+  align-self: center;
 }
 
 /* Not rendered today; kept so the row can regain a separate identity line

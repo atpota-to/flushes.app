@@ -65,7 +65,7 @@ export default function StatsPage() {
   return (
     <div className={styles.container}>
       <div className={styles.statsHeader}>
-        <h2>Plumbing Stats 🪠</h2>
+        <h2>Plumbing Stats</h2>
         <p className={styles.statsSubtitle}>
           Global statistics for the Flushes network
         </p>
