@@ -135,6 +135,19 @@
   overflow-wrap: anywhere;
 }
 
+/* The handle and the pronouns, on one row under the name.
+   min-width: 0 so the handle inside can actually break: this is a flex item of
+   .identityText, and a flex item's default min-width: auto refuses to shrink
+   below its content, which would push a long handle past the avatar and scroll
+   the page sideways however hard .profileHandle tried to wrap. */
+.identityMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
 .profileHandle {
   font-size: var(--text-base);
   font-weight: 700;
@@ -142,6 +155,34 @@
   color: var(--sky-text);
   line-height: 1.2;
   overflow-wrap: anywhere;
+}
+
+/* Pronouns from the account's Bluesky profile record.
+   A quiet chip rather than another line of prose: it sits beside the handle,
+   which is already the loud blue thing on that row, so it reads as a label on
+   the name instead of competing with it. --ink-3 on --panel is 5.45:1.
+   The 20-grapheme lexicon cap means it can't run long, but a PDS is free to
+   write whatever it likes, so it wraps rather than trusting the ceiling. */
+.pronouns {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 1px var(--space-2);
+  border-radius: var(--r-pill);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  box-shadow: var(--sh-1);
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  /* 600 rather than the handle's 700, and the same 600 as the .font-medium
+     utility the element already carries — the two agree, so which of the two
+     single-class selectors the cascade happens to order last cannot change
+     what renders. */
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
 
 .description {
