@@ -1,0 +1,29 @@
+{
+  "lexicon": 1,
+  "id": "im.flushing.reply",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A reply to a flush, or to another reply.",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": ["text", "reply", "createdAt"],
+        "properties": {
+          "text": { "type": "string", "maxLength": 1000, "maxGraphemes": 240 },
+          "emoji": { "type": "string", "maxGraphemes": 1, "maxLength": 32 },
+          "reply": { "type": "ref", "ref": "#replyRef" },
+          "createdAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    },
+    "replyRef": {
+      "type": "object",
+      "required": ["root", "parent"],
+      "properties": {
+        "root": { "type": "ref", "ref": "com.atproto.repo.strongRef" },
+        "parent": { "type": "ref", "ref": "com.atproto.repo.strongRef" }
+      }
+    }
+  }
+}

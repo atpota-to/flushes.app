@@ -24,6 +24,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { FLUSH_EMOJIS, isAllowedEmoji } from '@/lib/flush-emoji';
+import type { EmojiTrend } from '@/lib/types/stats';
 
 export const revalidate = 300;
 
@@ -44,6 +45,8 @@ type Stats = {
   monthlyActiveFlushers: number;
   dailyActiveFlushers: number;
   emojiStats: EmojiStat[];
+  /** Last 30 days against the 30 before, most-moved first. */
+  emojiTrends: EmojiTrend[];
 };
 
 let memo: { at: number; payload: Stats } | null = null;
@@ -76,6 +79,11 @@ export async function GET() {
     const payload: Stats = {
       ...stats,
       emojiStats: (stats.emojiStats ?? []).filter((e) => isAllowedEmoji(e.emoji)),
+      // Filtered against the same allowlist for the same reason. It matters
+      // slightly more here: a trend row is ranked by how much it moved, so a
+      // single stray emoji nobody can post would sort straight to the top of
+      // the "biggest movers" list.
+      emojiTrends: (stats.emojiTrends ?? []).filter((e) => isAllowedEmoji(e.emoji)),
     };
 
     memo = { at: Date.now(), payload };
@@ -117,5 +125,29 @@ function mockStats(): Stats {
       emoji,
       count: 20 - i,
     })),
+    // Covers the three cases the trend UI has to render: a rise, a fall, and
+    // an emoji with no prior-window baseline, where `pctChange` is null and
+    // the client shows "new" rather than a division by zero. Already sorted by
+    // abs(delta) descending, the way the SQL returns it.
+    emojiTrends: mockTrends([
+      [0, 24, 8],
+      [1, 3, 15],
+      [2, 9, 0],
+      [3, 11, 6],
+      [4, 4, 7],
+      [5, 2, 1],
+    ]),
   };
+}
+
+/** [emoji index, this window, previous window] -> EmojiTrend, deltas filled in. */
+function mockTrends(rows: [number, number, number][]): EmojiTrend[] {
+  return rows.map(([index, count, prevCount]) => ({
+    emoji: FLUSH_EMOJIS[index],
+    count,
+    prevCount,
+    delta: count - prevCount,
+    pctChange:
+      prevCount === 0 ? null : Math.round(((count - prevCount) / prevCount) * 1000) / 10,
+  }));
 }
