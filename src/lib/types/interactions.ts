@@ -1,14 +1,21 @@
 /**
  * The one place reactions and replies are described.
  *
- * These two collections are not in Supabase — the firehose consumer that fills
- * `flushing_records` lives outside this repo and only indexes
- * `im.flushing.right.now`. Reactions and replies are therefore assembled at
- * read time from Constellation (which knows *which* records point at a flush)
- * plus a `getRecord` against each author's own PDS (which knows what those
- * records say). The `Record` / `Hydrated` split below is that seam: the
- * `*Record` types are exactly what gets written to and read back from a repo,
- * the `Hydrated*` types are the assembled view the API hands to the UI.
+ * Reactions and replies are assembled at read time from Constellation (which
+ * knows *which* records point at a flush) plus a `getRecord` against each
+ * author's own PDS (which knows what those records say). The `Record` /
+ * `Hydrated` split below is that seam: the `*Record` types are exactly what
+ * gets written to and read back from a repo, the `Hydrated*` types are the
+ * assembled view the API hands to the UI.
+ *
+ * That arrangement exists because the firehose consumer filling
+ * `flushing_records` lives outside this repo and carried only
+ * `im.flushing.right.now`. It now indexes both of these collections as well,
+ * into `flushing_replies` and `flushing_reactions` — so the seam is still the
+ * right shape, but `Hydrated*` can be assembled from one Supabase query
+ * instead of a fan-out across strangers' servers. The routes have not been
+ * switched over yet; see TODO.md, "Serve replies and reactions from our own
+ * index".
  *
  * Same reasoning as `flush.ts`: one declaration per shape, so a field cannot
  * drift between the writer and the reader.

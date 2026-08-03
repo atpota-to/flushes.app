@@ -25,7 +25,7 @@ import { join } from 'node:path';
 import { createElement, type CSSProperties, type ReactElement } from 'react';
 import { ImageResponse } from 'next/og';
 import { createClient } from '@supabase/supabase-js';
-import { containsBannedWords } from '@/lib/content-filter';
+import { moderateText } from '@/lib/content-filter';
 import { toneFor } from '@/lib/emoji-tone';
 import { DEFAULT_FLUSH_EMOJI, isAllowedEmoji, toFlushEmoji } from '@/lib/flush-emoji';
 import { FLUSHING_NSID } from '@/lib/oauth/scopes';
@@ -610,11 +610,17 @@ export async function getFlushForOg(handle: string, rkey: string): Promise<OgFlu
       (await flushFromIndex(uri, controller.signal)) ??
       (await flushFromPds(identity.did, rkey, controller.signal));
     if (!source) return null;
-    if (containsBannedWords(source.text)) return null;
+
+    // Hidden-tier content (hate speech, spam) makes the whole flush a 404;
+    // profanity comes back asterisked. `source` may have come straight off a
+    // PDS with nothing else between it and an unfurl card, so this is the only
+    // gate on that path.
+    const text = moderateText(source.text);
+    if (text === null) return null;
 
     return {
       uri,
-      text: source.text,
+      text,
       emoji: toFlushEmoji(source.emoji),
       handle: identity.handle ?? identity.did,
       createdAt: source.createdAt,

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { containsBannedWords, sanitizeText } from '@/lib/content-filter';
+import { moderateText } from '@/lib/content-filter';
 import type { FlushRow, FlushEntry } from '@/lib/types/flush';
 
 // Configure this route as dynamic to prevent any caching
@@ -105,11 +105,13 @@ export async function GET(request: NextRequest) {
     
     // Process entries for the client
     const processedEntries = entries.map((entry) => {
-      // Skip entries with banned content
-      if (containsBannedWords(entry.text)) {
+      // Skip entries whose content is hidden outright; the rest come back with
+      // any profanity asterisked.
+      const text = moderateText(entry.text);
+      if (text === null) {
         return null;
       }
-      
+
       // Use the handle from the database, or extract from DID as fallback
       const authorHandle = entry.handle || 
         (entry.did.startsWith('did:plc:') ? 
@@ -123,7 +125,7 @@ export async function GET(request: NextRequest) {
         cid: entry.cid,
         authorDid: entry.did,
         authorHandle: authorHandle,
-        text: sanitizeText(entry.text),
+        text,
         emoji: entry.emoji,
         createdAt: entry.created_at
       } as FlushEntry;
