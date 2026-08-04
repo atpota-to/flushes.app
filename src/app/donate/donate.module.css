@@ -174,6 +174,47 @@
   margin-bottom: 0;
 }
 
+/* ==========================================================================
+   Quick facts
+   A column of counted figures, each beside the sentence it belongs to. The
+   figure is the display face in --sky-text so the eye can run down the left
+   edge of them; the sentence beside it is left as a bare <p> so `.section p`
+   styles it as the same body copy as the prose above.
+   ========================================================================== */
+.facts {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.fact {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+/* A fixed column, so four figures of different widths line up on their left
+   edge rather than ragging against the sentences. `flex: none` because a flex
+   item's automatic minimum size is its content and the min-width alone would
+   not stop this being squeezed by a long unbroken word beside it.
+   3.25rem holds "58%" at --text-xl; the 768px block raises both together. */
+.factFigure {
+  flex: none;
+  min-width: 3.25rem;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  /* 5.39:1 on --panel light, 7.76:1 dark. Both clear AA for body text, which
+     is the bar worth holding even though these are large enough to be judged
+     at 3:1. */
+  color: var(--sky-text);
+}
+
 /* :not(.actionLink) is load-bearing, not tidiness — the same trap About
    documents. The pills at the foot of the last section are <a>s inside a
    .section, so a bare `.section a` (0,1,1) outranks `.actionLink` (0,1,0)
@@ -277,6 +318,13 @@
   }
 
   .section h2 {
+    font-size: var(--text-2xl);
+  }
+
+  /* Tracking the heading, so a figure never outgrows the h2 above it. The
+     column widens with the glyphs. */
+  .factFigure {
+    min-width: 4rem;
     font-size: var(--text-2xl);
   }
 
