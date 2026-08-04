@@ -371,6 +371,14 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
           </div>
         </div>
 
+        {/* Two buttons, side by side, at every width.
+
+            There were three, and Cancel was the one that had to go: this sheet
+            already has three ways out that cost nothing to build — the close
+            button in its header, Escape, and a tap on the scrim — so the row
+            was spending a third of itself on the one action the reader can
+            take by doing almost anything. What is left is the two things only
+            this row can do. */}
         <div className={styles.modalActions}>
           {!showDeleteConfirm ? (
             <>
@@ -380,24 +388,15 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
                 disabled={isSubmitting}
                 className={styles.deleteButton}
               >
-                Delete Flush
+                Delete
               </button>
-              <div className={styles.rightActions}>
-                <button
-                  onClick={handleClose}
-                  disabled={isSubmitting}
-                  className={styles.cancelButton}
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSave}
-                  disabled={isSubmitting}
-                  className={styles.saveButton}
-                >
-                  {isSubmitting ? 'Saving...' : 'Save Changes'}
-                </button>
-              </div>
+              <button
+                onClick={handleSave}
+                disabled={isSubmitting}
+                className={styles.saveButton}
+              >
+                {isSubmitting ? 'Saving…' : 'Save'}
+              </button>
             </>
           ) : (
             <div className={styles.deleteConfirmation}>

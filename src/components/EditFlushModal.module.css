@@ -368,18 +368,34 @@
    inside the --sky face at every cell size. */
 /* Rule 2: the actions are separated by space rather than a rule. Stacked on a
    phone so every target is full width; the row returns at 480px. */
+/* Two buttons, one row, equal halves — at 320px as much as at 1280px.
+
+   It was a column that became a row at 480px, which is what three buttons
+   need: "Delete Flush", "Cancel" and "Save Changes" do not sit on one phone
+   line. Two do, and at one word each they do it at every width this app
+   supports, so the breakpoint that used to restack them is gone along with the
+   button that made it necessary.
+
+   Equal halves rather than a small Delete beside a wide Save. They are not
+   equal in weight — Delete is tinted and Save is the one filled --sky face in
+   the sheet, which is what says which one is the default — but they are equal
+   in reach, and the destructive one is behind a confirmation either way. A
+   half-width target is also well past the 44px minimum on the narrowest phone,
+   which a three-up row was not.
+
+   `grid`, not `flex`: equal columns are what `1fr 1fr` means, whereas flex
+   would size them from their labels and "Delete" and "Save" are not the same
+   length. The confirmation below replaces this row wholesale and lays itself
+   out, so it is spanned across both columns rather than squeezed into one. */
 .modalActions {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: var(--space-3);
   margin-top: var(--space-7);
 }
 
-.rightActions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+.modalActions > .deleteConfirmation {
+  grid-column: 1 / -1;
 }
 
 /* Destructive actions carry --bad; the two safe actions next to them stay
@@ -565,30 +581,17 @@
 
 /* Large phone: the action row fits side by side, so Delete can go back to the
    far end away from Save. */
+/* The confirmation is still two stacked buttons on a narrow phone — its labels
+   are a sentence rather than a word, and "Yes, delete" beside "Cancel" is the
+   one place in this sheet where a mis-tap cannot be undone, so they get the
+   room. The main row above needs no breakpoint any more. */
 @media (min-width: 480px) {
-  .modalActions {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-  }
-
-  .rightActions {
-    flex-direction: row;
-  }
-
   .confirmButtons {
     flex-direction: row;
     justify-content: flex-end;
   }
 
-  /* Tighter horizontal padding than the stacked state: at 480px the row has
-     408px to work with, and three buttons at var(--space-6) each side need
-     more than that, so the labels would wrap to two lines for the first ~25px
-     above the breakpoint. Trimming the padding is what buys the room —
-     nowrap would only trade the wrap for horizontal overflow. */
-  .deleteButton,
   .cancelButton,
-  .saveButton,
   .confirmDeleteButton {
     width: auto;
     padding: var(--space-3) var(--space-4);
