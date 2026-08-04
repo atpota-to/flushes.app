@@ -203,6 +203,14 @@
   --spring-soft: cubic-bezier(0.22, 1.2, 0.36, 1);
   --spring-big: cubic-bezier(0.3, 1.7, 0.5, 1);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* The mirror of --ease-out, and it exists for exits only.
+     --ease-out is an expo curve: about 85% of the change is spent in the first
+     third of the time. That is what makes an arrival feel eager, and it is
+     exactly wrong on the way out — a sheet leaving on it is all but invisible
+     before it has travelled far enough for anyone to see which way it went, so
+     the dismissal reads as a blink rather than as the sheet going somewhere.
+     Slow, then away: the thing gathers speed as it leaves. */
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
 
   --dur-1: 120ms;  /* press */
   --dur-2: 220ms;  /* hover, colour */
@@ -254,7 +262,9 @@
   --kf-pop: pop;
   --kf-pop-soft: popSoft;
   --kf-spring-up: springUp;
+  --kf-spring-down: springDown;
   --kf-fade-in: fadeIn;
+  --kf-fade-out: fadeOut;
   --kf-spin: spin;
   --kf-live-pulse: livePulse;
   --kf-shimmer: shimmer;
@@ -671,9 +681,27 @@
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+/* Leaving, and deliberately not springUp reversed.
+
+   An entrance overshoots because arriving past the mark and settling is what
+   makes a thing feel physical. A dismissal that did the same would rear up
+   before dropping, which reads as the sheet flinching rather than as the reader
+   putting it away — so this runs on --ease-out, straight down, no overshoot. It
+   is also shorter than the entrance: an arrival is worth watching and a
+   dismissal is in the way of whatever comes next. */
+@keyframes springDown {
+  0%   { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(24px) scale(0.96); }
+}
+
 @keyframes fadeIn {
   from { opacity: 0; }
   to   { opacity: 1; }
+}
+
+@keyframes fadeOut {
+  from { opacity: 1; }
+  to   { opacity: 0; }
 }
 
 @keyframes spin {

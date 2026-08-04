@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import styles from './EditFlushModal.module.css';
+import { useSheetDialog } from '@/lib/useSheetDialog';
 import { violatesPostingRules, sanitizeText, isAllowedEmoji } from '@/lib/content-filter';
 import { FLUSH_EMOJIS as APPROVED_EMOJIS, DEFAULT_FLUSH_EMOJI } from '@/lib/flush-emoji';
 import { MAX_FLUSH_LENGTH } from './ComposeFlushModal';
@@ -79,16 +80,11 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  // The dialog is portalled into <body>, which does not exist during SSR, so
-  // the target is picked up after mount.
-  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
 
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const textInputRef = useRef<HTMLInputElement>(null);
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
   const confirmDeleteRef = useRef<HTMLButtonElement>(null);
   const emojiRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const openerRef = useRef<HTMLElement | null>(null);
   const wasConfirmingRef = useRef(false);
   const flushDataRef = useRef(flushData);
 
@@ -96,13 +92,25 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
   const titleId = `${baseId}-title`;
   const emojiLabelId = `${baseId}-emoji-label`;
   const deleteWarningId = `${baseId}-delete-warning`;
+  // Was the literal "flush-text", which is the one id in this file that was not
+  // derived from useId — so two of these mounted at once (the feed and a
+  // permalink both render one) put duplicate ids in the document and the label
+  // pointed at whichever came first.
+  const fieldId = `${baseId}-text`;
 
   const isModalOpen = isOpen && flushData !== null;
   const flushUri = flushData?.uri ?? null;
 
-  useEffect(() => {
-    setPortalTarget(document.body);
-  }, []);
+  // The field holds words the reader has already written, so landing on it is
+  // more useful here than in the composer — but it costs the same half-screen
+  // of software keyboard, over the same emoji reel, so the phone still skips
+  // it. See useSheetDialog.
+  const initialFocus = useCallback(() => textInputRef.current, []);
+  const { dialogRef, panelRef, closing, portalTarget } = useSheetDialog({
+    isOpen: isModalOpen,
+    initialFocus,
+    skipOnPhone: true,
+  });
 
   // Declared before the reset effect so the reset always reads the current
   // props even though it does not depend on them.
@@ -129,55 +137,6 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
     setError(null);
     setShowDeleteConfirm(false);
   }, [flushUri]);
-
-  // showModal() is what makes this a dialog: it puts the element in the top
-  // layer, traps Tab inside it, makes the rest of the page inert and fires
-  // `cancel` on Escape. The previous plain <div> backdrop did none of that —
-  // focus stayed in the feed behind it.
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    if (isModalOpen) {
-      if (!dialog.open) {
-        openerRef.current =
-          document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        dialog.showModal();
-        // Land on the field being edited rather than on the close button,
-        // which is where the dialog focusing steps would otherwise put us.
-        textInputRef.current?.focus();
-      }
-      return;
-    }
-
-    if (dialog.open) {
-      dialog.close();
-      // close() returns focus to whatever was focused when showModal() ran,
-      // but only while that element is still in the document — a save or a
-      // delete re-renders the feed the trigger lives in. Re-aim at the
-      // remembered trigger if the browser could not.
-      const opener = openerRef.current;
-      if (opener && opener.isConnected && document.activeElement !== opener) {
-        opener.focus();
-      }
-      openerRef.current = null;
-    }
-    // portalTarget is a dependency because the <dialog> does not exist until it
-    // is set: on the render where isModalOpen first becomes true there may be
-    // no element to call showModal() on yet, and without this the effect would
-    // not run again once there is.
-  }, [isModalOpen, portalTarget]);
-
-  // A modal dialog does not stop the page behind it from scrolling.
-  useEffect(() => {
-    if (!isModalOpen) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [isModalOpen]);
 
   // The confirmation replaces the buttons the click came from, so without this
   // focus would drop to the body and the warning would go unannounced.
@@ -319,15 +278,21 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
   return createPortal(
     <dialog
       ref={dialogRef}
-      className={styles.dialog}
+      className={`${styles.dialog} ${closing ? styles.closing : ''}`}
       aria-modal="true"
       aria-labelledby={titleId}
       onClick={handleDialogClick}
       onCancel={handleDialogCancel}
     >
-      <div className={styles.modalContent}>
+      {/* tabindex="-1" so the hook can land focus here when it skips the text
+          field; see useSheetDialog. */}
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className={`${styles.sheet} ${closing ? styles.closing : ''}`}
+      >
         <div className={styles.modalHeader}>
-          <h2 id={titleId}>Edit Your Flush</h2>
+          <h2 id={titleId}>Edit your flush</h2>
           <button
             className={styles.closeButton}
             onClick={handleClose}
@@ -344,31 +309,21 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
           {error && <div className={styles.error}>{error}</div>}
         </div>
 
-        <div className={styles.formGroup}>
-          <label htmlFor="flush-text">What&rsquo;s your status? (optional)</label>
-          <div className={styles.inputWrapper}>
-            <span className={styles.inputPrefix}>{IS_PREFIX}</span>
-            <input
-              id="flush-text"
-              ref={textInputRef}
-              type="text"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="flushing"
-              maxLength={MAX_FLUSH_LENGTH - IS_PREFIX.length}
-              disabled={isSubmitting}
-              className={styles.inputWithPrefix}
-            />
-          </div>
-          <div className={styles.charCount}>
-            {text.length + IS_PREFIX.length}/{MAX_FLUSH_LENGTH}
-          </div>
-        </div>
+        {/* Emoji first, then the words, and the labels are the composer's.
 
+            This used to run the other way round — the field, then "Select
+            Emoji" — which meant the two forms for the same object asked for its
+            two parts in opposite orders and named them differently. Nothing was
+            gained by it. The picker is also the bulkier control, so having it
+            first is what lets the sheet be read top to bottom on a phone
+            without the field and its counter splitting the header from the
+            reel. */}
         <div className={styles.formGroup}>
           {/* A <label> with no htmlFor labels nothing; this is a span wired up
               with aria-labelledby instead. */}
-          <span className={styles.groupLabel} id={emojiLabelId}>Select Emoji</span>
+          <span className={styles.groupLabel} id={emojiLabelId}>
+            Pick an emoji for your flush
+          </span>
           <div className={styles.emojiGrid} role="radiogroup" aria-labelledby={emojiLabelId}>
             {APPROVED_EMOJIS.map((emoji, index) => {
               const isSelected = selectedEmoji === emoji;
@@ -392,6 +347,27 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
                 </button>
               );
             })}
+          </div>
+        </div>
+
+        <div className={styles.formGroup}>
+          <label htmlFor={fieldId}>Add a few words to your flush (optional)</label>
+          <div className={styles.inputWrapper}>
+            <span className={styles.inputPrefix}>{IS_PREFIX}</span>
+            <input
+              id={fieldId}
+              ref={textInputRef}
+              type="text"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder="flushing"
+              maxLength={MAX_FLUSH_LENGTH - IS_PREFIX.length}
+              disabled={isSubmitting}
+              className={styles.inputWithPrefix}
+            />
+          </div>
+          <div className={styles.charCount}>
+            {text.length + IS_PREFIX.length}/{MAX_FLUSH_LENGTH}
           </div>
         </div>
 

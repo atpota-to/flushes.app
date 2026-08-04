@@ -1,62 +1,108 @@
-/* The element is a native <dialog> opened with showModal(), so it lives in the
-   top layer and needs no z-index. It is stretched over the viewport and paints
-   the scrim itself rather than leaving that to ::backdrop, because ::backdrop
-   did not inherit custom properties in older engines and var(--scrim) would
-   have resolved to nothing there. Stretching it also means a click that lands
-   on the dialog itself is unambiguously a click outside the card. */
+/* ==========================================================================
+   Edit flush — Squish
+
+   A bottom sheet on a phone and a centred dialog from 640px up, which is the
+   composer's shape and deliberately so: these two are the same form. One picks
+   an emoji and a few words to post, the other picks an emoji and a few words to
+   replace what was posted, and having them arrive differently made the second
+   one feel like a different feature rather than the same one, revisited. It was
+   a centred card at every width — so on a phone it landed in the middle of the
+   screen while the composer rose from the bottom edge.
+
+   What is genuinely different stays different: this one can delete the thing it
+   is editing, and that lives at the bottom in its own actions row.
+   ========================================================================== */
+
+/* The dialog element is the full-viewport layer; .sheet is the visible panel.
+   Padding rather than margin so the panel can be pinned to the bottom edge on a
+   phone and centred above it.
+
+   The scrim moved to ::backdrop, where it belongs. This used to paint it on the
+   dialog itself, on the reasoning that ::backdrop did not inherit custom
+   properties in older engines — true, and the fix for that is the var()
+   fallback below, not giving up the pseudo-element. Painting it on the dialog
+   is what made the panel unable to animate out from under a scrim that was part
+   of the same box. */
 .dialog {
   /* The UA stylesheet gives <dialog> `color: CanvasText`, which cuts the
      inheritance chain from <body> — so every descendant that does not set its
      own colour falls back to black, against rule 1. Restated here so the
      dialog inherits the palette like any other surface. */
   color: var(--ink);
-  position: fixed;
-  inset: 0;
   width: 100%;
-  height: 100%;
   max-width: 100%;
   max-height: 100%;
+  height: 100%;
   margin: 0;
-  /* Small gutter, generous card: on a phone the card is near-full-width and
-     does its padding on the inside. */
-  padding: var(--space-3);
+  padding: 0;
   /* `none`, not a token: this is the UA's default 2px dialog border being
      removed, not decoration being drawn. */
   border: none;
-  /* Was rgba(135, 206, 250, 0.74): a 74%-opaque sky-blue wash that tinted the
-     page rather than dimming it. */
-  background: var(--scrim);
-  backdrop-filter: blur(4px);
-  color: var(--ink);
+  background: transparent;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
 }
 
-.dialog[open] {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+/* The UA hides a closed <dialog> with `dialog:not([open]) { display: none }`,
+   but that is a user-agent rule and the author-origin `display: flex` above
+   beats it whatever the specificity says — origin wins first. Without this the
+   closed sheet lays itself out at the end of <body>, a full viewport tall, on
+   every page that mounts it. */
+.dialog:not([open]) {
+  display: none;
+}
+
+/* The literal is a var() fallback, not a separate declaration: older engines do
+   not inherit custom properties into ::backdrop, and an unresolved var(--scrim)
+   would be invalid at computed-value time and land on `transparent` rather than
+   on anything declared above it. */
+.dialog::backdrop {
+  background-color: var(--scrim, rgba(16, 48, 74, 0.5));
   animation: var(--kf-fade-in) var(--dur-3) var(--ease-out);
 }
 
-.dialog::backdrop {
-  background: transparent;
+/* The scrim leaves with the panel rather than after it. `forwards` matters
+   here: the fade would otherwise snap back to full opacity on its last frame
+   and flash the page dark just as the sheet finishes going. */
+.dialog.closing::backdrop {
+  animation: var(--kf-fade-out) var(--dur-3) var(--ease-in) forwards;
 }
 
-/* max-height: 100% resolves against the dialog's content box — the viewport
-   minus its gutter — so the card can never be taller than the screen and the
-   body scrolls instead. */
-.modalContent {
+.sheet {
   width: 100%;
   max-height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--space-5);
+  -webkit-overflow-scrolling: touch;
+  padding: var(--space-4) var(--space-4) var(--space-6);
+  /* Clears the home indicator on a phone; resolves to 0 everywhere else. */
+  padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
   background-color: var(--panel);
   background-image: var(--sheen);
-  border-radius: var(--r-xl);
+  /* Rounded at the top only: it is anchored to the bottom edge on a phone, and
+     rounding corners that sit off-screen just wastes them. */
+  border-radius: var(--r-xl) var(--r-xl) 0 0;
   /* The one place --sh-float belongs: a floating surface, not an inflated one. */
   box-shadow: var(--sh-float);
   animation: var(--kf-spring-up) var(--dur-4) var(--spring-big) backwards;
+}
+
+/* The exit. `forwards` holds the last frame — without it the panel would snap
+   back to full size for the frame between the animation ending and the hook's
+   close() landing, which is the flicker this whole arrangement exists to avoid.
+   useSheetDialog listens for this animation ending and closes the dialog then,
+   so the duration here is the delay before the sheet actually goes. */
+.sheet.closing {
+  animation: var(--kf-spring-down) var(--dur-3) var(--ease-in) forwards;
+}
+
+/* The panel is a focus target — the hook lands here when it skips the text
+   field on a phone — and a 100%-wide box would ring the whole sheet. It is
+   already the thing the reader is looking at, so the ring says nothing. */
+.sheet:focus-visible {
+  outline: none;
 }
 
 .modalHeader {
@@ -118,13 +164,15 @@
   cursor: not-allowed;
 }
 
-/* One visible focus ring for everything in the dialog. Native <dialog> keeps
-   Tab inside, which only helps if the stop it lands on can be seen. */
-.modalContent button:focus-visible,
-.modalContent input:focus-visible {
-  outline: 3px solid var(--sky-text);
-  outline-offset: 3px;
-}
+/* The blanket ring that used to live here — `.modalContent button:focus-visible,
+   .modalContent input:focus-visible` — is gone, and the text field is the
+   reason. globals.css already rings every :focus-visible element with the same
+   3px --sky-text at the same offset, so on buttons it restated the default; but
+   at (0,2,1) it also outranked `.inputWithPrefix:focus { outline: none }`,
+   which is the rule that stops the input from drawing a ring inside the well
+   that is already drawing one. The result was two concentric rings the moment
+   the field took focus, one pale and one dark, and the composer — which has no
+   such rule — showed a single ring on the identical markup. */
 
 /* Was --error-color (#ff5252) on --error-background, which is 2.9:1 in light
    mode; --bad on --bad-soft is 4.92:1 light / 4.65:1 dark. */
@@ -518,10 +566,6 @@
 /* Large phone: the action row fits side by side, so Delete can go back to the
    far end away from Save. */
 @media (min-width: 480px) {
-  .modalContent {
-    padding: var(--space-6);
-  }
-
   .modalActions {
     flex-direction: row;
     justify-content: space-between;
@@ -551,14 +595,26 @@
   }
 }
 
-@media (min-width: 768px) {
+/* ==========================================================================
+   640px — off the bottom edge, centred.
+
+   The same number the composer centres at, and the same number
+   useSheetDialog reads to decide whether focusing the text field is free or
+   costs the reader half the screen in software keyboard. Three copies of one
+   breakpoint, and the two stylesheets are why it is a literal in each: a
+   custom property cannot be used in a media query.
+   ========================================================================== */
+@media (min-width: 640px) {
   .dialog {
-    padding: var(--space-6);
+    justify-content: center;
+    align-items: center;
+    padding: var(--space-5);
   }
 
-  .modalContent {
-    max-width: 600px;
-    padding: var(--space-7);
+  .sheet {
+    max-width: 34rem;
+    padding: var(--space-6);
+    padding-bottom: var(--space-6);
     border-radius: var(--r-xl);
   }
 
@@ -567,17 +623,10 @@
   }
 }
 
-/* Desktop: the extra width goes into the card and into bigger emoji targets
-   rather than into empty gutters. */
+/* Desktop: the extra width goes into bigger emoji targets rather than into a
+   wider card. The measure stays where it is — this is a form with one short
+   field in it, and 720px of it was a lot of white either side of the words. */
 @media (min-width: 1080px) {
-  .dialog {
-    padding: var(--space-8);
-  }
-
-  .modalContent {
-    max-width: 720px;
-  }
-
   .emojiGrid {
     grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
     gap: var(--space-3);

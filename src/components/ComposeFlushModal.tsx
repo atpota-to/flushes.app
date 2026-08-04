@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import styles from './ComposeFlushModal.module.css';
-import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
+import { useSheetDialog } from '@/lib/useSheetDialog';
 import {
   FLUSH_EMOJIS as EMOJIS,
   DEFAULT_FLUSH_EMOJI,
@@ -55,54 +55,25 @@ export default function ComposeFlushModal({
   const [selectedEmoji, setSelectedEmoji] = useState<FlushEmoji>(DEFAULT_FLUSH_EMOJI);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // <body> does not exist during SSR, so the portal target is taken after mount.
-  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
 
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const textInputRef = useRef<HTMLInputElement>(null);
   const emojiRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const openerRef = useRef<HTMLElement | null>(null);
 
   const baseId = useId();
   const titleId = `${baseId}-title`;
   const emojiLabelId = `${baseId}-emoji-label`;
   const fieldId = `${baseId}-text`;
 
-  useEffect(() => {
-    setPortalTarget(document.body);
-  }, []);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    if (isOpen) {
-      if (!dialog.open) {
-        openerRef.current =
-          document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        dialog.showModal();
-        // Land on the text field. The dialog focusing steps would otherwise
-        // pick the close button, and the first thing anyone wants to do here is
-        // type — the emoji already has a sensible default.
-        textInputRef.current?.focus();
-      }
-      return;
-    }
-
-    if (dialog.open) {
-      dialog.close();
-      // close() restores focus only while the opener is still in the document.
-      const opener = openerRef.current;
-      if (opener && opener.isConnected && document.activeElement !== opener) {
-        opener.focus();
-      }
-      openerRef.current = null;
-    }
-    // portalTarget: the <dialog> does not exist until it is set, so on the
-    // render where isOpen first becomes true there may be nothing to open yet.
-  }, [isOpen, portalTarget]);
-
-  useBodyScrollLock(isOpen);
+  // On a laptop this lands on the field, because the emoji already has a
+  // sensible default and the next thing anyone does is type. On a phone the
+  // hook skips it: see `skipOnPhone`, and note that the emoji reel — the thing
+  // the keyboard would cover — is the first control in this sheet.
+  const initialFocus = useCallback(() => textInputRef.current, []);
+  const { dialogRef, panelRef, closing, portalTarget } = useSheetDialog({
+    isOpen,
+    initialFocus,
+    skipOnPhone: true,
+  });
 
   // Start clean each time it opens rather than on close, so nothing is wiped
   // while the closing transition is still running.
@@ -187,7 +158,7 @@ export default function ComposeFlushModal({
   return createPortal(
     <dialog
       ref={dialogRef}
-      className={styles.dialog}
+      className={`${styles.dialog} ${closing ? styles.closing : ''}`}
       aria-labelledby={titleId}
       // Escape and the backdrop both mean "close"; without this the dialog
       // would close natively while React still thought it was open.
@@ -199,7 +170,13 @@ export default function ComposeFlushModal({
         if (event.target === dialogRef.current) onClose();
       }}
     >
-      <div className={styles.sheet}>
+      {/* tabindex="-1" so the hook can land focus here when it skips the text
+          field; see useSheetDialog. */}
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className={`${styles.sheet} ${closing ? styles.closing : ''}`}
+      >
         <div className={styles.header}>
           <h2 id={titleId} className={styles.title}>
             Post a flush
