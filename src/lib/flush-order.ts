@@ -25,28 +25,32 @@ import type { FlushEntry } from './types/flush';
  * exactly; the two must agree or a flush changes position the moment it stops
  * being a live arrival and becomes a row.
  *
- * **Backdating is respected.** Someone importing their own history, or writing
- * a flush this morning meant to have happened last night, keeps the date they
- * asked for. Substituting "now" for a deliberate backdate would not merely lose
- * the date — it would promote the flush to the top of the feed, the one thing a
- * backdated flush must never do.
+ * **Backdating is allowed, up to a week.** Writing a flush this morning meant
+ * to have happened last night keeps the date it asked for and the feed position
+ * that goes with it. Dating one to 2019 does not — substituting the reference
+ * time there is what stops a flush claiming a place in a history it was not
+ * part of.
  *
- * The two directions are asymmetric on purpose. The past is believed down to a
- * floor that exists to catch nonsense rather than age — `0001-01-01`, epoch
- * zero from a null date, a dead clock battery — and 2020 is comfortably before
- * any AT Protocol record could exist. The future is never believed: it is
- * always wrong, and it is the only direction that can be abused, since a flush
- * dated 2099 would pin itself to the top permanently.
+ * The two directions are asymmetric on purpose. The past is believed for seven
+ * days; beyond that the claim is either backdating past what the product allows
+ * or outright nonsense (`0001-01-01`, epoch zero from a null date, a dead clock
+ * battery). The future is never believed at all: it is always wrong, and it is
+ * the only direction that can be abused, since a flush dated 2099 would pin
+ * itself to the top permanently.
+ *
+ * `seenAtMs` stands in for the server's `committed_at` — when the record
+ * entered the network. For a live Jetstream arrival those are the same moment
+ * to within a second, which is the only case this function is asked about.
  */
-const EARLIEST_MS = Date.UTC(2020, 0, 1);
+const BACKDATE_LIMIT_MS = 7 * 24 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function flushSortTime(createdAt: string | null | undefined, seenAtMs: number): number {
   if (typeof createdAt !== 'string' || !createdAt) return seenAtMs;
   const ms = Date.parse(createdAt);
   if (Number.isNaN(ms)) return seenAtMs;
-  // Nonsense, not merely old.
-  if (ms < EARLIEST_MS) return seenAtMs;
+  // Backdated past the allowance, or nonsense.
+  if (ms < seenAtMs - BACKDATE_LIMIT_MS) return seenAtMs;
   // A day of slack absorbs ordinary clock skew.
   if (ms > seenAtMs + DAY_MS) return seenAtMs;
   return ms;
