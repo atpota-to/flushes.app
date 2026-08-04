@@ -40,6 +40,23 @@ interface ReactionBarProps {
    * and has no business fetching, so the box is here and the line is passed in.
    */
   children?: ReactNode;
+  /**
+   * Hand the rest of the palette to somebody else.
+   *
+   * Given, the "+24" chip stops unfolding the reel in place and calls this
+   * instead — which is how a phone gets the dial: the parent opens it, and the
+   * reel stays at the eight one-tap chips it opened with. Omitted, the chip
+   * expands inline, which is what a pointer wants, because a grid you can click
+   * any cell of beats a dial you have to spin.
+   *
+   * The decision is the parent's rather than this component's on purpose: it is
+   * the drawer that knows whether there is a dial to open.
+   */
+  onMore?: () => void;
+  /** Whether whatever `onMore` opens is currently open, for the chip's state. */
+  moreOpen?: boolean;
+  /** What `onMore` opens, so the chip can point `aria-controls` at it. */
+  moreControlsId?: string;
 }
 
 /**
@@ -110,6 +127,9 @@ export default function ReactionBar({
   disabled = false,
   error = null,
   children = null,
+  onMore,
+  moreOpen = false,
+  moreControlsId,
 }: ReactionBarProps) {
   const popoverId = useId();
   const reelId = useId();
@@ -230,7 +250,11 @@ export default function ReactionBar({
    * more" would be one they could not remove without first knowing to go
    * looking for it.
    */
-  const visibleEmojis: readonly ReactionEmoji[] = expanded
+  // `onMore` takes the reel out of the expanding business entirely: the parent
+  // is opening a dial over the top and the eight one-tap chips stay put behind
+  // it, so there is no state in here that could unfold them.
+  const canExpandInline = onMore === undefined;
+  const visibleEmojis: readonly ReactionEmoji[] = expanded && canExpandInline
     ? REACTION_EMOJIS
     : REACTION_EMOJIS.filter(
         (emoji) =>
@@ -415,28 +439,35 @@ export default function ReactionBar({
    * onto the same reel.
    */
   const renderMoreButton = () => {
-    if (!expanded && hiddenCount === 0) return null;
+    // Open counts as "showing", whichever thing is doing the showing.
+    const showingAll = canExpandInline ? expanded : moreOpen;
+    if (!showingAll && hiddenCount === 0) return null;
 
     return (
       <button
         type="button"
-        aria-expanded={expanded}
-        aria-controls={compact ? popoverId : reelId}
+        aria-expanded={showingAll}
+        aria-controls={
+          canExpandInline ? (compact ? popoverId : reelId) : moreControlsId
+        }
         aria-label={
-          expanded
+          showingAll
             ? 'Show fewer reactions'
             : `Show all ${formatCount(REACTION_EMOJIS.length)} reactions`
         }
         className={`${styles.emojiButton} ${styles.moreButton}`}
-        onClick={() => setExpanded((wasExpanded) => !wasExpanded)}
+        onClick={() => {
+          if (onMore) onMore();
+          else setExpanded((wasExpanded) => !wasExpanded);
+        }}
       >
         {/* U+2212, the minus sign, rather than the hyphen-minus on the keyboard:
             it is the character cut to match the "+" it replaces, and a hyphen at
             --text-lg is a third of that width and reads as a speck. */}
         <span aria-hidden="true" className={styles.moreGlyph}>
-          {expanded ? '−' : '+'}
+          {showingAll ? '−' : '+'}
         </span>
-        {!expanded && (
+        {!showingAll && (
           <span aria-hidden="true" className={styles.moreCount}>
             {formatCount(hiddenCount)}
           </span>

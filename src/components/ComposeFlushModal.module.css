@@ -186,6 +186,19 @@
 /* ==========================================================================
    Emoji reel
    ========================================================================== */
+/* The dial takes the grid's place below 640px — see the fork in the component.
+   It is a recessed reel like the grid it replaces, so the swap changes the
+   control without changing what the sheet is made of. */
+.emojiDial {
+  /* The disc is drawn past the bottom of the dial's own box; this cuts it at a
+     rounded corner instead of letting it run down over the text field. */
+  overflow: hidden;
+  padding: var(--space-2) var(--space-2) var(--space-3);
+  border-radius: var(--r-lg);
+  background-color: var(--sky-softer);
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
+}
+
 .emojiGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));

@@ -1093,37 +1093,18 @@
    from 320px up and there is no breakpoint at which a sticker moves. */
 
 /* ==========================================================================
-   Engagement drawer
+   The sheet
 
-   The panel that expands inside the card: the reaction wells, who reacted, the
-   thread and the composer. EngagementDrawer.module.css styles the panel; these
-   three rules are the height animation, which belongs to the row.
+   There is no drawer here any more. A tap used to unfold the row in place —
+   `.drawerWrap` animating grid-template-rows 0fr -> 1fr with a clip inside it —
+   which meant the thing you tapped was regularly pushed off the top of a phone
+   by the panel it had just opened. `FlushSheet` comes up over the feed in the
+   top layer instead, so the rows behind it do not move at all, and the height
+   animation those three rules existed for is now the sheet's own entrance.
 
-   grid-template-rows 0fr -> 1fr rather than a max-height guess. A max-height
-   has to be larger than the tallest thread anyone will ever open, which makes
-   the transition run at a speed nobody chose and finish early for a short one;
-   an fr track measures the content itself. `overflow: hidden` on the clip is
-   what makes a grid item's automatic minimum size zero — load-bearing, not
-   tidiness, because without it the row never collapses at all.
-
-   The clip stays here rather than on .feedItem: the card must not clip, or the
-   milestone sticker overhanging its edge would be cut in half.
+   `.openItem` below stays: the row still shows that it is the one the sheet is
+   about.
    ========================================================================== */
-
-.drawerWrap {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows var(--dur-4) var(--spring-soft);
-}
-
-.drawerWrapOpen {
-  grid-template-rows: 1fr;
-}
-
-.drawerClip {
-  overflow: hidden;
-  min-height: 0;
-}
 
 .loadMoreButton {
   width: 100%;

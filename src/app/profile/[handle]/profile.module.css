@@ -1162,53 +1162,18 @@
    needs no width the card does not already have. */
 
 /* ==========================================================================
-   Engagement drawer
+   The sheet
 
-   The panel that expands inside the card. EngagementDrawer.module.css styles
-   the panel; these rules are the height animation, which belongs to the row.
+   There is no drawer here any more. A tap used to unfold the row in place —
+   `.drawerWrap` animating grid-template-rows 0fr -> 1fr with a clip inside it —
+   which meant the thing you tapped was regularly pushed off the top of a phone
+   by the panel it had just opened. `FlushSheet` comes up over the feed in the
+   top layer instead, so the rows behind it do not move at all, and the height
+   animation those three rules existed for is now the sheet's own entrance.
 
-   grid-template-rows 0fr -> 1fr rather than a max-height guess. A max-height
-   has to be larger than the tallest thread anyone will ever open, which makes
-   the transition run at a speed nobody chose and finish early for a short one;
-   an fr track measures the content itself. `overflow: hidden` on the clip is
-   what makes a grid item's automatic minimum size zero — load-bearing, not
-   tidiness, because without it the row never collapses at all.
-
-   The clip stays here rather than on .feedItem: the card must not clip, or the
-   milestone sticker overhanging its edge would be cut in half.
+   `.openItem` below stays: the row still shows that it is the one the sheet is
+   about.
    ========================================================================== */
-
-.drawerWrap {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows var(--dur-4) var(--spring-soft);
-}
-
-.drawerWrapOpen {
-  grid-template-rows: 1fr;
-}
-
-/* `visibility` is doing accessibility work, not decoration.
- *
- * A closed drawer stays in the DOM once it has been opened — unmounting it in
- * the same commit that starts the collapse leaves the grid track with nothing
- * to measure, so the panel would vanish instead of closing. But a panel clipped
- * to zero height is still in the accessibility tree and its buttons are still
- * in the tab order, which would put eight reaction wells and a composer between
- * one row and the next for a keyboard reader. `visibility: hidden` takes both
- * away; it is applied on a delay so it lands after the collapse rather than
- * during it, and lifted with no delay at all on the way open. */
-.drawerClip {
-  overflow: hidden;
-  min-height: 0;
-  visibility: hidden;
-  transition: visibility 0s linear var(--dur-4);
-}
-
-.drawerWrapOpen .drawerClip {
-  visibility: visible;
-  transition: visibility 0s;
-}
 
 /* Shown under the rows that have already arrived while the crawl keeps
    paging, so a partial feed doesn't read as the whole feed. */
