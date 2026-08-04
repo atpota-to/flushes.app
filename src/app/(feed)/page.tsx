@@ -22,7 +22,7 @@ import EngagementDrawer from '@/components/EngagementDrawer';
 import FirstFlushNote from '@/components/FirstFlushNote';
 import FundraiserBar from '@/components/FundraiserBar';
 import { FeedRowSkeleton } from '@/components/Skeleton';
-import { parseDonations, type Donation } from '@/lib/donations';
+import { DONATIONS_ENABLED, parseDonations, type Donation } from '@/lib/donations';
 import { ALL_GENDER_LINE } from '@/lib/fundraiser';
 import { isAllowedEmoji, type FlushEmoji } from '@/lib/flush-emoji';
 import { toneFor } from '@/lib/emoji-tone';
@@ -450,29 +450,31 @@ export default function Home() {
   }, [entries, pendingEntries]);
 
   /* ---------------------------------------------------------------------
-   * Donations
+   * Donations — off. See the note at the top of lib/donations for why.
    *
-   * One request per page load, to a route cached for five minutes at the edge
-   * for the whole site — so this costs the charity's endpoint twelve reads an
-   * hour no matter how many people are here. See /api/fundraiser/donations.
+   * `DONATIONS_ENABLED` is false, so the URL passed to `useJsonQuery` is null
+   * and no request is made: that is the hook's own documented way to hold off,
+   * the same mechanism the profile search uses while a debounce settles. There
+   * is no route behind that path any more either, so this is belt and braces —
+   * the flag is what stops the request, and the deleted route is what makes it
+   * impossible.
    *
-   * There is no refetch and no stream. A donation that lands while somebody is
-   * reading appears on their next visit, which is the right amount of effort
-   * for a row that reports something that happened on another website: the
-   * alternative is polling somebody else's server on a timer from every open
-   * tab, which is exactly what the Jetstream socket exists to avoid doing for
-   * flushes.
+   * The rest of the pipeline stays wired on purpose. `parseDonations` gets
+   * undefined and answers with an empty array, `mergeFeedRows` returns the flush
+   * list untouched, and the feed is exactly what it was before donations
+   * existed. Flipping the flag alone will not bring them back; it needs a source
+   * to read, which is the whole discussion in lib/donations.
    *
-   * A failure is silent by design. The route answers 200 with an empty list for
-   * every failure it has, and an empty list here means a feed of flushes, which
-   * is what the feed was last week.
+   * When it was on: one request per page load to an edge-cached route, no
+   * refetch and no stream, because a donation happens on another website and a
+   * timer in every open tab is what the Jetstream socket exists to avoid.
    * ------------------------------------------------------------------ */
   const { data: donationData } = useJsonQuery<{ donations?: unknown }>(
-    '/api/fundraiser/donations',
+    DONATIONS_ENABLED ? '/api/fundraiser/donations' : null,
   );
-  // Re-checked on this side rather than trusted from the route, for the reason
-  // `parseFundraiserTotal` is: the response is CDN-cached, so a copy minted by
-  // an older deployment can outlive the code that made it.
+  // Re-checked on this side rather than trusted from the response, for the
+  // reason `parseFundraiserTotal` is: the payload would be CDN-cached, so a copy
+  // minted by an older deployment can outlive the code that made it.
   const donations = useMemo(
     () => parseDonations(donationData?.donations),
     [donationData],
