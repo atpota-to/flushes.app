@@ -118,9 +118,23 @@ export default function AboutPage() {
       <div className={styles.section}>
         <h2>Bugs and ideas</h2>
         <p>
-          Both go to <a href="https://bsky.app/profile/flushes.app" target="_blank" rel="noopener noreferrer">@flushes.app</a> on Bluesky.
+          Reply or DM to <a href="https://bsky.app/profile/flushes.app" target="_blank" rel="noopener noreferrer">@flushes.app</a> on Bluesky.
         </p>
         <div className={styles.actionLinks}>
+          {/* First in the row because it is the one that belongs to this
+              section — the other three are the page's way onward, and this is
+              where a bug report can go and read the thing it is about. An <a>
+              rather than a <Link>: it leaves the site, and .actionLink is
+              exactly the class `.section a:not(.actionLink)` is written to
+              step aside for. */}
+          <a
+            href="https://tangled.org/atpota.to/flushes.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={styles.actionLink}
+          >
+            Code
+          </a>
           <Link href="/shortcut" className={styles.actionLink}>Get the shortcut</Link>
           <Link href="/stats" className={styles.actionLink}>Flush stats</Link>
           <Link href="/" className={styles.actionLink}>Back to the feed</Link>
