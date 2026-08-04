@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useId } from 'react';
+import { useSoapTap } from '@/lib/useSoapTap';
 import Link from 'next/link';
 import styles from './stats.module.css';
 import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
@@ -32,6 +33,8 @@ interface StatsData {
 }
 
 export default function StatsPage() {
+  // The tiles look pressable and are not; a tap gets soap. See lib/useSoapTap.
+  const soap = useSoapTap();
   const [statsData, setStatsData] = useState<StatsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -126,23 +129,23 @@ export default function StatsPage() {
           <section className={styles.overallStats}>
             <h2>Overall Flush Activity</h2>
             <div className={styles.statsGrid}>
-              <div className={styles.statCard}>
+              <div className={styles.statCard} onPointerDown={soap}>
                 <div className={styles.statValue}>{statsData.totalCount.toLocaleString()}</div>
                 <div className={styles.statLabel}>Total flushes</div>
               </div>
-              <div className={styles.statCard}>
+              <div className={styles.statCard} onPointerDown={soap}>
                 <div className={styles.statValue}>{statsData.flushesPerDay.toLocaleString()}</div>
                 <div className={styles.statLabel}>Flushes per day</div>
               </div>
-              <div className={styles.statCard}>
+              <div className={styles.statCard} onPointerDown={soap}>
                 <div className={styles.statValue}>{statsData.totalFlushers.toLocaleString()}</div>
                 <div className={styles.statLabel}>Total flushers</div>
               </div>
-              <div className={styles.statCard}>
+              <div className={styles.statCard} onPointerDown={soap}>
                 <div className={styles.statValue}>{statsData.monthlyActiveFlushers.toLocaleString()}</div>
                 <div className={styles.statLabel}>Monthly active flushers</div>
               </div>
-              <div className={styles.statCard}>
+              <div className={styles.statCard} onPointerDown={soap}>
                 <div className={styles.statValue}>{statsData.dailyActiveFlushers.toLocaleString()}</div>
                 <div className={styles.statLabel}>Daily active flushers (avg)</div>
               </div>

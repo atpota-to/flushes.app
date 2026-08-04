@@ -1,6 +1,7 @@
 'use client';
 
 import { useId } from 'react';
+import { useSoapTap } from '@/lib/useSoapTap';
 import { Skeleton } from './Skeleton';
 import styles from './AchievementGrid.module.css';
 import type { Achievement } from '@/lib/achievements';
@@ -45,11 +46,16 @@ function AchievementTile({
 }): JSX.Element {
   const { name, description, emoji, detail, unlocked, progress } = achievement;
   const pct = percent(progress);
+  // A badge is a card the size of a button and there is nothing behind it.
+  // Unlocked ones get a bigger burst than the rest — the tile somebody earned
+  // is the one worth answering loudest. See lib/useSoapTap.
+  const soap = useSoapTap(unlocked ? 9 : 4);
 
   return (
     <li
       className={unlocked ? styles.tile : `${styles.tile} ${styles.locked}`}
       title={`${name}: ${description}`}
+      onPointerDown={soap}
     >
       <div className={styles.tileHead}>
         <span className={styles.tileEmoji} aria-hidden="true">
