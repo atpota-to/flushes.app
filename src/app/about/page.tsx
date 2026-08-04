@@ -146,7 +146,7 @@ export default function AboutPage() {
       <div className={styles.section}>
         <h2>Who makes it</h2>
         <p>
-          <a href="https://bsky.app/profile/dame.is" target="_blank" rel="noopener noreferrer">Dame</a> wrote
+          <a href="https://bsky.app/profile/dame.is" target="_blank" rel="noopener noreferrer">Dame</a> created
           the first version to find out what a custom record type on the AT
           Protocol could do. <a href="https://atpota.to/" target="_blank" rel="noopener noreferrer">atpotato</a> runs
           it now, and it has grown reactions, replies, profiles and a fundraiser
