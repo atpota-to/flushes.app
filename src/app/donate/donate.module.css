@@ -1,0 +1,399 @@
+/* ==========================================================================
+   Donate — Squish
+
+   Built on About's shape — a bare header on the sky ground, then a stack of
+   panel cards — with two deliberate departures.
+
+   The first is the appeal card at the top, which is the only surface in the
+   app allowed to be loud about this: a sky-tinted panel carrying the whole
+   statement, the button and the bar, so a reader who came for the ask can act
+   without scrolling and a reader who came to find out what this is can keep
+   going past it.
+
+   The second is that this page does NOT become two masonry columns at 1080px
+   the way About does. About is a set of unrelated facts and reads fine in any
+   order; this is one argument in three parts — the ask, what the bills do, who
+   the money reaches — and splitting it into columns lets somebody read them
+   out of order. One column, held to a reading measure.
+   ========================================================================== */
+
+.container {
+  width: 100%;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* ==========================================================================
+   Header
+   ========================================================================== */
+.header {
+  text-align: center;
+  margin-bottom: var(--space-2);
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  margin-bottom: var(--space-2);
+  /* The logo blue as text: 4.53:1 on the --sky-soft ground. */
+  color: var(--sky-text);
+  overflow-wrap: anywhere;
+}
+
+.subtitle {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--ink-2);
+  max-width: 42ch;
+  margin: 0 auto;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+/* ==========================================================================
+   The appeal
+   The one card on the page with a tinted ground. --sky-softer rather than a
+   --sky fill: this holds a paragraph of body text, and the logo blue is a
+   ground for glyphs and fills, not a surface to set a paragraph on.
+   ========================================================================== */
+.appeal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-4);
+  border-radius: var(--r-xl);
+  background-color: var(--sky-softer);
+  background-image: var(--sheen);
+  box-shadow: var(--sh-2);
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) 60ms backwards;
+}
+
+/* The whole statement, in one paragraph. Body copy — the same size, weight
+   and leading as the prose in the sections below, so the argument reads as
+   writing rather than as a pull quote. It used to be three paragraphs a size
+   up and bold, which shouted at somebody who had not been told anything yet;
+   the card's tinted ground already marks this out as the appeal. */
+.lead {
+  margin: 0;
+  /* `.section p`'s measure, not a tighter one. This was 54ch when it was a
+     size up — the same measure in bigger type. At body size that reads as the
+     appeal wrapping early next to the prose right under it. */
+  max-width: 66ch;
+  font-size: var(--text-base);
+  font-weight: 500;
+  line-height: 1.7;
+  color: var(--ink);
+  overflow-wrap: break-word;
+}
+
+/* The primary action of the whole site's fundraising, so it is the one pill
+   that gets --sh-3's depth rather than the standard offset. An <a>, so the
+   squish recipe is spelled out rather than inherited from <button>. */
+.donateButton {
+  background-image: var(--cap);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  /* A flex item's automatic minimum size is its content, and this label is
+     five words long — without a cap it pushes out through the card's padding
+     on a 320px phone rather than wrapping inside it. */
+  max-width: 100%;
+  padding: var(--space-3) var(--space-6);
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+  color: var(--on-sky);       /* 5.23:1 — white here would be 2.42:1 */
+  font-size: var(--text-lg);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring);
+}
+
+.donateButton:hover {
+  color: var(--on-sky);
+  text-decoration: none;
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 var(--sky-shadow);
+}
+
+.donateButton:active {
+  transform: translateY(var(--squish));
+  box-shadow: 0 0 0 var(--sky-shadow);
+}
+
+/* ==========================================================================
+   Prose sections — About's card, so the two pages read as the same site.
+   ========================================================================== */
+.section {
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  border-radius: var(--r-lg);
+  padding: var(--space-5) var(--space-4);
+  box-shadow: var(--sh-2);
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+}
+
+/* Reading-order stagger, capped so the run is over inside 300ms. */
+.section:nth-of-type(2) { animation-delay: 120ms; }
+.section:nth-of-type(3) { animation-delay: 180ms; }
+.section:nth-of-type(n + 4) { animation-delay: 240ms; }
+
+.section h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin-top: 0;
+  margin-bottom: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.section p {
+  font-size: var(--text-base);
+  font-weight: 500;
+  color: var(--ink-2);
+  max-width: 66ch;
+  line-height: 1.7;
+  margin-bottom: var(--space-4);
+  overflow-wrap: break-word;
+}
+
+.section p:last-child {
+  margin-bottom: 0;
+}
+
+/* ==========================================================================
+   Quick facts
+   A column of counted figures, each beside the sentence it belongs to. The
+   figure is the display face in --sky-text so the eye can run down the left
+   edge of them; the sentence beside it is left as a bare <p> so `.section p`
+   styles it as the same body copy as the prose above.
+   ========================================================================== */
+.facts {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.fact {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+/* A fixed column, so four figures of different widths line up on their left
+   edge rather than ragging against the sentences. `flex: none` because a flex
+   item's automatic minimum size is its content and the min-width alone would
+   not stop this being squeezed by a long unbroken word beside it.
+   3.25rem holds "58%" at --text-xl; the 768px block raises both together. */
+.factFigure {
+  flex: none;
+  min-width: 3.25rem;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  /* 5.39:1 on --panel light, 7.76:1 dark. Both clear AA for body text, which
+     is the bar worth holding even though these are large enough to be judged
+     at 3:1. */
+  color: var(--sky-text);
+}
+
+/* The citation marker. <sup> already brings the raised baseline and the
+   smaller size from the UA sheet; this only sets the colour, so the digit
+   reads as apparatus rather than as part of the sentence, and stops it
+   dragging the line box open the way a superscript otherwise does. */
+.cite {
+  margin-left: 1px;
+  line-height: 0;
+  color: var(--ink-3);
+}
+
+/* The sources the markers point at. Small and quiet: somebody who wants them
+   will find two lines under four figures, and somebody who does not should be
+   able to skip the card without reading a bibliography.
+   padding-left because the global reset zeroes it and takes the numbers with
+   it, and the numbers are the half of this that does the pairing. */
+.sources {
+  /* --ink-3: 5.45:1 on --panel light, 5.96:1 dark, per the tokens. */
+  margin: 0;
+  padding-left: var(--space-5);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+.sources li {
+  margin-bottom: var(--space-2);
+  overflow-wrap: break-word;
+}
+
+.sources li:last-child {
+  margin-bottom: 0;
+}
+
+/* :not(.actionLink) is load-bearing, not tidiness — the same trap About
+   documents. The pills at the foot of the last section are <a>s inside a
+   .section, so a bare `.section a` (0,1,1) outranks `.actionLink` (0,1,0)
+   whatever the source order, and would repaint their label --sky-text on the
+   --sky fill: 2.23:1 light, 1.27:1 dark. */
+.section a:not(.actionLink) {
+  color: var(--sky-text);
+  font-weight: 700;
+  text-decoration: none;
+  transition: color var(--dur-2) var(--ease-out);
+}
+
+.section a:not(.actionLink):hover {
+  color: var(--sky-text-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 2px;
+}
+
+/* ==========================================================================
+   Action pills — the way back out, and deliberately not another ask.
+   Quieter than the donate button above: these are --panel on the --panel card,
+   lifted by their offset rather than filled with the accent.
+   ========================================================================== */
+.actionLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+.actionLink {
+  background-image: var(--cap);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  color: var(--ink);
+  font-size: var(--text-base);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  box-shadow: var(--sh-2);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring);
+}
+
+.actionLink:hover {
+  color: var(--ink);
+  text-decoration: none;
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
+}
+
+.actionLink:active {
+  transform: translateY(2px);
+  box-shadow: var(--sh-press);
+}
+
+/* ==========================================================================
+   Large phone
+   ========================================================================== */
+@media (min-width: 480px) {
+  .title {
+    font-size: var(--text-4xl);
+  }
+
+  .appeal,
+  .section {
+    padding: var(--space-6) var(--space-5);
+  }
+
+  .donateButton {
+    padding-inline: var(--space-7);
+  }
+}
+
+/* ==========================================================================
+   Tablet
+   ========================================================================== */
+@media (min-width: 768px) {
+  .container {
+    gap: var(--space-6);
+  }
+
+  .header {
+    margin-bottom: var(--space-3);
+  }
+
+  .appeal {
+    padding: var(--space-7) var(--space-6);
+    gap: var(--space-5);
+  }
+
+  .section {
+    padding: var(--space-7) var(--space-6);
+  }
+
+  .section h2 {
+    font-size: var(--text-2xl);
+  }
+
+  /* Tracking the heading, so a figure never outgrows the h2 above it. The
+     column widens with the glyphs. */
+  .factFigure {
+    min-width: 4rem;
+    font-size: var(--text-2xl);
+  }
+
+  .section p {
+    font-size: var(--text-lg);
+  }
+
+  /* Tracking `.section p` above, so the appeal and the prose stay the same
+     size at every width rather than only at the narrow one. */
+  .lead {
+    font-size: var(--text-lg);
+  }
+}
+
+/* ==========================================================================
+   Desktop — one column, centred, held to a measure. `main` is 1080px wide
+   here because Stats and Profile use it; an argument set at 1080px is not
+   readable, so this page caps itself instead.
+   ========================================================================== */
+@media (min-width: 1080px) {
+  .container {
+    max-width: 46rem;
+    margin-inline: auto;
+  }
+}
+
+/* ==========================================================================
+   Reduced motion — globals.css already flattens the animations; these are the
+   transforms this module adds on top.
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .donateButton:hover,
+  .donateButton:active,
+  .actionLink:hover,
+  .actionLink:active {
+    transform: none;
+  }
+}

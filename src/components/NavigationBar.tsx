@@ -8,8 +8,13 @@ import { LogIn, LogOut } from 'lucide-react';
 import styles from './NavigationBar.module.css';
 import ProfileSearch from './ProfileSearch';
 import ThemeToggle from './ThemeToggle';
+import SoundToggle from './SoundToggle';
+import FundraiserBar from './FundraiserBar';
 import { useAuth } from '@/lib/auth-context';
+import { useSound } from '@/lib/sound-context';
+import { blowBubbles } from '@/lib/soap';
 import { isAbortError } from '@/lib/fetch-json';
+import { ADMIN_DID, ASK_CTA, TRANS_FLAG } from '@/lib/fundraiser';
 
 /** The fixed destinations, in bar order. Profile is appended when signed in. */
 const DESTINATIONS = [
@@ -22,6 +27,7 @@ const DESTINATIONS = [
 export default function NavigationBar() {
   const pathname = usePathname();
   const { isAuthenticated, signOut, session } = useAuth();
+  const { play } = useSound();
   const [handle, setHandle] = useState<string | null>(null);
 
   // Destinations, search, theme and auth are more than one line can hold on a
@@ -137,6 +143,14 @@ export default function NavigationBar() {
           },
         ]
       : []),
+    // The account that publishes the fundraiser total gets the way to it. Only
+    // that account: for everybody else /admin is a page saying it is not for
+    // them, and a permanent nav item leading somewhere that says no is worse
+    // than no item. Compared by DID rather than by the handle resolved above,
+    // which is a claim that arrives a round trip later.
+    ...(session?.sub === ADMIN_DID
+      ? [{ href: '/admin', label: 'Admin', active: isActive('/admin') }]
+      : []),
   ];
 
   return (
@@ -169,7 +183,18 @@ export default function NavigationBar() {
           type="button"
           ref={menuButtonRef}
           className={styles.menuButton}
-          onClick={() => setMenuOpen((open) => !open)}
+          // The roll is soap. Opening the panel sends a few bubbles up off it
+          // and knocks the handle; closing does neither, because a dismissal
+          // that celebrates itself is a dismissal that gets in the way.
+          onClick={(event) => {
+            setMenuOpen((open) => {
+              if (!open) {
+                blowBubbles(event.currentTarget, { count: 6, rise: 110 });
+                play('clunk');
+              }
+              return !open;
+            });
+          }}
           aria-expanded={menuOpen}
           aria-controls={panelId}
           aria-label={menuOpen ? 'Close menu' : 'Open menu'}
@@ -218,6 +243,10 @@ export default function NavigationBar() {
 
           <div className={styles.navEnd}>
             <ThemeToggle />
+            {/* Beside the theme, because they are the same kind of thing: a
+                preference this browser remembers. Sound is off until somebody
+                asks for it here — see lib/sound.ts. */}
+            <SoundToggle />
 
             {isAuthenticated ? (
               <button onClick={handleLogout} className={styles.authButton}>
@@ -234,6 +263,45 @@ export default function NavigationBar() {
 
           <div className={styles.navSearch}>
             <ProfileSearch onNavigate={closeMenu} />
+          </div>
+
+          {/* The fundraiser, at the bottom of the open panel and below the
+              search field: how far along it is, and the way to add to it.
+
+              The button goes to /donate rather than straight out, like every
+              other internal surface — the outbound link lives on one page, so
+              there is one place to change it and one place that explains what
+              it is for before somebody arrives at a payment form. It never
+              reads a bare "Donate"; see ASK_CTA for why.
+
+              The bar is passed no href, so it renders as a readout with no
+              button of its own. Two donate controls stacked in one panel would
+              be one ask too many, and the one that names the charity is the
+              one worth keeping.
+
+              This used to override the line above the track as well, because
+              the bar's default named the charity and this panel already had.
+              The default is SHORT_ASK's "Raising for trans kids" on every
+              surface now, which is what this passed — so the override is gone
+              and the pairing is the same.
+
+              Hidden from 1080px up, where this panel is laid out inline as a
+              single nowrap row that is already close to full — see the module.
+              The footer carries the ask at that width. */}
+          <div className={styles.navFundraiser}>
+            {/* Mounted only while the panel is open, and that is load-bearing
+                rather than tidiness: this component is in the root layout, so
+                an always-mounted bar would fire the fundraiser fetch on every
+                page in the app — /login, /shortcut, every permalink — for a
+                figure nobody on those pages asked to see. The store is
+                module-scoped, so the first open pays for it and every later one
+                reads the answer already sitting there. */}
+            {menuOpen && <FundraiserBar surface="flat" />}
+            <Link href="/donate" className={styles.navDonate} onClick={closeMenu}>
+              <span>
+                {ASK_CTA}{'\u00A0'}<span aria-hidden="true">{TRANS_FLAG}</span>
+              </span>
+            </Link>
           </div>
         </div>
       </div>

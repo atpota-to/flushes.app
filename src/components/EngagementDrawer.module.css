@@ -2,10 +2,20 @@
    Engagement drawer — Squish
 
    The panel that expands inside a feed row: the eight wells, a line naming who
-   reacted, the thread and the composer. It is a --panel-2 tray at --r-md
-   lifted by --sh-1 — the same object `ReplyThread` builds each of its replies
-   from, which is what makes a tray of them read as belonging to the row rather
-   than as a second card stacked on it.
+   reacted, the thread and the composer. It is a --panel-2 tray at --r-lg
+   lifted by --sh-1 — one step in from the --r-xl row it opens inside, and one
+   step out from the --r-md surfaces it holds, so a tray of them reads as
+   belonging to the row rather than as a second card stacked on it.
+
+   The step matters more than the value. This tray was --r-md, which is the
+   shape `ReplyThread` gives each of its replies — and it CONTAINS the card
+   those replies sit in, and the reaction reel beside it, both of which were
+   --r-lg. A 22px corner inside a 16px one does not read as a smaller box
+   nested in a bigger one; it reads as two curves that disagree, because the
+   gap between the two edges is 16px along the straight runs and half again
+   that in the corners. Corners step down with depth here: --r-xl row,
+   --r-lg tray, --r-md reel and reply card, --r-sm inside those. Nothing in
+   this stack is rounder than the thing it sits in.
 
    Two structural notes for whoever integrates it, because they are not
    expressible from inside this file:
@@ -43,19 +53,155 @@
      above, which would otherwise cut it off at the panel's bottom edge. */
   margin-bottom: var(--space-1);
   padding: var(--space-4);
-  border-radius: var(--r-md);
+  border-radius: var(--r-lg);
   background-color: var(--panel-2);
   color: var(--ink);
   box-shadow: var(--sh-1);
 }
 
-/* The reactions block: the eight wells, `ReactionBar`'s own summary line, and
-   the sentence naming who reacted. */
+/* The reactions block: the reel, and under it `ReactionBar`'s readout panel —
+   its own summary line plus the sentence below, which this component builds and
+   passes in as children so that both land inside the same padded surface. No
+   `gap`, because there is now one child; the panel carries its own margin. */
 .reactions {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
   min-width: 0;
+}
+
+/* ==========================================================================
+   The dial tray
+
+   What the "+24" chip springs open on a phone. A raised --panel card, the same
+   object as the readout above it and the reply card below, so the dial arrives
+   as one more surface in the stack rather than as a thing bolted over the top.
+   --r-md, the step everything at this depth takes.
+
+   It enters with the app's own spring rather than a fade: the whole point of
+   the chip is that something comes up when you press it, and --kf-spring-up
+   from --dur-3 is the arrival every other panel in this app makes.
+   ========================================================================== */
+
+.dialTray {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--r-md);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  box-shadow: var(--sh-2);
+  /* The dial's disc bleeds out of its own box on purpose; this is what cuts it,
+     and it cuts at a --r-md corner rather than at a hard rectangle. */
+  overflow: hidden;
+  animation: var(--kf-spring-up) var(--dur-3) var(--spring-soft) backwards;
+}
+
+.dialHead {
+  /* Above the disc, which bleeds up behind nothing at the top but would if the
+     radius were ever raised. Cheap insurance, and it costs one property. */
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 32px;
+}
+
+/* The name of whatever is under the lens. It is the readout the dial cannot
+   draw on itself — thirty-two glyphs on an arc, and no room beside any of them
+   for a word. */
+.dialName {
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* Puts the dial away without reacting. A quiet text control rather than a
+   second pill: there is already a filled button in this tray and the one that
+   does the thing should be the only one shouting. */
+.dialDismiss {
+  flex: none;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  /* globals.css gives every <button> a shadow along with its fill; without this
+     the quiet text control wears a pill-shaped offset under it. */
+  box-shadow: none;
+  color: var(--sky-text);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* globals.css fills every <button> --sky by element selector, which would make
+   this the loudest thing in the tray; :not(:disabled) is what outranks it. */
+.dialDismiss:hover:not(:disabled) {
+  background: none;
+  color: var(--sky-text-hover);
+  text-decoration: underline;
+}
+
+.dialDismiss:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 2px;
+}
+
+/* The commit. The dial's lens is tappable and does exactly this, but a target
+   nobody is told about is not a target — and this one says in words what the
+   emoji under the lens is about to do. --sky with the glass cap and the hard
+   coloured offset, which is what this app's one loud button looks like. */
+.dialCommit {
+  /* Positioned, so it paints above the part of the disc that bleeds down behind
+     it. Static, it would be painted over — and still be clickable, since the
+     disc is pointer-events: none, which is exactly the kind of bug that does
+     not look like one. */
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+  background-image: var(--cap);
+  color: var(--on-sky);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring);
+}
+
+.dialCommit:hover:not(:disabled) {
+  background-color: var(--sky);
+  background-image: var(--cap);
+  color: var(--on-sky);
+  transform: translateY(-2px);
+  box-shadow: 0 calc(var(--squish) * 2) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+}
+
+.dialCommit:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: 0 0 0 var(--sky-shadow);
+}
+
+.dialCommit:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 3px;
 }
 
 /* The separator between the two halves is space, not a rule — there is no
@@ -68,8 +214,11 @@
 
 /* ==========================================================================
    Who reacted
-   The one thing the drawer earns that a feed row could not fit. --ink-2 on
-   --panel-2 is 6.7:1.
+   The one thing the drawer earns that a feed row could not fit. It renders
+   inside `ReactionBar`'s readout panel rather than on the drawer's own ground,
+   so the face under it is --panel: --ink-2 on white is 6.88:1, and the glyph
+   wells below keep their --halo, which is --panel and so still matches the
+   surface they separate themselves from.
    ========================================================================== */
 
 .reactors {
@@ -99,7 +248,12 @@
   height: 28px;
   flex-shrink: 0;
   border-radius: var(--r-pill);
-  background-color: var(--panel);
+  /* --sky-softer, not --panel: these sit on the readout panel's white face now,
+     and a white well on a white card is a shadow with nothing inside it. Same
+     inversion `ReplyThread` makes for the emoji beside its heading, and the same
+     one the reaction chips make between the reel and the popover — a round well
+     takes whichever of the two tones its ground is not. */
+  background-color: var(--sky-softer);
   /* The porcelain glaze every round well in the app wears. */
   background-image: var(--cap-well);
   font-size: var(--text-base);
@@ -110,7 +264,9 @@
   padding-bottom: var(--emoji-pad-bottom);
   /* The halo is what separates one well from the one it overlaps — the same
      device the wordmark uses, and the reason the overlap does not turn into a
-     smudge. */
+     smudge. It is a --panel ring, which is the readout panel's own face, so on
+     that surface it reads as a notch cut out of the well behind rather than as
+     a ring drawn around the one in front. */
   box-shadow: var(--sh-1), var(--halo);
 }
 
@@ -239,7 +395,9 @@
    transforms down here. globals.css only neutralises animation. */
 @media (prefers-reduced-motion: reduce) {
   .noticeLink:hover,
-  .noticeLink:active {
+  .noticeLink:active,
+  .dialCommit:hover:not(:disabled),
+  .dialCommit:active:not(:disabled) {
     transform: none;
   }
 }

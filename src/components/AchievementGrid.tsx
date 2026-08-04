@@ -49,7 +49,7 @@ function AchievementTile({
   return (
     <li
       className={unlocked ? styles.tile : `${styles.tile} ${styles.locked}`}
-      title={`${name} — ${description}`}
+      title={`${name}: ${description}`}
     >
       <div className={styles.tileHead}>
         <span className={styles.tileEmoji} aria-hidden="true">
@@ -189,7 +189,7 @@ export default function AchievementGrid({ achievements, loading = false }: Achie
       </div>
 
       {list.length === 0 ? (
-        <p className={styles.empty}>No badges yet — they turn up as soon as there are flushes to count.</p>
+        <p className={styles.empty}>No badges yet. They turn up as soon as there are flushes to count.</p>
       ) : (
         <>
           {unlocked.length > 0 ? (

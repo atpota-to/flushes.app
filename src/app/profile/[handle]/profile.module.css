@@ -135,6 +135,19 @@
   overflow-wrap: anywhere;
 }
 
+/* The handle and the pronouns, on one row under the name.
+   min-width: 0 so the handle inside can actually break: this is a flex item of
+   .identityText, and a flex item's default min-width: auto refuses to shrink
+   below its content, which would push a long handle past the avatar and scroll
+   the page sideways however hard .profileHandle tried to wrap. */
+.identityMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
 .profileHandle {
   font-size: var(--text-base);
   font-weight: 700;
@@ -142,6 +155,34 @@
   color: var(--sky-text);
   line-height: 1.2;
   overflow-wrap: anywhere;
+}
+
+/* Pronouns from the account's Bluesky profile record.
+   A quiet chip rather than another line of prose: it sits beside the handle,
+   which is already the loud blue thing on that row, so it reads as a label on
+   the name instead of competing with it. --ink-3 on --panel is 5.45:1.
+   The 20-grapheme lexicon cap means it can't run long, but a PDS is free to
+   write whatever it likes, so it wraps rather than trusting the ceiling. */
+.pronouns {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 1px var(--space-2);
+  border-radius: var(--r-pill);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  box-shadow: var(--sh-1);
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  /* 600 rather than the handle's 700, and the same 600 as the .font-medium
+     utility the element already carries — the two agree, so which of the two
+     single-class selectors the cascade happens to order last cannot change
+     what renders. */
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
 
 .description {
@@ -774,10 +815,24 @@
   gap: var(--space-2);
   flex-shrink: 0;
   margin-left: auto;
-  /* Centred against the whole row, matching the home feed — .content is
-     align-items: flex-start for the emoji/text block's sake, so without this
-     the timestamp sat level with the handle and read as high. */
+  /* Centred against the whole row, matching the home feed, and centred as a
+     stack rather than pinned by its first line: .content is align-items:
+     flex-start for the emoji/text block's sake, so without this the column
+     hangs from the handle's line and is stranded there on any row taller than
+     it. */
   align-self: center;
+}
+
+/* Time over engagement, right-aligned against the edit button. The gap is what
+   keeps .timestampLink's target off the counts — the link is lifted above
+   .rowToggle, so any part of it over the numbers would open the flush page on a
+   press aimed at the drawer those numbers summarise. */
+.meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 /* Not rendered today; kept so the row can regain a separate identity line
@@ -847,52 +902,41 @@
   overflow-wrap: break-word;
 }
 
-/* What a row says about its own engagement at rest: "🚽 3 · 💬 1".
+/* What a row says about its own engagement at rest: "3 reactions".
  *
- * Everything else about reacting and replying is behind the tap now, so this is
- * the whole of it — the same weight and tone as the timestamp it sits beside,
- * because it is the same kind of fact. Nothing is rendered at all when both
- * counts are zero: a row nobody has touched should look like a row nobody has
- * touched, not like one wearing two noughts.
+ * A line of type, where it used to be "🚽 3 · 💬 1", and the home feed's copy of
+ * this rule carries the argument. Reactions and replies are one total here for
+ * the same reason: they only come apart once the drawer is open, so the row
+ * carries the sum and the drawer carries the difference.
  *
- * Not a target, and deliberately not lifted above .rowToggle: pressing the
- * numbers is a press on the row, which opens the drawer they summarise. */
+ * The same size, weight and tone as the timestamp above it, because it is the
+ * same kind of fact. Nothing is rendered at all when the total is zero: a row
+ * nobody has touched should look like a row nobody has touched, not like one
+ * wearing a nought.
+ *
+ * Not a target, and deliberately not lifted above .rowToggle: pressing the line
+ * is a press on the row, which opens the drawer it summarises. */
 .counts {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
   flex-shrink: 0;
+  /* The same inset the timestamp's pill carries, so the two lines of the meta
+     column share a right edge rather than ending 12px apart. */
+  padding-inline: var(--space-3);
   font-size: var(--text-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  line-height: 1.2;
   color: var(--ink-3);
   white-space: nowrap;
 }
 
-.count {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.countGlyph {
-  font-size: var(--text-sm);
-  line-height: 1;
-  /* The measured optical correction every emoji in the app carries. */
-  padding-top: var(--emoji-pad-top);
-  padding-bottom: var(--emoji-pad-bottom);
-}
-
-/* A separator, not a word. Held back so the two numbers stay the loudest thing
-   in a line that is already quiet. */
-.countDot {
-  opacity: 0.55;
-}
-
 .timestamp {
+  /* Carried by the plain span and the link alike, so a row whose handle never
+     resolved lines up with the rest of the column. */
+  padding-inline: var(--space-3);
   font-size: var(--text-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  line-height: 1.2;
   color: var(--ink-3);
   white-space: nowrap;
 }
@@ -903,15 +947,20 @@
    saying the same thing forty times over. It takes the accent on hover and on
    keyboard focus, where it is answering a question the reader has just asked.
 
-   44px tall, which costs the row nothing: .content is already at least that
-   because of the 44px emoji well beside it, so the target is carved out of
-   height the row was spending anyway. The horizontal padding is what stops the
-   hover pill closing on the glyphs. */
+   The target is padding cancelled by equal negative margins, so the outer box
+   stays one line of type tall and nothing in the column moves. It was a flat
+   44px while the timestamp was one line beside a 44px emoji well and the height
+   was free; stacked over the counts it would have made every row 20px taller
+   than the card needs to be. 12 above, into the card's own --row-pad-y, which is
+   empty; 8 below, stopping at the counts, because this is lifted above
+   .rowToggle and a pill over the numbers would take the drawer's press. The
+   horizontal padding, on .timestamp above, is what stops the hover pill closing
+   on the glyphs. */
 .timestampLink {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  padding: 0 var(--space-3);
+  padding-block: var(--space-3) var(--space-2);
+  margin-block: calc(-1 * var(--space-3)) calc(-1 * var(--space-2));
   border-radius: var(--r-pill);
   /* Above .rowToggle, so opening the flush still beats opening the drawer. */
   position: relative;
@@ -985,7 +1034,7 @@
    row's index. Five slots, read off `data-slot`:
 
      0  above, towards the right      3  below, towards the left
-     1  above, towards the left       4  off the right edge, halfway down
+     1  above, towards the left       4  above centre
      2  below, towards the right
 
    Inert on purpose. It overhangs into the row next door, so leaving it in the
@@ -1027,6 +1076,40 @@
   /* The measured optical correction every emoji in the app carries. */
   padding-top: var(--emoji-pad-top);
   padding-bottom: var(--emoji-pad-bottom);
+}
+
+/* The band the sticker lands in, on whichever edge it hangs off.
+ *
+ * A sticker is about 22px tall and hangs --space-2 past the card's edge, so
+ * roughly 14px of it comes back over a row whose padding is 12px deep, and the
+ * remainder was landing on the words — across the flush text from the bottom
+ * slots, across the handle from the top ones. Reserving the difference on the
+ * sticker's own edge carries the sticker clear of them; the offsets below do
+ * not change, because an absolutely positioned child measures from its
+ * containing block's padding box and this is padding on that block, so the
+ * overhang past the card's edge stays exactly what it was.
+ *
+ * The home feed's copy of this rule carries the full argument — why the padding
+ * goes on the head rather than the card, why the edge is decided here in CSS
+ * rather than handed down from the component, and where the --space-3 and the
+ * emoji term come from. The values are identical on purpose: these two files
+ * are shape-for-shape the same row, and a milestone flush has to look the same
+ * in a profile as it does in the feed. */
+.feedItem {
+  --sticker-reserve: calc(
+    var(--space-3) + var(--emoji-pad-top) + var(--emoji-pad-bottom)
+  );
+}
+
+.rowHead:has(> .sticker[data-slot='0']),
+.rowHead:has(> .sticker[data-slot='1']),
+.rowHead:has(> .sticker[data-slot='4']) {
+  padding-top: var(--sticker-reserve);
+}
+
+.rowHead:has(> .sticker[data-slot='2']),
+.rowHead:has(> .sticker[data-slot='3']) {
+  padding-bottom: var(--sticker-reserve);
 }
 
 /* The four edges are measured from .rowHead, not from the card — the same
@@ -1079,53 +1162,18 @@
    needs no width the card does not already have. */
 
 /* ==========================================================================
-   Engagement drawer
+   The sheet
 
-   The panel that expands inside the card. EngagementDrawer.module.css styles
-   the panel; these rules are the height animation, which belongs to the row.
+   There is no drawer here any more. A tap used to unfold the row in place —
+   `.drawerWrap` animating grid-template-rows 0fr -> 1fr with a clip inside it —
+   which meant the thing you tapped was regularly pushed off the top of a phone
+   by the panel it had just opened. `FlushSheet` comes up over the feed in the
+   top layer instead, so the rows behind it do not move at all, and the height
+   animation those three rules existed for is now the sheet's own entrance.
 
-   grid-template-rows 0fr -> 1fr rather than a max-height guess. A max-height
-   has to be larger than the tallest thread anyone will ever open, which makes
-   the transition run at a speed nobody chose and finish early for a short one;
-   an fr track measures the content itself. `overflow: hidden` on the clip is
-   what makes a grid item's automatic minimum size zero — load-bearing, not
-   tidiness, because without it the row never collapses at all.
-
-   The clip stays here rather than on .feedItem: the card must not clip, or the
-   milestone sticker overhanging its edge would be cut in half.
+   `.openItem` below stays: the row still shows that it is the one the sheet is
+   about.
    ========================================================================== */
-
-.drawerWrap {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows var(--dur-4) var(--spring-soft);
-}
-
-.drawerWrapOpen {
-  grid-template-rows: 1fr;
-}
-
-/* `visibility` is doing accessibility work, not decoration.
- *
- * A closed drawer stays in the DOM once it has been opened — unmounting it in
- * the same commit that starts the collapse leaves the grid track with nothing
- * to measure, so the panel would vanish instead of closing. But a panel clipped
- * to zero height is still in the accessibility tree and its buttons are still
- * in the tab order, which would put eight reaction wells and a composer between
- * one row and the next for a keyboard reader. `visibility: hidden` takes both
- * away; it is applied on a delay so it lands after the collapse rather than
- * during it, and lifted with no delay at all on the way open. */
-.drawerClip {
-  overflow: hidden;
-  min-height: 0;
-  visibility: hidden;
-  transition: visibility 0s linear var(--dur-4);
-}
-
-.drawerWrapOpen .drawerClip {
-  visibility: visible;
-  transition: visibility 0s;
-}
 
 /* Shown under the rows that have already arrived while the crawl keeps
    paging, so a partial feed doesn't read as the whole feed. */
@@ -1285,21 +1333,15 @@
 }
 
 /* Qualifier under a single card's label — currently only the peak hour, which
-   is measured in whichever timezone the page is being read in. */
+   is measured in whichever timezone the page is being read in. Three words
+   under the number is the whole disclosure now: a paragraph under the grid
+   used to spell out that a flush records an instant and not a zone, which is
+   more than a stat card owes anybody. */
 .wrappedFootnote {
   font-size: var(--text-2xs);
   font-weight: 600;
   color: var(--ink-3);
   line-height: 1.3;
-}
-
-.timezoneNote {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--ink-3);
-  line-height: 1.4;
-  margin: 0;
-  max-width: 60ch;
 }
 
 /* Not rendered today; kept so the identity block can regain an indented text

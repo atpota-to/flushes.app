@@ -332,7 +332,7 @@ export default function ReplyThread({
           MAX_REPLY_GRAPHEMES,
         )} character limit.`
       : overBytes
-        ? 'Too long to send — emoji count for several characters each.'
+        ? 'Too long to send. Emoji count for several characters each.'
         : null;
 
   const counterText = measured.oversize
@@ -387,7 +387,7 @@ export default function ReplyThread({
       ) : rows.length === 0 ? (
         <p className={styles.empty}>
           {signedIn
-            ? 'No replies yet — say something.'
+            ? 'No replies yet. Say something.'
             : 'No replies yet.'}
         </p>
       ) : (

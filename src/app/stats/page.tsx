@@ -6,6 +6,9 @@ import styles from './stats.module.css';
 import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
 import { toneFor } from '@/lib/emoji-tone';
 import EmojiTrends from '@/components/EmojiTrends';
+import FundraiserBar from '@/components/FundraiserBar';
+import { ORG_NAME, formatUsd } from '@/lib/fundraiser';
+import { useFundraiserTotal } from '@/lib/useFundraiserTotal';
 import type { EmojiTrend } from '@/lib/types/stats';
 
 interface StatsData {
@@ -33,6 +36,10 @@ export default function StatsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const trendsHeadingId = useId();
+  // The published fundraiser figures. A separate source from the stats above —
+  // that is our own index, this is a record in the site account's repo — and a
+  // separate request, shared with the bar further down the page.
+  const { total: fundraiser } = useFundraiserTotal();
 
   useEffect(() => {
     // Abort on unmount so a slow stats response can't land on a dead component.
@@ -140,6 +147,44 @@ export default function StatsPage() {
                 <div className={styles.statLabel}>Daily active flushers (avg)</div>
               </div>
             </div>
+          </section>
+
+          {/* The fundraiser.
+
+              The flush total used to be printed in here beside the money, as a
+              deliberate juxtaposition. It has gone back to the stats grid above
+              where it belongs: this section is about one number, and standing a
+              count of flushes next to a sum of dollars invited exactly the
+              reading the copy was written to avoid — that flushing generates
+              donations. It does not.
+
+              What is left is the money and the way to add to it. */}
+          <section className={styles.fundraiserSection}>
+            <h2>The Fundraiser</h2>
+            <div className={styles.fundraiserTie}>
+              {/* Reads the total through the same shared store the bar below
+                  does, so the two cannot disagree and the page still makes one
+                  request for the figure. While it is loading, and if neither
+                  source answered, this says what is true without a number in it
+                  rather than showing a placeholder — it is a sentence, and half
+                  a sentence is not a loading state. */}
+              <p className={styles.fundraiserRaised}>
+                {fundraiser === null ? (
+                  <>Flushers are raising money for {ORG_NAME}.</>
+                ) : (
+                  <>
+                    Flushers have put{' '}
+                    <span className={styles.fundraiserAmount}>
+                      {formatUsd(fundraiser.raisedUsd)}
+                    </span>{' '}
+                    toward {ORG_NAME}.
+                  </>
+                )}
+              </p>
+            </div>
+            {/* Flat: this is already inside a --panel card, and the bar's own
+                capsule would be a white surface on a white surface. */}
+            <FundraiserBar href="/donate" surface="flat" />
           </section>
 
           {/* Activity Chart */}
@@ -280,8 +325,11 @@ export default function StatsPage() {
             <button 
               className={styles.shareButton}
               onClick={() => {
-                // Generate share text
-                const statsText = `There have been ${statsData.totalCount} flushes by ${statsData.totalFlushers} unique users on @flushes.app! We have ${statsData.monthlyActiveFlushers} monthly active flushers and ${statsData.dailyActiveFlushers} daily active flushers on average. Check out the stats: https://flushes.app/stats`;
+                // Generate share text. The URL stays pinned to production even
+                // when this page is being served from testing.flushes.app —
+                // this composes a public Bluesky post, and a public post should
+                // never carry a staging link.
+                const statsText = `${statsData.totalCount} flushes by ${statsData.totalFlushers} people on @flushes.app. ${statsData.monthlyActiveFlushers} of them flushed in the last month, ${statsData.dailyActiveFlushers} on an average day. https://flushes.app/stats`;
                 window.open(`https://bsky.app/intent/compose?text=${encodeURIComponent(statsText)}`, '_blank');
               }}
             >

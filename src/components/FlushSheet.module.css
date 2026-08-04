@@ -1,0 +1,272 @@
+/* ==========================================================================
+   Flush sheet — Squish
+
+   A bottom sheet on a phone and a centred dialog from 640px up, built to the
+   same shape as the composer and the edit sheet: one <dialog> in the top layer,
+   so the feed behind it cannot move, scroll or be tabbed into.
+
+   Nearly every rule here has a twin in ComposeFlushModal.module.css. They are
+   restated rather than shared because CSS Modules have no mixins and the three
+   sheets differ in enough places — this one has a grabber, a quote block and no
+   form — that a shared file would be mostly overrides. The comments that
+   explain *why* a rule exists live with the composer, which got there first.
+   ========================================================================== */
+
+.dialog {
+  /* The UA gives <dialog> `color: CanvasText`, which cuts the inheritance chain
+     from <body>; without this every descendant that does not set its own colour
+     falls back to black. */
+  color: var(--ink);
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+/* `display: flex` above is author-origin and so beats the UA's
+   `dialog:not([open]) { display: none }` whatever the specificity says — origin
+   is decided first. Without this the closed sheet lays itself out a full
+   viewport tall at the end of <body>, on every page. */
+.dialog:not([open]) {
+  display: none;
+}
+
+.dialog::backdrop {
+  /* The literal is a var() fallback rather than a second declaration: older
+     engines do not inherit custom properties into ::backdrop, and an
+     unresolved var() is invalid at computed-value time — it would land on
+     transparent, not on anything declared above it. */
+  background-color: var(--scrim, rgba(16, 48, 74, 0.5));
+  animation: var(--kf-fade-in) var(--dur-3) var(--ease-out);
+}
+
+.dialog.closing::backdrop {
+  animation: var(--kf-fade-out) var(--dur-2) var(--ease-in) forwards;
+}
+
+.sheet {
+  width: 100%;
+  /* Not the full height: a sheet that reaches the top edge is a page, and the
+     strip of dimmed feed above it is what says the feed is still there and one
+     tap away. */
+  max-height: 92%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  background-color: var(--panel-2);
+  background-image: var(--sheen);
+  /* Rounded at the top only — the bottom corners are off-screen on a phone. */
+  border-radius: var(--r-xl) var(--r-xl) 0 0;
+  padding: var(--space-3) var(--space-4) var(--space-6);
+  /* Clears the home indicator; resolves to 0 everywhere else. */
+  padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+  box-shadow: var(--sh-float);
+  animation: var(--kf-spring-up) var(--dur-4) var(--spring-big) backwards;
+}
+
+/* The exit. useSheetDialog waits for this to end before calling close(), so
+   this duration is exactly how long the sheet stays on screen after the reader
+   has asked it to go — the app's hover duration, not its modal one. `forwards`
+   holds the last frame, or the panel snaps back to its resting position for the
+   frame between the animation ending and close() landing. */
+.sheet.closing {
+  animation: var(--kf-slide-out) var(--dur-2) var(--ease-in) forwards;
+}
+
+/* The panel is a focus target — the hook lands here — and the app-wide ring
+   would draw a 3px outline around the whole sheet. Both states, because a
+   programmatic focus() matches :focus however the sheet was opened. */
+.sheet:focus,
+.sheet:focus-visible {
+  outline: none;
+}
+
+/* ==========================================================================
+   Head
+   ========================================================================== */
+
+.grabber {
+  width: 40px;
+  height: 4px;
+  margin: 0 auto var(--space-3);
+  border-radius: var(--r-pill);
+  background-color: var(--shadow-tint);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  min-width: 0;
+  font-size: var(--text-xl);
+  color: var(--ink);
+}
+
+/* The same round well the feed row gives the flush's emoji, at the heading size
+   `ReplyThread` uses for its own mark. */
+.titleEmoji {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  background-image: var(--cap-well);
+  box-shadow: var(--sh-1);
+  font-size: var(--text-lg);
+  line-height: 1;
+  /* Centres the glyph optically in the well; measured per device, see
+     --emoji-lift in globals.css. */
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
+}
+
+.titleText {
+  min-width: 0;
+  /* A handle has no spaces in it, so a long one wraps mid-word or not at all. */
+  overflow-wrap: anywhere;
+}
+
+.closeButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  background-image: var(--cap-well);
+  color: var(--ink-2);
+  cursor: pointer;
+  box-shadow: var(--sh-1);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring),
+    color var(--dur-2) var(--ease-out);
+}
+
+/* The bare-button rules in globals.css repaint every <button> --sky on hover,
+   which on a close control would make it the loudest thing in the sheet. */
+.closeButton:hover:not(:disabled) {
+  background-color: var(--sky-softer);
+  background-image: var(--cap-well);
+  color: var(--ink);
+  transform: translateY(-2px);
+  box-shadow: var(--sh-2);
+}
+
+.closeButton:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
+}
+
+.closeButton:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 3px;
+}
+
+/* ==========================================================================
+   The flush itself
+
+   A recessed well rather than a raised card: it is what the sheet is *about*
+   rather than something to act on, and everything below it — the reaction reel,
+   the reply card — is raised out of this surface.
+   ========================================================================== */
+
+.quote {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-lg);
+  background-color: var(--sky-softer);
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
+}
+
+.quoteText {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ink);
+  overflow-wrap: break-word;
+}
+
+.quoteTime {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+/* ==========================================================================
+   Above the breakpoint
+
+   The sheet stops being a sheet: it leaves the bottom edge and centres, which
+   is the same fork useSheetDialog reads from script. Kept in step with the
+   `(min-width: 640px)` in the other two sheet modules and with
+   useCompactViewport's complement of it — that hook is what decides the picker
+   inside is a dial or a grid, and the two must agree about where the phone ends.
+   ========================================================================== */
+
+@media (min-width: 640px) {
+  .dialog {
+    justify-content: center;
+    align-items: center;
+    padding: var(--space-6);
+  }
+
+  .sheet {
+    max-width: 34rem;
+    max-height: 88%;
+    border-radius: var(--r-xl);
+    padding: var(--space-4) var(--space-5) var(--space-5);
+    animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+  }
+
+  /* Centred dialogs do not slide out of the bottom of anything. */
+  .sheet.closing {
+    animation: var(--kf-fade-out) var(--dur-2) var(--ease-in) forwards;
+  }
+
+  /* The mark of a draggable bottom sheet, on something that is neither. */
+  .grabber {
+    display: none;
+  }
+}
+
+@media (max-width: 400px) {
+  .sheet {
+    padding-inline: var(--space-3);
+  }
+}
+
+/* Rule: any module that moves a thing on :hover or :active stands its
+   transforms down here. globals.css only neutralises animation. */
+@media (prefers-reduced-motion: reduce) {
+  .closeButton:hover:not(:disabled),
+  .closeButton:active:not(:disabled) {
+    transform: none;
+  }
+}

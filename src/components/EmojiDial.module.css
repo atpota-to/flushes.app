@@ -1,0 +1,208 @@
+/* ==========================================================================
+   Emoji dial — Squish
+
+   A porcelain disc, most of it below the bottom edge of this box. Every piece
+   is the same object the rest of the app is built from — round wells with the
+   glaze on them, the --sky face for the selected one, the hard offset under it
+   — so a control that behaves like nothing else in the app still looks like it
+   belongs to it.
+
+   Everything that moves is positioned from EmojiDial.tsx, not from here: the
+   disc, the notches, the lens and the chips all get their transforms written
+   straight to style by the animation loop. What this file owns is what they
+   are made of.
+
+   Every colour is a globals.css token, so the module declares no custom
+   properties and carries no dark-mode block.
+   ========================================================================== */
+
+.dial {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+}
+
+.track {
+  position: relative;
+  height: 152px;
+  width: 100%;
+  /* Deliberately not clipped here. The disc is drawn far larger than this box
+     and is meant to hang off the bottom of it — clipped to 152px it stops being
+     a disc and becomes a pale rectangle with one curved edge. Whatever wraps
+     this owns the clip instead, and does it at a rounded corner.
+
+     What the stacking context is for: the chips' z-indexes would otherwise
+     escape and paint over whatever sits below the dial, and they would do it
+     invisibly, since everything in here is pointer-events: none and so stays
+     out of hit testing while still being drawn. */
+  isolation: isolate;
+  /* The gesture is a rotation. Left to the browser this is a vertical scroll
+     inside a sheet that also scrolls, and the two would fight for every drag. */
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.track:active {
+  cursor: grabbing;
+}
+
+.track:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: -3px;
+  border-radius: var(--r-md);
+}
+
+.track[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   The disc
+   ========================================================================== */
+
+.face {
+  position: absolute;
+  border-radius: 50%;
+  background-color: var(--sky-softer);
+  background-image: var(--cap-well);
+  /* A rim as well as a shade. --sky-softer sits two percent off --panel-2, so
+     on the surfaces this dial opens over the disc has no edge of its own; the
+     ring is --sky-soft, which is the next step darker in both themes. */
+  box-shadow: inset 0 0 0 3px var(--sky-soft), inset 0 8px 0 var(--shadow-tint), var(--sh-1);
+  pointer-events: none;
+}
+
+/* One per emoji, riding the rim. Round chips give away nothing when they travel
+   along an arc — these are what make the spin read as a spin. */
+.notch {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3px;
+  height: 9px;
+  margin: -4.5px 0 0 -1.5px;
+  border-radius: 2px;
+  background-color: var(--ink-3);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The finger stop, pointing up into the lens from inside the face rather than
+   sitting above the crown, where the selected emoji would bury it. */
+.stop {
+  position: absolute;
+  left: 50%;
+  width: 0;
+  height: 0;
+  margin-left: -6px;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-bottom: 9px solid var(--sky);
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   The lens
+
+   At twelve o'clock, and it is the selection: the chip that lands here drops
+   its own well so this face shows through it. --sky with the glass cap and the
+   hard offset, exactly as a pressed reaction chip is — a change of luminance
+   rather than of hue, so it still reads to anyone who cannot separate the two
+   blues, and aria-selected carries it for anyone who cannot see either.
+   ========================================================================== */
+
+.lens {
+  position: absolute;
+  z-index: 20;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+  background-image: var(--cap);
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel), var(--halo);
+  pointer-events: none;
+  transition: transform var(--dur-1) var(--spring);
+}
+
+/* Each detent, as the disc crosses it. Paired with a 6ms buzz where the browser
+   has one. */
+.lensTick {
+  transform: scale(1.07);
+}
+
+/* ==========================================================================
+   The chips
+   ========================================================================== */
+
+.pip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: var(--r-pill);
+  display: grid;
+  place-items: center;
+  font-size: var(--text-lg);
+  line-height: 1;
+  /* Centres the glyph optically in the well; the pair is measured per device,
+     see --emoji-lift in globals.css. */
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
+  background-color: var(--panel);
+  background-image: var(--cap-well);
+  color: var(--ink);
+  box-shadow: var(--sh-1);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* Under the lens: no well of its own, so the sky face carries it. */
+.pipFocused {
+  background: none;
+  box-shadow: none;
+}
+
+/* The reaction the viewer already has, marked as it passes. Not a fill — the
+   fill means "this is the one under the lens" and two things wearing it would
+   say nothing. A ring reads as "you have been here before". */
+.pipActive {
+  box-shadow: var(--sh-1), 0 0 0 2px var(--sky-text);
+}
+
+.pipActive.pipFocused {
+  box-shadow: 0 0 0 2px var(--sky-text);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Rule: any module that moves a thing on :hover or :active stands its
+   transforms down here. The spin itself is direct manipulation — a finger
+   dragging a disc is not an animation, and stopping it would break the control
+   rather than calm it — so what this neutralises is the detent's pulse. The
+   loop reads the same query and drops the fling and the snap's overshoot. */
+@media (prefers-reduced-motion: reduce) {
+  .lens {
+    transition: none;
+  }
+
+  .lensTick {
+    transform: none;
+  }
+}

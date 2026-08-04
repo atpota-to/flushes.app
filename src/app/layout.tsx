@@ -8,14 +8,17 @@ import './globals.css';
 import '@/components/Skeleton.module.css';
 import { AuthProvider } from '@/lib/auth-context';
 import { ThemeProvider } from '@/lib/theme-context';
+import { SoundProvider } from '@/lib/sound-context';
 // From lib/theme, not lib/theme-context: this is a Server Component, and a
 // plain value imported across a 'use client' boundary arrives as a reference
 // proxy rather than the string. See the note in lib/theme.ts.
 import { THEME_STORAGE_KEY, DEFAULT_THEME } from '@/lib/theme';
 import NavigationBar from '@/components/NavigationBar';
+import SiteFooter from '@/components/SiteFooter';
 import EmojiLift from '@/components/EmojiLift';
 import ScrollToTop from '@/components/ScrollToTop';
 import { EMOJI_LIFT_STORAGE_KEY } from '@/lib/emoji-lift';
+import { siteOrigin } from '@/lib/site-url';
 import { Analytics } from "@vercel/analytics/react"
 
 /**
@@ -79,6 +82,18 @@ const emojiLiftScript = `(function(){try{var v=localStorage.getItem(${JSON.strin
   EMOJI_LIFT_STORAGE_KEY,
 )});if(v&&/^-?0?\\.?\\d{1,6}em$/.test(v)){document.documentElement.style.setProperty('--emoji-lift',v)}}catch(e){}})()`;
 
+/**
+ * Read once, at module scope, and interpolated below.
+ *
+ * `siteOrigin()` is `https://flushes.app` unless `SITE_ORIGIN` says otherwise,
+ * which is how the staging deployment at testing.flushes.app ends up
+ * advertising its own card and its own canonical URL instead of pointing every
+ * unfurl back at production. Evaluated at build time for the statically
+ * prerendered pages and at request time for the rest; Vercel exposes project
+ * environment variables to both, so either is correct.
+ */
+const ORIGIN = siteOrigin();
+
 export const metadata: Metadata = {
   title: "Flushes",
   description: 'The Internet\'s Bathroom. Post your flushes, see who else is in there, and keep every record in your own AT Protocol repo.',
@@ -92,11 +107,11 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Flushes',
     description: 'The Internet\'s Bathroom. Post your flushes, see who else is in there, and keep every record in your own AT Protocol repo.',
-    url: 'https://flushes.app',
+    url: ORIGIN,
     siteName: 'Flushes',
     images: [
       {
-        url: 'https://flushes.app/og-image.jpg',
+        url: `${ORIGIN}/og-image.jpg`,
         width: 1200,
         height: 630,
         alt: 'Flushes',
@@ -109,7 +124,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Flushes',
     description: 'The Internet\'s Bathroom. Post your flushes, see who else is in there, and keep every record in your own AT Protocol repo.',
-    images: ['https://flushes.app/og-image.jpg'],
+    images: [`${ORIGIN}/og-image.jpg`],
   }
 };
 
@@ -150,10 +165,21 @@ export default function RootLayout({
         <ScrollToTop />
         <AuthProvider>
           <ThemeProvider>
-            <header className="site-header">
-              <NavigationBar />
-            </header>
-            <main>{children}</main>
+            {/* Inside ThemeProvider so the navigation panel can read both from
+                one place. There is no blocking script for this one and none is
+                needed: silence is both the default and the safe direction to
+                be wrong in for the moment before the effect runs. */}
+            <SoundProvider>
+              <header className="site-header">
+                <NavigationBar />
+              </header>
+              <main>{children}</main>
+              {/* Outside <main>, so it is a sibling of the page rather than
+                  part of it: a footer inside the main landmark is announced as
+                  page content, and this is site furniture. It sets its own
+                  measure — see the module. */}
+              <SiteFooter />
+            </SoundProvider>
           </ThemeProvider>
         </AuthProvider>
         <EmojiLift />

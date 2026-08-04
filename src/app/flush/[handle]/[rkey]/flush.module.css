@@ -86,8 +86,13 @@
    content; this stacks a 64px well over --text-xl text over a footer, so both
    axes want the same value. Both came down when the stadium did — a --r-pill
    end curve clips anything nearer the edge than the padding, and --r-xl charges
-   no such tax — and the width that frees up goes to the flush. */
+   no such tax — and the width that frees up goes to the flush.
+
+   Held as a custom property rather than written into the shorthand because the
+   sticker's reserve below has to add to it on one edge, and a `padding:`
+   shorthand at the next breakpoint would quietly reset the edge it had grown. */
 .flushCard {
+  --card-pad: var(--space-4);
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -100,7 +105,7 @@
   position: relative;
   z-index: 1;
   min-width: 0;
-  padding: var(--space-4);
+  padding: var(--card-pad);
   border-radius: var(--r-xl);
   background-color: var(--panel);
   background-image: var(--sheen);
@@ -338,7 +343,7 @@
    slots, read off `data-slot`:
 
      0  above, towards the right      3  below, towards the left
-     1  above, towards the left       4  off the right edge, halfway down
+     1  above, towards the left       4  above centre
 
    It is bigger here than in the feed, which is the whole difference between the
    two: --text-xs on --sh-2 with --space-3 of overhang, against --text-2xs on
@@ -387,6 +392,50 @@
   padding-bottom: var(--emoji-pad-bottom);
 }
 
+/* The band the sticker lands in.
+ *
+ * This sticker is about 32px tall and hangs --space-3 past the card's edge, so
+ * some 28px of it comes back over a card whose padding is --space-4 — and the
+ * last 12px of that were on the words. Which words depended on the slot: the
+ * handle and the emoji well from above, the copy button from below. The tilt is
+ * half of it, because the raised corner of a ~148px label at 6deg is another
+ * 8px in, and the corner reaches furthest.
+ *
+ * So the card reserves the difference on whichever edge its sticker is on, and
+ * on that edge only — a card that grew at both ends for one sticker would look
+ * like it had lost its balance. Padding on the card is the whole mechanism: an
+ * absolutely positioned child measures its offsets from the padding box, which
+ * is the card's outer edge either way, so the sticker does not move an inch and
+ * the content steps in from underneath it.
+ *
+ * `:has()` rather than a class from the component, for the same reason the slot
+ * offsets live here at all: which edge a slot hangs off is a layout decision,
+ * and it belongs beside the offsets it has to agree with.
+ * lib/sticker-placement.ts reports a slot and stops.
+ *
+ * --space-4 rather than the feed's --space-3, because everything here is a step
+ * bigger: the label, its padding and its overhang all scale up and the card's
+ * own padding does not keep pace. The emoji term is the same idea as the feed's
+ * — whichever of the optical-centring pads is non-zero on this device makes the
+ * sticker that much taller than it was measured at, and at the clamp that is
+ * nearly 5px on a --text-base glyph. */
+.flushCard {
+  --sticker-reserve: calc(
+    var(--space-4) + var(--emoji-pad-top) + var(--emoji-pad-bottom)
+  );
+}
+
+.flushCard:has(> .sticker[data-slot='0']),
+.flushCard:has(> .sticker[data-slot='1']),
+.flushCard:has(> .sticker[data-slot='4']) {
+  padding-top: calc(var(--card-pad) + var(--sticker-reserve));
+}
+
+.flushCard:has(> .sticker[data-slot='2']),
+.flushCard:has(> .sticker[data-slot='3']) {
+  padding-bottom: calc(var(--card-pad) + var(--sticker-reserve));
+}
+
 /* --space-3 of overhang, into a --space-5 gap above (the back link) and below
    (the engagement panel, which adds a further --space-3 of its own margin). The
    sticker is visibly stuck onto the card and still lands in empty space. */
@@ -410,29 +459,25 @@
   left: var(--space-7);
 }
 
-/* Off the side, not the top. --space-3 out of the card lands inside main's own
-   --space-4 gutter at this width, so it never reaches the edge of the viewport.
-   The tilt has to be restated alongside the centring translate: one transform,
-   two jobs. */
-.sticker[data-slot='4'] {
-  top: 50%;
-  right: calc(-1 * var(--space-3));
-  transform: translateY(-50%) rotate(var(--sticker-tilt, 0deg));
-}
+/* Above centre — the fifth distinct position, and the only one that overhangs
+   an edge with nothing behind it.
 
-/* Under 360px the card runs the full width of a viewport with nothing to spare,
-   so a sticker hung off its right edge is either clipped by the window or
-   pushed into it. It falls back to the above-right slot, which needs no width
-   the card does not already have. `stickerPlacementFor` still reports slot 4 —
-   where a sticker goes at a given width is a layout decision and belongs here,
-   and keeping the hash's answer stable is what stops the placement changing
-   under a rotating phone. Same rule, same breakpoint, as the feed. */
-@media (max-width: 359px) {
-  .sticker[data-slot='4'] {
-    top: calc(-1 * var(--space-3));
-    right: var(--space-5);
-    transform: rotate(var(--sticker-tilt, 0deg));
-  }
+   This was a mid-height hang off the right edge, and it could not be. The
+   sticker is ~148px wide and the offset that takes it out of the card is 12px,
+   so nine tenths of it lay over the card at exactly the height of the flush —
+   it printed a milestone label across the words of the post it was labelling.
+   No reserve fixes that one, because the space it needs is a column the card
+   does not have: the feed reached the same conclusion about its own slot 4 and
+   for the same reason, and this is the same move.
+
+   Overhanging the top edge needs no width the card does not already have, so it
+   works at every size, and the 359px fallback this slot used to need is gone
+   with it. The tilt has to be restated alongside the centring translate: one
+   transform, two jobs. */
+.sticker[data-slot='4'] {
+  top: calc(-1 * var(--space-3));
+  left: 50%;
+  transform: translateX(-50%) rotate(var(--sticker-tilt, 0deg));
 }
 
 /* ==========================================================================
@@ -480,9 +525,11 @@
     gap: var(--space-6);
   }
 
-  /* One step up, as at every width: the feed row is --space-4/--space-5 here. */
+  /* One step up, as at every width: the feed row is --space-4/--space-5 here.
+     The token rather than the shorthand, so a card carrying a sticker keeps the
+     reserve the rules above added to one of its edges. */
   .flushCard {
-    padding: var(--space-5);
+    --card-pad: var(--space-5);
   }
 
   .emoji {
@@ -498,12 +545,6 @@
   .text {
     font-size: var(--text-2xl);
     line-height: 1.3;
-  }
-
-  /* main's gutter is --space-6 from here up, so the sticker hung off the right
-     edge can reach further out without ever touching the viewport. */
-  .sticker[data-slot='4'] {
-    right: calc(-1 * var(--space-4));
   }
 }
 

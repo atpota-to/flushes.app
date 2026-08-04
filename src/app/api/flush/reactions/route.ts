@@ -1,37 +1,34 @@
 /**
- * Every reaction on one flush, hydrated from the reactors' own repositories.
+ * Every reaction on one flush.
  *
- * Two steps, and they answer different questions. Constellation tells us
- * *which* records point at this flush — it stores backlinks, not bodies — so
- * a second pass reads each `im.flushing.reaction` record from the repo that
- * wrote it to find out which emoji it carries. That second pass is the whole
- * cost of this route: one PDS round trip per reactor, against servers we do
- * not control.
+ * This used to be two steps against other people's servers: Constellation for
+ * *which* records point at the flush — it stores backlinks, not bodies — then
+ * one PDS round trip per reactor to find out which emoji each carries. Eight
+ * requests in flight, a five-second budget for the lot, and a reactor whose PDS
+ * was down simply disappeared from the list.
  *
- * The discipline that follows from that is: eight requests in flight, a five
- * second budget for the lot, and a failure skips one reaction rather than the
- * response. A reactor whose PDS is down disappears from the list; everyone
- * else still renders.
+ * The consumer now indexes `im.flushing.reaction` directly, so it is one query
+ * on `(subject_uri, sort_at)`. The author's handle is denormalised onto the row
+ * by the consumer, which removes the handle-resolution pass as well.
  *
- * Note that `total` comes from Constellation, so it can exceed
- * `reactions.length` — records past the limit, records we could not fetch in
- * budget, and records dropped for carrying an emoji outside the palette are
- * all counted there and absent here. That is intentional: the count is the
+ * `total` still comes from a count over the whole set rather than from the
+ * returned list, so it can exceed `reactions.length`: records past the limit
+ * and records dropped for carrying an emoji outside the palette are counted
+ * there and absent here. That is intentional and unchanged — the count is the
  * truthful one, the list is the one we can vouch for.
  *
- * `indexAvailable` is false when Constellation could not be reached at all. It
- * exists because "nobody reacted" and "we cannot see the index" must not look
- * the same to a client holding an optimistic reaction it just wrote — but the
- * discriminator is a field rather than a 5xx, so the response is the shape the
- * contract promises whatever happened, and a client reads one boolean instead
- * of branching on status codes. `/api/flush/replies` and
- * `/api/flush/interactions` carry the same field with the same meaning.
+ * Ordering and the reported `createdAt` are `sort_at`, the commit time.
+ * Backdating is not honoured for interactions: a reaction is a response to
+ * something, and there is no reading in which it happened first.
+ *
+ * `indexAvailable` now means "the query ran" rather than "Constellation
+ * answered". Its job is the same — it stops an empty list being read as
+ * "nobody reacted" and overwriting a reaction the user just made optimistically.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { collectLinks, REACTION_SUBJECT_PATH } from '@/lib/constellation';
-import { FLUSHING_NSID, REACTION_NSID } from '@/lib/oauth/scopes';
-import { getRecord, isRecord, mapWithConcurrency, resolveDidToHandleCached } from '@/lib/pds';
+import { flushIndex, REACTION_COLUMNS, REACTIONS_TABLE, type ReactionRow } from '@/lib/flush-index';
+import { FLUSHING_NSID } from '@/lib/oauth/scopes';
 import { isAllowedReactionEmoji } from '@/lib/reaction-emoji';
 import { parseAtUri } from '@/lib/types/flush';
 import type { HydratedReaction } from '@/lib/types/interactions';
@@ -41,19 +38,9 @@ export const dynamic = 'force-dynamic';
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 200;
 
-/** Requests in flight while hydrating. Enough to be quick, few enough to be polite. */
-const CONCURRENCY = 8;
-
-/** Wall-clock budget for hydration and handle resolution together. */
-const HYDRATION_BUDGET_MS = 5000;
-
-/** Separate budget for the Constellation listing, which happens first. */
-const LISTING_BUDGET_MS = 5000;
-
 /**
  * Short enough that a reaction shows up for everyone else within seconds of
- * being written, long enough that a popular flush is not re-hydrated per
- * viewer.
+ * being written, long enough that a popular flush is not re-queried per viewer.
  */
 const CACHE_CONTROL = 'public, s-maxage=15, stale-while-revalidate=60';
 
@@ -65,128 +52,48 @@ export async function GET(request: NextRequest) {
 
   const parsed = parseAtUri(uri);
   if (!parsed || parsed.collection !== FLUSHING_NSID) {
-    // This string becomes the `target` of an outbound query, so it is held to
-    // one shape and nothing else.
     return badRequest('uri must be an at:// uri for a flush');
   }
 
   const limit = parseLimit(params.get('limit'));
 
-  const listing = new AbortController();
-  const listingTimer = setTimeout(() => listing.abort(), LISTING_BUDGET_MS);
-  let links;
-  try {
-    links = await collectLinks(uri, REACTION_NSID, REACTION_SUBJECT_PATH, limit, listing.signal);
-  } finally {
-    clearTimeout(listingTimer);
+  const supabase = flushIndex();
+  if (!supabase) return unavailable();
+
+  // `count: 'exact'` gets the true total in the same round trip as the page,
+  // which is what lets `total` stay honest while the list is capped.
+  const { data, count, error } = await supabase
+    .from(REACTIONS_TABLE)
+    .select(REACTION_COLUMNS, { count: 'exact' })
+    .eq('subject_uri', uri)
+    .order('sort_at', { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    console.error('reactions query failed:', error.message);
+    return unavailable();
   }
 
-  // Constellation answered with nothing usable. The contracted shape still
-  // comes back; `indexAvailable: false` is what stops the empty list being read
-  // as "nobody reacted" and overwriting a reaction the user just made
-  // optimistically. `no-store` because caching an outage at the CDN for 15s
-  // would outlive the outage.
-  if (!links) {
-    return NextResponse.json(
-      { reactions: [], byEmoji: [], total: 0, indexAvailable: false },
-      { headers: { 'Cache-Control': 'no-store' } },
-    );
-  }
+  const reactions: HydratedReaction[] = ((data ?? []) as unknown as ReactionRow[])
+    // A stranger's string landing in our UI. The lexicon allows any single
+    // grapheme; we render a palette, and an unrecognised one is dropped rather
+    // than passed through.
+    .filter((row) => isAllowedReactionEmoji(row.emoji))
+    .map((row) => ({
+      uri: row.uri,
+      authorDid: row.did,
+      // The consumer writes 'unknown' when it could not resolve one. Null is
+      // the honest value for the client, which renders the DID instead.
+      authorHandle: row.handle && row.handle !== 'unknown' ? row.handle : null,
+      emoji: row.emoji,
+      subjectUri: row.subject_uri,
+      createdAt: row.sort_at,
+    }));
 
-  const budget = new AbortController();
-  const budgetTimer = setTimeout(() => budget.abort(), HYDRATION_BUDGET_MS);
-
-  try {
-    // Group by repository before hydrating. One person reacting with three
-    // emoji writes three records into one repo, and resolving that repo's PDS
-    // once instead of three times is the difference between one plc.directory
-    // lookup and three.
-    const byDid = new Map<string, string[]>();
-    for (const link of links.linkingRecords) {
-      const rkeys = byDid.get(link.did);
-      if (rkeys) rkeys.push(link.rkey);
-      else byDid.set(link.did, [link.rkey]);
-    }
-
-    const perAuthor = await mapWithConcurrency(
-      Array.from(byDid.entries()),
-      CONCURRENCY,
-      async ([did, rkeys]) => {
-        const found: HydratedReaction[] = [];
-        for (const rkey of rkeys) {
-          if (budget.signal.aborted) break;
-          const record = await getRecord(did, REACTION_NSID, rkey, budget.signal);
-          if (!record) continue;
-          const reaction = toHydratedReaction(uri, did, record.uri, record.value);
-          if (reaction) found.push(reaction);
-        }
-        return found.length > 0 ? found : null;
-      },
-    );
-
-    const reactions = perAuthor.flat();
-
-    // Handles are decoration: a reaction with an unresolved author still
-    // renders, as the DID. So they are resolved after the records, on whatever
-    // is left of the same budget, and a miss is simply null.
-    const authorDids = Array.from(new Set(reactions.map((reaction) => reaction.authorDid)));
-    const handles = new Map(
-      await mapWithConcurrency(
-        authorDids,
-        CONCURRENCY,
-        async (did): Promise<[string, string | null] | null> => {
-          if (budget.signal.aborted) return null;
-          return [did, await resolveDidToHandleCached(did, budget.signal)];
-        },
-      ),
-    );
-    for (const reaction of reactions) {
-      reaction.authorHandle = handles.get(reaction.authorDid) ?? null;
-    }
-
-    return NextResponse.json(
-      { reactions, byEmoji: tallyEmoji(reactions), total: links.total, indexAvailable: true },
-      { headers: { 'Cache-Control': CACHE_CONTROL } },
-    );
-  } finally {
-    clearTimeout(budgetTimer);
-  }
-}
-
-/**
- * Narrow one repo's record into a `HydratedReaction`, or drop it.
- *
- * Nothing enforces a lexicon on the way out of a PDS, so every field is
- * checked here. `subject.uri` is re-checked against the flush we asked about
- * even though Constellation matched on it — the record is the authority for
- * what it points at, and this is the only place the two claims can be
- * compared.
- */
-function toHydratedReaction(
-  subjectUri: string,
-  authorDid: string,
-  uri: string,
-  value: unknown,
-): HydratedReaction | null {
-  if (!isRecord(value)) return null;
-
-  const subject = value.subject;
-  if (!isRecord(subject) || subject.uri !== subjectUri) return null;
-
-  const { emoji, createdAt } = value;
-  if (typeof emoji !== 'string' || !isAllowedReactionEmoji(emoji)) return null;
-  if (typeof createdAt !== 'string' || !createdAt) return null;
-
-  return {
-    uri,
-    authorDid,
-    // Filled in by the caller once handles resolve; null is the honest value
-    // until then and stays null if resolution fails.
-    authorHandle: null,
-    emoji,
-    subjectUri,
-    createdAt,
-  };
+  return NextResponse.json(
+    { reactions, byEmoji: tallyEmoji(reactions), total: count ?? reactions.length, indexAvailable: true },
+    { headers: { 'Cache-Control': CACHE_CONTROL } },
+  );
 }
 
 /** Descending by count, then by emoji so equal counts don't shuffle per request. */
@@ -200,17 +107,21 @@ function tallyEmoji(reactions: HydratedReaction[]): { emoji: string; count: numb
   );
 }
 
+function unavailable() {
+  return NextResponse.json(
+    { reactions: [], byEmoji: [], total: 0, indexAvailable: false },
+    { headers: { 'Cache-Control': 'no-store' } },
+  );
+}
+
 /**
  * Clamp rather than reject.
  *
- * `limit` is a hint about how many reactions to hydrate, and the contract
+ * `limit` is a hint about how many reactions to return, and the contract
  * describes it as "default 100, max 200" — the language of a bound, not of a
- * validation rule. Rejecting `?limit=1000` with a 400 turned a client asking
- * for too much into a reaction list that would not load at all, which is a
- * worse answer than the 200 it was going to get anyway. A missing, blank or
- * unparseable value falls back to the default; a number out of range is pulled
- * to the nearest bound. `uri` still 400s, because there is no sensible
- * substitute for a target we cannot use. Matches `/api/flush/replies`.
+ * validation rule. Rejecting `?limit=1000` with a 400 turns a client asking for
+ * too much into a reaction list that will not load at all. `uri` still 400s,
+ * because there is no sensible substitute for a target we cannot use.
  */
 function parseLimit(raw: string | null): number {
   if (raw === null || raw.trim() === '') return DEFAULT_LIMIT;

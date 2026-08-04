@@ -13,13 +13,14 @@
  * `at://<did>/im.flushing.right.now/<rkey>`, read the row out of Supabase, fall
  * back to a direct `getRecord` against the author's own PDS when the firehose
  * consumer has not caught up (which is precisely when a fresh permalink gets
- * opened), and return null for a flush that fails `containsBannedWords`. Null
- * is a 404 here for the same reason it is a generic card there: the page and
- * its unfurl must not disagree about whether a flush exists.
+ * opened), and return null for a flush `moderateText` hides. Null is a 404 here
+ * for the same reason it is a generic card there: the page and its unfurl must
+ * not disagree about whether a flush exists.
  *
  * `sanitizeText` is applied on top of that filter, because §0.4 makes it the
  * rule for every row of `flushing_records` on the way out and this page is one
- * more way out.
+ * more way out. It is idempotent, so running it over already-masked text is
+ * belt and braces rather than a second pass with a different result.
  */
 
 import type { Metadata } from 'next';
@@ -27,6 +28,7 @@ import { notFound } from 'next/navigation';
 import { sanitizeText } from '@/lib/content-filter';
 import { getFlushForOg, ogIdentityLabel, truncateOgText } from '@/lib/og-data';
 import { parseAtUri } from '@/lib/types/flush';
+import { siteOrigin } from '@/lib/site-url';
 import FlushPageClient from './FlushPageClient';
 
 /**
@@ -99,7 +101,7 @@ export async function generateMetadata({ params }: FlushPageProps): Promise<Meta
      * absolute. Setting `openGraph.images` here by hand would replace that
      * automatic entry with a worse one — the image route is the card.
      */
-    metadataBase: new URL('https://flushes.app'),
+    metadataBase: new URL(siteOrigin()),
     title,
     description,
     openGraph: {
@@ -158,8 +160,15 @@ export default async function FlushPage({ params }: FlushPageProps) {
   );
 }
 
+/**
+ * The origin comes from `siteOrigin()` rather than a literal so that the
+ * staging deployment's `og:url` points at staging. A configured origin, not the
+ * request's Host header: reading headers in `generateMetadata` would opt this
+ * route out of the static rendering that `revalidate` above exists for, and
+ * this is the page that gets shared once and opened by everyone at once.
+ */
 function permalinkUrl(handle: string, rkey: string): string {
-  return `https://flushes.app/flush/${encodeURIComponent(handle)}/${encodeURIComponent(rkey)}`;
+  return `${siteOrigin()}/flush/${encodeURIComponent(handle)}/${encodeURIComponent(rkey)}`;
 }
 
 function formatDate(createdAt: string | null): string | null {

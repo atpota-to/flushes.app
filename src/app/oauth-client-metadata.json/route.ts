@@ -3,11 +3,17 @@
  *
  * The OAuth spec ties `client_id` to the URL the metadata document is served
  * from, so this is generated per-request from the incoming Host header rather
- * than baking in a single origin. That is what lets sign-in work on preview
- * deploys; the previous static `public/oauth-client-metadata.json` hardcoded
- * `https://flushes.app`, so every non-production origin failed the
- * `redirect_uri` check. Localhost uses the loopback client id instead — see
- * `src/lib/oauth/client.ts`.
+ * than baking in a single origin. That is what lets sign-in work on
+ * `testing.flushes.app` and on preview deploys; the previous static
+ * `public/oauth-client-metadata.json` hardcoded `https://flushes.app`, so every
+ * non-production origin failed the `redirect_uri` check. Localhost uses the
+ * loopback client id instead — see `src/lib/oauth/client.ts`.
+ *
+ * Note that `SITE_ORIGIN` is deliberately *not* consulted here. This document
+ * describes the client that is asking for authorization right now, and that
+ * client is whichever origin the browser is on. Reading a configured origin
+ * instead would hand a staging visitor production's `client_id`, and the
+ * authorization server would refuse the mismatched `redirect_uri`.
  *
  * This replaces the static file, which also declared `authorization_endpoint`,
  * `token_endpoint` and `issuer` pinned to `https://bsky.social`. Those are
@@ -24,7 +30,8 @@ import { SCOPE } from '@/lib/oauth/scopes';
 // and importing a value from one of those into a server route hands back a
 // client reference object rather than the string, so the redirect_uri would
 // serialize as "https://flushes.app[object Object]".
-import { REDIRECT_PATH, isAllowedHost } from '@/lib/oauth/config';
+import { REDIRECT_PATH } from '@/lib/oauth/config';
+import { isAllowedHost } from '@/lib/site-url';
 
 export const runtime = 'edge';
 export const dynamic = 'force-dynamic';

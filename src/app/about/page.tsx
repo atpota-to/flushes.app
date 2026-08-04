@@ -1,5 +1,6 @@
 import styles from './about.module.css';
 import Link from 'next/link';
+import { ORG_NAME, STATEMENT_LEAD, STATEMENT_WHY } from '@/lib/fundraiser';
 
 export default function AboutPage() {
   return (
@@ -24,16 +25,32 @@ export default function AboutPage() {
       </p>
 
       <div className={styles.section}>
-        <h2>Our History</h2>
+        <h2>How Flushes started</h2>
         <p>
-          Flushes was created as part of an elaborate bit over the course of a single weekend, but it soon gained a tiny cult following who we now refer to as &ldquo;flushers&rdquo;. To learn more about what inspired Flushes, read the <a href="https://dame.is/blog/creating-a-decentralized-bathroom-at-protocol" target="_blank" rel="noopener noreferrer">Creating a Decentralized Bathroom</a> blog post on @dame.is&rsquo;s blog.
+          It was built in a weekend, as a bit. The bit kept going, and the people who kept it going call themselves flushers. <a href="https://dame.is/blog/creating-a-decentralized-bathroom-at-protocol" target="_blank" rel="noopener noreferrer">Creating a Decentralized Bathroom</a>, on @dame.is&rsquo;s blog, is the write-up of why.
+        </p>
+      </div>
+
+      {/* Directly after the history, which is where it belongs: that section
+          explains that this started as a bit, and this one is the part that
+          isn't. Same shared copy as /donate and the home masthead, cut to two
+          sentences and one link — the full statement is one click away and
+          this page does not need to repeat it. */}
+      <div className={styles.section}>
+        <h2>Why we&rsquo;re raising money</h2>
+        <p>
+          {STATEMENT_LEAD} {STATEMENT_WHY}
+        </p>
+        <p>
+          Flushes is raising money for {ORG_NAME}, and handles none of it
+          itself. <Link href="/donate">Read the whole thing</Link>.
         </p>
       </div>
 
       <div className={styles.section}>
-        <h2>In the Press</h2>
+        <h2>Press</h2>
         <p>
-          Flushes was mentioned from the main stage at SXSW 2025 during Jay Graber&rsquo;s keynote.
+          Jay Graber named Flushes from the main stage at SXSW 2025, during the Bluesky keynote.
         </p>
         <ul className={styles.pressList}>
           <li>
@@ -55,43 +72,45 @@ export default function AboutPage() {
       </div>
 
       <div className={styles.section}>
-        <h2>How It Works</h2>
+        <h2>Where your flushes live</h2>
         <p>
-          Flushes uses the im.flushing.right.now lexicon, a custom record type
-          on the AT Protocol. When you post a flush, you&rsquo;re creating a record with:
+          A flush is a record of type im.flushing.right.now, a custom lexicon on
+          the AT Protocol. Posting one writes three fields:
         </p>
         <ul className={styles.featureList}>
-          <li>A descriptive text (always starting with &ldquo;is&hellip;&rdquo;)</li>
+          <li>A line of text (always starting with &ldquo;is&hellip;&rdquo;)</li>
           <li>A bathroom-related emoji</li>
           <li>A timestamp</li>
         </ul>
         <p>
-          These records are stored in your ATProto personal data server (PDS) and are fully controlled by you.
-          You can delete them at any time from your Bluesky account using tools like <a href="https://pdsls.dev" target="_blank" rel="noopener noreferrer">pdsls.dev</a>
+          The record is written to your own personal data server, the same repo
+          your Bluesky posts sit in, and not to a database here. Flushes reads
+          it; you own it. Delete one whenever you like with a repo browser like{' '}
+          <a href="https://pdsls.dev" target="_blank" rel="noopener noreferrer">pdsls.dev</a>,
+          and it stops appearing here too.
         </p>
       </div>
 
       <div className={styles.section}>
-        <h2>The Team</h2>
+        <h2>Who makes it</h2>
         <p>
-          Flushes was created by <a href="https://bsky.app/profile/dame.is" target="_blank" rel="noopener noreferrer">Dame</a> as
-          a fun side project exploring the possibilities of the AT Protocol and Bluesky.
-        </p>
-        <p>
-          Flushes is now an experimental social network led by <a href="https://atpota.to/" target="_blank" rel="noopener noreferrer">atpotato</a>.
+          <a href="https://bsky.app/profile/dame.is" target="_blank" rel="noopener noreferrer">Dame</a> wrote
+          the first version to find out what a custom record type on the AT
+          Protocol could do. <a href="https://atpota.to/" target="_blank" rel="noopener noreferrer">atpotato</a> runs
+          it now, and it has grown reactions, replies, profiles and a fundraiser
+          since.
         </p>
       </div>
 
       <div className={styles.section}>
-        <h2>Get Involved</h2>
+        <h2>Bugs and ideas</h2>
         <p>
-          Have ideas for improving Flushes? Want to report a bug?
-          Reach out on <a href="https://bsky.app/profile/flushes.app" target="_blank" rel="noopener noreferrer">Bluesky</a>.
+          Both go to <a href="https://bsky.app/profile/flushes.app" target="_blank" rel="noopener noreferrer">@flushes.app</a> on Bluesky.
         </p>
         <div className={styles.actionLinks}>
-          <Link href="/shortcut" className={styles.actionLink}>Get the Shortcut</Link>
-          <Link href="/stats" className={styles.actionLink}>View Flush Stats</Link>
-          <Link href="/" className={styles.actionLink}>Return to Feed</Link>
+          <Link href="/shortcut" className={styles.actionLink}>Get the shortcut</Link>
+          <Link href="/stats" className={styles.actionLink}>Flush stats</Link>
+          <Link href="/" className={styles.actionLink}>Back to the feed</Link>
         </div>
       </div>
     </div>

@@ -49,6 +49,14 @@
   animation: var(--kf-fade-in) var(--dur-3) var(--ease-out);
 }
 
+/* The scrim goes with the panel, at the same duration, so the page is not left
+   dimmed under a sheet that has already left. `forwards` matters here too: the
+   fade would otherwise snap back to full opacity on its last frame and flash
+   the page dark just as the sheet finishes going. */
+.dialog.closing::backdrop {
+  animation: var(--kf-fade-out) var(--dur-2) var(--ease-in) forwards;
+}
+
 .sheet {
   width: 100%;
   max-height: 100%;
@@ -65,6 +73,33 @@
   padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
   box-shadow: var(--sh-float);
   animation: var(--kf-spring-up) var(--dur-4) var(--spring-big) backwards;
+}
+
+/* The exit: down and off, at --dur-2.
+
+   useSheetDialog waits for this animation to end before calling close(), so
+   whatever is set here is exactly how long the sheet stays on screen after the
+   reader has asked it to go — which is why it is the app's hover duration and
+   not its modal one. It was --dur-3 and read as the sheet taking its time about
+   something the reader had already decided.
+
+   `forwards` holds the last frame. Without it the panel snaps back to its
+   resting position for the frame between the animation ending and close()
+   landing, which is the flicker this whole arrangement exists to avoid. */
+.sheet.closing {
+  animation: var(--kf-slide-out) var(--dur-2) var(--ease-in) forwards;
+}
+
+/* The panel is a focus target — the hook lands here when it skips the text
+   field on a phone — and the app-wide :focus-visible ring would draw a 3px
+   outline around the entire sheet. On a control that ring is the whole point;
+   on the surface the reader is already looking at it says nothing, and it is
+   what put a dark rounded border around the open composer. Both states, because
+   a programmatic focus() matches :focus regardless of how the sheet was
+   opened. */
+.sheet:focus,
+.sheet:focus-visible {
+  outline: none;
 }
 
 /* ==========================================================================
@@ -151,6 +186,19 @@
 /* ==========================================================================
    Emoji reel
    ========================================================================== */
+/* The dial takes the grid's place below 640px — see the fork in the component.
+   It is a recessed reel like the grid it replaces, so the swap changes the
+   control without changing what the sheet is made of. */
+.emojiDial {
+  /* The disc is drawn past the bottom of the dial's own box; this cuts it at a
+     rounded corner instead of letting it run down over the text field. */
+  overflow: hidden;
+  padding: var(--space-2) var(--space-2) var(--space-3);
+  border-radius: var(--r-lg);
+  background-color: var(--sky-softer);
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
+}
+
 .emojiGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));

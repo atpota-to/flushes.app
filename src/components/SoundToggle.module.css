@@ -1,0 +1,140 @@
+/* ==========================================================================
+   Sound toggle — Squish
+
+   The theme toggle's twin, and deliberately identical to it: the two sit side
+   by side in .navEnd and are the same kind of thing — a preference this visit
+   remembers. Anything that made one louder than the other would imply a
+   difference in importance that isn't there.
+
+   Kept as its own module rather than a shared class on ThemeToggle's, because
+   the two diverge at 1080px: the theme toggle drops its label to fight for
+   width in the inline bar, and this one drops out of the bar entirely (see
+   NavigationBar.module.css), so there is no width at which they need the same
+   rule for a different reason.
+   ========================================================================== */
+
+.soundToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  gap: var(--space-2);
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: var(--sh-2);
+  transition:
+    transform var(--dur-2) var(--spring),
+    box-shadow var(--dur-2) var(--spring),
+    background-color var(--dur-2) var(--ease-out);
+}
+
+/* The :not(:disabled) suffixes are load-bearing here too: the bare-<button>
+   rules in globals.css carry it, and would otherwise repaint the pill sky blue
+   on hover. */
+.soundToggle:hover:not(:disabled) {
+  background-color: var(--sky-soft);
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
+}
+
+.soundToggle:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
+  transition-duration: var(--dur-1);
+}
+
+/* On, and saying so with the ground rather than with the icon alone — a
+   crossed-out speaker and a plain one are a small difference at 20px, and this
+   is the state where being wrong is audible. */
+.soundToggle[aria-pressed='true'] {
+  background-color: var(--sky);
+  color: var(--on-sky);
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+}
+
+.soundToggle[aria-pressed='true']:hover:not(:disabled) {
+  background-color: var(--sky);
+  box-shadow: 0 calc(var(--squish) * 2) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+}
+
+.soundToggle[aria-pressed='true'] svg {
+  color: var(--on-sky);
+}
+
+.soundToggle:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 2px;
+  border-radius: var(--r-pill);
+}
+
+.soundToggle svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--sky-text);
+}
+
+.soundLabel {
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+@media (min-width: 480px) {
+  .soundToggle {
+    padding: 0 var(--space-4);
+  }
+}
+
+@media (min-width: 768px) {
+  .soundToggle {
+    font-size: var(--text-base);
+  }
+
+  .soundToggle svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .soundLabel {
+    font-size: var(--text-base);
+  }
+}
+
+/* ==========================================================================
+   Desktop — icon only, for the same reason the theme toggle goes icon-only
+
+   The inline bar at this width is a single nowrap row that already needs
+   almost exactly the width it has. The search field is the declared shrink
+   item there (flex: 0 1 210px, min 110px), so the ~52px this pill adds comes
+   out of the field and leaves it well above its floor — but only because the
+   label goes. The aria-label carries the state, as it does on the twin.
+   ========================================================================== */
+@media (min-width: 1080px) {
+  .soundToggle {
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+  }
+
+  .soundLabel {
+    display: none;
+  }
+}
+
+/* Rule: any module that moves a thing on :hover or :active stands its
+   transforms down here. globals.css only neutralises animation. */
+@media (prefers-reduced-motion: reduce) {
+  .soundToggle:hover:not(:disabled),
+  .soundToggle:active:not(:disabled) {
+    transform: none;
+  }
+}

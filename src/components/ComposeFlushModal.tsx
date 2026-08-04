@@ -1,12 +1,16 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import styles from './ComposeFlushModal.module.css';
-import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
+import { useSheetDialog } from '@/lib/useSheetDialog';
+import { useCompactViewport } from '@/lib/useCompactViewport';
+import EmojiDial from './EmojiDial';
 import {
   FLUSH_EMOJIS as EMOJIS,
+  FLUSH_EMOJI_LABELS,
   DEFAULT_FLUSH_EMOJI,
+  toFlushEmoji,
   type FlushEmoji,
 } from '@/lib/flush-emoji';
 
@@ -53,56 +57,32 @@ export default function ComposeFlushModal({
   // shows and edits only the part after it.
   const [text, setText] = useState('is ');
   const [selectedEmoji, setSelectedEmoji] = useState<FlushEmoji>(DEFAULT_FLUSH_EMOJI);
+  // The picker is a dial on a phone and a grid on anything with a pointer. Both
+  // this and `portalTarget` settle in effects on the same mount, and React
+  // batches the pair, so the first render that puts anything on screen already
+  // knows which one it is drawing — there is no frame of grid on a phone.
+  const compact = useCompactViewport();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // <body> does not exist during SSR, so the portal target is taken after mount.
-  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
 
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const textInputRef = useRef<HTMLInputElement>(null);
   const emojiRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const openerRef = useRef<HTMLElement | null>(null);
 
   const baseId = useId();
   const titleId = `${baseId}-title`;
   const emojiLabelId = `${baseId}-emoji-label`;
   const fieldId = `${baseId}-text`;
 
-  useEffect(() => {
-    setPortalTarget(document.body);
-  }, []);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    if (isOpen) {
-      if (!dialog.open) {
-        openerRef.current =
-          document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        dialog.showModal();
-        // Land on the text field. The dialog focusing steps would otherwise
-        // pick the close button, and the first thing anyone wants to do here is
-        // type — the emoji already has a sensible default.
-        textInputRef.current?.focus();
-      }
-      return;
-    }
-
-    if (dialog.open) {
-      dialog.close();
-      // close() restores focus only while the opener is still in the document.
-      const opener = openerRef.current;
-      if (opener && opener.isConnected && document.activeElement !== opener) {
-        opener.focus();
-      }
-      openerRef.current = null;
-    }
-    // portalTarget: the <dialog> does not exist until it is set, so on the
-    // render where isOpen first becomes true there may be nothing to open yet.
-  }, [isOpen, portalTarget]);
-
-  useBodyScrollLock(isOpen);
+  // On a laptop this lands on the field, because the emoji already has a
+  // sensible default and the next thing anyone does is type. On a phone the
+  // hook skips it: see `skipOnPhone`, and note that the emoji reel — the thing
+  // the keyboard would cover — is the first control in this sheet.
+  const initialFocus = useCallback(() => textInputRef.current, []);
+  const { dialogRef, panelRef, closing, portalTarget } = useSheetDialog({
+    isOpen,
+    initialFocus,
+    skipOnPhone: true,
+  });
 
   // Start clean each time it opens rather than on close, so nothing is wiped
   // while the closing transition is still running.
@@ -159,7 +139,9 @@ export default function ComposeFlushModal({
     setError(null);
 
     if (text.length > MAX_FLUSH_LENGTH) {
-      setError(`That flush runs long — keep it under ${MAX_FLUSH_LENGTH} characters.`);
+      setError(
+        `That flush runs long. The limit is ${MAX_FLUSH_LENGTH} characters, counting the "is".`,
+      );
       return;
     }
 
@@ -185,7 +167,7 @@ export default function ComposeFlushModal({
   return createPortal(
     <dialog
       ref={dialogRef}
-      className={styles.dialog}
+      className={`${styles.dialog} ${closing ? styles.closing : ''}`}
       aria-labelledby={titleId}
       // Escape and the backdrop both mean "close"; without this the dialog
       // would close natively while React still thought it was open.
@@ -197,7 +179,13 @@ export default function ComposeFlushModal({
         if (event.target === dialogRef.current) onClose();
       }}
     >
-      <div className={styles.sheet}>
+      {/* tabindex="-1" so the hook can land focus here when it skips the text
+          field; see useSheetDialog. */}
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className={`${styles.sheet} ${closing ? styles.closing : ''}`}
+      >
         <div className={styles.header}>
           <h2 id={titleId} className={styles.title}>
             Post a flush
@@ -226,34 +214,53 @@ export default function ComposeFlushModal({
             <span className={styles.groupLabel} id={emojiLabelId}>
               Pick an emoji for your flush
             </span>
-            <div
-              className={styles.emojiGrid}
-              role="radiogroup"
-              aria-labelledby={emojiLabelId}
-            >
-              {EMOJIS.map((emoji, index) => {
-                const isSelected = emoji === selectedEmoji;
-                return (
-                  <button
-                    key={emoji}
-                    ref={(el) => {
-                      emojiRefs.current[index] = el;
-                    }}
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    tabIndex={isSelected ? 0 : -1}
-                    className={`${styles.emojiButton} ${isSelected ? styles.selectedEmoji : ''}`}
-                    onClick={() => setSelectedEmoji(emoji)}
-                    onKeyDown={(event) => handleEmojiKeyDown(event, index)}
-                    disabled={isSubmitting}
-                    aria-label={emoji}
-                  >
-                    {emoji}
-                  </button>
-                );
-              })}
-            </div>
+            {/* Two controls for one choice, forked on the input device rather
+                than on the width for its own sake. A thumb gets the dial: on a
+                phone the grid is thirty 44px targets stacked five rows deep,
+                which is most of the sheet and all of the reason the text field
+                ends up under the keyboard. A pointer keeps the grid, because
+                nothing a dial does beats clicking the emoji you wanted. */}
+            {compact ? (
+              <div className={styles.emojiDial}>
+                <EmojiDial
+                  emojis={EMOJIS}
+                  labels={FLUSH_EMOJI_LABELS}
+                  value={selectedEmoji}
+                  onChange={(emoji) => setSelectedEmoji(toFlushEmoji(emoji))}
+                  label="Pick an emoji for your flush"
+                  disabled={isSubmitting}
+                />
+              </div>
+            ) : (
+              <div
+                className={styles.emojiGrid}
+                role="radiogroup"
+                aria-labelledby={emojiLabelId}
+              >
+                {EMOJIS.map((emoji, index) => {
+                  const isSelected = emoji === selectedEmoji;
+                  return (
+                    <button
+                      key={emoji}
+                      ref={(el) => {
+                        emojiRefs.current[index] = el;
+                      }}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      tabIndex={isSelected ? 0 : -1}
+                      className={`${styles.emojiButton} ${isSelected ? styles.selectedEmoji : ''}`}
+                      onClick={() => setSelectedEmoji(emoji)}
+                      onKeyDown={(event) => handleEmojiKeyDown(event, index)}
+                      disabled={isSubmitting}
+                      aria-label={FLUSH_EMOJI_LABELS[emoji] ?? emoji}
+                    >
+                      {emoji}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div className={styles.formGroup}>

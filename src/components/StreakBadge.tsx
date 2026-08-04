@@ -84,7 +84,7 @@ export default function StreakBadge({
   // someone to flush today when they already have is the one line here that
   // would read as broken rather than quiet.
   const nudge = activeToday
-    ? 'Today counts — come back tomorrow to make it a streak.'
+    ? 'Today counts. Come back tomorrow to make it a streak.'
     : 'Flush today to start one.';
 
   const emojiClass = alive ? styles.emoji : `${styles.emoji} ${styles.emojiIdle}`;
@@ -126,7 +126,7 @@ export default function StreakBadge({
       {longest > 0 && (
         <p className={styles.longest}>
           Longest streak: {formatDays(longest)} {dayUnit(longest)}
-          {personalBest && <span className={styles.best}> — your best yet</span>}
+          {personalBest && <span className={styles.best}>, your best yet</span>}
         </p>
       )}
     </div>

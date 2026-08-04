@@ -9,12 +9,19 @@
    Masthead
    Was four stacked centred paragraphs before any content: tagline,
    description, a donation ask and credits. Down to a tagline, one line of
-   description and a credit chip.
+   description, the stance line and the fundraiser bar.
+
+   A column of two children rather than one: the text block, which is held to
+   a measure sized for the tagline, and the bar, which needs a wider one. The
+   gap between them is what makes them read as one masthead rather than as a
+   header with a widget under it.
    ========================================================================== */
 
 .header {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-5);
   margin-bottom: var(--space-6);
   text-align: center;
   width: 100%;
@@ -51,6 +58,44 @@
   color: var(--ink-2);
   margin: 0;
   overflow-wrap: break-word;
+}
+
+/* The stance line, under the description and above the fundraiser bar.
+   A chip on the ground rather than another paragraph: three words set as body
+   text between two other lines of body text would read as the tail of the
+   description, and this is a different kind of sentence. Small caps-ish
+   tracking rather than actual small-caps, which decoy does not carry. */
+.allGender {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--r-pill);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  box-shadow: var(--sh-1);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink-2);
+  overflow-wrap: break-word;
+}
+
+/* Set above the words it leads rather than at their size: this pill runs at
+   --text-xs, and a flag with a symbol inside it is mush at 12px on every
+   platform that draws one. line-height 1 is what keeps the taller glyph from
+   growing the chip — the words' own line box is still the tallest thing here.
+
+   No --emoji-pad-top/bottom. That pair is a per-device measurement of where
+   the flush emoji set sits in its line box, and DonationRow already makes the
+   argument: a lift calibrated for 🚽 applied to a different glyph pushes it
+   off centre in the name of centring it. */
+.allGenderFlag {
+  font-size: var(--text-base);
+  line-height: 1;
+  flex-shrink: 0;
 }
 
 /* ==========================================================================
@@ -582,11 +627,35 @@
   gap: var(--space-2);
   flex-shrink: 0;
   margin-left: auto;
-  /* Centred against the head rather than top-aligned with the handle. .content
+  /* Centred against the head, the stack and the edit button together. .content
      is align-items: flex-start for the emoji/text block's sake, so without this
-     the timestamp sat level with the first line and read as high on every
-     two-line row. */
+     the column hangs from the first line.
+
+     It was top-aligned for one release, on the theory that two lines out here
+     should pair off with the two on the left. They do on a row whose flush sets
+     on one line; on a row that wraps to three the pair is stranded at the top of
+     a tall card with the whole of the flush beside empty space. Centred, the
+     column reads as one quiet block against the middle of whatever the row turns
+     out to be.
+
+     The cost is that the time sits about 11px lower on a row with nothing on it
+     than on a row carrying a count, because what is centred is the stack rather
+     than its first line. */
   align-self: center;
+}
+
+/* Time over engagement, right-aligned against the edit button.
+ *
+ * The gap is --space-2 because .timestampLink's target reaches --space-2 below
+ * its own text: any less and the link would lie over the counts, and a press
+ * aimed at the numbers would open the flush page instead of the drawer the
+ * numbers are describing. */
+.meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 .userLine {
@@ -701,52 +770,42 @@
   overflow-wrap: break-word;
 }
 
-/* What a row says about its own engagement at rest: "🚽 3 · 💬 1".
+/* What a row says about its own engagement at rest: "3 reactions".
  *
- * Everything else about reacting and replying is behind the tap now, so this is
- * the whole of it — the same weight and tone as the timestamp it sits beside,
- * because it is the same kind of fact. Nothing is rendered at all when both
- * counts are zero: a row nobody has touched should look like a row nobody has
- * touched, not like one wearing two noughts.
+ * A line of type, where it used to be "🚽 3 · 💬 1". Two glyphs is two more
+ * emoji on a card that already leads with a 44px one, and they had to be set a
+ * step above the numbers to be readable at all, which left the quietest fact in
+ * the row drawn louder than the time beside it. Everything else about reacting
+ * and replying is behind the tap, and the two counts only come apart once the
+ * drawer is open, so the row carries their total and the drawer carries the
+ * difference.
  *
- * Not a target and deliberately not lifted above .rowToggle: pressing the
- * numbers is a press on the row, which opens the drawer they summarise. */
+ * The same size, weight and tone as the timestamp above it, because it is the
+ * same kind of fact. Nothing is rendered at all when the total is zero: a row
+ * nobody has touched should look like a row nobody has touched, not like one
+ * wearing a nought.
+ *
+ * Not a target and deliberately not lifted above .rowToggle: pressing the line
+ * is a press on the row, which opens the drawer it summarises. */
 .counts {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
   flex-shrink: 0;
+  /* The same inset .timestampLink's pill carries, so the two lines of the meta
+     column share a right edge rather than ending 8px apart. */
+  padding-inline: var(--space-2);
   font-size: var(--text-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  line-height: 1.2;
   color: var(--ink-3);
   white-space: nowrap;
 }
 
-.count {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.countGlyph {
-  font-size: var(--text-sm);
-  line-height: 1;
-  /* The measured optical correction every emoji in the app carries. */
-  padding-top: var(--emoji-pad-top);
-  padding-bottom: var(--emoji-pad-bottom);
-}
-
-/* A separator, not a word. Held back so the two numbers stay the loudest thing
-   in a line that is already quiet. */
-.countDot {
-  opacity: 0.55;
-}
-
 .timestamp {
+  padding-inline: var(--space-2);
   font-size: var(--text-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  line-height: 1.2;
   color: var(--ink-3);
   white-space: nowrap;
 }
@@ -756,8 +815,21 @@
  * Same type and same tone as the plain .timestamp it replaces, so a row with a
  * permalink and a row without do not read as two different designs — rows whose
  * handle the firehose worker never resolved keep the inert span. What it gains
- * is a 44px target and a well on hover; the height falls into the padding the
- * row already has, so no row gets taller for it.
+ * is a target taller than its type and a well on hover.
+ *
+ * The target is padding cancelled by equal negative margins, the same trick
+ * .authorLink uses and for the same reason: the outer box stays one line of
+ * type tall, so nothing in the column moves, while the pressable area is 32px.
+ * It used to be a flat 44px, which cost nothing while this was one line sitting
+ * beside a 44px emoji well; in a column it would have driven the row 20px taller
+ * than the card needs to be, on every row in the feed.
+ *
+ * Split 12/8 rather than evenly because of what is on each side. Above is the
+ * top of the meta column and then the card's own --row-pad-y, and nothing in
+ * either takes a press of its own. Below are the counts, --space-2 away: the
+ * padding takes the gap and stops, since this sits above .rowToggle and any
+ * part of it reaching over the numbers would open the flush page on a press
+ * aimed at the drawer.
  *
  * No text-decoration override: the underline globals.css puts on a:hover is
  * wanted here. This sits next to a duration in the same colour, and colour
@@ -765,7 +837,8 @@
 .timestampLink {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  padding-block: var(--space-3) var(--space-2);
+  margin-block: calc(-1 * var(--space-3)) calc(-1 * var(--space-2));
   padding-inline: var(--space-2);
   border-radius: var(--r-pill);
   /* Above .rowToggle, so opening the flush still beats opening the drawer. */
@@ -774,6 +847,7 @@
   font-size: var(--text-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  line-height: 1.2;
   color: var(--ink-3);
   white-space: nowrap;
   transition:
@@ -842,7 +916,7 @@
    why it cannot be the row's index. Five slots, read off `data-slot`:
 
      0  above, towards the right      3  below, towards the left
-     1  above, towards the left       4  off the right edge, halfway down
+     1  above, towards the left       4  above centre
      2  below, towards the right
 
    Inert on purpose. It has no tooltip to reach and it overhangs into the row
@@ -886,6 +960,71 @@
   padding-bottom: var(--emoji-pad-bottom);
 }
 
+/* The band the sticker lands in.
+ *
+ * A sticker hangs --space-2 past the card's edge and is about 22px tall, so
+ * roughly 14px of it comes back over the card — and the row's own padding is
+ * only 12px deep. The remainder landed on the words: on the bottom slots across
+ * the flush text, on the top ones across the handle and the timestamp. The tilt
+ * made it worse rather than being incidental to it, because the corner of a
+ * ~110px label at 6deg rises another ~6px, and it is the raised corner that
+ * reaches furthest in.
+ *
+ * So the head reserves the difference on whichever edge the sticker is on. Not
+ * on both: the row would grow twice for one sticker, and the empty side would
+ * read as a card that had lost its balance.
+ *
+ * Padding on .rowHead rather than on .feedItem, and the two are not
+ * interchangeable. An absolutely positioned child measures its offsets from its
+ * containing block's PADDING box, and .rowHead is that containing block — so
+ * padding here carries its bottom edge, and the sticker measured from it, out
+ * past the words, and not one `top:` or `bottom:` below has to change. The card
+ * grows by the same amount underneath, so the overhang beyond the card's edge
+ * is still exactly the --space-2 the design asked for.
+ *
+ * Padding on .feedItem instead would move the card's edge without moving
+ * .rowHead's, so the sticker would stay exactly where it is and land on the
+ * same words; and with a drawer open the new band would be below the composer,
+ * half a card away from the sticker it was meant for.
+ *
+ * `:has()` rather than a class from page.tsx, for the same reason the slot-4
+ * fallback is a media query and not a second hash: which edge a slot hangs off
+ * is a layout decision, and layout decisions belong in the stylesheet where the
+ * offsets they have to agree with are. lib/sticker-placement.ts reports a slot
+ * and stops.
+ *
+ * --space-3 is the smallest step that clears the widest label at the steepest
+ * tilt with a few pixels to spare, measured rather than derived: the labels are
+ * as wide as "10,000th flush" and the table in sticker-placement.ts runs to
+ * -6deg.
+ *
+ * Those few pixels are what the emoji correction is added on top of. --emoji-
+ * pad-top and --emoji-pad-bottom are how far this device's emoji font has to be
+ * nudged to sit level with text, one of the pair is always zero, and whichever
+ * is not makes the sticker that much taller than it was measured at. The
+ * calibration is usually a fraction of a pixel and this term disappears; it is
+ * clamped at 0.15em, which on the sticker's emoji is 4px of extra height and
+ * more than the headroom above. Reading them here resolves the em against the
+ * row's font size rather than the sticker emoji's, so the allowance comes out a
+ * little larger than the growth it covers, which is the direction to be wrong
+ * in. */
+.feedItem {
+  --sticker-reserve: calc(
+    var(--space-3) + var(--emoji-pad-top) + var(--emoji-pad-bottom)
+  );
+}
+
+.rowHead:has(> .sticker[data-slot='0']),
+.rowHead:has(> .sticker[data-slot='1']),
+.rowHead:has(> .sticker[data-slot='4']) {
+  padding-top: var(--sticker-reserve);
+}
+
+.rowHead:has(> .sticker[data-slot='2']),
+.rowHead:has(> .sticker[data-slot='3']) {
+  padding-bottom: var(--sticker-reserve);
+}
+
 /* The four edges are measured from .rowHead, not from the card.
  *
  * The sticker labels the flush, and the card is no longer only the flush: open
@@ -898,8 +1037,8 @@
  * overhang where it was: --space-2 clear of the card edge, against a --space-3
  * gap between rows. Enough to read as stuck on rather than tucked in, little
  * enough not to land on the row next door. With a drawer open the bottom two
- * come to rest on the panel's top edge, inside its own padding, which is what a
- * sticker does.
+ * come to rest in the reserved band above the panel, which is what a sticker
+ * does.
  *
  * The two pad values follow the breakpoints on their own, which is the other
  * reason .feedItem holds them as custom properties. */
@@ -934,9 +1073,9 @@
    This slot was a mid-height side-hang, and could not be. A sticker is ~150px
    wide and the offset that takes it out of the card is ~28px, so five sixths of
    it lie *over* the row whichever side it leaves from: on the right it covered
-   the timestamp (.contentRight is align-self: center, so they shared a centre
-   line), and moving it to the left simply covered the emoji well and the handle
-   instead. A phone has no side gutter to hang into — main's own padding is
+   the timestamp, which was centred against the head at the time and shared a
+   centre line with it, and moving it to the left simply covered the emoji well
+   and the handle instead. A phone has no side gutter to hang into — main's own padding is
    --space-4. Both were caught by rendering the page, not by reading it.
 
    Overhanging the top edge needs no width the card does not already have, so it
@@ -954,37 +1093,18 @@
    from 320px up and there is no breakpoint at which a sticker moves. */
 
 /* ==========================================================================
-   Engagement drawer
+   The sheet
 
-   The panel that expands inside the card: the reaction wells, who reacted, the
-   thread and the composer. EngagementDrawer.module.css styles the panel; these
-   three rules are the height animation, which belongs to the row.
+   There is no drawer here any more. A tap used to unfold the row in place —
+   `.drawerWrap` animating grid-template-rows 0fr -> 1fr with a clip inside it —
+   which meant the thing you tapped was regularly pushed off the top of a phone
+   by the panel it had just opened. `FlushSheet` comes up over the feed in the
+   top layer instead, so the rows behind it do not move at all, and the height
+   animation those three rules existed for is now the sheet's own entrance.
 
-   grid-template-rows 0fr -> 1fr rather than a max-height guess. A max-height
-   has to be larger than the tallest thread anyone will ever open, which makes
-   the transition run at a speed nobody chose and finish early for a short one;
-   an fr track measures the content itself. `overflow: hidden` on the clip is
-   what makes a grid item's automatic minimum size zero — load-bearing, not
-   tidiness, because without it the row never collapses at all.
-
-   The clip stays here rather than on .feedItem: the card must not clip, or the
-   milestone sticker overhanging its edge would be cut in half.
+   `.openItem` below stays: the row still shows that it is the one the sheet is
+   about.
    ========================================================================== */
-
-.drawerWrap {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows var(--dur-4) var(--spring-soft);
-}
-
-.drawerWrapOpen {
-  grid-template-rows: 1fr;
-}
-
-.drawerClip {
-  overflow: hidden;
-  min-height: 0;
-}
 
 .loadMoreButton {
   width: 100%;

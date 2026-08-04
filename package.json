@@ -12,7 +12,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@atproto/api": "^0.13.22",
@@ -22,6 +23,7 @@
     "@vercel/analytics": "^1.5.0",
     "lucide-react": "^1.28.0",
     "next": "^14.1.0",
+    "obscenity": "^0.4.6",
     "react": "^18.2.0",
     "react-dom": "^18.2.0"
   },
@@ -31,6 +33,7 @@
     "@types/react-dom": "^18.2.18",
     "eslint": "^8.57.1",
     "eslint-config-next": "^14.2.35",
-    "typescript": "^5.3.3"
+    "typescript": "^5.3.3",
+    "vitest": "^4.1.10"
   }
 }

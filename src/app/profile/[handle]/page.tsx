@@ -13,11 +13,12 @@ import { useParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import styles from './profile.module.css';
-import { sanitizeText, containsBannedWords } from '@/lib/content-filter';
+import { moderateText, sanitizeText } from '@/lib/content-filter';
 import { formatRelativeTime } from '@/lib/time-utils';
 import { useAuth } from '@/lib/auth-context';
 import EditFlushModal from '@/components/EditFlushModal';
 import EngagementDrawer from '@/components/EngagementDrawer';
+import FlushSheet from '@/components/FlushSheet';
 import { Skeleton, FeedRowSkeleton } from '@/components/Skeleton';
 import StreakBadge from '@/components/StreakBadge';
 import ContributionGraph from '@/components/ContributionGraph';
@@ -204,6 +205,26 @@ function insertReply(list: readonly HydratedReply[], reply: HydratedReply): Hydr
 
 /** The thread as it should appear: the index's copy, minus what this tab has
  *  deleted, plus what it has written that has not come back yet. */
+/**
+ * What a flush says, for the row and for the sheet that opens over it.
+ *
+ * Lifted out of the row's JSX unchanged when the sheet needed to restate the
+ * same words: two copies of this would be two places for the ".is" case to be
+ * fixed in. That case is the app's oldest joke — @dame.is is flushing reads
+ * with the handle supplying the verb, so for those handles the stored "is " is
+ * dropped rather than printed twice.
+ */
+function flushTextFor(entry: FlushEntry, handle: string | null): string {
+  if (!entry.text) return handle && handle.endsWith('.is') ? 'flushing' : 'is flushing';
+  const clean = sanitizeText(entry.text);
+  if (handle && handle.endsWith('.is') && clean.toLowerCase().startsWith('is ')) {
+    return entry.text.length > 63
+      ? `${sanitizeText(entry.text.substring(3, 63))}...`
+      : sanitizeText(entry.text.substring(3));
+  }
+  return entry.text.length > 60 ? `${sanitizeText(entry.text.substring(0, 60))}...` : clean;
+}
+
 function mergeThread(state: ThreadState): HydratedReply[] {
   const removed = new Set(state.removed);
   let merged = state.fetched.filter((reply) => !removed.has(reply.uri));
@@ -271,8 +292,8 @@ const toFlushEntries = (
 ): FlushEntry[] =>
   records
     .map((record): FlushEntry | null => {
-      const text = record.value.text || '';
-      if (containsBannedWords(text)) return null;
+      const text = moderateText(record.value.text || '');
+      if (text === null) return null;
 
       return {
         id: record.uri,
@@ -280,7 +301,7 @@ const toFlushEntries = (
         cid: record.cid,
         authorDid: did,
         authorHandle: handle,
-        text: sanitizeText(text),
+        text,
         emoji: record.value.emoji || '🚽',
         createdAt: record.value.createdAt,
       };
@@ -327,6 +348,14 @@ export default function ProfilePage() {
     did: string;
     handle: string;
     displayName?: string;
+    /**
+     * `app.bsky.actor.profile`'s pronouns field, free-form text capped at 20
+     * graphemes by the lexicon. Optional twice over: most accounts have not
+     * set one, and an AppView older than the field would not return it at
+     * all — so it is only ever rendered when it is actually there, never as
+     * an empty slot.
+     */
+    pronouns?: string;
     description?: string;
     avatar?: string;
     banner?: string;
@@ -387,7 +416,15 @@ export default function ProfilePage() {
    * shrink and the panel vanishes instead of closing.
    */
   const [openUri, setOpenUri] = useState<string | null>(null);
-  const [mountedUris, setMountedUris] = useState<string[]>([]);
+  /**
+   * The flush the sheet is showing.
+   *
+   * Set on open and never cleared: the sheet animates out over a couple of
+   * hundred milliseconds, and a panel that emptied on the frame the reader
+   * tapped Close would flash blank on the way down. `openUri` is what says
+   * whether it is up; this is only what is in it.
+   */
+  const [sheetUri, setSheetUri] = useState<string | null>(null);
 
   /** Base for the `id`/`aria-controls` pair on every row. */
   const rowIdBase = useId();
@@ -822,7 +859,7 @@ export default function ProfilePage() {
       if (openUri !== null) settleReactionDelta(openUri);
 
       setOpenUri((current) => (current === uri ? null : uri));
-      setMountedUris((current) => (current.includes(uri) ? current : [...current, uri]));
+      setSheetUri(uri);
       // Guarded by a ref rather than by looking at `threads`, so the fetch is
       // fired from the event handler and not from inside a state updater —
       // React may run an updater twice, and this one would send the request
@@ -1004,7 +1041,7 @@ export default function ProfilePage() {
       setReactors({});
       setReactionErrors({});
       setOpenUri(null);
-      setMountedUris([]);
+      setSheetUri(null);
 
       // Step 1: Resolve handle to DID
       console.log(`Resolving handle ${handle} to DID...`);
@@ -1333,6 +1370,9 @@ export default function ProfilePage() {
     () => entries.slice(0, visibleCount),
     [entries, visibleCount],
   );
+
+  /** The flush behind the sheet, resolved from the same list the rows come from. */
+  const sheetEntry = sheetUri ? entries.find((entry) => entry.uri === sheetUri) ?? null : null;
   const remainingCount = entries.length - visibleEntries.length;
   // Nothing to show yet: skeletons stand in for the rows that are coming.
   const showFeedSkeletons = loading && entries.length === 0;
@@ -1396,14 +1436,21 @@ export default function ProfilePage() {
   const statsLoading = profileStats === null;
 
   /**
-   * The qualifier over the index block.
+   * The qualifier over the index block, and it now appears only when it has
+   * something to say.
    *
-   * Always names where those numbers come from, because a streak and a badge
-   * are counted from the mirror and the headline total a screen above them is
-   * not — see the note at the top of this file. It names the second figure only
-   * when the two are far enough apart for a reader to notice, and it is a plain
-   * line of prose in the section's own voice rather than a warning: the drift
-   * is a fact about how the site is plumbed, not a fault the reader can act on.
+   * It used to be unconditional — "Counted from the flushes.app index." stood
+   * over this section on every profile, every visit. That is a true sentence
+   * about the plumbing and a reader has no use for it: the numbers below are
+   * the same numbers whether or not they know which side of the site counted
+   * them, and a permanent line of provenance over a streak badge reads as a
+   * disclaimer on something nobody doubted.
+   *
+   * What is worth saying is when the two sides disagree, because then the
+   * figure here and the total a screen above it visibly differ and the reader
+   * can see it. That line stays, still as plain prose in the section's own
+   * voice rather than a warning: the drift is a fact about how the site is
+   * plumbed, not a fault anybody can act on.
    *
    * Only compared once the crawl has finished. `totalCount` climbs a page at a
    * time while it runs, so comparing mid-crawl would show every account a large
@@ -1470,8 +1517,28 @@ export default function ProfilePage() {
 
             <div className={styles.identityText}>
               <h1 className={`${styles.profileTitle} font-bold`}>{profileTitle}</h1>
-              {profileData?.displayName && (
-                <p className={`${styles.profileHandle} font-medium`}>@{profileData.handle}</p>
+              {/* The handle and the pronouns share a row rather than stacking.
+                  Both are subordinate to the name, and either one can be
+                  absent: without a display name the heading is already the
+                  handle and the line below it would repeat it, and most
+                  accounts set no pronouns at all. A flex row with a gap
+                  collapses cleanly in all four combinations, where two
+                  separately-conditional <p>s would leave a stray margin. */}
+              {(profileData?.displayName || profileData?.pronouns) && (
+                <div className={styles.identityMeta}>
+                  {profileData?.displayName && (
+                    <p className={`${styles.profileHandle} font-medium`}>@{profileData.handle}</p>
+                  )}
+                  {profileData?.pronouns && (
+                    // Announced with its own label: sighted readers infer what
+                    // "they/them" next to a handle means from its position,
+                    // and a screen reader gets nothing from position.
+                    <p className={`${styles.pronouns} font-medium`}>
+                      <span className={styles.visuallyHidden}>Pronouns: </span>
+                      {profileData.pronouns}
+                    </p>
+                  )}
+                </div>
               )}
               {profileLoading && (
                 <span role="status" className={styles.visuallyHidden}>
@@ -1518,15 +1585,15 @@ export default function ProfilePage() {
           crawl; see the note at the top of the file for which owns what. */}
       {!statsUnavailable && (
         <div className={styles.insights}>
-          <p className={styles.indexNote}>
-            {showIndexDrift && indexTotal !== null
-              ? `Counted from the flushes.app index, which has ${indexTotal.toLocaleString(
-                  'en-US',
-                )} flushes for this account against ${totalCount.toLocaleString(
-                  'en-US',
-                )} in the repo.`
-              : 'Counted from the flushes.app index.'}
-          </p>
+          {showIndexDrift && indexTotal !== null && (
+            <p className={styles.indexNote}>
+              {`Counted from the flushes.app index, which has ${indexTotal.toLocaleString(
+                'en-US',
+              )} flushes for this account against ${totalCount.toLocaleString(
+                'en-US',
+              )} in the repo.`}
+            </p>
+          )}
 
           <section className={styles.activity} aria-labelledby={activityHeadingId}>
             <h2 id={activityHeadingId} className={styles.activityHeading}>
@@ -1611,6 +1678,9 @@ export default function ProfilePage() {
                 onClick={() => {
                   // Open a new window to compose a post on Bluesky
                   // Use handle from profile data if available, otherwise use the URL parameter
+                  // The URL stays pinned to production even when this page is
+                  // served from testing.flushes.app: this composes a public
+                  // post, which should never carry a staging link.
                       const shareHandle = profileData?.handle || handle;
                       const statsText = `I've made ${totalCount} decentralized ${totalCount === 1 ? 'flush' : 'flushes'}${flushesPerDay > 0 ? ` (averaging ${flushesPerDay} per active day)` : ''} on @flushes.app. Flush with me here: https://flushes.app/profile/${shareHandle}`;
                   window.open(`https://bsky.app/intent/compose?text=${encodeURIComponent(statsText)}`, '_blank');
@@ -1695,12 +1765,6 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <p className={styles.timezoneNote}>
-            Peak Flush Hour comes from your device&rsquo;s clock. A flush records
-            the instant it happened but not the timezone it happened in, so
-            opening this page from another continent shifts the hour.
-          </p>
-
           <button
             className={styles.shareWrappedButton}
             onClick={() => {
@@ -1738,7 +1802,6 @@ export default function ProfilePage() {
             // legal in an id but a trap for anything that later wants to select
             // one.
             const rowId = `${rowIdBase}-${entry.uri.replace(/[^A-Za-z0-9]/g, '')}`;
-            const drawerId = `${rowId}-drawer`;
             const isOpen = openUri === entry.uri;
             const rowCounts = counts[entry.uri] ?? null;
             // The index's number plus whatever the viewer has done to this row
@@ -1758,9 +1821,6 @@ export default function ProfilePage() {
             // does in a feed that prepends, and the same key is what guarantees
             // that.
             const sticker = milestone ? stickerPlacementFor(entry.uri) : null;
-            const mine = myReactions[entry.uri] ?? null;
-            const thread = threads[entry.uri] ?? null;
-            const subject: StrongRef = { uri: entry.uri, cid: entry.cid };
 
             return (
               <div
@@ -1796,18 +1856,18 @@ export default function ProfilePage() {
                     </span>
                   )}
 
-                  {/* The row's tap opens the drawer, so it belongs to a real
-                      <button>: aria-expanded states what it does, aria-controls
-                      names what it opens, and Enter and Space work because it is
-                      a button rather than a div wearing an onClick. It is
-                      stretched over the head of the card only — never over the
-                      drawer it just revealed. */}
+                  {/* The row's tap opens the sheet, so it belongs to a real
+                      <button>: aria-haspopup names what kind of thing it opens,
+                      aria-expanded says whether it is up, and Enter and Space
+                      work because it is a button rather than a div wearing an
+                      onClick. There is no aria-controls — what it opens is a
+                      dialog in the top layer, not a region in this subtree. */}
                   <button
                     type="button"
                     id={rowId}
                     className={styles.rowToggle}
+                    aria-haspopup="dialog"
                     aria-expanded={isOpen}
-                    aria-controls={drawerId}
                     aria-label={`Reactions and replies on the flush posted ${relativeTime}`}
                     onClick={() => toggleDrawer(entry.uri)}
                   />
@@ -1819,72 +1879,51 @@ export default function ProfilePage() {
                       </span>
                       <span className={styles.author}>@{handle}</span>
                       <span className={styles.text}>
-                        {entry.text ? (
-                          handle && handle.endsWith('.is') ?
-                            // For handles ending with .is, remove the "is" prefix if it exists
-                            (sanitizeText(entry.text).toLowerCase().startsWith('is ') ?
-                              (entry.text.length > 63 ? `${sanitizeText(entry.text.substring(3, 63))}...` : sanitizeText(entry.text.substring(3))) :
-                              (entry.text.length > 60 ? `${sanitizeText(entry.text.substring(0, 60))}...` : sanitizeText(entry.text))
-                            ) :
-                            // For regular handles, display normal text
-                            (entry.text.length > 60 ? `${sanitizeText(entry.text.substring(0, 60))}...` : sanitizeText(entry.text))
-                        ) : (
-                          handle && handle.endsWith('.is') ?
-                            'flushing' : 'is flushing'
-                        )}
+                        {flushTextFor(entry, handle)}
                       </span>
                     </div>
                     <div className={styles.contentRight}>
-                      {/* At rest the row says only how much there is, beside the
-                          time. Nothing at all when there is nothing: a column of
-                          "🚽 0 · 💬 0" would be forty rows of noise saying the
-                          same thing. The wells themselves are in the drawer. */}
-                      {reactionCount + replyCount > 0 && (
-                        <span className={styles.counts}>
-                          {reactionCount > 0 && (
-                            <span className={styles.count}>
-                              <span aria-hidden="true" className={styles.countGlyph}>
-                                🚽
-                              </span>
-                              {reactionCount.toLocaleString('en-US')}
-                              <span className={styles.visuallyHidden}>
-                                {reactionCount === 1 ? ' reaction' : ' reactions'}
-                              </span>
-                            </span>
-                          )}
-                          {reactionCount > 0 && replyCount > 0 && (
-                            <span aria-hidden="true" className={styles.countDot}>
-                              ·
-                            </span>
-                          )}
-                          {replyCount > 0 && (
-                            <span className={styles.count}>
-                              <span aria-hidden="true" className={styles.countGlyph}>
-                                💬
-                              </span>
-                              {replyCount.toLocaleString('en-US')}
-                              <span className={styles.visuallyHidden}>
-                                {replyCount === 1 ? ' reply' : ' replies'}
-                              </span>
-                            </span>
-                          )}
-                        </span>
-                      )}
-                      {/* The timestamp is the row's way through to the flush's
-                          own page. "3d ago" says nothing about where it goes, so
-                          the link carries its destination in an aria-label; the
-                          visible text is unchanged. */}
-                      {permalink ? (
-                        <Link
-                          href={permalink}
-                          className={`${styles.timestamp} ${styles.timestampLink}`}
-                          aria-label={`Open this flush, posted ${relativeTime}`}
-                        >
-                          {relativeTime}
-                        </Link>
-                      ) : (
-                        <span className={styles.timestamp}>{relativeTime}</span>
-                      )}
+                      {/* Time on top, engagement under it, matching the home
+                          feed: stacked they pair off with the two lines on the
+                          left instead of crowding the flush text out of the
+                          middle of the row. */}
+                      <div className={styles.meta}>
+                        {/* The timestamp is the row's way through to the flush's
+                            own page. "3d ago" says nothing about where it goes, so
+                            the link carries its destination in an aria-label; the
+                            visible text is unchanged. */}
+                        {permalink ? (
+                          <Link
+                            href={permalink}
+                            className={`${styles.timestamp} ${styles.timestampLink}`}
+                            aria-label={`Open this flush, posted ${relativeTime}`}
+                          >
+                            {relativeTime}
+                          </Link>
+                        ) : (
+                          <span className={styles.timestamp}>{relativeTime}</span>
+                        )}
+                        {/* At rest the row says only how much there is, under the
+                            time, and reactions and replies say it in one number:
+                            from outside the row they are the same fact, that
+                            somebody answered. Nothing at all when there is
+                            nothing, because a column of "0 reactions" would be
+                            forty rows of noise saying the same thing. The wells
+                            themselves are in the drawer.
+
+                            Read aloud rather than hidden, unlike the home feed's
+                            copy of this line: the row's own button is labelled
+                            with a time here, not with its engagement, so this is
+                            the only place a reader is told. The words are in the
+                            visible text now, so the screen-reader-only nouns that
+                            used to prop up the glyphs are gone. */}
+                        {reactionCount + replyCount > 0 && (
+                          <span className={styles.counts}>
+                            {(reactionCount + replyCount).toLocaleString('en-US')}{' '}
+                            {reactionCount + replyCount === 1 ? 'reaction' : 'reactions'}
+                          </span>
+                        )}
+                      </div>
                       {isOwnProfile() && isAuthenticated && (
                         <button
                           className={styles.editButton}
@@ -1902,40 +1941,6 @@ export default function ProfilePage() {
                   </div>
                 </div>
 
-                {/* The wrapper exists on every row whether or not anything is in
-                    it, because `aria-controls` has to point at something that is
-                    in the document. It is a one-row grid animating 0fr → 1fr,
-                    which is what lets the panel open to its own height with no
-                    hardcoded max-height to be wrong about; `.drawerClip` carries
-                    the `overflow: hidden` that makes a grid item's automatic
-                    minimum size zero, without which the row never collapses. */}
-                <div
-                  id={drawerId}
-                  className={`${styles.drawerWrap} ${isOpen ? styles.drawerWrapOpen : ''}`}
-                >
-                  <div className={styles.drawerClip}>
-                    {mountedUris.includes(entry.uri) && (
-                      <EngagementDrawer
-                        subject={subject}
-                        counts={rowCounts}
-                        replies={thread ? mergeThread(thread) : []}
-                        loading={thread?.loading ?? true}
-                        signedIn={isAuthenticated}
-                        viewerDid={session?.sub ?? null}
-                        myReactionUri={mine?.uri ?? null}
-                        myEmoji={mine?.emoji ?? null}
-                        onReact={(emoji) => handleReact(entry, emoji)}
-                        onUnreact={() => handleUnreact(entry)}
-                        onReply={(text, emoji, parent) =>
-                          handleReply(subject, text, emoji, parent)
-                        }
-                        onDeleteReply={(replyUri) => handleDeleteReply(entry.uri, replyUri)}
-                        error={reactionErrors[entry.uri] ?? null}
-                        reactors={reactors[entry.uri] ?? []}
-                      />
-                    )}
-                  </div>
-                </div>
               </div>
             );
           })}
@@ -1961,6 +1966,49 @@ export default function ProfilePage() {
           <p>No flushes found for this user.</p>
         </div>
       ) : null}
+      {/* One sheet for the whole profile rather than a panel per row. Same
+          component the feed opens, wired to this page's own thread state. */}
+      <FlushSheet
+        isOpen={openUri !== null}
+        onClose={() => {
+          if (openUri !== null) toggleDrawer(openUri);
+        }}
+        flush={
+          sheetEntry
+            ? {
+                emoji: sheetEntry.emoji,
+                author: handle,
+                text: flushTextFor(sheetEntry, handle),
+                timestamp: (
+                  <time dateTime={sheetEntry.createdAt}>
+                    {formatRelativeTime(sheetEntry.createdAt)}
+                  </time>
+                ),
+              }
+            : null
+        }
+      >
+        {sheetEntry && (
+          <EngagementDrawer
+            subject={{ uri: sheetEntry.uri, cid: sheetEntry.cid }}
+            counts={counts[sheetEntry.uri] ?? null}
+            replies={threads[sheetEntry.uri] ? mergeThread(threads[sheetEntry.uri]) : []}
+            loading={threads[sheetEntry.uri]?.loading ?? true}
+            signedIn={isAuthenticated}
+            viewerDid={session?.sub ?? null}
+            myReactionUri={myReactions[sheetEntry.uri]?.uri ?? null}
+            myEmoji={myReactions[sheetEntry.uri]?.emoji ?? null}
+            onReact={(emoji) => handleReact(sheetEntry, emoji)}
+            onUnreact={() => handleUnreact(sheetEntry)}
+            onReply={(text, emoji, parent) =>
+              handleReply({ uri: sheetEntry.uri, cid: sheetEntry.cid }, text, emoji, parent)
+            }
+            onDeleteReply={(replyUri) => handleDeleteReply(sheetEntry.uri, replyUri)}
+            error={reactionErrors[sheetEntry.uri] ?? null}
+            reactors={reactors[sheetEntry.uri] ?? []}
+          />
+        )}
+      </FlushSheet>
     </div>
   );
 }

@@ -16,6 +16,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { getProfileForOg, ogIdentityLabel } from '@/lib/og-data';
+import { siteOrigin } from '@/lib/site-url';
 
 /**
  * The rendered shell is the same for everybody — the page fetches its own data
@@ -48,13 +49,18 @@ export async function generateMetadata({
     ? describe(label, profile.totalCount, profile.currentStreak)
     : `Flush counts, streaks and history for ${label} on Flushes.`;
 
+  const origin = siteOrigin();
+
   return {
     // `opengraph-image.tsx` next to this file is picked up by filename, so its
     // URL arrives relative and Next needs a base to make it absolute. With none
     // set it falls back to localhost in development and to the deployment's own
     // hostname in production; the root layout never needed one because it
-    // writes its `og:image` as an absolute URL, and this is the origin it hardcodes.
-    metadataBase: new URL('https://flushes.app'),
+    // writes its `og:image` as an absolute URL, and this is the same origin it
+    // uses. On the staging deployment both resolve to testing.flushes.app, so
+    // the card being tested is the one this build renders rather than the one
+    // production is already serving.
+    metadataBase: new URL(origin),
     title,
     description,
     openGraph: {
@@ -66,7 +72,7 @@ export async function generateMetadata({
       // omitted entirely when nothing resolved: a canonical URL assembled out
       // of whatever was typed would point crawlers at a profile that does not
       // exist, under our domain, with our name on it.
-      ...(profile ? { url: `https://flushes.app/profile/${encodeURIComponent(profile.handle)}` } : {}),
+      ...(profile ? { url: `${origin}/profile/${encodeURIComponent(profile.handle)}` } : {}),
     },
     twitter: { card: 'summary_large_image', title, description },
   };

@@ -24,6 +24,138 @@
    ========================================================================== */
 
 /* ==========================================================================
+   decoy, with its vertical metrics corrected
+
+   decoy ships two DISAGREEING sets of vertical metrics and sets the OS/2
+   USE_TYPO_METRICS flag, which asks a browser to prefer the second set:
+
+     hhea / usWin   ascent 1187, descent 296   (sum 1.483em)
+     OS/2 sTypo     ascent  750, descent 250   (sum 1.000em)
+     capHeight 735, unitsPerEm 1000
+
+   Honouring that flag is not a settled matter. It is decided by the platform
+   font backend as much as by the engine: Gecko takes the typo set everywhere,
+   CoreText hands Blink and WebKit the hhea set on Apple platforms, and Skia's
+   FreeType backend reads the flag and takes typo — measured here, not assumed:
+   headless Chromium on Linux set at 100px/2 put its baseline 125.000px down a
+   200px line box, which is the typo prediction to three decimal places (hhea
+   would have put it at 144.550).
+
+   Where the ink lands: centring a line box puts the baseline at
+   halfLeading + ascent from its top, so text sits BELOW the box's centre by
+   (ascent - descent - capHeight) / 2 — a quantity line-height cannot touch,
+   because half-leading is split evenly above and below it.
+
+     hhea set   (1187 - 296 - 735) / 2 = +0.078em  (ink sits low)
+     typo set    (750 - 250 - 735) / 2 = -0.118em  (ink sits high)
+
+   0.196em apart — 3px on a button label, 5.5px on the wordmark, in opposite
+   directions, on a split no CSS feature can query. That is the "reads too high
+   in Firefox" report, and it is why the wordmark's hand-tuned -0.12em could
+   never have been right: whichever rendering it was measured against, it
+   doubled the error on the other one.
+
+   The overrides below replace the font's own metrics in every engine, so all of
+   them agree, and choose values that make the expression zero:
+
+     descent 29.6%  the deepest thing decoy draws below the baseline (yMin -296)
+     ascent 103.1%  = capHeight + descent, which is what zeroes it
+     lineGap 0%
+
+   735 is worth trusting here: it is the declared sCapHeight AND where the flat
+   caps actually sit — F, A, B and E all land on 735 exactly, with round caps and
+   the lowercase ascenders overshooting only to 745-747. Decoy has no meaningful
+   ascender-above-cap, so there is no second candidate for "the top of a label".
+
+   Verified against painted pixels, not just the arithmetic: a 16px label in a
+   44px pill, rendered at 8x and scanned for ink, sat 2.75px high before and
+   0.75px high after. The 0.75px that is left is engine rounding, not a residual
+   metric error — it does not scale with the type. Measured across sizes it is
+   -0.047em at 16px, -0.002em at 64px, and +0.006em at 128px: a fixed sub-pixel
+   quantity of about a pixel that changes SIGN, which no ascent value can cancel
+   and which would visibly drag large text off centre if one tried.
+
+   Cap-height text is now centred by construction, and nothing needs a `top`.
+   This is what `text-box-edge: cap alphabetic` would do, once every engine has
+   it — Blink shipped it in 133 and Firefox is default-on in 154, so this block
+   can be retired when that floor is acceptable.
+
+   One knock-on: --emoji-lift is measured against a line box this font struts,
+   so the stored value from a visit before this change is stale by a pixel or
+   two. components/EmojiLift re-measures on every visit and overwrites it, so it
+   corrects itself on the first load and no action is needed here.
+
+   Loaded from Typekit's own URLs because the licence forbids self-hosting.
+   Those URLs move when the kit is republished, which is why this is a SEPARATE
+   family rather than a redeclaration of `decoy`: --font-round lists this first
+   and Typekit's `decoy` immediately after, so a stale URL costs the correction
+   and falls back to the same typeface, not to a system sans. All five faces the
+   kit ships are declared for the same reason — CSS picks a face within the
+   first family that has any, so a missing italic here would synthesise an
+   oblique rather than reach the real one.
+   ========================================================================== */
+
+@font-face {
+  font-family: 'decoy-centred';
+  src: url("https://use.typekit.net/af/5a6e14/00000000000000007735eba2/30/l?primer=7cdcb44be4a7db8877ffa5c0007b8dd865b3bbc383831fe2ea177f62257a9191&fvd=n4&v=3") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-stretch: normal;
+  font-display: auto;
+  ascent-override: 103.1%;
+  descent-override: 29.6%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'decoy-centred';
+  src: url("https://use.typekit.net/af/609ffe/00000000000000007735eb9c/30/l?primer=7cdcb44be4a7db8877ffa5c0007b8dd865b3bbc383831fe2ea177f62257a9191&fvd=i4&v=3") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-stretch: normal;
+  font-display: auto;
+  ascent-override: 103.1%;
+  descent-override: 29.6%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'decoy-centred';
+  src: url("https://use.typekit.net/af/977621/00000000000000007735eb9a/30/l?primer=7cdcb44be4a7db8877ffa5c0007b8dd865b3bbc383831fe2ea177f62257a9191&fvd=n7&v=3") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-stretch: normal;
+  font-display: auto;
+  ascent-override: 103.1%;
+  descent-override: 29.6%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'decoy-centred';
+  src: url("https://use.typekit.net/af/736454/00000000000000007735eb97/30/l?primer=7cdcb44be4a7db8877ffa5c0007b8dd865b3bbc383831fe2ea177f62257a9191&fvd=i7&v=3") format("woff2");
+  font-weight: 700;
+  font-style: italic;
+  font-stretch: normal;
+  font-display: auto;
+  ascent-override: 103.1%;
+  descent-override: 29.6%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'decoy-centred';
+  src: url("https://use.typekit.net/af/c8ac29/00000000000000007735eb9b/30/l?primer=7cdcb44be4a7db8877ffa5c0007b8dd865b3bbc383831fe2ea177f62257a9191&fvd=n9&v=3") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-stretch: normal;
+  font-display: auto;
+  ascent-override: 103.1%;
+  descent-override: 29.6%;
+  line-gap-override: 0%;
+}
+
+/* ==========================================================================
    Scales — theme-independent, declared once
    ========================================================================== */
 :root {
@@ -71,6 +203,14 @@
   --spring-soft: cubic-bezier(0.22, 1.2, 0.36, 1);
   --spring-big: cubic-bezier(0.3, 1.7, 0.5, 1);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* The mirror of --ease-out, and it exists for exits only.
+     --ease-out is an expo curve: about 85% of the change is spent in the first
+     third of the time. That is what makes an arrival feel eager, and it is
+     exactly wrong on the way out — a sheet leaving on it is all but invisible
+     before it has travelled far enough for anyone to see which way it went, so
+     the dismissal reads as a blink rather than as the sheet going somewhere.
+     Slow, then away: the thing gathers speed as it leaves. */
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
 
   --dur-1: 120ms;  /* press */
   --dur-2: 220ms;  /* hover, colour */
@@ -83,13 +223,17 @@
 
   /* decoy first, everywhere. It is the wordmark's typeface and therefore part
      of the logo — the app must not render in a different face than its own
-     mark. The fallback chain is the pre-redesign one, unchanged.
+     mark. The system chain after it is the pre-redesign one, unchanged.
 
      Squish changes the WEIGHTS decoy is set at (600/700 rather than a flat
-     400), not the family. */
-  --font-round: 'decoy', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-    Oxygen, Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
+     400), not the family.
+
+     'decoy-centred' is that same font with corrected vertical metrics — see the
+     @font-face block above. Typekit's own 'decoy' sits behind it as the safety
+     net for the day those URLs move. */
+  --font-round: 'decoy-centred', 'decoy', -apple-system, BlinkMacSystemFont,
+    'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans',
+    'Helvetica Neue', sans-serif;
   --font-display: var(--font-round);
 
   /* ------------------------------------------------------------------------
@@ -118,7 +262,9 @@
   --kf-pop: pop;
   --kf-pop-soft: popSoft;
   --kf-spring-up: springUp;
+  --kf-slide-out: slideOut;
   --kf-fade-in: fadeIn;
+  --kf-fade-out: fadeOut;
   --kf-spin: spin;
   --kf-live-pulse: livePulse;
   --kf-shimmer: shimmer;
@@ -535,9 +681,37 @@
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+/* Leaving, and deliberately not springUp reversed.
+
+   An entrance overshoots because arriving past the mark and settling is what
+   makes a thing feel physical. A dismissal that did the same would rear up
+   before dropping, which reads as the sheet flinching rather than as the reader
+   putting it away. So: straight down, and all the way out.
+
+   No opacity, and that is the point. The first version of this dropped 24px
+   while fading to nothing, which meant the sheet dissolved where it stood
+   instead of going anywhere — the eye reads a fade as the thing ceasing to
+   exist, and a sheet has somewhere to be. Solid the whole way, off the bottom
+   edge, gone.
+
+   100vh rather than 100%. A percentage resolves against the panel's own height,
+   which clears the screen when the sheet is anchored to the bottom edge and
+   does not when it is centred — a short dialog in a tall window would stop
+   half-visible and then blink out when the dialog actually closed. The viewport
+   clears both. */
+@keyframes slideOut {
+  from { transform: translateY(0); }
+  to   { transform: translateY(100vh); }
+}
+
 @keyframes fadeIn {
   from { opacity: 0; }
   to   { opacity: 1; }
+}
+
+@keyframes fadeOut {
+  from { opacity: 1; }
+  to   { opacity: 0; }
 }
 
 @keyframes spin {
@@ -908,6 +1082,64 @@ img {
 .font-black   { font-weight: 800; }
 
 /* ==========================================================================
+   Soap
+   Bubbles rising off something that was tapped, spawned by lib/soap.ts.
+
+   Global rather than a module because the helper writes class names onto nodes
+   it creates itself, with no component in between to hash them.
+
+   The layer is fixed and covers the viewport, so the caller needs no
+   positioned ancestor and nothing gets clipped by a card's overflow. It sits
+   under .site-header (z-index 100) — bubbles crossing over the navigation bar
+   would read as a rendering fault rather than as soap.
+   ========================================================================== */
+.soap-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* The riser. Two elements per bubble: this one carries the vertical path, the
+   one inside it wobbles. See lib/soap.ts for why they are split. */
+.soap-track {
+  position: absolute;
+  animation: soapRise var(--soap-dur, 1800ms) var(--ease-out) var(--soap-delay, 0ms) forwards;
+  will-change: transform, opacity;
+}
+
+/* Soap film: a hard specular dot up and left, a soft bounce down and right,
+   and a rim that picks up both brand families. No border — an outlined circle
+   reads as a bullet, and rule 2 of the system says shading rather than
+   outlines anyway. */
+.soap-bubble {
+  display: block;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.95) 0 7%, rgba(255, 255, 255, 0.4) 13%, transparent 36%),
+    radial-gradient(circle at 72% 74%, rgba(255, 255, 255, 0.4) 0 9%, transparent 30%),
+    radial-gradient(circle at 50% 50%, rgba(91, 173, 240, 0.12), rgba(255, 152, 119, 0.2) 58%, rgba(91, 173, 240, 0.34) 100%);
+  box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.55);
+  animation: soapWobble var(--soap-wobble, 1000ms) ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Swells a little at the top before it goes, which is what a bubble does when
+   the film thins — a bubble that simply faded would read as a fading circle. */
+@keyframes soapRise {
+  0%   { transform: translateY(0) scale(0.4); opacity: 0; }
+  14%  { transform: translateY(-10px) scale(1); opacity: 1; }
+  86%  { opacity: 1; }
+  100% { transform: translateY(var(--soap-rise, -120px)) scale(1.35); opacity: 0; }
+}
+
+@keyframes soapWobble {
+  0%, 100% { transform: translateX(0); }
+  50%      { transform: translateX(var(--soap-drift, 14px)); }
+}
+
+/* ==========================================================================
    Reduced motion
    Near-zero rather than `none`, so transitionend/animationend listeners still
    fire and nothing waits forever on a callback that never arrives. Transforms
@@ -931,8 +1163,11 @@ img {
   }
 
   /* Gone entirely, not just still: the 0.01ms rule above would leave every
-     sparkle frozen at whatever opacity it happened to be holding. */
-  .glints {
+     sparkle frozen at whatever opacity it happened to be holding. The soap
+     layer is the same case — lib/soap.ts declines to spawn anything under this
+     setting, so this only catches bubbles already in flight when it changes. */
+  .glints,
+  .soap-layer {
     display: none;
   }
 }

@@ -11,7 +11,14 @@ import type {
   ReplyRecord,
   StrongRef,
 } from './types/interactions';
-import { FLUSHING_NSID, REACTION_NSID, REPLY_NSID } from './oauth/scopes';
+import { FLUSHING_NSID, FUNDRAISER_NSID, REACTION_NSID, REPLY_NSID } from './oauth/scopes';
+import {
+  ADMIN_DID,
+  FUNDRAISER_RKEY,
+  FUNDRAISER_SOURCE,
+  parseFundraiserRecord,
+  type FundraiserRecord,
+} from './fundraiser';
 
 // API client for OAuth session using @atproto/api Agent
 //
@@ -587,4 +594,109 @@ export async function listMyReactions(
   }
 
   return reactions;
+}
+
+/* -------------------------------------------------------------------------
+ * The fundraiser total
+ *
+ * One record, one repo, one writer. Everything else in this file is a thing
+ * every signed-in user does; these two are what the account that runs the site
+ * does when it has a new figure to publish, and what /admin uses to prefill
+ * the form before it does.
+ * ---------------------------------------------------------------------- */
+
+/**
+ * Read the total straight from the writer's own repo.
+ *
+ * Not through /api/fundraiser/total, which is what everybody else reads and is
+ * cached for five minutes at the CDN. The one person who must never be shown a
+ * five-minute-old figure is the person about to overwrite it — prefilling the
+ * form with a stale number is how a correction gets silently undone.
+ *
+ * A missing record is not an error. It is the state this app is in until the
+ * first total is published, and it means the form opens empty.
+ */
+export async function readFundraiserTotal(
+  session: OAuthSession,
+): Promise<FundraiserRecord | null> {
+  if (typeof window === 'undefined') {
+    throw new Error('API client can only be used on the client side');
+  }
+
+  const agent = new Agent(session);
+
+  try {
+    const { data } = await agent.com.atproto.repo.getRecord({
+      repo: session.sub,
+      collection: FUNDRAISER_NSID,
+      rkey: FUNDRAISER_RKEY,
+    });
+    return parseFundraiserRecord(data.value);
+  } catch (error) {
+    // getRecord throws RecordNotFound rather than returning an empty result,
+    // so "there is no record yet" arrives here as an exception and is the
+    // normal first-run path. Anything else is worth seeing in the console, but
+    // still resolves to null: the form can open empty either way, and refusing
+    // to render it would leave no way to publish the first total.
+    console.error('Failed to read the fundraiser record:', error);
+    return null;
+  }
+}
+
+/**
+ * Publish new figures.
+ *
+ * `putRecord` at the fixed rkey, so this replaces the total rather than
+ * appending another one — see FUNDRAISER_RKEY for why there is exactly one
+ * record. `updatedAt` is stamped here rather than taken from the caller: it
+ * means "when this was published", and the one honest answer to that is now.
+ *
+ * The DID check is not the security boundary — a PDS will not let anybody write
+ * to a repo that is not theirs, so the boundary is already there and is not
+ * ours. It is here so that a UI bug which rendered /admin to the wrong account
+ * fails loudly instead of quietly writing a fundraiser record into a stranger's
+ * repo, where it would sit forever, be visible to anyone reading their records,
+ * and mean nothing.
+ */
+export async function writeFundraiserTotal(
+  session: OAuthSession,
+  figures: { raisedUsd: number; goalUsd: number },
+): Promise<FundraiserRecord> {
+  if (typeof window === 'undefined') {
+    throw new Error('API client can only be used on the client side');
+  }
+  if (session.sub !== ADMIN_DID) {
+    throw new Error('Only the Flushes account can publish the fundraiser total.');
+  }
+
+  const raisedUsd = Math.max(0, Math.floor(figures.raisedUsd));
+  const goalUsd = Math.max(1, Math.floor(figures.goalUsd));
+  if (!Number.isFinite(raisedUsd) || !Number.isFinite(goalUsd)) {
+    throw new Error('Both figures have to be whole numbers of dollars.');
+  }
+
+  const record = {
+    $type: FUNDRAISER_NSID,
+    raisedUsd,
+    goalUsd,
+    updatedAt: new Date().toISOString(),
+    source: FUNDRAISER_SOURCE,
+  };
+
+  try {
+    await new Agent(session).com.atproto.repo.putRecord({
+      repo: session.sub,
+      collection: FUNDRAISER_NSID,
+      rkey: FUNDRAISER_RKEY,
+      record,
+    });
+  } catch (error) {
+    // A session issued before repo:im.flushing.fundraiser was added to SCOPE
+    // cannot write this collection, and that is the expected state for the one
+    // account that does — it was signed in long before the collection existed.
+    // rethrowWrite turns the refusal into the message the UI explains.
+    rethrowWrite(error);
+  }
+
+  return { raisedUsd, goalUsd, updatedAt: record.updatedAt };
 }

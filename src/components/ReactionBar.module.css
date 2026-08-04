@@ -179,6 +179,15 @@
 .popover {
   position: absolute;
   top: calc(100% + var(--space-2));
+  /* Above the emoji, so a palette opened out to its full thirty-two does not
+     push the reel taller than the screen. The scroll starts inside the padding
+     rather than at the panel edge, which is what keeps a focus ring — 3px at a
+     3px offset, against 12px of padding — from being clipped as it scrolls.
+     `contain`, so reaching the end of this list does not carry on scrolling the
+     feed behind it. */
+  max-height: min(60vh, 24rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   inset-inline-start: 0;
   z-index: 30;
   display: grid;
@@ -208,14 +217,24 @@
 
 /* In full mode the eight sit in a recessed reel, the same object the composer's
    emoji grid is: --sky-softer sunk into the surface by an inset offset, with
-   the --panel chips reading as raised out of it. */
+   the --panel chips reading as raised out of it.
+
+   One step sharper than that grid, though, and deliberately. The composer's
+   reel is a direct child of the sheet (--r-xl), so it takes --r-lg; this one
+   opens two boxes deep, inside EngagementDrawer's --r-lg tray inside the row's
+   --r-xl card. At --r-lg it was as round as the tray holding it and rounder
+   than the tray's own corner allowed — the reel's curve and the tray's curve
+   ran at different rates through the same corner, which is the one place the
+   two edges are close enough to compare. Same object, one step down for the
+   depth it is at. The chips inside stay --r-pill: a round well is the motif,
+   not a nested box. */
 .row {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
   width: 100%;
   padding: var(--space-3);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-md);
   background-color: var(--sky-softer);
   box-shadow: inset 0 2px 0 var(--shadow-tint);
 }
@@ -334,6 +353,45 @@
   box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel), var(--halo);
 }
 
+/* ==========================================================================
+   The rest of the palette
+
+   The chip that ends the reel. It takes `.emojiButton` in full — same well,
+   same lift, same squish, same 44px floor — so it lands in the grid as one
+   more target rather than as a control bolted onto the end of one. Only the
+   ink differs: --sky-text is what this app paints a thing you press to see
+   more, and it is the one signal that separates "+24" from a face.
+
+   Both selectors are restated with :hover because `.emojiButton:hover` above
+   sets `color: var(--ink)` at the same specificity — without the pair here,
+   source order would repaint this chip as an emoji the moment a pointer
+   crossed it. --sky-text is 4.83:1 on --panel and 4.5:1 on the popover's
+   --sky-softer face.
+   ========================================================================== */
+
+.moreButton,
+.moreButton:hover:not(:disabled) {
+  color: var(--sky-text);
+}
+
+/* The sign, at the size the glyphs beside it are — no --emoji-pad, because
+   that correction centres emoji faces and this is a typographic character
+   whose own metrics already sit it on the baseline. */
+.moreGlyph {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* How many are behind it. Same type as the per-emoji tallies it sits among, so
+   the chip weighs what its neighbours weigh. */
+.moreCount {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .emojiGlyph {
   font-size: var(--text-lg);
   line-height: 1;
@@ -358,10 +416,41 @@
   color: var(--on-sky);
 }
 
+/* ==========================================================================
+   The readout
+
+   What the reel adds up to — the count, and the sentence naming who reacted,
+   which `EngagementDrawer` passes in as children.
+
+   These two lines used to sit loose on the drawer's ground between the reel
+   above and the reply card below, both of which are padded surfaces, so the
+   panel read as a block, two orphan lines, and another block. This is the
+   same object as the reply card — a --panel face with the sheen, holding
+   content rather than controls — one shadow quieter, because it reads out the
+   reel it belongs to rather than opening a section of its own. --r-md, the
+   step the reel and the reply card take at this depth; nothing here is rounder
+   than the --r-lg tray it sits in.
+   ========================================================================== */
+
+.readout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  /* .bar aligns its children to flex-start, so without this the panel would
+     shrink to the width of the sentence inside it. */
+  width: 100%;
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-md);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  box-shadow: var(--sh-1);
+}
+
 .summary {
   display: flex;
   align-items: center;
-  margin: var(--space-3) 0 0;
+  margin: 0;
   min-height: 1.4rem;
   font-size: var(--text-sm);
   font-weight: 600;
@@ -479,6 +568,13 @@
   .row {
     gap: var(--space-1);
     padding: var(--space-2);
+  }
+
+  /* Square, matching the reel above it: on a phone the drawer has already given
+     back what padding it can, and the inline step this panel takes at desktop
+     width is more than the line inside it needs. */
+  .readout {
+    padding: var(--space-3);
   }
 
   .popover {

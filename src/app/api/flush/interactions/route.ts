@@ -6,27 +6,25 @@
  * outbound requests per page view before the audit. So this route takes up to
  * 25 flush URIs at once and the feed calls it once per page.
  *
- * Counts come from Constellation, which lags the firehose by seconds. That
- * lag is why this route only ever *reports*: it never tells the client that a
- * write failed, and the UI keeps its own optimistic state on top of whatever
- * lands here.
+ * Those 25 used to cost 75 outbound requests to Constellation — three per
+ * flush, each able to fail independently, which is why the response had to
+ * model a per-URI "we could not answer" as *absence from the map*. They now
+ * cost one call to `get_flush_interaction_counts()`, which answers the whole
+ * page from our own index in a single round trip.
  *
- * A URI missing from the response is not "zero" — it means Constellation
- * could not answer for it. `InteractionCounts` has nowhere to put "unknown",
- * so absence is the encoding, and the client renders nothing rather than a
- * confident zero.
+ * The absence encoding is kept anyway. It costs nothing, the client already
+ * reads it, and it is still the honest shape: a URI we return no counts for is
+ * one we know nothing about, which is different from one nobody has touched.
  *
- * `indexAvailable` is the coarser version of the same statement, and is here so
- * that all three interaction routes answer "is the backlink index readable?"
- * the same way: false means not one of the requested URIs could be answered, so
- * the empty map is an outage rather than a page of flushes nobody has touched.
- * It is false only in that all-or-nothing case — with it true, an individual
- * URI can still be absent, and absence still means unknown.
+ * `indexAvailable` now means "the query ran" rather than "Constellation
+ * answered" — false is a database we could not reach, so an empty map is an
+ * outage rather than a page of untouched flushes.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { countDistinctDids, countLinks, REACTION_SUBJECT_PATH, REPLY_PARENT_PATH } from '@/lib/constellation';
-import { FLUSHING_NSID, REACTION_NSID, REPLY_NSID } from '@/lib/oauth/scopes';
+import { flushIndex } from '@/lib/flush-index';
+import { FLUSHING_NSID } from '@/lib/oauth/scopes';
+import { isAllowedReactionEmoji } from '@/lib/reaction-emoji';
 import { parseAtUri } from '@/lib/types/flush';
 import type { InteractionCounts } from '@/lib/types/interactions';
 
@@ -35,80 +33,75 @@ export const revalidate = 30;
 const MAX_URIS = 25;
 const CACHE_CONTROL = 'public, s-maxage=30, stale-while-revalidate=300';
 
+/** One row of get_flush_interaction_counts(). */
+interface CountRow {
+  uri: string;
+  reactions: number;
+  reactors: number;
+  replies: number;
+  thread_replies: number;
+  by_emoji: { emoji: string; count: number }[] | null;
+}
+
 export async function GET(request: NextRequest) {
   const uris = request.nextUrl.searchParams.getAll('uri');
 
-  if (uris.length === 0) {
-    return badRequest('At least one uri is required');
-  }
-  if (uris.length > MAX_URIS) {
-    return badRequest(`At most ${MAX_URIS} uris per request`);
-  }
+  if (uris.length === 0) return badRequest('At least one uri is required');
+  if (uris.length > MAX_URIS) return badRequest(`At most ${MAX_URIS} uris per request`);
   for (const uri of uris) {
     const parsed = parseAtUri(uri);
     if (!parsed || parsed.collection !== FLUSHING_NSID) {
-      // Being strict here is not politeness. Every value in this list becomes
-      // the `target` of an outbound request, so the route accepts one shape of
-      // string and nothing else.
       return badRequest('Each uri must be an at:// uri for a flush');
     }
   }
 
   // Callers repeat themselves — the feed's optimistic echo can put the same
-  // flush in the list twice — and each duplicate would triple the fan-out.
+  // flush in the list twice — and the SQL would then return it twice.
   const unique = Array.from(new Set(uris));
 
-  // Don't let a slow index hold the invocation open past the point where the
-  // client has given up on it.
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 5000);
+  const supabase = flushIndex();
+  if (!supabase) return unavailable();
 
-  try {
-    const settled = await Promise.all(
-      unique.map(async (uri): Promise<[string, InteractionCounts] | null> => {
-        const [reactions, reactors, replies] = await Promise.all([
-          countLinks(uri, REACTION_NSID, REACTION_SUBJECT_PATH, controller.signal),
-          countDistinctDids(uri, REACTION_NSID, REACTION_SUBJECT_PATH, controller.signal),
-          countLinks(uri, REPLY_NSID, REPLY_PARENT_PATH, controller.signal),
-        ]);
+  const { data, error } = await supabase.rpc('get_flush_interaction_counts', {
+    flush_uris: unique,
+  });
 
-        // Every count failed: we know nothing about this flush, so say nothing
-        // about it rather than claiming zeros.
-        if (reactions === null && reactors === null && replies === null) return null;
-
-        return [
-          uri,
-          {
-            reactions: reactions ?? 0,
-            // When only the distinct-DID query failed, the closest true answer
-            // is the record count: most people react once. Falling back to 0
-            // would render "5 reactions from 0 people".
-            reactors: reactors ?? reactions ?? 0,
-            replies: replies ?? 0,
-            // Per-emoji tallies need every reaction record hydrated from its
-            // author's PDS, which is what /api/flush/reactions is for. A feed
-            // row does not pay that cost.
-            byEmoji: [],
-          },
-        ];
-      }),
-    );
-
-    const answered = settled.filter((entry): entry is [string, InteractionCounts] => entry !== null);
-    const interactions: Record<string, InteractionCounts> = Object.fromEntries(answered);
-
-    // Nothing came back for anything we asked about: that is an unreachable
-    // index, not a quiet feed. Don't let the CDN hold that answer for the next
-    // five minutes — the outage will almost certainly be over first.
-    const indexAvailable = answered.length > 0;
-
-    return NextResponse.json(
-      { interactions, indexAvailable },
-      { headers: { 'Cache-Control': indexAvailable ? CACHE_CONTROL : 'no-store' } },
-    );
-  } finally {
-    clearTimeout(timeout);
+  if (error) {
+    console.error('interaction counts failed:', error.message);
+    return unavailable();
   }
+
+  const interactions: Record<string, InteractionCounts> = {};
+  for (const row of (data ?? []) as CountRow[]) {
+    interactions[row.uri] = {
+      reactions: row.reactions ?? 0,
+      reactors: row.reactors ?? 0,
+      replies: row.replies ?? 0,
+      // The per-emoji tally is free here — it comes back in the same row — so
+      // unlike the Constellation version, which would have needed every
+      // reaction record hydrated from its author's PDS to produce it, a feed
+      // row can have it. Filtered to the palette we render, matching
+      // /api/flush/reactions, so a stranger's unrecognised emoji does not
+      // appear in a count the list will not show.
+      byEmoji: (row.by_emoji ?? []).filter((entry) => isAllowedReactionEmoji(entry.emoji)),
+    };
+  }
+
+  return NextResponse.json(
+    { interactions, indexAvailable: true },
+    { headers: { 'Cache-Control': CACHE_CONTROL } },
+  );
+}
+
+/**
+ * The contracted shape with nothing in it. `no-store` because caching an
+ * outage at the CDN for five minutes would outlive the outage.
+ */
+function unavailable() {
+  return NextResponse.json(
+    { interactions: {}, indexAvailable: false },
+    { headers: { 'Cache-Control': 'no-store' } },
+  );
 }
 
 function badRequest(error: string) {
