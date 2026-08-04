@@ -24,6 +24,36 @@ export default function AboutPage() {
         </a>
       </p>
 
+      {/* First card on the page, and the only one written for somebody who has
+          not used the site yet. Everything below it assumes you know what a
+          flush is; this says so, and spends its middle paragraph on the one
+          word the rest of the app uses without introduction. The Atmosphere
+          shows up as a page title on /login, so a newcomer meets it at the
+          moment they are least able to look it up. */}
+      <div className={styles.section}>
+        <h2>What Flushes is</h2>
+        <p>
+          A social network with one status update: you&rsquo;re in the bathroom.
+          Pick an emoji, finish the sentence that starts &ldquo;is&hellip;&rdquo;,
+          and hold the flush button. Your line lands in the feed next to
+          everyone else who is in there right now.
+        </p>
+        <p>
+          You sign in with your Bluesky account, which is stranger than it
+          sounds. Flushes runs on the{' '}
+          <a href="https://atproto.com" target="_blank" rel="noopener noreferrer">AT Protocol</a>,
+          the open network underneath Bluesky, where your handle and your
+          followers belong to you rather than to the app you happen to be
+          using. Anyone can build on it, and one account signs you into all of
+          it. People call that whole collection of apps the Atmosphere.
+        </p>
+        <p>
+          Flushes is one of them, so what you post is stored in your own
+          account and not on a server here. There is no Flushes account to sign
+          up for, and none to delete.
+        </p>
+      </div>
+
       <div className={styles.section}>
         <h2>How Flushes started</h2>
         <p>
