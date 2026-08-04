@@ -9,6 +9,20 @@
    keep here. Neither was drawing anything anyway: the old
    `1px solid var(--tile-border)` resolves to transparent in this system.
 
+   Corners step down with depth. This card opens inside EngagementDrawer's
+   --r-lg tray, so it is --r-md, and everything it holds — replies, the
+   composer's field, the notices — is --r-sm, which rule 3 makes the floor.
+   The card used to be --r-lg, the same as the tray around it, and its replies
+   --r-md; a corner that matches the box it sits inside reads as two curves
+   disagreeing rather than as one thing nested in another, because the gap
+   between the two edges opens up in the corner and nowhere else.
+
+   That leaves the delete confirmation, five boxes deep, at the same --r-sm as
+   the reply it appears inside: the scale bottoms out there and it is the one
+   pair in the file that cannot step. It is a transient --bad-soft strip that
+   only ever exists over one reply, which is the reason it is the pair that
+   gets to run out of scale.
+
    Every colour is a globals.css token, so the module declares no custom
    properties and carries no dark-mode block; the semantic tokens are
    re-pointed centrally and this follows for free.
@@ -19,7 +33,7 @@
   flex-direction: column;
   gap: var(--space-4);
   padding: var(--space-5);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-md);
   background-color: var(--panel);
   background-image: var(--sheen);
   color: var(--ink);
@@ -94,7 +108,7 @@
      reply widen the card instead of wrapping inside it. */
   min-width: 0;
   padding: var(--space-2) var(--space-4) var(--space-3);
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   background-color: var(--panel-2);
   box-shadow: var(--sh-1);
   transition: box-shadow var(--dur-2) var(--spring);
@@ -429,7 +443,7 @@
   flex-wrap: wrap;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   background-color: var(--bad-soft);
   animation: var(--kf-pop-soft) var(--dur-3) var(--spring) backwards;
 }
@@ -475,7 +489,7 @@
   gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
   border-inline-start: 3px solid var(--sky);
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   background-color: var(--sky-softer);
   box-shadow: inset 0 2px 0 var(--shadow-tint);
   /* Arrives by dropping into place above the field it retargets, the same
@@ -512,15 +526,16 @@
 }
 
 /* Rule 2: the field is a recessed well, not an outlined box — the same
-   treatment the compose dialog gives its input, at --r-md rather than a pill
-   because this one is several lines tall. globals.css already supplies the
-   fill, the radius and the focus ring; the inset top shading is what makes it
-   read as sunk into the card. */
+   treatment the compose dialog gives its input, at --r-sm rather than a pill
+   because this one is several lines tall. globals.css supplies the fill and
+   the focus ring but sets fields to --r-md, which is this card's own corner,
+   so the radius is restated here to step in from it. The inset top shading is
+   what makes it read as sunk into the card. */
 .textarea {
   width: 100%;
   min-height: 6rem;
   padding: var(--space-3) var(--space-4);
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   background-color: var(--sky-softer);
   color: var(--ink);
   font-family: inherit;
@@ -637,7 +652,7 @@
   gap: var(--space-2);
   margin: 0;
   padding: var(--space-2) var(--space-4);
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   background-color: var(--bad-soft);
   color: var(--bad);
   font-size: var(--text-sm);
@@ -657,7 +672,7 @@
 .signedOut {
   margin: 0;
   padding: var(--space-4);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-sm);
   background-color: var(--sky-softer);
   box-shadow: inset 0 2px 0 var(--shadow-tint);
   color: var(--ink);
@@ -700,14 +715,16 @@
 
 /* Every existing user meets this on their first reply, so it is a friendly
    notice rather than a failure: the --warn-soft well the rest of the app uses
-   for "something needs your attention", at --r-md, lifted by --sh-1. The words
+   for "something needs your attention", at --r-sm, lifted by --sh-1. The words
    are the ordinary ink — 7.52:1 in light, 9.65:1 in dark — because --warn on
    --warn-soft is a dull brown for a paragraph of copy. (The same block appears
    in ReactionBar.module.css; the two components ship independently and neither
-   owns a module the pair could live in.) */
+   owns a module the pair could live in. Only the corner differs between the
+   two copies, and it has to: that one hangs off the bar rather than inside
+   this card, one box further out.) */
 .notice {
   padding: var(--space-4);
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   background-color: var(--warn-soft);
   color: var(--ink);
   font-size: var(--text-sm);
@@ -776,7 +793,7 @@
    tint would be 2.9:1. */
 .error {
   padding: var(--space-3) var(--space-4);
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   background-color: var(--bad-soft);
   color: var(--bad);
   font-size: var(--text-sm);

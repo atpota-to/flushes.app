@@ -208,14 +208,24 @@
 
 /* In full mode the eight sit in a recessed reel, the same object the composer's
    emoji grid is: --sky-softer sunk into the surface by an inset offset, with
-   the --panel chips reading as raised out of it. */
+   the --panel chips reading as raised out of it.
+
+   One step sharper than that grid, though, and deliberately. The composer's
+   reel is a direct child of the sheet (--r-xl), so it takes --r-lg; this one
+   opens two boxes deep, inside EngagementDrawer's --r-lg tray inside the row's
+   --r-xl card. At --r-lg it was as round as the tray holding it and rounder
+   than the tray's own corner allowed — the reel's curve and the tray's curve
+   ran at different rates through the same corner, which is the one place the
+   two edges are close enough to compare. Same object, one step down for the
+   depth it is at. The chips inside stay --r-pill: a round well is the motif,
+   not a nested box. */
 .row {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
   width: 100%;
   padding: var(--space-3);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-md);
   background-color: var(--sky-softer);
   box-shadow: inset 0 2px 0 var(--shadow-tint);
 }
