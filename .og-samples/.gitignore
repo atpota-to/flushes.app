@@ -1,0 +1,3 @@
+# The rendered cards. Generated, several megabytes, and stale the moment the
+# routes change — re-render them instead of reading them out of the history.
+out/
