@@ -3,7 +3,7 @@
  *
  * Deliberately a separate, much shorter list from `FLUSH_EMOJIS` rather than a
  * reuse of it. The two sets answer different questions: a flush emoji is the
- * author describing their own situation, so 28 options is a feature, whereas a
+ * author describing their own situation, so 30 options is a feature, whereas a
  * reaction is one tap on someone else's flush, and eight is already the most a
  * row of 44px buttons can hold on a phone without wrapping or scrolling. They
  * overlap (🚽 🧻 💩 💨 😌 🤢 are in both) but they are not the same list and

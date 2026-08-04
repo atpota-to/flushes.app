@@ -110,7 +110,7 @@ required fields, keyed by TID so the PDS assigns the record key:
 ```
 
 `text` is capped at 236 bytes and 59 graphemes. `emoji` is one grapheme, and
-the app additionally restricts it to a 28-emoji allowlist in
+the app additionally restricts it to a 30-emoji allowlist in
 `src/lib/flush-emoji.ts`. Nothing validates records against this file at
 runtime yet; the writers in `api-client.ts` build the object by hand.
 
