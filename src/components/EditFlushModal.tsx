@@ -5,7 +5,11 @@ import { createPortal } from 'react-dom';
 import styles from './EditFlushModal.module.css';
 import { useSheetDialog } from '@/lib/useSheetDialog';
 import { violatesPostingRules, sanitizeText, isAllowedEmoji } from '@/lib/content-filter';
-import { FLUSH_EMOJIS as APPROVED_EMOJIS, DEFAULT_FLUSH_EMOJI } from '@/lib/flush-emoji';
+import {
+  FLUSH_EMOJIS as APPROVED_EMOJIS,
+  FLUSH_EMOJI_LABELS as EMOJI_LABELS,
+  DEFAULT_FLUSH_EMOJI,
+} from '@/lib/flush-emoji';
 import { MAX_FLUSH_LENGTH } from './ComposeFlushModal';
 
 /**
@@ -28,46 +32,6 @@ interface EditFlushModalProps {
   onDelete: () => Promise<void>;
   onClose: () => void;
 }
-
-/**
- * Spoken names for the flush emoji set. Without these each radio's accessible
- * name is the bare glyph, so a screen reader announces 30 buttons that differ
- * only by whatever its own emoji dictionary happens to say — several of these
- * ("2️⃣", "🟤") read as a number or a colour with no hint of what picking them
- * means here.
- */
-const EMOJI_LABELS: Record<string, string> = {
-  '🚽': 'Toilet',
-  '🧻': 'Toilet paper',
-  '💩': 'Poo',
-  '💨': 'Gust of wind',
-  '🚾': 'Water closet sign',
-  '🧼': 'Soap',
-  '🪠': 'Plunger',
-  '🚻': 'Restroom sign',
-  '🩸': 'Drop of blood',
-  '💧': 'Droplet',
-  '💦': 'Splashing droplets',
-  '😌': 'Relieved face',
-  '😣': 'Persevering face',
-  '🤢': 'Nauseated face',
-  '🤮': 'Face vomiting',
-  '🥴': 'Woozy face',
-  '😮‍💨': 'Face exhaling',
-  '😳': 'Flushed face',
-  '😵': 'Knocked out face',
-  '🌾': 'Sheaf of rice',
-  '🍦': 'Soft serve ice cream',
-  '📱': 'Mobile phone',
-  '📖': 'Open book',
-  '💭': 'Thought bubble',
-  '1️⃣': 'Number one',
-  '2️⃣': 'Number two',
-  '🟡': 'Yellow circle',
-  '🟤': 'Brown circle',
-  '🏳️‍⚧️': 'Transgender flag',
-  '⚧️': 'Transgender symbol',
-};
 
 /** Unwrap a thrown value without asserting `any` on it. */
 function messageOf(err: unknown, fallback: string): string {

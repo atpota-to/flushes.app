@@ -1,13 +1,19 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 // From the leaf module, not from '@/lib/api-client', which re-exports it: that
 // module imports the AT Protocol SDK at its top, and this component is rendered
 // by the home page, so importing the constant from there put ~130 kB of SDK in
 // the feed's initial bundle. It is the same constant either way.
 import { SCOPE_UPGRADE_REQUIRED } from '@/lib/scope-error';
-import { REACTION_EMOJIS, isAllowedReactionEmoji } from '@/lib/reaction-emoji';
+import {
+  REACTION_EMOJIS,
+  QUICK_REACTION_EMOJIS,
+  REACTION_EMOJI_LABELS,
+  isAllowedReactionEmoji,
+} from '@/lib/reaction-emoji';
 import type { ReactionEmoji } from '@/lib/reaction-emoji';
 import type { InteractionCounts, StrongRef } from '@/lib/types/interactions';
 import { Skeleton } from './Skeleton';
@@ -24,29 +30,17 @@ interface ReactionBarProps {
   compact?: boolean;
   disabled?: boolean;
   error?: string | null;
+  /**
+   * Extra lines for the readout panel, under the summary. Full mode only.
+   *
+   * The drawer's sentence naming who reacted — "💩 you, @dame.is and 4 others" —
+   * belongs in the same box as the count it elaborates on, and that box is the
+   * one this component draws under the reel it reads out. But the sentence is
+   * assembled from hydrated reactor records, which this component is not given
+   * and has no business fetching, so the box is here and the line is passed in.
+   */
+  children?: ReactNode;
 }
-
-/**
- * Spoken names for the eight reactions.
- *
- * Same reason `EditFlushModal` carries one of these: a button whose only content
- * is a glyph has the glyph as its accessible name, so a screen reader announces
- * eight buttons using whatever its own emoji dictionary happens to say — "pile
- * of poo", "hundred points symbol", or in a few cases nothing at all. The
- * `Record<ReactionEmoji, string>` annotation is the point of the type: adding a
- * ninth emoji to `REACTION_EMOJIS` fails the build here until it has been given
- * a name, rather than shipping one unlabelled button.
- */
-const REACTION_EMOJI_LABELS: Record<ReactionEmoji, string> = {
-  '🚽': 'Toilet',
-  '🧻': 'Toilet paper',
-  '💩': 'Poo',
-  '💨': 'Gust of wind',
-  '😌': 'Relieved face',
-  '🤢': 'Nauseated face',
-  '🎉': 'Party popper',
-  '💯': 'Hundred points',
-};
 
 /**
  * The viewer's own reaction, held over the index's shoulder.
@@ -97,9 +91,12 @@ function reactionPhrase(count: number): string {
  *
  * Two shapes of the same state: `compact` is one button carrying the leading
  * emoji and the total, which is what a feed row can afford, and it opens a
- * popover holding the eight; full mode lays all eight out with their counts for
- * the permalink page, where the reactions are the point of the section rather
- * than an ornament on a row.
+ * popover holding the picker; full mode lays the picker out inline with each
+ * emoji's count for the permalink page, where the reactions are the point of
+ * the section rather than an ornament on a row.
+ *
+ * Either way the picker opens on the short list and holds the rest behind one
+ * press — see `visibleEmojis`.
  */
 export default function ReactionBar({
   subject,
@@ -112,10 +109,13 @@ export default function ReactionBar({
   compact = false,
   disabled = false,
   error = null,
+  children = null,
 }: ReactionBarProps) {
   const popoverId = useId();
+  const reelId = useId();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [change, setChange] = useState<PendingChange | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -156,6 +156,10 @@ export default function ReactionBar({
       // person's reaction to a stranger's flush.
       setChange(null);
       setOpen(false);
+      // The full palette is a thing the viewer asked to see on one flush, not a
+      // preference; a recycled row arriving already open would be the picker
+      // deciding for them on every flush after the first.
+      setExpanded(false);
     } else if (mine) {
       setChange({ direction: 1, emoji: mineEmoji, totalBase: serverTotal });
     } else {
@@ -208,6 +212,33 @@ export default function ReactionBar({
   // falls back to the viewer's own reaction and then to the first of the set.
   const topEmoji: ReactionEmoji =
     REACTION_EMOJIS.find((e) => e === counts?.byEmoji?.[0]?.emoji) ?? mineEmoji ?? REACTION_EMOJIS[0];
+
+  /**
+   * The picker at rest, and the picker once asked.
+   *
+   * The set is the whole flush palette now, which is more than a reel of 44px
+   * buttons should open with — so collapsed it shows the eight of
+   * `QUICK_REACTION_EMOJIS`, and the toggle at the end of the reel reveals the
+   * rest. Palette order either way, so an emoji does not move when the reel
+   * grows around it.
+   *
+   * Two things join the eight while collapsed, and both are corrections rather
+   * than decoration. An emoji this flush has already collected has a count to
+   * show, and hiding it would leave the summary counting reactions that appear
+   * on none of the visible buttons. The viewer's own is stronger still: the way
+   * to take a reaction back is to press it again, so a 🍦 tucked behind "show
+   * more" would be one they could not remove without first knowing to go
+   * looking for it.
+   */
+  const visibleEmojis: readonly ReactionEmoji[] = expanded
+    ? REACTION_EMOJIS
+    : REACTION_EMOJIS.filter(
+        (emoji) =>
+          QUICK_REACTION_EMOJIS.includes(emoji) ||
+          (emojiCounts.get(emoji) ?? 0) > 0 ||
+          emoji === mineEmoji,
+      );
+  const hiddenCount = REACTION_EMOJIS.length - visibleEmojis.length;
 
   // Picking a reaction takes the popover away, so focus has to be put back on
   // the control that opened it or it falls to <body>.
@@ -370,6 +401,50 @@ export default function ReactionBar({
     );
   };
 
+  /**
+   * The last chip in the reel: the rest of the palette, or the way back.
+   *
+   * A chip rather than a line of text under the reel, so it lands in the grid
+   * as one more 44px target and the reel keeps its shape. It is never held
+   * inert with the emoji around it — nothing here is written to a PDS, and a
+   * viewer waiting out somebody else's slow round trip should still be able to
+   * look through the palette.
+   *
+   * Collapsed and with nothing left to reveal (every emoji in the set is
+   * already on the flush) there is no chip at all, rather than one that opens
+   * onto the same reel.
+   */
+  const renderMoreButton = () => {
+    if (!expanded && hiddenCount === 0) return null;
+
+    return (
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={compact ? popoverId : reelId}
+        aria-label={
+          expanded
+            ? 'Show fewer reactions'
+            : `Show all ${formatCount(REACTION_EMOJIS.length)} reactions`
+        }
+        className={`${styles.emojiButton} ${styles.moreButton}`}
+        onClick={() => setExpanded((wasExpanded) => !wasExpanded)}
+      >
+        {/* U+2212, the minus sign, rather than the hyphen-minus on the keyboard:
+            it is the character cut to match the "+" it replaces, and a hyphen at
+            --text-lg is a third of that width and reads as a speck. */}
+        <span aria-hidden="true" className={styles.moreGlyph}>
+          {expanded ? '−' : '+'}
+        </span>
+        {!expanded && (
+          <span aria-hidden="true" className={styles.moreCount}>
+            {formatCount(hiddenCount)}
+          </span>
+        )}
+      </button>
+    );
+  };
+
   // Counts only appear next to the emoji once something has hydrated them;
   // otherwise every button would carry a bare, meaningless zero.
   const showPerEmojiCounts = emojiCounts.size > 0;
@@ -477,31 +552,43 @@ export default function ReactionBar({
               aria-label="React to this flush"
               className={styles.popover}
             >
-              {REACTION_EMOJIS.map((emoji) => renderReactionButton(emoji, showPerEmojiCounts))}
+              {visibleEmojis.map((emoji) => renderReactionButton(emoji, showPerEmojiCounts))}
+              {renderMoreButton()}
             </div>
           )}
         </div>
       ) : (
         <>
           <div
+            id={reelId}
             role="group"
             aria-label="React to this flush"
             aria-busy={busy || undefined}
             className={styles.row}
           >
-            {REACTION_EMOJIS.map((emoji) => renderReactionButton(emoji, showPerEmojiCounts))}
+            {visibleEmojis.map((emoji) => renderReactionButton(emoji, showPerEmojiCounts))}
+            {renderMoreButton()}
           </div>
 
-          {totalKnown ? (
-            <p className={styles.summary}>{summaryText}</p>
-          ) : (
-            <p className={styles.summary}>
-              <span role="status" className={styles.visuallyHidden}>
-                Loading reaction counts
-              </span>
-              <Skeleton width="9rem" height="0.9rem" />
-            </p>
-          )}
+          {/* The readout: what the reel above adds up to, and who it came from.
+              A surface of its own rather than two lines loose on the drawer's
+              ground, so the drawer reads as three padded blocks — pick, tally,
+              talk — instead of one block, two orphan lines and another block.
+              Always populated: the summary is a sentence or a placeholder, never
+              nothing, so this never draws an empty box. */}
+          <div className={styles.readout}>
+            {totalKnown ? (
+              <p className={styles.summary}>{summaryText}</p>
+            ) : (
+              <p className={styles.summary}>
+                <span role="status" className={styles.visuallyHidden}>
+                  Loading reaction counts
+                </span>
+                <Skeleton width="9rem" height="0.9rem" />
+              </p>
+            )}
+            {children}
+          </div>
         </>
       )}
 
