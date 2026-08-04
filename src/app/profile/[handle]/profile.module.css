@@ -901,20 +901,21 @@
   overflow-wrap: break-word;
 }
 
-/* What a row says about its own engagement at rest: "🚽 3 · 💬 1".
+/* What a row says about its own engagement at rest: "3 reactions".
  *
- * Everything else about reacting and replying is behind the tap now, so this is
- * the whole of it — the same weight and tone as the timestamp it sits beside,
- * because it is the same kind of fact. Nothing is rendered at all when both
- * counts are zero: a row nobody has touched should look like a row nobody has
- * touched, not like one wearing two noughts.
+ * A line of type, where it used to be "🚽 3 · 💬 1", and the home feed's copy of
+ * this rule carries the argument. Reactions and replies are one total here for
+ * the same reason: they only come apart once the drawer is open, so the row
+ * carries the sum and the drawer carries the difference.
  *
- * Not a target, and deliberately not lifted above .rowToggle: pressing the
- * numbers is a press on the row, which opens the drawer they summarise. */
+ * The same size, weight and tone as the timestamp above it, because it is the
+ * same kind of fact. Nothing is rendered at all when the total is zero: a row
+ * nobody has touched should look like a row nobody has touched, not like one
+ * wearing a nought.
+ *
+ * Not a target, and deliberately not lifted above .rowToggle: pressing the line
+ * is a press on the row, which opens the drawer it summarises. */
 .counts {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
   flex-shrink: 0;
   /* The same inset the timestamp's pill carries, so the two lines of the meta
      column share a right edge rather than ending 12px apart. */
@@ -925,26 +926,6 @@
   line-height: 1.2;
   color: var(--ink-3);
   white-space: nowrap;
-}
-
-.count {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.countGlyph {
-  font-size: var(--text-sm);
-  line-height: 1;
-  /* The measured optical correction every emoji in the app carries. */
-  padding-top: var(--emoji-pad-top);
-  padding-bottom: var(--emoji-pad-bottom);
-}
-
-/* A separator, not a word. Held back so the two numbers stay the loudest thing
-   in a line that is already quiet. */
-.countDot {
-  opacity: 0.55;
 }
 
 .timestamp {

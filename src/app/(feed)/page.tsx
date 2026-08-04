@@ -1502,6 +1502,13 @@ export default function Home() {
                         )
                       : 0;
                     const replies = safeCount(rowCounts?.replies);
+                    // One number for the at-rest line. From outside the row the
+                    // two are the same fact — somebody answered — and the drawer
+                    // is where they come apart again. The trigger's accessible
+                    // name still names them separately, because a reader who
+                    // cannot see the drawer is the one who most needs to know
+                    // what is in it before opening it.
+                    const engagement = reactions + replies;
                     const ordinal = ordinals[entry.uri];
                     const milestone =
                       typeof ordinal === 'number' ? milestoneFor(ordinal) : null;
@@ -1640,25 +1647,16 @@ export default function Home() {
                                 )}
                                 {/* What the row says about itself at rest, and
                                     nothing at all when there is nothing to say.
-                                    aria-hidden because the drawer trigger's name
-                                    already carries these numbers in words. */}
-                                {!pending && (reactions > 0 || replies > 0) && (
+                                    Words rather than glyphs: 🚽 and 💬 were two
+                                    more emoji on a row that already leads with
+                                    one 44px emoji, and they were the loudest
+                                    quiet thing in the card. aria-hidden because
+                                    the drawer trigger's name already carries the
+                                    numbers, in more detail than this line. */}
+                                {!pending && engagement > 0 && (
                                   <span className={styles.counts} aria-hidden="true">
-                                    {reactions > 0 && (
-                                      <span className={styles.count}>
-                                        <span className={styles.countGlyph}>🚽</span>
-                                        {reactions.toLocaleString('en-US')}
-                                      </span>
-                                    )}
-                                    {reactions > 0 && replies > 0 && (
-                                      <span className={styles.countDot}>·</span>
-                                    )}
-                                    {replies > 0 && (
-                                      <span className={styles.count}>
-                                        <span className={styles.countGlyph}>💬</span>
-                                        {replies.toLocaleString('en-US')}
-                                      </span>
-                                    )}
+                                    {engagement.toLocaleString('en-US')}{' '}
+                                    {engagement === 1 ? 'reaction' : 'reactions'}
                                   </span>
                                 )}
                               </div>

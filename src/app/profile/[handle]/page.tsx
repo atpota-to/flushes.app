@@ -1887,38 +1887,23 @@ export default function ProfilePage() {
                           <span className={styles.timestamp}>{relativeTime}</span>
                         )}
                         {/* At rest the row says only how much there is, under the
-                            time. Nothing at all when there is nothing: a column of
-                            "🚽 0 · 💬 0" would be forty rows of noise saying the
-                            same thing. The wells themselves are in the drawer. */}
+                            time, and reactions and replies say it in one number:
+                            from outside the row they are the same fact, that
+                            somebody answered. Nothing at all when there is
+                            nothing, because a column of "0 reactions" would be
+                            forty rows of noise saying the same thing. The wells
+                            themselves are in the drawer.
+
+                            Read aloud rather than hidden, unlike the home feed's
+                            copy of this line: the row's own button is labelled
+                            with a time here, not with its engagement, so this is
+                            the only place a reader is told. The words are in the
+                            visible text now, so the screen-reader-only nouns that
+                            used to prop up the glyphs are gone. */}
                         {reactionCount + replyCount > 0 && (
                           <span className={styles.counts}>
-                            {reactionCount > 0 && (
-                              <span className={styles.count}>
-                                <span aria-hidden="true" className={styles.countGlyph}>
-                                  🚽
-                                </span>
-                                {reactionCount.toLocaleString('en-US')}
-                                <span className={styles.visuallyHidden}>
-                                  {reactionCount === 1 ? ' reaction' : ' reactions'}
-                                </span>
-                              </span>
-                            )}
-                            {reactionCount > 0 && replyCount > 0 && (
-                              <span aria-hidden="true" className={styles.countDot}>
-                                ·
-                              </span>
-                            )}
-                            {replyCount > 0 && (
-                              <span className={styles.count}>
-                                <span aria-hidden="true" className={styles.countGlyph}>
-                                  💬
-                                </span>
-                                {replyCount.toLocaleString('en-US')}
-                                <span className={styles.visuallyHidden}>
-                                  {replyCount === 1 ? ' reply' : ' replies'}
-                                </span>
-                              </span>
-                            )}
+                            {(reactionCount + replyCount).toLocaleString('en-US')}{' '}
+                            {reactionCount + replyCount === 1 ? 'reaction' : 'reactions'}
                           </span>
                         )}
                       </div>
