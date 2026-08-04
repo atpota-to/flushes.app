@@ -130,9 +130,32 @@ export default function DonatePage() {
           every hour of every day. Somebody picks up at three in the morning on
           a public holiday. That is the part donations pay for.
         </p>
+        {/* The rating is dated in the copy on purpose. A grade is a claim
+            about somebody else's organisation and it can move; "CharityWatch
+            rated them A- in April 2025" stays true whatever they are rated
+            next year, where a bare "CharityWatch rates them A-" quietly
+            becomes a lie the day it changes. Same reason the fundraiser total
+            carries an "Updated ..." when it is transcribed rather than live.
+
+            Inline rather than in lib/fundraiser: that module holds what more
+            than one surface says, and this is one sentence on one page, the
+            same as the bathroom-bans link in the section above.
+
+            Figures from charitywatch.org/charities/trevor-project: Top-Rated,
+            grade A-, rating issued April 2025, 80% program percentage, on the
+            fiscal year ended 31 July 2023. */}
         <p>
-          They are a US 501(c)(3) nonprofit. You can read about their work and
-          their finances on{' '}
+          They are a US 501(c)(3) nonprofit.{' '}
+          <a
+            href="https://www.charitywatch.org/charities/trevor-project"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            CharityWatch
+          </a>{' '}
+          rated them A- in April 2025 and lists them as a top-rated charity,
+          with 80 cents of every dollar they spend going to programs rather
+          than to overhead. You can read about their work and their finances on{' '}
           <a href={ORG_URL} target="_blank" rel="noopener noreferrer">
             their own site
           </a>{' '}
