@@ -21,16 +21,21 @@ export const Editing = () => (
   />
 );
 
-/** A long record, where the counter and the box's growth both matter. */
-export const LongText = () => (
+/**
+ * A status that nearly fills the 59-character budget, so the counter is close
+ * to its limit and the field is carrying as much as it ever will. Deliberately
+ * UNDER the limit: an over-length value renders a count like 197/59, which is
+ * a validation state rather than a long one, and a card is a thing the design
+ * agent imitates.
+ */
+export const NearTheLimit = () => (
   <EditFlushModal
     isOpen
     flushData={{
       ...FLUSH,
-      text:
-        'Started as a quick visit and became a genuine event. Reading material was ' +
-        'inadequate. The hand dryer was one of the loud ones. Would not recommend, ' +
-        'but I did feel considerably better afterwards.',
+      // Kept a few characters clear of 59: the chosen emoji counts toward the
+      // same budget, so a status sized against the text alone tips over.
+      text: 'in a service station outside Carlisle, thriving',
       emoji: '😮‍💨',
     }}
     onSave={asyncNoop}
@@ -39,19 +44,8 @@ export const LongText = () => (
   />
 );
 
-/**
- * `flushData: null` with the dialog open — nothing selected yet. The dialog
- * has to cope rather than assume a record.
- */
-export const NothingSelected = () => (
-  <EditFlushModal
-    isOpen
-    flushData={null}
-    onSave={asyncNoop}
-    onDelete={asyncNoop}
-    onClose={noop}
-  />
-);
+// No `flushData: null` story: with nothing selected the dialog renders nothing,
+// so the cell would be indistinguishable from Closed.
 
 /** Closed renders nothing. */
 export const Closed = () => (
