@@ -10,6 +10,12 @@
    sheets differ in enough places — this one has a grabber, a quote block and no
    form — that a shared file would be mostly overrides. The comments that
    explain *why* a rule exists live with the composer, which got there first.
+
+   The one structural difference: the panel here does not scroll. It holds a
+   conversation, which is the only thing in this app with no length limit, and a
+   head that scrolls away with it takes the way out of the sheet with it. So the
+   panel is a column of two — a head that stays and a body that scrolls — and
+   the padding both halves need is held in the custom properties on .sheet.
    ========================================================================== */
 
 .dialog {
@@ -52,22 +58,29 @@
   animation: var(--kf-fade-out) var(--dur-2) var(--ease-in) forwards;
 }
 
+/* The panel's own padding, held in variables because the scrolling half and the
+   fixed half both have to use it and the two must not drift apart. Only these
+   three change at a breakpoint; the boxes below read them. */
 .sheet {
+  --sheet-pad-top: var(--space-3);
+  --sheet-pad-inline: var(--space-4);
+  /* Clears the home indicator; resolves to 0 everywhere else. */
+  --sheet-pad-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+
   width: 100%;
   /* Not the full height: a sheet that reaches the top edge is a page, and the
      strip of dimmed feed above it is what says the feed is still there and one
      tap away. */
   max-height: 92%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
+  /* The panel is no longer what scrolls — .body is — so this clips rather than
+     scrolls, and it clips at the rounded top corners. */
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   background-color: var(--panel-2);
   background-image: var(--sheen);
   /* Rounded at the top only — the bottom corners are off-screen on a phone. */
   border-radius: var(--r-xl) var(--r-xl) 0 0;
-  padding: var(--space-3) var(--space-4) var(--space-6);
-  /* Clears the home indicator; resolves to 0 everywhere else. */
-  padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
   box-shadow: var(--sh-float);
   animation: var(--kf-spring-up) var(--dur-4) var(--spring-big) backwards;
 }
@@ -90,6 +103,43 @@
 }
 
 /* ==========================================================================
+   The two halves
+
+   Both are transparent: the surface, the sheen and the shadow are the panel's,
+   painted once behind the pair of them, and that is the whole reason this is a
+   split rather than a sticky header. A bar pinned inside one scrolling box has
+   to restate that background to hide what passes under it — and --sheen is a
+   gradient measured against the height of whatever draws it, so on an 84px bar
+   its hard stop lands as a shine line straight across the title.
+   ========================================================================== */
+
+.head {
+  /* Never gives up its height. Without this both boxes shrink together once the
+     panel hits max-height, and the thing being kept on screen is the first to
+     get squashed. */
+  flex-shrink: 0;
+  padding: var(--sheet-pad-top) var(--sheet-pad-inline) var(--space-3);
+}
+
+.body {
+  /* A flex item's automatic minimum is its content, and the content here is a
+     conversation — the panel would grow to fit it and stop at max-height with
+     the end of the thread cut off, rather than this box scrolling. Scroll
+     containers already resolve it to zero; stated because the layout rests on
+     it. */
+  min-height: 0;
+  overflow-y: auto;
+  /* Reaching the end of the replies does not carry on scrolling the feed. */
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  /* The inline padding is here rather than on the panel so that it is inside
+     the scrollport: a scroll container clips at its padding box, and this is
+     what keeps a focus ring — 3px at a 3px offset — from being shaved off the
+     chips at either edge. */
+  padding: 0 var(--sheet-pad-inline) var(--sheet-pad-bottom);
+}
+
+/* ==========================================================================
    Head
    ========================================================================== */
 
@@ -101,12 +151,13 @@
   background-color: var(--shadow-tint);
 }
 
+/* The gap under the header is .head's padding now, not a margin here: it has to
+   be part of the fixed box, or the first line of the quote scrolls up into it. */
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin-bottom: var(--space-3);
 }
 
 .title {
@@ -238,10 +289,14 @@
   }
 
   .sheet {
+    /* No home indicator under a centred dialog, so no safe-area inset either. */
+    --sheet-pad-top: var(--space-4);
+    --sheet-pad-inline: var(--space-5);
+    --sheet-pad-bottom: var(--space-5);
+
     max-width: 34rem;
     max-height: 88%;
     border-radius: var(--r-xl);
-    padding: var(--space-4) var(--space-5) var(--space-5);
     animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
   }
 
@@ -258,7 +313,7 @@
 
 @media (max-width: 400px) {
   .sheet {
-    padding-inline: var(--space-3);
+    --sheet-pad-inline: var(--space-3);
   }
 }
 
