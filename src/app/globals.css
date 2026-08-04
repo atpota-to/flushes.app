@@ -852,9 +852,30 @@ body {
 /* With a colour on <html>, body's own background no longer propagates to the
    canvas — it would paint as an ordinary block background, over the negative
    z-index wall. Standing body's down lets the wall show through; the html
-   colour above still backstops overscroll. */
+   colour above still backstops overscroll.
+
+   The horizontal insets are here rather than on `main` because main's padding
+   is restated at two breakpoints and the header and footer have their own; one
+   declaration on the container covers all of them. They resolve to 0 unless the
+   phone is in landscape with a notch, which is the one case viewport-fit=cover
+   creates and nothing else was handling — the page owns the full width there,
+   including the strip the camera housing is sitting in. The wall is fixed and
+   is not inset by this, so it still runs under the notch; only the text moves
+   out from under it. */
 body {
   background-color: transparent;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* Installed, there is no pull-to-refresh to lose and no browser chrome for the
+   rubber band to reveal — just the canvas colour, which is a flat band of
+   exactly the sort the tile wall exists to avoid, flashing in from behind the
+   status bar on every overscroll. In a tab this stays on: pull-to-refresh is
+   the browser's, not ours to disable. */
+[data-display='standalone'],
+[data-display='standalone'] body {
+  overscroll-behavior-y: none;
 }
 
 /* Rule 5: chunky. Headings are 700 and tight; the old file left everything at

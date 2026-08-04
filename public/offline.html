@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Offline · Flushes</title>
+<!--
+  The page the service worker serves when a navigation fails and nothing for
+  that URL is in the cache.
+
+  Everything is inline. This is the one page in the app that has to render with
+  no network at all, so it cannot link a stylesheet, a font or an image: a
+  <link> to the hashed build CSS is precisely the request that is failing when
+  this page is reached. The wall is the same data URI globals.css uses, the
+  colours are the same tokens by value, and the type falls back to the system
+  stack rather than waiting on Typekit.
+
+  It is not a Next route for the same reason. A prerendered route would come
+  with the build's stylesheet link attached, and be stale the next deploy.
+-->
+<style>
+  :root {
+    --ground: #dceefb;
+    --panel: #ffffff;
+    --ink: #1b4f7a;
+    --ink-2: #2f5f7d;
+    --sky: #5badf0;
+    --on-sky: #0e3555;
+    --sky-shadow: #3b8ccb;
+    --shadow-tint: rgba(27, 79, 122, 0.15);
+    --wall: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'80'%20height%3D'80'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'f'%20x1%3D'0'%20y1%3D'0'%20x2%3D'0'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%23e4f2fc'%2F%3E%3Cstop%20offset%3D'0.62'%20stop-color%3D'%23dfeffb'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'80'%20height%3D'80'%20fill%3D'%23d6e9f7'%2F%3E%3Crect%20x%3D'14'%20y%3D'14'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'url(%23f)'%20transform%3D'rotate(45%2040%2040)'%2F%3E%3Crect%20x%3D'-26'%20y%3D'-26'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23ddeefb'%20transform%3D'rotate(45%200%200)'%2F%3E%3Crect%20x%3D'54'%20y%3D'-26'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23ddeefb'%20transform%3D'rotate(45%2080%200)'%2F%3E%3Crect%20x%3D'-26'%20y%3D'54'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23ddeefb'%20transform%3D'rotate(45%200%2080)'%2F%3E%3Crect%20x%3D'54'%20y%3D'54'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23ddeefb'%20transform%3D'rotate(45%2080%2080)'%2F%3E%3C%2Fsvg%3E");
+    color-scheme: light;
+  }
+
+  [data-theme='dark'] {
+    --ground: #0e1c28;
+    --panel: #17293a;
+    --ink: #e4f1fb;
+    --ink-2: #a8c4d8;
+    --on-sky: #0a2437;
+    --sky-shadow: #0a1620;
+    --shadow-tint: rgba(2, 8, 16, 0.82);
+    --wall: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'80'%20height%3D'80'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'f'%20x1%3D'0'%20y1%3D'0'%20x2%3D'0'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%231c2a35'%2F%3E%3Cstop%20offset%3D'0.62'%20stop-color%3D'%2312202c'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'80'%20height%3D'80'%20fill%3D'%230d1924'%2F%3E%3Crect%20x%3D'14'%20y%3D'14'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'url(%23f)'%20transform%3D'rotate(45%2040%2040)'%2F%3E%3Crect%20x%3D'-26'%20y%3D'-26'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%200%200)'%2F%3E%3Crect%20x%3D'54'%20y%3D'-26'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%2080%200)'%2F%3E%3Crect%20x%3D'-26'%20y%3D'54'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%200%2080)'%2F%3E%3Crect%20x%3D'54'%20y%3D'54'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%2080%2080)'%2F%3E%3C%2Fsvg%3E");
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    display: grid;
+    place-items: center;
+    /* dvh, with vh behind it for anything that does not have it. A percentage
+       here would not resolve — html's height is auto, so `min-height: 100%` on
+       body has nothing to be a percentage of, and the card sits at the top. */
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: calc(2rem + env(safe-area-inset-top, 0px)) 1.5rem
+             calc(2rem + env(safe-area-inset-bottom, 0px));
+    background-color: var(--ground);
+    background-image: var(--wall);
+    background-size: 40px 40px;
+    background-attachment: fixed;
+    color: var(--ink);
+    font-family: 'decoy', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+      'Helvetica Neue', sans-serif;
+    font-weight: 500;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  .card {
+    width: 100%;
+    max-width: 24rem;
+    padding: 2rem 1.5rem;
+    text-align: center;
+    background-color: var(--panel);
+    border-radius: 22px;
+    box-shadow: 0 4px 0 var(--shadow-tint), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  [data-theme='dark'] .card {
+    box-shadow: 0 4px 0 var(--shadow-tint), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+
+  .mark { font-size: 3rem; line-height: 1; }
+
+  h1 {
+    margin: 1rem 0 0.5rem;
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+
+  p { color: var(--ink-2); }
+
+  button {
+    margin-top: 1.5rem;
+    min-height: 44px;
+    padding: 0.75rem 1.25rem;
+    font: inherit;
+    font-weight: 700;
+    color: var(--on-sky);
+    background-color: var(--sky);
+    background-image: linear-gradient(180deg,
+      rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0.24) 45%,
+      rgba(255, 255, 255, 0) 46%);
+    border: none;
+    border-radius: 999px;
+    box-shadow: 0 3px 0 var(--sky-shadow);
+    cursor: pointer;
+    transition: transform 120ms cubic-bezier(0.34, 1.56, 0.64, 1),
+                box-shadow 120ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  button:active { transform: translateY(3px); box-shadow: 0 0 0 var(--sky-shadow); }
+
+  :focus-visible { outline: 3px solid var(--sky); outline-offset: 3px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    button { transition: none; }
+    button:active { transform: none; }
+  }
+</style>
+<script>
+  /* Same key and same fallback as lib/theme.ts. Runs before first paint so the
+     offline page opens in the theme the app was last in, rather than flashing
+     light at somebody who has been in dark all along. */
+  (function () {
+    try {
+      var stored = localStorage.getItem('theme');
+      document.documentElement.setAttribute('data-theme', stored === 'dark' ? 'dark' : 'light');
+    } catch (e) {
+      document.documentElement.setAttribute('data-theme', 'light');
+    }
+  })();
+</script>
+</head>
+<body>
+  <main class="card">
+    <div class="mark" aria-hidden="true">🚽</div>
+    <h1>No signal in here</h1>
+    <p>Flushes can&rsquo;t reach the network. Everything you have posted is safe in your own repo &mdash; this is just the connection.</p>
+    <button type="button" onclick="location.reload()">Try again</button>
+  </main>
+</body>
+</html>

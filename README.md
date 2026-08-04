@@ -296,6 +296,51 @@ Share links composed in the UI (the "Share My Stats" and Roll Up buttons) stay
 pinned to `https://flushes.app` on purpose. Those post to Bluesky, and a public
 post should never carry a staging URL.
 
+## Installing it
+
+Flushes is installable: Add to Home Screen on iOS, Install on Chrome and Edge.
+`src/app/manifest.ts` is the manifest, `public/sw.js` the service worker,
+`public/icons/` the icon set.
+
+Two things about the iOS build are worth knowing before changing them.
+
+**The wall runs behind the status bar, and that is a choice with a cost.** The
+meta tag that decides it is `apple-mobile-web-app-status-bar-style`. Only its
+`black-translucent` value gives the web view the whole screen; every other value
+(including no value) starts the view below the status bar and lets iOS fill the
+strip itself, which is the flat band across the top of the tiles.
+`viewport-fit=cover` is necessary for this and is not sufficient — it only says
+where the layout viewport ends. The cost of `black-translucent` is that the
+clock and the battery are drawn in white and stay white, whatever is underneath.
+That is 18:1 on the dark wall and about 1.1:1 on the light one, where the status
+bar is effectively blank. That is a deliberate trade — the wall reaching the top
+edge is worth more here than the clock — and not something to "fix" by accident.
+The way back, if it is ever wanted, is a fixed strip of
+`height: calc(env(safe-area-inset-top) * 1.5)` painting `--dark-wall` and masked
+to fade out over its bottom third; it was built, and removed for reading as
+chrome rather than as wall. None of this applies in a Safari tab, where the strip
+above the page is Safari's chrome and takes its colour from `theme-color`.
+
+**The service worker is deliberately small.** It handles same-origin GETs only,
+network-first for navigations and cache-first for hashed build output, and it
+never sees `/api`, `/auth`, `/oauth-client-metadata.json`, `/admin` or App
+Router flight requests. There is no precache manifest and no build step: every
+page here fetches its own data on mount, so a precached shell offline is a
+spinner that never resolves. What it buys is installability, a second visit that
+paints from disk, and `public/offline.html` instead of the browser's error page.
+Bump `VERSION` in `sw.js` on any change to it — the cache names are keyed off it.
+
+Icons are generated, not drawn:
+
+```
+npm i --no-save sharp && node scripts/generate-icons.mjs
+```
+
+Three shapes come out, because the platforms want different ones — the disc for
+`purpose: any`, full-bleed art inside the 80% safe circle for `purpose:
+maskable`, and a flattened opaque square for iOS, which composites transparency
+onto black. The script explains each.
+
 ## Deployment
 
 Vercel, at `flushes.app`, with `testing.flushes.app` on the `testing` branch.
@@ -311,6 +356,9 @@ Nothing about the ingest pipeline deploys from here.
 
 ```
 src/app/                    routes; /api/bluesky/* are the read endpoints
+src/app/manifest.ts         the web app manifest
+public/sw.js                the service worker
+public/offline.html         the offline fallback, self-contained on purpose
 src/lib/site-url.ts         the host allowlist and this deployment's origin
 src/lib/oauth/              client, scopes, and the shared redirect constant
 src/lib/api-client.ts       the only code that writes to a PDS
