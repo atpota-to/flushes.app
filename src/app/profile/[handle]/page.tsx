@@ -1866,56 +1866,62 @@ export default function ProfilePage() {
                       </span>
                     </div>
                     <div className={styles.contentRight}>
-                      {/* At rest the row says only how much there is, beside the
-                          time. Nothing at all when there is nothing: a column of
-                          "🚽 0 · 💬 0" would be forty rows of noise saying the
-                          same thing. The wells themselves are in the drawer. */}
-                      {reactionCount + replyCount > 0 && (
-                        <span className={styles.counts}>
-                          {reactionCount > 0 && (
-                            <span className={styles.count}>
-                              <span aria-hidden="true" className={styles.countGlyph}>
-                                🚽
+                      {/* Time on top, engagement under it, matching the home
+                          feed: stacked they pair off with the two lines on the
+                          left instead of crowding the flush text out of the
+                          middle of the row. */}
+                      <div className={styles.meta}>
+                        {/* The timestamp is the row's way through to the flush's
+                            own page. "3d ago" says nothing about where it goes, so
+                            the link carries its destination in an aria-label; the
+                            visible text is unchanged. */}
+                        {permalink ? (
+                          <Link
+                            href={permalink}
+                            className={`${styles.timestamp} ${styles.timestampLink}`}
+                            aria-label={`Open this flush, posted ${relativeTime}`}
+                          >
+                            {relativeTime}
+                          </Link>
+                        ) : (
+                          <span className={styles.timestamp}>{relativeTime}</span>
+                        )}
+                        {/* At rest the row says only how much there is, under the
+                            time. Nothing at all when there is nothing: a column of
+                            "🚽 0 · 💬 0" would be forty rows of noise saying the
+                            same thing. The wells themselves are in the drawer. */}
+                        {reactionCount + replyCount > 0 && (
+                          <span className={styles.counts}>
+                            {reactionCount > 0 && (
+                              <span className={styles.count}>
+                                <span aria-hidden="true" className={styles.countGlyph}>
+                                  🚽
+                                </span>
+                                {reactionCount.toLocaleString('en-US')}
+                                <span className={styles.visuallyHidden}>
+                                  {reactionCount === 1 ? ' reaction' : ' reactions'}
+                                </span>
                               </span>
-                              {reactionCount.toLocaleString('en-US')}
-                              <span className={styles.visuallyHidden}>
-                                {reactionCount === 1 ? ' reaction' : ' reactions'}
+                            )}
+                            {reactionCount > 0 && replyCount > 0 && (
+                              <span aria-hidden="true" className={styles.countDot}>
+                                ·
                               </span>
-                            </span>
-                          )}
-                          {reactionCount > 0 && replyCount > 0 && (
-                            <span aria-hidden="true" className={styles.countDot}>
-                              ·
-                            </span>
-                          )}
-                          {replyCount > 0 && (
-                            <span className={styles.count}>
-                              <span aria-hidden="true" className={styles.countGlyph}>
-                                💬
+                            )}
+                            {replyCount > 0 && (
+                              <span className={styles.count}>
+                                <span aria-hidden="true" className={styles.countGlyph}>
+                                  💬
+                                </span>
+                                {replyCount.toLocaleString('en-US')}
+                                <span className={styles.visuallyHidden}>
+                                  {replyCount === 1 ? ' reply' : ' replies'}
+                                </span>
                               </span>
-                              {replyCount.toLocaleString('en-US')}
-                              <span className={styles.visuallyHidden}>
-                                {replyCount === 1 ? ' reply' : ' replies'}
-                              </span>
-                            </span>
-                          )}
-                        </span>
-                      )}
-                      {/* The timestamp is the row's way through to the flush's
-                          own page. "3d ago" says nothing about where it goes, so
-                          the link carries its destination in an aria-label; the
-                          visible text is unchanged. */}
-                      {permalink ? (
-                        <Link
-                          href={permalink}
-                          className={`${styles.timestamp} ${styles.timestampLink}`}
-                          aria-label={`Open this flush, posted ${relativeTime}`}
-                        >
-                          {relativeTime}
-                        </Link>
-                      ) : (
-                        <span className={styles.timestamp}>{relativeTime}</span>
-                      )}
+                            )}
+                          </span>
+                        )}
+                      </div>
                       {isOwnProfile() && isAuthenticated && (
                         <button
                           className={styles.editButton}

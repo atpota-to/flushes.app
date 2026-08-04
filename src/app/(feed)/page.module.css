@@ -623,15 +623,32 @@
  * really are targets lift themselves instead. */
 .contentRight {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
   flex-shrink: 0;
   margin-left: auto;
-  /* Centred against the head rather than top-aligned with the handle. .content
-     is align-items: flex-start for the emoji/text block's sake, so without this
-     the timestamp sat level with the first line and read as high on every
-     two-line row. */
-  align-self: center;
+  /* Top-aligned, which it was not while the timestamp was alone out here: a
+     single centred line read as high against a two-line row, so it was pulled to
+     the middle. The meta column is itself two lines now and pairs off with the
+     two on the left — time level with the handle, counts level with the flush —
+     so the alignment that was wrong for one line is the right one for two. It
+     also holds the timestamp on one line down the whole feed, where centring a
+     column that grows a second line only on reacted-to rows would not. */
+  align-self: flex-start;
+}
+
+/* Time over engagement, right-aligned against the edit button.
+ *
+ * The gap is --space-2 because .timestampLink's target reaches --space-2 below
+ * its own text: any less and the link would lie over the counts, and a press
+ * aimed at the numbers would open the flush page instead of the drawer the
+ * numbers are describing. */
+.meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 .userLine {
@@ -761,9 +778,13 @@
   align-items: center;
   gap: var(--space-2);
   flex-shrink: 0;
+  /* The same inset .timestampLink's pill carries, so the two lines of the meta
+     column share a right edge rather than ending 8px apart. */
+  padding-inline: var(--space-2);
   font-size: var(--text-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  line-height: 1.2;
   color: var(--ink-3);
   white-space: nowrap;
 }
@@ -789,9 +810,11 @@
 }
 
 .timestamp {
+  padding-inline: var(--space-2);
   font-size: var(--text-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  line-height: 1.2;
   color: var(--ink-3);
   white-space: nowrap;
 }
@@ -801,8 +824,20 @@
  * Same type and same tone as the plain .timestamp it replaces, so a row with a
  * permalink and a row without do not read as two different designs — rows whose
  * handle the firehose worker never resolved keep the inert span. What it gains
- * is a 44px target and a well on hover; the height falls into the padding the
- * row already has, so no row gets taller for it.
+ * is a target taller than its type and a well on hover.
+ *
+ * The target is padding cancelled by equal negative margins, the same trick
+ * .authorLink uses and for the same reason: the outer box stays one line of
+ * type tall, so nothing in the column moves, while the pressable area is 32px.
+ * It used to be a flat 44px, which cost nothing while this was one line sitting
+ * beside a 44px emoji well; in a column it would have driven the row 20px taller
+ * than the card needs to be, on every row in the feed.
+ *
+ * Split 12/8 rather than evenly because of what is on each side. Above is the
+ * card's own --row-pad-y, which is empty, and the padding takes exactly that
+ * much and no more. Below are the counts, --space-2 away: the padding takes the
+ * gap and stops, since this sits above .rowToggle and any part of it reaching
+ * over the numbers would open the flush page on a press aimed at the drawer.
  *
  * No text-decoration override: the underline globals.css puts on a:hover is
  * wanted here. This sits next to a duration in the same colour, and colour
@@ -810,7 +845,8 @@
 .timestampLink {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  padding-block: var(--space-3) var(--space-2);
+  margin-block: calc(-1 * var(--space-3)) calc(-1 * var(--space-2));
   padding-inline: var(--space-2);
   border-radius: var(--r-pill);
   /* Above .rowToggle, so opening the flush still beats opening the drawer. */
@@ -819,6 +855,7 @@
   font-size: var(--text-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  line-height: 1.2;
   color: var(--ink-3);
   white-space: nowrap;
   transition:
@@ -1044,9 +1081,9 @@
    This slot was a mid-height side-hang, and could not be. A sticker is ~150px
    wide and the offset that takes it out of the card is ~28px, so five sixths of
    it lie *over* the row whichever side it leaves from: on the right it covered
-   the timestamp (.contentRight is align-self: center, so they shared a centre
-   line), and moving it to the left simply covered the emoji well and the handle
-   instead. A phone has no side gutter to hang into — main's own padding is
+   the timestamp, which was centred against the head at the time and shared a
+   centre line with it, and moving it to the left simply covered the emoji well
+   and the handle instead. A phone has no side gutter to hang into — main's own padding is
    --space-4. Both were caught by rendering the page, not by reading it.
 
    Overhanging the top edge needs no width the card does not already have, so it
