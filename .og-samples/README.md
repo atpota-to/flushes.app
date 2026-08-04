@@ -29,3 +29,20 @@ Rendering a card containing an emoji fetches the twemoji SVG from jsdelivr, the
 same as production does, so this needs a network connection. Without one the
 cards fall back to the wordmark card, which is the failure being demonstrated
 rather than a bug in the harness.
+
+## Layout mockups
+
+```
+npx vitest run -c .og-samples/mockups.config.mts
+```
+
+Five proposed layouts, each rendered for both routes, written to `out/mock-*`.
+These are proposals rather than a preview of what ships: they are built in this
+directory and nothing in `src/` imports them. What they change, and why, is at
+the top of `mockups.tsx`.
+
+They bundle real font binaries — Nunito and Baloo 2, fetched from Google Fonts on
+first run and cached in `fonts/` — because the shipped cards run Noto Sans 400,
+the only face `ImageResponse` carries, and no amount of layout fixes a card that
+cannot set a bold. Both are stand-ins for decoy, which is Typekit-licensed and
+cannot be handed to satori.

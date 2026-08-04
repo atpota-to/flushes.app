@@ -1,3 +1,7 @@
 # The rendered cards. Generated, several megabytes, and stale the moment the
 # routes change — re-render them instead of reading them out of the history.
 out/
+
+# Font binaries the mockups fetch on first run. Open-licence, but they belong to
+# the foundries' releases rather than to this repo.
+fonts/
