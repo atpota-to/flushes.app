@@ -196,14 +196,19 @@
   gap: var(--space-3);
 }
 
-/* A fixed column, so four figures of different widths line up on their left
-   edge rather than ragging against the sentences. `flex: none` because a flex
+/* A fixed column, so figures of different widths line up on their left edge
+   rather than ragging against the sentences. `flex: none` because a flex
    item's automatic minimum size is its content and the min-width alone would
    not stop this being squeezed by a long unbroken word beside it.
-   3.25rem holds "58%" at --text-xl; the 768px block raises both together. */
+
+   Sized for the widest figure and not for the percentages: "None" sets it at
+   53px here and 68px in the 768px block, where "58%" wants 52 and 64. A column
+   narrower than its widest member is not a column — the one row that overruns
+   pushes its own sentence a few pixels right of the other four, which is
+   exactly the raggedness this is here to prevent, only subtler. */
 .factFigure {
   flex: none;
-  min-width: 3.25rem;
+  min-width: 3.5rem;
   font-family: var(--font-display);
   font-size: var(--text-xl);
   font-weight: 700;
@@ -358,7 +363,7 @@
   /* Tracking the heading, so a figure never outgrows the h2 above it. The
      column widens with the glyphs. */
   .factFigure {
-    min-width: 4rem;
+    min-width: 4.5rem;
     font-size: var(--text-2xl);
   }
 
