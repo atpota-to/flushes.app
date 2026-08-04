@@ -382,8 +382,8 @@ export function formatAsOf(iso: string | null): string | null {
    ==========================================================================
 
    Written once, reused everywhere, and deliberately in a different register
-   from the rest of the app. Flushes is a joke; these three sentences are not,
-   and the moment they start doing bits the joke and the ask both stop working.
+   from the rest of the app. Flushes is silly; these three sentences are not,
+   and the moment they start doing bits the app and the ask both stop working.
    No puns, no bathroom humour, no guilt, and one ask per surface.
 
    The pieces are separate strings rather than one paragraph because the
@@ -396,9 +396,28 @@ export function formatAsOf(iso: string | null): string | null {
    what the sentences can assume; the reasons are on the constants.
    ========================================================================== */
 
-/** The turn. Two sentences, and the whole argument is in them. */
+/**
+ * The turn. Two sentences, and the whole argument is in them.
+ *
+ * This called Flushes "a joke about bathrooms" for a long time, and the word
+ * was wrong about its own site. A joke is a thing with a punchline that is
+ * over once you have heard it; Flushes is a silly app that people open every
+ * day, which is why /about calls the start of it "a bit" rather than a gag.
+ * "Joke" also handed away more than the sentence meant to: it said the whole
+ * thing was unserious, on the one page where the site asks to be taken
+ * seriously about something else.
+ *
+ * Both sentences carry the same adjective, because the repetition is the
+ * mechanism rather than an accident of phrasing: light thing, same word, not
+ * light at all. Anything replacing this has to keep two properties. The first
+ * sentence says what Flushes is about, or the jump to bathroom bills in the
+ * second has nothing to hinge on. The second is about bathroom bills by name,
+ * because STATEMENT_WHY opens with "They" and carries no antecedent of its own
+ * — see FLUSH_NOTE_WHY, which exists because that pronoun had nothing to point
+ * at on the one surface this lead does not run above.
+ */
 export const STATEMENT_LEAD =
-  'Flushes is a joke about bathrooms. Bathroom bills are not a joke.';
+  'Flushes is a silly app about going to the bathroom. Bathroom bills are not silly.';
 
 /** What the bills actually do, in one sentence. */
 export const STATEMENT_WHY =
