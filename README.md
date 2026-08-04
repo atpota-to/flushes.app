@@ -64,12 +64,11 @@ record after the fact only makes it vanish with no explanation.
 ## The fundraiser
 
 Flushes raises money for The Trevor Project at
-[give.thetrevorproject.org/flushes](https://give.thetrevorproject.org/flushes),
-against a $5,000 goal. No money passes through this app. `/donate` is the only
-page that links out to the charity's platform and the giving happens there, so
-there is no payment handling here, no charitable-solicitation registration, and
-no question about where the money went, because it never touched this
-deployment.
+[give.thetrevorproject.org/flushes](https://give.thetrevorproject.org/flushes).
+No money passes through this app. `/donate` is the only page that links out to
+the charity's platform and the giving happens there, so there is no payment
+handling here, no charitable-solicitation registration, and no question about
+where the money went, because it never touched this deployment.
 
 `src/lib/fundraiser.ts` holds the campaign's facts and every line of its copy.
 The home masthead, `/donate`, `/about`, `/stats` and the line that appears after
@@ -80,9 +79,9 @@ not.
 
 ### The running total, and its two sources
 
-The total was a constant in that file once, which meant that raising another
-forty dollars took a commit and a deploy. Two sources answer it now, tried in
-this order:
+The total was a constant in that file once, which meant that every gift that
+landed took a commit and a deploy before the site would say so. Two sources
+answer it now, tried in this order:
 
 1. **Live.** `FUNDRAISER_API_URL` is the same unauthenticated endpoint the
    public fundraiser page calls to draw its own progress bar, served from the
