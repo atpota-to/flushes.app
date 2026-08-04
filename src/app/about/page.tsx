@@ -102,7 +102,7 @@ export default function AboutPage() {
       <div className={styles.section}>
         <h2>Press</h2>
         <p>
-          Jay Graber named Flushes from the main stage at SXSW 2025, during the Bluesky keynote.
+          Mike Masnick &amp; Bluesky CEO Jay Graber mentioned Flushes at SXSW 2025.
         </p>
         <ul className={styles.pressList}>
           <li>
