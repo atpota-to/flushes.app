@@ -499,6 +499,63 @@
   box-shadow: var(--sh-2), var(--halo), 0 0 0 6px var(--sky);
 }
 
+/* ==========================================================================
+   One drop, one flush
+
+   A row that arrived down the wire while somebody was looking falls in as a
+   droplet. The emoji well IS the drop rather than a separate element flying in
+   over the list: the well is already a 44px disc in the right place, so there
+   is nothing to position against a row that is still being laid out, and
+   nothing that can be left behind if the list re-renders mid-flight.
+
+   Only ever on a Jetstream arrival — see `dropletUris` in page.tsx for why a
+   refresh, which can land twenty rows at once, does not get this.
+   ========================================================================== */
+
+/* Stretched on the way down, squashed on impact, and settling in one rebound.
+   The timing function changes at the moment of contact, which is the whole
+   trick: a drop accelerates under gravity and then behaves like something
+   elastic, and one curve cannot do both. */
+@keyframes dropletLand {
+  0% {
+    transform: translateY(-42px) scale(0.62, 1.38);
+    animation-timing-function: var(--ease-in);
+  }
+  52% {
+    transform: translateY(0) scale(0.62, 1.38);
+    animation-timing-function: var(--spring);
+  }
+  66% { transform: translateY(0) scale(1.34, 0.7); }
+  84% { transform: translateY(0) scale(0.94, 1.05); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+
+/* The splash. A ring thrown out from where the drop hit, and it has to start
+   at the moment of contact rather than with the fall — hence the delay, which
+   is 52% of the landing's duration. */
+@keyframes dropletSplash {
+  0% { opacity: 0.85; transform: scale(0.5); }
+  100% { opacity: 0; transform: scale(2.1); }
+}
+
+.dropletItem .emoji {
+  /* The ring below is positioned against this. Nothing else in the well is,
+     so this costs nothing at rest. */
+  position: relative;
+  animation: dropletLand 620ms backwards;
+}
+
+.dropletItem .emoji::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-pill);
+  border: 3px solid var(--sky);
+  opacity: 0;
+  pointer-events: none;
+  animation: dropletSplash 420ms var(--ease-out) 322ms backwards;
+}
+
 /* Optimistic row: on screen before the server has acknowledged it. Held back
    with a recessed fill and a flatter shadow as well as opacity, and the
    "Posting..." chip carries the meaning so nothing rests on colour or opacity
