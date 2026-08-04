@@ -51,10 +51,26 @@ const COLUMNS = 90;
 
 /** A ripple is dropped when the pointer has moved at least this far since the
  *  last one. Without it a slow drag across the page drops one per frame. */
-const MIN_POINTER_STEP = 22;
+const MIN_POINTER_STEP = 13;
 
 /** Beyond this the oldest is dropped. Each one costs a term per column. */
-const MAX_RIPPLES = 10;
+const MAX_RIPPLES = 16;
+
+/** How hard a passing pointer and a press hit the surface, in pixels of
+ *  displacement. Both were about a third of this and barely read against the
+ *  swell they had to compete with. */
+const DRAG_AMP = 10;
+const PRESS_AMP = 26;
+
+/** A ripple's amplitude falls to this share of itself each second. Slower than
+ *  it was, so a wake persists long enough to be seen crossing the surface
+ *  rather than dying under the pointer that made it. */
+const RIPPLE_DECAY_PER_S = 0.28;
+
+/** How far above the surface still counts as touching it. Physically nothing,
+ *  but the water sits low on an unscrolled page and a control that only answers
+ *  once you are inside it reads as not answering at all. */
+const REACH_ABOVE = 70;
 
 /** Where the surface rests at the top of a page, as a fraction of the viewport
  *  height measured up from the bottom. */
@@ -64,30 +80,51 @@ const REST_LEVEL = 0.15;
 const RISE = 0.35;
 
 /**
- * Share of the gap to the scroll-derived level closed each frame.
+ * The level's spring, and this is the parallax.
  *
- * This is the parallax. The layer is fixed, so it already does not travel with
- * the page; easing the LEVEL toward its target on top of that is what makes the
- * water read as a body of liquid finding its own line rather than as a value
- * wired to the scrollbar. Low enough to lag visibly on a flick, high enough to
- * have settled by the time anybody stops to look.
+ * The layer is fixed, so it already does not travel with the page; giving the
+ * LEVEL its own motion on top of that is what makes the water read as a body of
+ * liquid finding its own line rather than as a value wired to the scrollbar.
+ *
+ * A spring rather than the exponential ease this started as, for two reasons.
+ * An exponential closes a fixed share of the gap per frame, so it is fastest at
+ * the moment the target moves and then creeps — the shape of a value being
+ * corrected, not of something with mass. And being per-frame it was tied to the
+ * frame rate, so it eased at two speeds depending on what else the page was
+ * doing.
+ *
+ * Slightly under-damped on purpose. zeta below 1 lets the surface overshoot a
+ * little and settle back, which is what water does when it moves and the one
+ * thing an ease can never look like. The overshoot is safe: every ground-level
+ * colour clears AA at any level (see the note above), so there is no height the
+ * surface must not reach.
  */
-const APPROACH = 0.06;
+const OMEGA = 8.5;
+const ZETA = 0.7;
 
 /** Wave heights, in pixels. */
 const SWELL = 7;
 const CHOP = 3.5;
 
 /**
- * Frame interval, in milliseconds.
+ * Idle frame interval, in milliseconds.
  *
- * Unlike the footer strip this replaces, this layer is on screen on every page
- * for the whole visit, so the loop never gets to stop. The swell is slow enough
- * that thirty frames a second is indistinguishable from sixty, and it halves
- * what the effect costs a battery. Ripples are the fastest thing here and they
- * still read cleanly at this rate.
+ * This layer is on screen on every page for the whole visit, so the loop never
+ * gets to stop, and the idle swell is slow enough that thirty frames a second
+ * is indistinguishable from sixty. But the level moving and a ripple crossing
+ * are NOT slow, and capping those at thirty is what made the water look
+ * stepped while scrolling. So the rate is adaptive: every frame the display
+ * offers while anything is actually happening, and half that when the surface
+ * is only breathing.
  */
-const FRAME_MS = 1000 / 30;
+const IDLE_FRAME_MS = 1000 / 30;
+
+/** Below this the level counts as arrived and the loop may idle again. */
+const SETTLED = 0.0012;
+
+/** Longest step the spring is integrated over. A tab restored after a minute
+ *  reports an enormous delta, and one huge step would fling the surface. */
+const MAX_DT = 1 / 30;
 
 interface Ripple {
   /** Where it was dropped, in CSS pixels from the left edge. */
@@ -107,10 +144,12 @@ export default function Waterline() {
   const lastFrame = useRef(0);
   const lastDropX = useRef(-999);
 
-  /** Where the surface is now, and where the scroll says it should be. Both as
-   *  a fraction of the viewport height measured up from the bottom. */
+  /** Where the surface is now, where the scroll says it should be, and how
+   *  fast it is travelling. All as a fraction of the viewport height measured
+   *  up from the bottom. */
   const level = useRef(REST_LEVEL);
   const targetLevel = useRef(REST_LEVEL);
+  const levelVelocity = useRef(0);
 
   const readVar = useCallback((name: string, fallback: string) => {
     if (typeof window === 'undefined') return fallback;
@@ -160,13 +199,19 @@ export default function Waterline() {
 
     const step = w / COLUMNS;
 
+    // Resolved once per column and reused by both passes. The fill and the
+    // stroke trace the same line, and every ripple alive costs a sine per
+    // column — so evaluating it twice was paying for the whole surface twice.
+    const ys = new Array<number>(COLUMNS + 1);
+    for (let i = 0; i <= COLUMNS; i += 1) ys[i] = heightAt(i * step);
+
     const fill = ctx.createLinearGradient(0, base - 20, 0, h);
     fill.addColorStop(0, readVar('--waterline-top', 'rgba(91, 173, 240, 0.17)'));
     fill.addColorStop(1, readVar('--waterline-deep', 'rgba(62, 144, 210, 0.11)'));
 
     ctx.beginPath();
     ctx.moveTo(0, h);
-    for (let i = 0; i <= COLUMNS; i += 1) ctx.lineTo(i * step, heightAt(i * step));
+    for (let i = 0; i <= COLUMNS; i += 1) ctx.lineTo(i * step, ys[i]);
     ctx.lineTo(w, h);
     ctx.closePath();
     ctx.fillStyle = fill;
@@ -176,10 +221,8 @@ export default function Waterline() {
     // top for why the body under it has to stay a tint.
     ctx.beginPath();
     for (let i = 0; i <= COLUMNS; i += 1) {
-      const x = i * step;
-      const y = heightAt(x);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+      if (i === 0) ctx.moveTo(0, ys[0]);
+      else ctx.lineTo(i * step, ys[i]);
     }
     ctx.strokeStyle = readVar('--waterline-crest', 'rgba(255, 255, 255, 0.55)');
     ctx.lineWidth = 2;
@@ -201,18 +244,35 @@ export default function Waterline() {
       if (!running.current) return;
       raf.current = requestAnimationFrame(loop);
 
-      // Frame limiter. rAF still fires at the display's rate; this decides
-      // whether the frame is worth painting.
-      if (now - lastFrame.current < FRAME_MS) return;
+      // Anything moving beyond the idle swell earns every frame the display
+      // offers; a surface that is only breathing does not.
+      const busy =
+        ripples.current.length > 0 ||
+        Math.abs(targetLevel.current - level.current) > SETTLED ||
+        Math.abs(levelVelocity.current) > SETTLED;
+
+      const elapsed = now - lastFrame.current;
+      if (!busy && elapsed < IDLE_FRAME_MS) return;
+
+      // Real elapsed time, so the spring runs at one speed whatever the frame
+      // rate turns out to be.
+      const dt = Math.min(MAX_DT, elapsed / 1000);
       lastFrame.current = now;
+      t.current += dt;
 
-      t.current += FRAME_MS / 1000;
-      level.current += (targetLevel.current - level.current) * APPROACH;
+      // Semi-implicit Euler on a damped spring. Stable at these constants for
+      // any dt the clamp above allows.
+      const accel =
+        -2 * ZETA * OMEGA * levelVelocity.current -
+        OMEGA * OMEGA * (level.current - targetLevel.current);
+      levelVelocity.current += accel * dt;
+      level.current += levelVelocity.current * dt;
 
+      const keep = Math.pow(RIPPLE_DECAY_PER_S, dt);
       for (let i = ripples.current.length - 1; i >= 0; i -= 1) {
         const r = ripples.current[i];
-        r.age += FRAME_MS / 1000;
-        r.amp *= 0.945;
+        r.age += dt;
+        r.amp *= keep;
         if (r.amp < 0.4) ripples.current.splice(i, 1);
       }
       draw();
@@ -238,6 +298,7 @@ export default function Waterline() {
     // Under reduced motion nothing ever runs, so the resting level is the only
     // one there will be; start there rather than easing from it.
     level.current = prefersReducedMotion() ? REST_LEVEL : targetLevel.current;
+    levelVelocity.current = 0;
     draw();
 
     const onResize = () => {
@@ -266,21 +327,34 @@ export default function Waterline() {
     window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('visibilitychange', onVisibility);
 
-    const onPointerMove = (event: PointerEvent) => {
-      if (event.pointerType === 'touch') return;
+    /** Drops one ripple, if the pointer is anywhere near the water. */
+    const stir = (clientX: number, clientY: number, amp: number) => {
       if (prefersReducedMotion()) return;
       const canvas = canvasRef.current;
       if (!canvas) return;
-      const h = canvas.clientHeight;
-      // Only below the surface. Waving a pointer across the masthead should not
-      // disturb water that is nowhere near it.
-      if (event.clientY < h * (1 - level.current) - 20) return;
+      // Near enough counts. Waving across the masthead should still not
+      // disturb water at the other end of the screen.
+      if (clientY < canvas.clientHeight * (1 - level.current) - REACH_ABOVE) return;
+      ripples.current.push({ x: clientX, age: 0.02, amp });
+      if (ripples.current.length > MAX_RIPPLES) ripples.current.shift();
+      if (!running.current) start();
+    };
+
+    // Touch included, which it was not before. A finger only sends pointermove
+    // while it is actually down, so on a phone this is exactly the gesture that
+    // should disturb water — a drag across it — and never an idle hover, which
+    // a touch screen does not have.
+    const onPointerMove = (event: PointerEvent) => {
       if (Math.abs(event.clientX - lastDropX.current) < MIN_POINTER_STEP) return;
       lastDropX.current = event.clientX;
-      ripples.current.push({ x: event.clientX, age: 0.02, amp: 4 });
-      if (ripples.current.length > MAX_RIPPLES) ripples.current.shift();
+      stir(event.clientX, event.clientY, DRAG_AMP);
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      lastDropX.current = event.clientX;
+      stir(event.clientX, event.clientY, PRESS_AMP);
     };
     window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
 
     if (document.visibilityState === 'visible') start();
 
@@ -288,6 +362,7 @@ export default function Waterline() {
       window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('visibilitychange', onVisibility);
       stop();
     };
