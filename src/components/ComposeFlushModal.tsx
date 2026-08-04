@@ -264,9 +264,28 @@ export default function ComposeFlushModal({
           </div>
 
           <div className={styles.formGroup}>
-            <label htmlFor={fieldId}>Add a few words to your flush (optional)</label>
-            <div className={styles.inputWrapper}>
-              <span className={styles.inputPrefix}>is </span>
+            {/* The count sits with the label rather than under the field. Below
+                it, the last thing between the input and the submit button was a
+                number, which is the one position where it reads as being about
+                the button. */}
+            <div className={styles.fieldHead}>
+              <label htmlFor={fieldId}>Customize your status</label>
+              <span className={styles.charCount}>
+                {text.length}/{MAX_FLUSH_LENGTH}
+              </span>
+            </div>
+            <div
+              className={styles.inputWrapper}
+              // The prefix is pointer-events: none, so a tap on it lands on this
+              // wrapper. Without this, the left third of a text field does
+              // nothing when you tap it.
+              onMouseDown={(event) => {
+                if (event.target !== event.currentTarget) return;
+                event.preventDefault();
+                textInputRef.current?.focus();
+              }}
+            >
+              <span className={styles.inputPrefix}>is</span>
               <input
                 ref={textInputRef}
                 type="text"
@@ -278,9 +297,6 @@ export default function ComposeFlushModal({
                 className={styles.inputWithPrefix}
                 disabled={isSubmitting}
               />
-            </div>
-            <div className={styles.charCount}>
-              {text.length}/{MAX_FLUSH_LENGTH}
             </div>
           </div>
 

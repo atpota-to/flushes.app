@@ -334,9 +334,23 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
         </div>
 
         <div className={styles.formGroup}>
-          <label htmlFor={fieldId}>Add a few words to your flush (optional)</label>
-          <div className={styles.inputWrapper}>
-            <span className={styles.inputPrefix}>{IS_PREFIX}</span>
+          {/* Label and count on one row — see the note in the composer, which
+              this sheet mirrors control for control. */}
+          <div className={styles.fieldHead}>
+            <label htmlFor={fieldId}>Customize your status</label>
+            <span className={styles.charCount}>
+              {text.length + IS_PREFIX.length}/{MAX_FLUSH_LENGTH}
+            </span>
+          </div>
+          <div
+            className={styles.inputWrapper}
+            onMouseDown={(event) => {
+              if (event.target !== event.currentTarget) return;
+              event.preventDefault();
+              textInputRef.current?.focus();
+            }}
+          >
+            <span className={styles.inputPrefix}>{IS_PREFIX.trim()}</span>
             <input
               id={fieldId}
               ref={textInputRef}
@@ -348,9 +362,6 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
               disabled={isSubmitting}
               className={styles.inputWithPrefix}
             />
-          </div>
-          <div className={styles.charCount}>
-            {text.length + IS_PREFIX.length}/{MAX_FLUSH_LENGTH}
           </div>
         </div>
 
