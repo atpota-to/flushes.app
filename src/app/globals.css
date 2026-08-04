@@ -262,7 +262,7 @@
   --kf-pop: pop;
   --kf-pop-soft: popSoft;
   --kf-spring-up: springUp;
-  --kf-spring-down: springDown;
+  --kf-slide-out: slideOut;
   --kf-fade-in: fadeIn;
   --kf-fade-out: fadeOut;
   --kf-spin: spin;
@@ -686,12 +686,22 @@
    An entrance overshoots because arriving past the mark and settling is what
    makes a thing feel physical. A dismissal that did the same would rear up
    before dropping, which reads as the sheet flinching rather than as the reader
-   putting it away — so this runs on --ease-out, straight down, no overshoot. It
-   is also shorter than the entrance: an arrival is worth watching and a
-   dismissal is in the way of whatever comes next. */
-@keyframes springDown {
-  0%   { opacity: 1; transform: translateY(0) scale(1); }
-  100% { opacity: 0; transform: translateY(24px) scale(0.96); }
+   putting it away. So: straight down, and all the way out.
+
+   No opacity, and that is the point. The first version of this dropped 24px
+   while fading to nothing, which meant the sheet dissolved where it stood
+   instead of going anywhere — the eye reads a fade as the thing ceasing to
+   exist, and a sheet has somewhere to be. Solid the whole way, off the bottom
+   edge, gone.
+
+   100vh rather than 100%. A percentage resolves against the panel's own height,
+   which clears the screen when the sheet is anchored to the bottom edge and
+   does not when it is centred — a short dialog in a tall window would stop
+   half-visible and then blink out when the dialog actually closed. The viewport
+   clears both. */
+@keyframes slideOut {
+  from { transform: translateY(0); }
+  to   { transform: translateY(100vh); }
 }
 
 @keyframes fadeIn {

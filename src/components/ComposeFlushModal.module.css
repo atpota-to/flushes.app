@@ -49,11 +49,12 @@
   animation: var(--kf-fade-in) var(--dur-3) var(--ease-out);
 }
 
-/* The scrim leaves with the panel rather than after it. `forwards` matters
-   here: the fade would otherwise snap back to full opacity on its last frame
-   and flash the page dark just as the sheet finishes going. */
+/* The scrim goes with the panel, at the same duration, so the page is not left
+   dimmed under a sheet that has already left. `forwards` matters here too: the
+   fade would otherwise snap back to full opacity on its last frame and flash
+   the page dark just as the sheet finishes going. */
 .dialog.closing::backdrop {
-  animation: var(--kf-fade-out) var(--dur-3) var(--ease-in) forwards;
+  animation: var(--kf-fade-out) var(--dur-2) var(--ease-in) forwards;
 }
 
 .sheet {
@@ -74,14 +75,31 @@
   animation: var(--kf-spring-up) var(--dur-4) var(--spring-big) backwards;
 }
 
-/* The exit. `forwards` holds the last frame — without it the panel would snap
-   back to full size for the frame between the animation ending and the hook's
-   close() landing, which is the flicker this whole arrangement exists to avoid.
-   useSheetDialog listens for this animation ending and closes the dialog then,
-   so the duration here is the delay before the sheet actually goes; --dur-3
-   rather than the entrance's --dur-4 for the reason in the keyframe's note. */
+/* The exit: down and off, at --dur-2.
+
+   useSheetDialog waits for this animation to end before calling close(), so
+   whatever is set here is exactly how long the sheet stays on screen after the
+   reader has asked it to go — which is why it is the app's hover duration and
+   not its modal one. It was --dur-3 and read as the sheet taking its time about
+   something the reader had already decided.
+
+   `forwards` holds the last frame. Without it the panel snaps back to its
+   resting position for the frame between the animation ending and close()
+   landing, which is the flicker this whole arrangement exists to avoid. */
 .sheet.closing {
-  animation: var(--kf-spring-down) var(--dur-3) var(--ease-in) forwards;
+  animation: var(--kf-slide-out) var(--dur-2) var(--ease-in) forwards;
+}
+
+/* The panel is a focus target — the hook lands here when it skips the text
+   field on a phone — and the app-wide :focus-visible ring would draw a 3px
+   outline around the entire sheet. On a control that ring is the whole point;
+   on the surface the reader is already looking at it says nothing, and it is
+   what put a dark rounded border around the open composer. Both states, because
+   a programmatic focus() matches :focus regardless of how the sheet was
+   opened. */
+.sheet:focus,
+.sheet:focus-visible {
+  outline: none;
 }
 
 /* ==========================================================================
