@@ -113,9 +113,11 @@ export default function DonatePage() {
           holding it all day. They were true and they were ours, written from
           nothing, and this card replaces them with people who counted.
 
-          The attribution is in the lead paragraph rather than on each row.
-          Three of the four figures come from the same survey, and repeating
-          one link three times reads as padding rather than as sourcing.
+          The attribution is a numbered marker on each row against a list at
+          the foot of the card, which is how a citation is normally done and
+          costs a character per fact. It replaced a paragraph introducing the
+          sources in prose: that paragraph spent four lines saying what these
+          two lines say, on a card whose whole job is to be quick.
 
           Every figure here was checked against the source, not against a
           summary of it:
@@ -138,26 +140,6 @@ export default function DonatePage() {
           same number. */}
       <section className={styles.section}>
         <h2>Quick facts</h2>
-        <p>
-          None of these are our numbers. The first comes from a{' '}
-          <a
-            href="https://doi.org/10.1016/j.jadohealth.2020.11.001"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            peer-reviewed study
-          </a>{' '}
-          by {ORG_NAME}&rsquo;s own researchers, published in the Journal of
-          Adolescent Health in 2021. The rest come from their{' '}
-          <a
-            href="https://www.thetrevorproject.org/survey-2025/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            2025 national survey
-          </a>{' '}
-          of more than 16,000 LGBTQ+ young people aged 13 to 24.
-        </p>
 
         {/* role="list" because list-style: none strips list semantics in
             Safari, and four counted figures are exactly the thing a screen
@@ -167,7 +149,21 @@ export default function DonatePage() {
             (0,1,1) outranks any single class on it anyway, which is the trap
             documented on `.section a:not(.actionLink)`, and what it applies is
             what these rows want — body copy, at the measure the prose above
-            them uses. */}
+            them uses.
+
+            The markers are bare <sup>s and not links. A superscript digit is
+            about 8px by 11px, well under the 24px minimum target size, and
+            padding it out to a tappable box to save somebody a two-inch scroll
+            inside the same card is a bad trade. The numbering pairs them with
+            the <ol> below, which is how it works on paper.
+
+            Each marker opens on the same source line as the word it follows.
+            JSX joins two lines of text with a space, so a <sup> on its own
+            line floats a word-space clear of its full stop and reads as a
+            typo. Do not "fix" the ragged line ends by wrapping them, and do
+            not park a comment between the two halves of the sentence either:
+            an expression container between text nodes drops the space instead
+            of preserving it, which welds the words together. */}
         <ul className={styles.facts} role="list">
           <li className={styles.fact}>
             <span className={styles.factFigure}>58%</span>
@@ -176,7 +172,8 @@ export default function DonatePage() {
               discouraged from using a bathroom that matched their gender
               identity. Their odds of a suicide attempt in the past year were
               1.66 times those of the young people who had not been, after
-              adjusting for the other discrimination they reported.
+              adjusting for the other discrimination they
+              reported.<sup className={styles.cite}>1</sup>
             </p>
           </li>
           <li className={styles.fact}>
@@ -184,7 +181,8 @@ export default function DonatePage() {
             <p>
               of LGBTQ+ young people said recent anti-LGBTQ+ laws, policies and
               debates had caused them stress or anxiety. Among transgender and
-              nonbinary young people it was 94%.
+              nonbinary young people it was
+              94%.<sup className={styles.cite}>2</sup>
             </p>
           </li>
           <li className={styles.fact}>
@@ -192,7 +190,8 @@ export default function DonatePage() {
             <p>
               of transgender and nonbinary young people with a gender-neutral
               bathroom at school had attempted suicide in the past year. Of
-              those without one, 13%.
+              those without one,
+              13%.<sup className={styles.cite}>2</sup>
             </p>
           </li>
           <li className={styles.fact}>
@@ -200,17 +199,40 @@ export default function DonatePage() {
             <p>
               of transgender and nonbinary young people whose whole household
               respected their pronouns had attempted suicide in the past year.
-              Where nobody in the household did, 18%.
+              Where nobody in the household did,
+              18%.<sup className={styles.cite}>2</sup>
             </p>
           </li>
         </ul>
 
-        <p>
-          The last two figures are the ones a donation touches. What moves them
-          is a door somebody is allowed to use and a name somebody uses back.
-          That is the thing this site made a joke out of, and the reason the
-          joke has a page like this attached to it.
-        </p>
+        {/* aria-label rather than a visible "Sources" heading: a list is
+            nameable by the author, so a screen reader announces what this is
+            without the page spending a line saying it. */}
+        <ol className={styles.sources} aria-label="Sources">
+          <li>
+            Price-Feeney, Green and Dorison,{' '}
+            <a
+              href="https://doi.org/10.1016/j.jadohealth.2020.11.001"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Journal of Adolescent Health
+            </a>
+            , 2021.
+          </li>
+          <li>
+            {ORG_NAME},{' '}
+            <a
+              href="https://www.thetrevorproject.org/survey-2025/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              2025 national survey
+            </a>{' '}
+            of more than 16,000 LGBTQ+ young people aged 13 to 24.
+          </li>
+        </ol>
+
       </section>
 
       <section className={styles.section}>
