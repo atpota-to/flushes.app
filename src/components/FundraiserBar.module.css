@@ -158,19 +158,41 @@
 }
 
 /* The ask, as a pill. The squish recipe spelled out rather than inherited,
-   because this is an <a> and the recipe lives on <button>. */
+   because this is an <a> and the recipe lives on <button>.
+
+   Full width, and that is the fix for the hole this row used to have. The
+   layout was a pair — button at one end, "Updated <date>" at the other — and
+   the live GoFundMe read stamps no date, so the right half went empty and
+   stayed empty: a shrink-wrapped pill against about 300px of blank panel, which
+   reads as a layout missing a piece rather than as space. Filling that half
+   with a line of small print was the other option and it was the wrong one; the
+   masthead has exactly one thing to click, and the honest use of the width is
+   to let the one thing take it.
+
+   It is also what makes the longer label fit. This button says who the money
+   goes to now, and "Donate to The Trevor Project" in a shrink-wrapped pill on a
+   360px phone is a two-line button. */
 .cta {
   background-image: var(--cap);
-  display: inline-flex;
+  display: flex;
+  flex: 1 1 100%;
+  /* The same measure .bar holds itself to, for the same reason. On the panel
+     surface the two are equal and this does nothing; on .flat the bar inherits
+     whatever the card around it is, and /stats' card is about 950px — a pill
+     that wide stops reading as a button and starts reading as a banner. Capped
+     and centred, it is the same object at both sizes. */
+  max-width: 34rem;
+  margin-inline: auto;
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  padding: var(--space-2) var(--space-6);
+  padding: var(--space-3) var(--space-6);
   border-radius: var(--r-pill);
   background-color: var(--sky);
   color: var(--on-sky);       /* 5.23:1 — white here would be 2.42:1 */
   font-size: var(--text-sm);
   font-weight: 700;
+  text-align: center;
   text-decoration: none;
   box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
   transition:
@@ -192,12 +214,17 @@
 }
 
 /* The smallest type in the component, and it should be: it is a caveat about
-   how the number above was collected, not part of the ask. */
+   how the number above was collected, not part of the ask.
+
+   Its own line under the button rather than beside it, now that the button
+   takes the full width. Right-aligned, so on the surfaces that show both it
+   still lands under the goal figure it qualifies. */
 .asOf {
+  flex: 1 1 100%;
+  text-align: right;
   font-size: var(--text-2xs);
   font-weight: 600;
   color: var(--ink-3);
-  margin-left: auto;
 }
 
 /* ==========================================================================

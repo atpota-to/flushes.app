@@ -403,23 +403,16 @@ export const STATEMENT_WHY =
 export const ASK = `If this site made you laugh, put a few dollars toward ${ORG_NAME}.`;
 
 /**
- * The masthead's label for the progress bar, and the shortest form of the ask
- * anywhere in the app.
+ * The label above the progress bar, and the shortest form of the ask anywhere
+ * in the app.
  *
- * It names the charity because on the home page nothing else does: the bar's
- * own button there reads "Donate", and a bare "Donate" under an unnamed cause
- * is the reading this whole file is written to prevent.
- */
-export const SHORT_ASK = `Raising for ${ORG_NAME}`;
-
-/**
- * The same label, for the one surface that has already said the name.
- *
- * In the navigation panel the bar sits directly on top of a button reading
- * "Donate to The Trevor Project", so SHORT_ASK above it printed the charity
- * twice in a box about four lines tall — which reads as a stutter rather than
- * as emphasis. This says what the money is for instead, and the button under it
- * keeps saying who it goes to.
+ * It says what the money is for; ASK_CTA under it says who it goes to. That
+ * split is the whole arrangement, and it used to hold only in the navigation
+ * panel — this line named the charity everywhere else, because the bar's button
+ * there read a bare "Donate" and a bare "Donate" under an unnamed cause is the
+ * reading this file exists to prevent. The button names the charity on every
+ * surface now, so the label is free to do the more useful half, and the pair
+ * stopped needing a nav-only variant.
  *
  * "trans kids" rather than the charity's own description of itself. The Trevor
  * Project's remit is crisis support for LGBTQ+ young people, which is wider
@@ -428,24 +421,24 @@ export const SHORT_ASK = `Raising for ${ORG_NAME}`;
  * this site is raising anything — bathroom bills are the subject of the appeal
  * on /donate, and this is that appeal in three words.
  */
-export const NAV_SHORT_ASK = 'Raising for trans kids';
+export const SHORT_ASK = 'Raising for trans kids';
 
 /**
- * The navigation panel's button.
+ * Every button that asks for money, in this app's own chrome.
  *
  * It names the charity and never says a bare "Donate", which is the part that
- * carries the meaning: a button in a site's own menu reading "Donate" means
+ * carries the meaning: a button on a site's own page reading "Donate" means
  * "give money to this site" to every reader who has ever seen one, and Flushes
- * is not asking for itself.
+ * is not asking for itself. It was the navigation panel's button first and is
+ * the fundraiser bar's default now, for the same reason in both places.
  *
- * There was a second line under it — "Our fundraiser. Flushes gets none of
- * it." — and it has gone. Naming the recipient in the label does most of that
- * work; the progress bar directly above it in the panel says "Raising for The
- * Trevor Project" as well; and /donate is one tap away and spends a paragraph
- * on precisely this. Said three times in one panel it stops reading as a
- * disclosure and starts reading as protesting.
+ * There was a second line under it in the panel — "Our fundraiser. Flushes gets
+ * none of it." — and it has gone. Naming the recipient in the label does most
+ * of that work, and /donate is one tap away and spends a paragraph on precisely
+ * this. Said twice in one panel it stops reading as a disclosure and starts
+ * reading as protesting.
  */
-export const NAV_ASK = `Donate to ${ORG_NAME}`;
+export const ASK_CTA = `Donate to ${ORG_NAME}`;
 
 /**
  * The site's stance, sitting under the tagline.

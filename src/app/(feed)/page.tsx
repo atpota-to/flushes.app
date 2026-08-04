@@ -1341,8 +1341,17 @@ export default function Home() {
               masthead that is neither a joke nor an ask. It is what makes the
               bar below it make sense to somebody who never clicks it — and it
               is deliberately not a link, so the masthead still holds exactly
-              one thing to click. */}
-          <p className={styles.allGender}>{ALL_GENDER_LINE}</p>
+              one thing to click.
+
+              The flag is not decoration and is not hidden from assistive tech:
+              it says who the line is about, which is the one thing three words
+              of tracking-letterspaced copy leave to inference. Screen readers
+              announce it as "transgender flag" ahead of the words, which is
+              the sentence this pill has always meant. */}
+          <p className={styles.allGender}>
+            <span className={styles.allGenderFlag}>🏳️‍⚧️</span>
+            <span>{ALL_GENDER_LINE}</span>
+          </p>
           {/* The credit chip that sat here is on the About page now: it is a
               colophon, and a colophon between the tagline and the feed is one
               more thing to read past before anything happens. */}
