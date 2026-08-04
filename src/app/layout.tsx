@@ -8,6 +8,7 @@ import './globals.css';
 import '@/components/Skeleton.module.css';
 import { AuthProvider } from '@/lib/auth-context';
 import { ThemeProvider } from '@/lib/theme-context';
+import { SoundProvider } from '@/lib/sound-context';
 // From lib/theme, not lib/theme-context: this is a Server Component, and a
 // plain value imported across a 'use client' boundary arrives as a reference
 // proxy rather than the string. See the note in lib/theme.ts.
@@ -16,6 +17,7 @@ import NavigationBar from '@/components/NavigationBar';
 import SiteFooter from '@/components/SiteFooter';
 import EmojiLift from '@/components/EmojiLift';
 import ScrollToTop from '@/components/ScrollToTop';
+import ServiceWorkerRegistrar from '@/components/ServiceWorkerRegistrar';
 import { EMOJI_LIFT_STORAGE_KEY } from '@/lib/emoji-lift';
 import { siteOrigin } from '@/lib/site-url';
 import { Analytics } from "@vercel/analytics/react"
@@ -28,6 +30,20 @@ import { Analytics } from "@vercel/analytics/react"
  * page. With it, the wall runs edge to edge and content scrolls under the
  * status bar the way it should. .site-header already holds itself clear of the
  * notch with env(safe-area-inset-top).
+ *
+ * It is necessary and it is not sufficient, which is the answer to "the wall
+ * still stops below the clock". viewport-fit only governs where the LAYOUT
+ * viewport ends; what decides whether the web view is drawn behind the status
+ * bar at all is `apple-mobile-web-app-status-bar-style`, and only its
+ * `black-translucent` value does that. Anything else — including its absence —
+ * gives the web view a frame that starts under the status bar and lets iOS fill
+ * the strip itself, which is the flat band. See `appleWebApp` in the metadata
+ * below.
+ *
+ * In Safari rather than the installed app this is all moot: the strip above the
+ * page is Safari's own chrome, it is tinted from theme-color, and no page can
+ * paint into it. The wall reaching the top of the screen is a property of the
+ * installed app.
  *
  * themeColor is the light ground, and the script below moves it for dark: the
  * two-value `media` form would key it to the OS preference, which this app
@@ -82,6 +98,26 @@ const emojiLiftScript = `(function(){try{var v=localStorage.getItem(${JSON.strin
 )});if(v&&/^-?0?\\.?\\d{1,6}em$/.test(v)){document.documentElement.style.setProperty('--emoji-lift',v)}}catch(e){}})()`;
 
 /**
+ * Marks the document when the app is running installed rather than in a tab.
+ *
+ * There is a media query for this — `(display-mode: standalone)` — and it is
+ * not enough on its own. iOS home screen web apps predate it by years and the
+ * ones launched through `apple-mobile-web-app-capable` report themselves only
+ * through `navigator.standalone`, so a rule written against the media query
+ * alone silently does nothing on exactly the platform this is for. Both are
+ * checked here and the answer becomes one attribute, which is also the reason
+ * this is a script rather than two copies of every rule.
+ *
+ * Blocking, in <head>, for the same reason as the theme script above: what it
+ * gates is scrolling behaviour, and an attribute that lands after first paint
+ * leaves the app's first gesture behaving like a browser tab's.
+ */
+const standaloneScript = `(function(){try{
+if(window.navigator.standalone===true||(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)){
+document.documentElement.setAttribute('data-display','standalone')}
+}catch(e){}})()`;
+
+/**
  * Read once, at module scope, and interpolated below.
  *
  * `siteOrigin()` is `https://flushes.app` unless `SITE_ORIGIN` says otherwise,
@@ -96,12 +132,74 @@ const ORIGIN = siteOrigin();
 export const metadata: Metadata = {
   title: "Flushes",
   description: 'The Internet\'s Bathroom. Post your flushes, see who else is in there, and keep every record in your own AT Protocol repo.',
-  // Add the custom shortcut-version meta tag
-  other: {
-    'shortcut-version': '1.0',
+  applicationName: 'Flushes',
+
+  /**
+   * The installed app.
+   *
+   * `capable` prints apple-mobile-web-app-capable, which is how iOS before 16.4
+   * is told this may run without browser chrome; 16.4 and later read
+   * `display: 'standalone'` out of the manifest instead. Both are shipped
+   * because both are still in the field.
+   *
+   * `statusBarStyle` is the one that matters for how the app looks. Its three
+   * values are not three colours, they are two layouts:
+   *
+   *   default / black     the web view starts BELOW the status bar. iOS owns
+   *                       that strip and fills it itself, which is the flat
+   *                       band across the top of the tiles.
+   *   black-translucent   the web view is the whole screen and the status bar
+   *                       is composited over it. The wall runs to the top edge.
+   *
+   * The cost of the second one is that the clock, the battery and the signal
+   * bars are drawn in white and there is no way to ask for anything else — the
+   * style is chosen at launch and iOS does not adapt it to what is underneath.
+   * On the dark theme's wall that is 18:1. On the light theme's it is about
+   * 1.1:1, so the status bar is effectively blank there: the wall running edge
+   * to edge was worth more than the clock, and that is a deliberate trade, not
+   * an oversight. There was a `.status-shade` element here that bought the
+   * contrast back by darkening the top of the light wall with the dark theme's
+   * tile; it was removed because the band read as chrome. Reinstating it means
+   * a fixed strip of `height: calc(env(safe-area-inset-top) * 1.5)` painting
+   * `--dark-wall`, masked to fade out over its bottom third.
+   *
+   * `title` is the name under the icon; without it iOS uses <title>, which is
+   * the per-page one and would put "Plumbing Stats · Flushes" on a home screen
+   * if the app happened to be installed from that page.
+   */
+  appleWebApp: {
+    capable: true,
+    title: 'Flushes',
+    statusBarStyle: 'black-translucent',
   },
+
+  /* iOS turns anything that looks like a phone number into a link, in its own
+     blue, ignoring the palette. A feed of flush counts, ordinals and timestamps
+     gives it plenty to misread. */
+  formatDetection: {
+    telephone: false,
+  },
+
+  other: {
+    // The custom tag the Apple Shortcut checks for.
+    'shortcut-version': '2.0',
+    // The standards-track spelling of apple-mobile-web-app-capable, which
+    // Chrome reads and Next has no first-class field for.
+    'mobile-web-app-capable': 'yes',
+  },
+
+  /* favicon.png stays first and unqualified — it is what has been served all
+     along and what every cached bookmark points at. The two sized entries let a
+     browser pick without downscaling a 907px source, and `apple` is the home
+     screen icon: full-bleed and opaque, because iOS composites transparency
+     onto black and the disc's corners would come out as four dark wedges. */
   icons: {
-    icon: '/favicon.png',
+    icon: [
+      { url: '/favicon.png', type: 'image/png' },
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
   openGraph: {
     title: 'Flushes',
@@ -139,6 +237,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: standaloneScript }} />
         <script dangerouslySetInnerHTML={{ __html: emojiLiftScript }} />
         <link rel="stylesheet" href="https://use.typekit.net/gik3riw.css" />
       </head>
@@ -164,18 +263,25 @@ export default function RootLayout({
         <ScrollToTop />
         <AuthProvider>
           <ThemeProvider>
-            <header className="site-header">
-              <NavigationBar />
-            </header>
-            <main>{children}</main>
-            {/* Outside <main>, so it is a sibling of the page rather than part
-                of it: a footer inside the main landmark is announced as page
-                content, and this is site furniture. It sets its own measure —
-                see the module. */}
-            <SiteFooter />
+            {/* Inside ThemeProvider so the navigation panel can read both from
+                one place. There is no blocking script for this one and none is
+                needed: silence is both the default and the safe direction to
+                be wrong in for the moment before the effect runs. */}
+            <SoundProvider>
+              <header className="site-header">
+                <NavigationBar />
+              </header>
+              <main>{children}</main>
+              {/* Outside <main>, so it is a sibling of the page rather than
+                  part of it: a footer inside the main landmark is announced as
+                  page content, and this is site furniture. It sets its own
+                  measure — see the module. */}
+              <SiteFooter />
+            </SoundProvider>
           </ThemeProvider>
         </AuthProvider>
         <EmojiLift />
+        <ServiceWorkerRegistrar />
         <Analytics />
       </body>
     </html>
