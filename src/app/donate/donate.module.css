@@ -215,6 +215,40 @@
   color: var(--sky-text);
 }
 
+/* The citation marker. <sup> already brings the raised baseline and the
+   smaller size from the UA sheet; this only sets the colour, so the digit
+   reads as apparatus rather than as part of the sentence, and stops it
+   dragging the line box open the way a superscript otherwise does. */
+.cite {
+  margin-left: 1px;
+  line-height: 0;
+  color: var(--ink-3);
+}
+
+/* The sources the markers point at. Small and quiet: somebody who wants them
+   will find two lines under four figures, and somebody who does not should be
+   able to skip the card without reading a bibliography.
+   padding-left because the global reset zeroes it and takes the numbers with
+   it, and the numbers are the half of this that does the pairing. */
+.sources {
+  /* --ink-3: 5.45:1 on --panel light, 5.96:1 dark, per the tokens. */
+  margin: 0;
+  padding-left: var(--space-5);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+.sources li {
+  margin-bottom: var(--space-2);
+  overflow-wrap: break-word;
+}
+
+.sources li:last-child {
+  margin-bottom: 0;
+}
+
 /* :not(.actionLink) is load-bearing, not tidiness — the same trap About
    documents. The pills at the foot of the last section are <a>s inside a
    .section, so a bare `.section a` (0,1,1) outranks `.actionLink` (0,1,0)
