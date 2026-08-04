@@ -623,18 +623,25 @@
  * really are targets lift themselves instead. */
 .contentRight {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-2);
   flex-shrink: 0;
   margin-left: auto;
-  /* Top-aligned, which it was not while the timestamp was alone out here: a
-     single centred line read as high against a two-line row, so it was pulled to
-     the middle. The meta column is itself two lines now and pairs off with the
-     two on the left — time level with the handle, counts level with the flush —
-     so the alignment that was wrong for one line is the right one for two. It
-     also holds the timestamp on one line down the whole feed, where centring a
-     column that grows a second line only on reacted-to rows would not. */
-  align-self: flex-start;
+  /* Centred against the head, the stack and the edit button together. .content
+     is align-items: flex-start for the emoji/text block's sake, so without this
+     the column hangs from the first line.
+
+     It was top-aligned for one release, on the theory that two lines out here
+     should pair off with the two on the left. They do on a row whose flush sets
+     on one line; on a row that wraps to three the pair is stranded at the top of
+     a tall card with the whole of the flush beside empty space. Centred, the
+     column reads as one quiet block against the middle of whatever the row turns
+     out to be.
+
+     The cost is that the time sits about 11px lower on a row with nothing on it
+     than on a row carrying a count, because what is centred is the stack rather
+     than its first line. */
+  align-self: center;
 }
 
 /* Time over engagement, right-aligned against the edit button.
@@ -818,10 +825,11 @@
  * than the card needs to be, on every row in the feed.
  *
  * Split 12/8 rather than evenly because of what is on each side. Above is the
- * card's own --row-pad-y, which is empty, and the padding takes exactly that
- * much and no more. Below are the counts, --space-2 away: the padding takes the
- * gap and stops, since this sits above .rowToggle and any part of it reaching
- * over the numbers would open the flush page on a press aimed at the drawer.
+ * top of the meta column and then the card's own --row-pad-y, and nothing in
+ * either takes a press of its own. Below are the counts, --space-2 away: the
+ * padding takes the gap and stops, since this sits above .rowToggle and any
+ * part of it reaching over the numbers would open the flush page on a press
+ * aimed at the drawer.
  *
  * No text-decoration override: the underline globals.css puts on a:hover is
  * wanted here. This sits next to a duration in the same colour, and colour
