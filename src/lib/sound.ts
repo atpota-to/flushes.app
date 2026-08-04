@@ -40,6 +40,8 @@ export type SoundName =
   | 'swipe'
   /** A milestone landing. */
   | 'sparkle'
+  /** One notch of the emoji dial. Mechanical, not watery. */
+  | 'detent'
   /** Every button in the app, unless it asks for one of the two below. */
   | 'tap'
   /** The nav roll, and anything else that opens something bigger than itself. */
@@ -122,38 +124,46 @@ function drop(c: AudioContext, t: number, level = 1): void {
  * half up: it puts a hard edge on the attack, which is the "bl" of a bloop.
  *
  * `bright` is the whole knob, 0..1, and it moves the base frequency between
- * 380Hz and 1250Hz. Nothing else changes between the three — a family that
+ * 250Hz and 680Hz. Nothing else changes between the three — a family that
  * varied its envelope as well would stop sounding like one sound at three
  * pitches, and the point is that the app has one voice for "you pressed a
  * thing".
+ *
+ * The range started an octave higher (380-1250Hz) and was too shrill in use:
+ * a real bubble surfacing is a low, round resonance, and at 1145Hz the nav
+ * roll was reading as a notification chime rather than as water. Three things
+ * came down together, because lowering the fundamental alone would have left
+ * the harmonic sticking out on top of it — the sweep is shallower, the upper
+ * partial is nearer the fundamental and quieter, and the tail is a shade
+ * longer, which is what makes a low blip sound round rather than clipped.
  *
  * Every call detunes itself by up to ±6%. Twenty identical taps in a row is
  * what makes an interface sound mechanical, and the variance is small enough
  * that no single tap sounds wrong.
  */
 function bubble(c: AudioContext, t: number, bright: number, level = 1): void {
-  const base = (380 + bright * 870) * (0.94 + Math.random() * 0.12);
+  const base = (250 + bright * 430) * (0.94 + Math.random() * 0.12);
 
   const o = c.createOscillator();
   o.type = 'sine';
   o.frequency.setValueAtTime(base, t);
-  o.frequency.exponentialRampToValueAtTime(base * 2.4, t + 0.05);
+  o.frequency.exponentialRampToValueAtTime(base * 2.0, t + 0.055);
   const g = c.createGain();
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.07 * level, t + 0.006);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+  g.gain.exponentialRampToValueAtTime(0.075 * level, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.135);
   o.connect(g).connect(c.destination);
   o.start(t);
-  o.stop(t + 0.13);
+  o.stop(t + 0.15);
 
   // The edge on the attack. Short enough to be a transient rather than a note.
   const h = c.createOscillator();
   h.type = 'sine';
-  h.frequency.setValueAtTime(base * 3, t);
-  h.frequency.exponentialRampToValueAtTime(base * 4.4, t + 0.03);
+  h.frequency.setValueAtTime(base * 2.4, t);
+  h.frequency.exponentialRampToValueAtTime(base * 3.3, t + 0.03);
   const hg = c.createGain();
   hg.gain.setValueAtTime(0.0001, t);
-  hg.gain.exponentialRampToValueAtTime(0.018 * level, t + 0.004);
+  hg.gain.exponentialRampToValueAtTime(0.012 * level, t + 0.004);
   hg.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
   h.connect(hg).connect(c.destination);
   h.start(t);
@@ -234,6 +244,36 @@ const VOICES: Record<SoundName, (c: AudioContext, t: number) => void> = {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(0.07, t + 0.02);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(bp).connect(g).connect(c.destination);
+    src.start(t);
+    src.stop(t + dur);
+  },
+
+  /**
+   * The emoji dial passing a notch.
+   *
+   * The one sound in here that is not water, and deliberately: the dial is a
+   * rotary phone's disc, a mechanical object among the porcelain, and a bubble
+   * per notch would have made spinning it sound like blowing through a straw.
+   * A noise transient through a high band-pass, over in twelve milliseconds,
+   * at a third of a tap's level — this fires up to about twenty times a second
+   * on a slow spin, so it has to be something the ear can hear a lot of.
+   *
+   * The band moves ±12% per notch. A dial should sound mechanical; identical
+   * repeats sound like a sample.
+   */
+  detent(c, t) {
+    const dur = 0.02;
+    const src = c.createBufferSource();
+    src.buffer = noise(c, dur);
+    const bp = c.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 1.3;
+    bp.frequency.setValueAtTime(2100 * (0.88 + Math.random() * 0.24), t);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.03, t + 0.001);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.012);
     src.connect(bp).connect(g).connect(c.destination);
     src.start(t);
     src.stop(t + dur);
