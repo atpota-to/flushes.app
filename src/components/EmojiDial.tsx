@@ -30,23 +30,50 @@ interface EmojiDialProps {
 /* ==========================================================================
    Geometry
 
-   The radius is set far past the height of the box on purpose: the hub sits
-   below the bottom edge and the card clips it, so all anyone sees is the crown
-   of a much larger disc. STEP falls out of the radius rather than being fixed,
-   which keeps the spacing between two emoji at 46px however flat the arc gets —
-   so RADIUS is the single knob for "how much vertical space does this cost",
-   and nothing else has to move when it turns.
+   The hub sits far below the bottom edge and whatever wraps this clips it, so
+   all anyone sees is the crown of a much larger disc.
+
+   The dial shows two emoji either side of the one under the lens and nothing
+   else. That is what sets everything below. PITCH is the arc distance between
+   two of them, and it has to clear the focused chip's radius plus its
+   neighbour's — 32 + 22, so 62 leaves 8px of air. STEP falls out of PITCH and
+   RADIUS rather than being fixed, which makes RADIUS a pure curvature knob: it
+   changes how deep the arch is without moving the emoji further apart. At 340
+   the outermost visible pair sits 22px below the crown, which is a gentle
+   curve rather than a hoop.
    ========================================================================== */
 
-const RADIUS = 260;
-/** Radians per emoji, giving the 46px arc pitch the reaction reel uses. */
-const STEP = 46 / RADIUS;
-/** Half the visible band, in emoji. Past this they are not painted at all. */
-const CULL = 4;
+const RADIUS = 340;
+/** Arc distance between two emoji. Set by how big the focused one is. */
+const PITCH = 62;
+/** Radians per emoji. */
+const STEP = PITCH / RADIUS;
 /** Distance from the top of the box down to the crown of the disc. */
-const CROWN = 30;
+const CROWN = 42;
 /** How far inside the rim the notches ride. */
-const NOTCH_INSET = 56;
+const NOTCH_INSET = 58;
+
+/**
+ * The size ramp.
+ *
+ * `1.39` puts the focused chip at 64px against the 46px the CSS gives it, and
+ * `0.42` is a steep enough falloff that the pair either side read as peripheral
+ * rather than as equals: 64px, 45px, 35px.
+ */
+const FOCUS_SCALE = 1.39;
+const SCALE_FALLOFF = 0.42;
+
+/**
+ * Where the band ends.
+ *
+ * Full opacity out to `FADE_FROM` and gone by `FADE_TO`, which is what holds
+ * the answer at two either side. The fade has to finish past the last emoji
+ * anybody is meant to see rather than at it — a chip that appeared at its
+ * final opacity would pop into the band as the dial turned, and the third one
+ * along is only ever on screen while it is on its way in or out.
+ */
+const FADE_FROM = 1.4;
+const FADE_TO = 3;
 
 /** Inertia bleed per frame once the finger is off. */
 const FRICTION = 0.93;
@@ -217,9 +244,9 @@ export default function EmojiDial({
     face.style.width = face.style.height = `${RADIUS * 2}px`;
     face.style.left = `${hubX - RADIUS}px`;
     face.style.top = `${hubY - RADIUS}px`;
-    stop.style.top = `${CROWN + 34}px`;
-    lens.style.left = `${hubX - 28}px`;
-    lens.style.top = `${CROWN - 28}px`;
+    stop.style.top = `${CROWN + 38}px`;
+    lens.style.left = `${hubX - 32}px`;
+    lens.style.top = `${CROWN - 32}px`;
 
     for (let i = 0; i < n; i++) {
       const delta = ringDelta(i, m.index, n);
@@ -228,11 +255,14 @@ export default function EmojiDial({
       const notch = notchRefs.current[i];
 
       if (notch) {
-        if (away > CULL + 3) {
+        // The notches run wider than the emoji do. They are what says the rim
+        // carries on past the band, and the ones out at the edges are clipped
+        // by the wrapper rather than faded out here.
+        if (away > 6) {
           notch.style.opacity = '0';
         } else {
           const a = -Math.PI / 2 + delta * STEP;
-          notch.style.opacity = String(0.3 * Math.max(0, 1 - away / (CULL + 3)));
+          notch.style.opacity = String(0.3 * Math.max(0, 1 - away / 6));
           notch.style.transform =
             `translate(${hubX + (RADIUS - NOTCH_INSET) * Math.cos(a)}px,` +
             `${hubY + (RADIUS - NOTCH_INSET) * Math.sin(a)}px)` +
@@ -241,16 +271,18 @@ export default function EmojiDial({
       }
 
       if (!pip) continue;
-      if (away > CULL + 1.2) {
+      if (away > FADE_TO) {
         pip.style.opacity = '0';
         pip.style.pointerEvents = 'none';
         continue;
       }
       const a = -Math.PI / 2 + delta * STEP;
-      pip.style.opacity = String(Math.max(0, 1 - away / (CULL + 1.4)));
+      pip.style.opacity = String(
+        Math.max(0, 1 - Math.max(0, away - FADE_FROM) / (FADE_TO - FADE_FROM)),
+      );
       pip.style.transform =
         `translate(${hubX + RADIUS * Math.cos(a)}px,${hubY + RADIUS * Math.sin(a)}px)` +
-        ` scale(${1.28 / (1 + away * 0.3)})`;
+        ` scale(${FOCUS_SCALE / (1 + away * SCALE_FALLOFF)})`;
       // Under the lens the chip drops its own well so the sky face shows
       // through it, and has to clear the neighbours either side — they are
       // opaque, they overlap it, and at the default paint order their rims

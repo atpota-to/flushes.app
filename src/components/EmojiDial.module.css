@@ -25,7 +25,11 @@
 
 .track {
   position: relative;
-  height: 152px;
+  /* Sized to what is actually in it: the crown at 42, the outermost visible
+     pair 22px below that, and the notch band under them at 100 — so 140 leaves
+     a band of bare disc at the bottom and no more. The band is not slack; it is
+     what makes this read as the top of a dial rather than as emoji on a wire. */
+  height: 140px;
   width: 100%;
   /* Deliberately not clipped here. The disc is drawn far larger than this box
      and is meant to hang off the bottom of it — clipped to 152px it stops being
@@ -119,8 +123,12 @@
 .lens {
   position: absolute;
   z-index: 20;
-  width: 56px;
-  height: 56px;
+  /* Matched to the focused chip, which the component scales to 64px. The chip
+     drops its own well at that point, so this circle is the whole of what the
+     selected emoji is sitting in — a lens smaller than the glyph would read as
+     the emoji overflowing its own well. */
+  width: 64px;
+  height: 64px;
   border-radius: var(--r-pill);
   background-color: var(--sky);
   background-image: var(--cap);
