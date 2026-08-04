@@ -1,9 +1,10 @@
 /**
  * The unfurl for one flusher's profile.
  *
- * Same construction as the flush card — the navigation pill, then one of the
- * app's own panels — with the profile's two headline numbers in it and a year of
- * their flushing under them. The graph is the same picture the profile page
+ * Same construction as the flush card — the navigation pill with the handle at
+ * its right-hand end, then one of the app's own panels filling everything below
+ * it — with the profile's two headline numbers in it and a year of their
+ * flushing under them. The graph is the same picture the profile page
  * draws, built from the same `days` array by the same `buildContributionGraph`,
  * because a total is a number anyone could have and the shape of a year is the
  * thing that is actually theirs.
@@ -19,7 +20,7 @@ import {
   getProfileForOg,
   ogChip,
   ogEmojiWell,
-  ogIdentityLabel,
+  ogNavIdentity,
   ogNavPill,
   ogRollMark,
   renderOgCard,
@@ -65,11 +66,13 @@ const GRAPH_WEEKS = 52;
 const GRAPH_DAYS = GRAPH_WEEKS * 7;
 
 /**
- * Cell geometry, chosen from the width it has to fill: 52 columns at a 19px
- * pitch is 984px, which sits inside the panel with a margin either side, and 7
- * rows of the same pitch is 129px, which is what is left under the figure.
+ * Cell geometry, chosen from the width it has to fill. 52 columns at a 20px
+ * pitch is 1036px against the 1064px inside the panel, so the strip runs very
+ * nearly the full width and a wider cell would not fit another column's worth;
+ * 7 rows of the same pitch is 136px, which is what is left under the figure now
+ * that the handle rides in the navigation bar rather than in a row of its own.
  */
-const CELL = 15;
+const CELL = 16;
 const CELL_GAP = 4;
 
 /**
@@ -114,7 +117,7 @@ const GRAPH_HEIGHT = 7 * GRAPH_PITCH - CELL_GAP;
  * What is lost: the inset lip under an empty tile, which cannot be expressed as
  * an SVG rect without doubling the geometry. It is affordable — the lip exists
  * because level 0 sits at 1.23:1 against the app's panel and needs an edge to
- * be seen at all, and these tiles are 15px on a white card rather than 12px on
+ * be seen at all, and these tiles are 16px on a white card rather than 12px on
  * a page, where the fill alone carries.
  */
 function graphImage(weeks: GraphWeek[]): ReactElement {
@@ -129,7 +132,7 @@ function graphImage(weeks: GraphWeek[]): ReactElement {
 
       const x = column * GRAPH_PITCH;
       const y = row * GRAPH_PITCH;
-      // --r-sm/3, the third-of-a-radius that keeps a 15px square from reading
+      // --r-sm/3, the third-of-a-radius that keeps a 16px square from reading
       // as a circle.
       rects.push(
         `<rect x="${x}" y="${y}" width="${CELL}" height="${CELL}" rx="4" fill="${GRAPH_LEVELS[cell.level]}"/>`,
@@ -192,7 +195,7 @@ function contributionStrip(profile: OgProfile): ReactElement | null {
     // first and last column rather than with the panel, which would leave the
     // right-hand label hanging past the picture it is labelling.
     <div
-      style={{ display: 'flex', flexDirection: 'column', width: GRAPH_WIDTH, marginTop: 22 }}
+      style={{ display: 'flex', flexDirection: 'column', width: GRAPH_WIDTH, marginTop: 34 }}
     >
       {graphImage(graph.weeks.slice(-GRAPH_WEEKS))}
       <div
@@ -235,17 +238,11 @@ function profileCard(profile: OgProfile): ReactElement {
 
   return (
     <div style={OG_STYLES.page}>
-      {ogNavPill('Feed')}
-
-      {/* Who the panel is about, above it — the profile page's own heading,
-          where the well is a 44px chip beside the handle rather than the
-          picture the card is built around. */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 16, margin: '28px 6px 16px' }}>
-        {ogEmojiWell(profile.topEmoji, profile.handle, 72)}
-        <div style={{ display: 'flex', fontSize: 38, fontWeight: 800, color: OG_PALETTE.accent }}>
-          {ogIdentityLabel(profile.handle, 26)}
-        </div>
-      </div>
+      {/* The handle rides in the bar, so the panel below starts directly under
+          it and takes the height a separate heading row used to. */}
+      {ogNavPill(
+        ogNavIdentity(profile.handle, ogEmojiWell(profile.topEmoji, profile.handle, 56)),
+      )}
 
       <div
         style={{
@@ -253,10 +250,11 @@ function profileCard(profile: OgProfile): ReactElement {
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'center',
+          marginTop: 28,
           backgroundColor: OG_PALETTE.panel,
           backgroundImage: OG_STYLES.card.backgroundImage,
           borderRadius: 44,
-          padding: '26px 40px',
+          padding: '34px 40px',
           boxShadow: `0 12px 0 ${OG_PALETTE.shadow}, inset 0 2px 0 ${OG_PALETTE.bevel}`,
           overflow: 'hidden',
         }}
@@ -266,7 +264,7 @@ function profileCard(profile: OgProfile): ReactElement {
               scale and not inside a well — StreakBadge's rule, for its reason:
               every other emoji in the app is an identifier in a disc, and at
               this size a disc would read as a feed row glued to a stat panel. */}
-          {ogRollMark(104)}
+          {ogRollMark(124)}
 
           <div style={{ display: 'flex', alignItems: 'flex-end', flex: 1, minWidth: 0 }}>
             <div
@@ -288,10 +286,10 @@ function profileCard(profile: OgProfile): ReactElement {
               style={{
                 display: 'flex',
                 flexShrink: 0,
-                fontSize: 48,
+                fontSize: 54,
                 fontWeight: 800,
                 color: OG_PALETTE.inkSoft,
-                marginLeft: 18,
+                marginLeft: 20,
                 marginBottom: Math.round(heroFontSize(total) * 0.2),
               }}
             >
@@ -306,7 +304,7 @@ function profileCard(profile: OgProfile): ReactElement {
             profile.currentStreak > 0
               ? `${NUMBER_FORMAT.format(profile.currentStreak)}-day streak`
               : 'No active streak',
-            34,
+            36,
           )}
         </div>
 
@@ -326,7 +324,7 @@ function profileCard(profile: OgProfile): ReactElement {
  * the rest of the card holds to.
  */
 function heroFontSize(formattedTotal: string): number {
-  if (formattedTotal.length <= 5) return 116;
-  if (formattedTotal.length <= 7) return 96;
-  return 76;
+  if (formattedTotal.length <= 5) return 140;
+  if (formattedTotal.length <= 7) return 116;
+  return 92;
 }

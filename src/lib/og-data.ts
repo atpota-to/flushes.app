@@ -260,39 +260,18 @@ export const OG_STYLES: { page: CSSProperties; card: CSSProperties } = {
  * the same content in an arrangement that exists nowhere else can do.
  *
  * The pill is `NavigationBar`'s: --panel on --sh-2 at --r-xl, the whole lockup
- * on the left, destinations as pills on the right with the current one filled
- * --sky. Doubled like the rest of the geometry.
+ * on the left, and the right-hand end given over to who the card is about.
+ * Doubled like the rest of the geometry.
+ *
+ * That right-hand end held Feed / Stats / About, which is what the bar really
+ * carries. Three destinations nobody can click were paying for themselves in
+ * card space twice over: the width they took, and the row underneath that then
+ * had to introduce the handle. The identity moved up here, that row went, and
+ * everything below gained its height — which on the profile card is most of a
+ * contribution graph. The bar keeps its shape either way, because the app's own
+ * right-hand end is an account control too.
  */
-export function ogNavPill(current: 'Feed' | 'Stats' | 'About' = 'Feed'): ReactElement {
-  const destination = (label: 'Feed' | 'Stats' | 'About') =>
-    createElement(
-      'div',
-      {
-        key: label,
-        style: {
-          display: 'flex',
-          flexShrink: 0,
-          alignItems: 'center',
-          borderRadius: 999,
-          padding: '12px 30px',
-          fontSize: 30,
-          fontWeight: 800,
-          ...(label === current
-            ? {
-                backgroundColor: OG_PALETTE.sky,
-                color: OG_PALETTE.onSky,
-                boxShadow: `0 4px 0 ${OG_PALETTE.skyShadow}, inset 0 2px 0 ${OG_PALETTE.bevel}`,
-              }
-            : {
-                backgroundColor: OG_PALETTE.panel2,
-                backgroundImage: OG_CAP,
-                color: OG_PALETTE.ink2,
-              }),
-        },
-      },
-      label,
-    );
-
+export function ogNavPill(identity: ReactElement): ReactElement {
   return createElement(
     'div',
     {
@@ -309,12 +288,43 @@ export function ogNavPill(current: 'Feed' | 'Stats' | 'About' = 'Feed'): ReactEl
       },
     },
     ogLockup(44),
+    // Never allowed to shrink the lockup: a 253-character handle is legal, and
+    // a flexible logo would be squeezed to a smear before the identity beside
+    // it gave up a pixel. The handle is cut by `ogIdentityLabel` instead.
     createElement(
       'div',
-      { style: { display: 'flex', alignItems: 'center', gap: 12 } },
-      destination('Feed'),
-      destination('Stats'),
-      destination('About'),
+      { style: { display: 'flex', alignItems: 'center', gap: 16, flexShrink: 0 } },
+      identity,
+    ),
+  );
+}
+
+/**
+ * Who a card is about, for the right-hand end of the navigation pill: the
+ * handle, optionally behind the well it wears elsewhere in the app.
+ *
+ * The profile card passes its well — the top emoji is a property of the person,
+ * so it belongs beside their name. The flush card does not: its well holds the
+ * emoji of the flush being shown, which belongs to the record and is already in
+ * the row below. Two wells on one card, holding different glyphs for different
+ * reasons, is a card asking to be misread.
+ */
+export function ogNavIdentity(handle: string, well?: ReactElement | null): ReactElement {
+  return createElement(
+    'div',
+    { style: { display: 'flex', alignItems: 'center', gap: 16, flexShrink: 0 } },
+    well ?? null,
+    createElement(
+      'div',
+      {
+        style: {
+          display: 'flex',
+          fontSize: 36,
+          fontWeight: 800,
+          color: OG_PALETTE.accent,
+        },
+      },
+      ogIdentityLabel(handle, 26),
     ),
   );
 }

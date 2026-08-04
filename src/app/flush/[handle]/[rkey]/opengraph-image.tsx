@@ -21,7 +21,7 @@ import {
   genericOgCard,
   getFlushForOg,
   ogEmojiWell,
-  ogIdentityLabel,
+  ogNavIdentity,
   ogNavPill,
   renderOgCard,
   truncateOgText,
@@ -70,7 +70,8 @@ function flushCard(flush: OgFlush): ReactElement {
 
   return (
     <div style={OG_STYLES.page}>
-      {ogNavPill('Feed')}
+      {/* The author rides in the bar; the row below is their flush alone. */}
+      {ogNavPill(ogNavIdentity(flush.handle))}
 
       {/* The feed's own section head, live chip and all. It is what tells a
           reader that the row below is one of many and that the page it opens is
@@ -121,10 +122,30 @@ function flushCard(flush: OgFlush): ReactElement {
           />
           Live
         </div>
+
+        {/* Dropped rather than faked when the stored timestamp is implausible,
+            which is why this row also reads correctly without it. `auto` on the
+            left rather than `space-between` on the parent, so the heading and
+            its live chip stay together when the date is missing. */}
+        {date ? (
+          <div
+            style={{
+              display: 'flex',
+              flexShrink: 0,
+              marginLeft: 'auto',
+              fontSize: 32,
+              color: OG_PALETTE.inkSoft,
+            }}
+          >
+            {date}
+          </div>
+        ) : null}
       </div>
 
-      {/* One row, drawn the way the feed draws one: well left, handle over
-          text, relative time on the right. */}
+      {/* One row, drawn the way the feed draws one — well on the left, the
+          flush beside it. The author and the date sit above it now rather than
+          inside it, which is what lets the words run at 60 to 84px instead of
+          sharing the row with two things that are not the flush. */}
       <div
         style={{
           flex: 1,
@@ -144,83 +165,49 @@ function flushCard(flush: OgFlush): ReactElement {
           style={{
             display: 'flex',
             width: '100%',
-            alignItems: 'flex-start',
+            alignItems: 'center',
+            // A textless flush is the well and nothing else, so it is centred
+            // rather than left hanging against a panel's worth of empty white.
+            justifyContent: text ? 'flex-start' : 'center',
             gap: 30,
           }}
         >
-          {/* The well spans the handle and the first line and is aligned to the
-            top of the pair, which is what the feed's grid does with
-            `grid-row: 1 / span 2` and a fixed height. Centring it against the
-            whole block instead — which is what this row did first — floats it
-            beside line two of a three-line flush, level with nothing.
+          {/* 128px, a quarter of what this card used to set, and centred on the
+            text rather than pinned to its top: with the handle up in the bar
+            the words are the only thing it stands beside, so the two read as a
+            pair. When there are no words the emoji IS the flush and takes the
+            panel — the one case where a big well is the subject rather than an
+            oversized bullet in front of one. */}
+          {ogEmojiWell(flush.emoji, flush.uri, text ? 128 : 220)}
 
-            128px against a 60px line, close to the feed's 44-against-22 and a
-            quarter of what this card used to set. */}
-          {ogEmojiWell(flush.emoji, flush.uri, 128)}
-
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              flex: 1,
-              minWidth: 0,
-            }}
-          >
+          {/* A flush with no text is legal — the lexicon requires the field, not
+              characters in it. The text is the row's second child directly
+              rather than the only thing inside a column: an empty column still
+              takes its `flex: 1` and holds the well against the left edge, so
+              the card meant to be a centred emoji was an emoji in the corner of
+              an empty panel. */}
+          {text ? (
             <div
               style={{
-                display: 'flex',
-                fontSize: 42,
+                flex: 1,
+                minWidth: 0,
+                // satori clamps and appends its own ellipsis, which is what
+                // holds the row together when a record arrives from a PDS that
+                // did not enforce the lexicon's 59-grapheme cap. It needs
+                // `display: block`; flex has no line count to clamp.
+                display: 'block',
+                lineClamp: 3,
+                // 240 characters with no space in them is one word, and a word
+                // does not wrap: it ran off the right edge of the card and was
+                // clipped mid-glyph with no ellipsis to show anything missing.
+                wordBreak: 'break-word',
+                fontSize: textFontSize(text),
                 fontWeight: 800,
-                color: OG_PALETTE.accent,
+                lineHeight: 1.16,
+                color: OG_PALETTE.ink,
               }}
             >
-              {ogIdentityLabel(flush.handle, 22)}
-            </div>
-
-            {/* A flush with no text is legal — the lexicon requires the field,
-              not characters in it — and renders as the well and the handle
-              alone rather than as an empty box with a stray line of leading. */}
-            {text ? (
-              <div
-                style={{
-                  // satori clamps and appends its own ellipsis, which is what
-                  // holds the row together when a record arrives from a PDS that
-                  // did not enforce the lexicon's 59-grapheme cap. It needs
-                  // `display: block`; flex has no line count to clamp.
-                  display: 'block',
-                  lineClamp: 3,
-                  // 240 characters with no space in them is one word, and a word
-                  // does not wrap: it ran off the right edge of the card and was
-                  // clipped mid-glyph with no ellipsis to show anything missing.
-                  wordBreak: 'break-word',
-                  fontSize: textFontSize(text),
-                  fontWeight: 800,
-                  lineHeight: 1.16,
-                  color: OG_PALETTE.ink,
-                  marginTop: 6,
-                }}
-              >
-                {text}
-              </div>
-            ) : null}
-          </div>
-
-          {/* Dropped rather than faked when the stored timestamp is implausible,
-            which is why this is a row that also reads correctly without it. */}
-          {date ? (
-            <div
-              style={{
-                display: 'flex',
-                flexShrink: 0,
-                // Level with the handle it dates, not with the middle of a block
-                // whose height depends on how much someone wrote.
-                alignSelf: 'flex-start',
-                marginTop: 6,
-                fontSize: 34,
-                color: OG_PALETTE.inkSoft,
-              }}
-            >
-              {date}
+              {text}
             </div>
           ) : null}
         </div>
@@ -233,9 +220,10 @@ function flushCard(flush: OgFlush): ReactElement {
  * Type scale by length, so a three-word flush is not lost in the middle of the
  * row and a long one still lands inside three lines.
  *
- * Sized against the ~760px column between the well and the timestamp. Nunito
- * 800 runs about 0.55em to the character, so the floor of 50px holds roughly 27
- * a line — 81 across three, comfortably past the 76 the truncator lets through,
+ * Sized against the ~900px column beside the well — the whole row, now that the
+ * handle is in the navigation bar and the date is in the section head. Nunito
+ * 800 runs about 0.55em to the character, so the floor of 60px holds roughly 27
+ * a line — 82 across three, comfortably past the 76 the truncator lets through,
  * which is what keeps satori's own ellipsis for records that arrived from a PDS
  * ignoring the lexicon rather than for ordinary flushes.
  *
@@ -245,9 +233,9 @@ function flushCard(flush: OgFlush): ReactElement {
  */
 function textFontSize(text: string): number {
   const length = Array.from(text).length;
-  if (length <= 24) return 68;
-  if (length <= 48) return 60;
-  return 50;
+  if (length <= 24) return 84;
+  if (length <= 48) return 74;
+  return 60;
 }
 
 /**
