@@ -864,11 +864,24 @@ html {
 body::before {
   content: '';
   position: fixed;
-  inset: 0;
+  /* Overscan. The layer is bled 12px past every edge so the parallax below —
+     clamped to 8px — can never drag a bare corner into view. */
+  inset: -12px;
   z-index: -1;
   pointer-events: none;
   background-image: var(--wall);
   background-size: 40px 40px;
+  /* A tile that isn't flat.
+   *
+   * components/TileParallax writes these two on <body> as the pointer moves.
+   * A transform rather than a background-position, and the difference is not
+   * academic: a background-position change repaints a viewport-sized layer
+   * every frame, where a translate on an already-fixed layer is handed to the
+   * compositor and costs nothing per frame. No will-change — the layer is
+   * position: fixed and gets promoted anyway, and pinning a full-screen
+   * texture in memory for a movement this small is the wrong trade on a
+   * phone. */
+  transform: translate3d(var(--wall-x, 0px), var(--wall-y, 0px), 0);
 }
 
 /* Sparkle glints on the wall — rendered by layout.tsx, aria-hidden.
@@ -879,11 +892,16 @@ body::before {
    gradient bars, which was the first attempt, taper evenly and come out as a
    plus sign. The fill runs from a white-hot core to the theme's colour, and
    drop-shadow follows the clipped path, so the bloom is star-shaped too. */
+/* The sparkles travel with the wall they are on. Same offset rather than a
+   fainter one: they are catches of light on the tile, not something floating
+   in front of it, and moving them at a different rate would separate them
+   from it. */
 .glints {
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
+  transform: translate3d(var(--wall-x, 0px), var(--wall-y, 0px), 0);
 }
 
 .glints span {
@@ -1262,5 +1280,13 @@ img {
   .glints,
   .soap-layer {
     display: none;
+  }
+
+  /* Parallax is the classic vestibular trigger, so the wall is pinned. The
+     component declines to run under this setting; this is what covers a
+     preference that changes while a page is open, with an offset already
+     written. */
+  body::before {
+    transform: none;
   }
 }

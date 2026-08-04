@@ -17,6 +17,7 @@ import NavigationBar from '@/components/NavigationBar';
 import SiteFooter from '@/components/SiteFooter';
 import EmojiLift from '@/components/EmojiLift';
 import ScrollToTop from '@/components/ScrollToTop';
+import TileParallax from '@/components/TileParallax';
 import ServiceWorkerRegistrar from '@/components/ServiceWorkerRegistrar';
 import { EMOJI_LIFT_STORAGE_KEY } from '@/lib/emoji-lift';
 import { siteOrigin } from '@/lib/site-url';
@@ -260,6 +261,11 @@ export default function RootLayout({
           <span style={{ left: '30%', top: '92%', animationDelay: '0.9s', '--glint-size': '22px' } as React.CSSProperties} />
           <span style={{ left: '73%', top: '88%', animationDelay: '3.6s', '--glint-size': '17px' } as React.CSSProperties} />
         </div>
+        {/* Renders nothing. Writes --wall-x / --wall-y on <body> as the
+            pointer moves, which globals.css hands to the transform on the tile
+            wall and the sparkles sitting on it. Mouse only, never scroll, and
+            off under prefers-reduced-motion. */}
+        <TileParallax />
         <ScrollToTop />
         <AuthProvider>
           <ThemeProvider>
