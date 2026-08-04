@@ -1825,6 +1825,8 @@ export default function Home() {
             onReply={(text, emoji, parent) => handleReply(sheetEntry, text, emoji, parent)}
             onDeleteReply={(replyUri) => handleDeleteReply(sheetEntry, replyUri)}
             error={reactionErrors[sheetEntry.uri] ?? null}
+            // The sheet is already the tray. See the prop.
+            flat
           />
         )}
       </FlushSheet>

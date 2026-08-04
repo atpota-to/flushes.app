@@ -59,6 +59,26 @@
   box-shadow: var(--sh-1);
 }
 
+/* No tray — see the `flat` prop.
+
+   The surface, the corner and the lift all go, and so does the padding: inside
+   a sheet all four are already the panel's, and a --panel-2 tray on a --panel-2
+   panel is a band of the same colour with a 2px shadow under it. What is left is
+   the top margin, because the reel still needs air under the quote block the
+   sheet draws above it — --space-4, which is the step .thread already puts
+   between the reel and the replies, so the three blocks are evenly spaced.
+
+   .drawer's own bottom margin goes with the shadow it was reserving room for;
+   the space under the last card is the sheet's padding. */
+.drawer.flat {
+  margin-top: var(--space-4);
+  margin-bottom: 0;
+  padding: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+
 /* The reactions block: the reel, and under it `ReactionBar`'s readout panel —
    its own summary line plus the sentence below, which this component builds and
    passes in as children so that both land inside the same padded surface. No
