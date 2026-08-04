@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 // From the leaf module rather than from '@/lib/api-client', which re-exports
 // it: that module imports the AT Protocol SDK at its top, and this component is
@@ -166,35 +166,39 @@ export default function EngagementDrawer({
   /**
    * The dial, and who gets one.
    *
-   * A phone gets it and a pointer does not — see `useCompactViewport` for why.
-   * It is not shown at rest either way: the eight one-tap chips above cover the
-   * reactions people actually reach for, and the dial is what the "+24" chip
-   * springs open when somebody wants the rest of the palette. That keeps the
-   * common case at one tap and stops the dial from taking a third of the sheet
-   * off everyone who opened it to read replies.
+   * A phone with somebody signed in gets the dial *as* the picker — not behind
+   * a chip, not under the reel, in place of it. It used to open from the "+23"
+   * chip on the end of a row of eight, which meant the sheet led with a block
+   * of small round targets and kept the good control out of sight; the dial is
+   * the thing worth reaching for and it is what is there now.
+   *
+   * The other two cases keep the reel, and for different reasons. A pointer
+   * keeps it because nothing a dial does beats clicking the emoji you wanted.
+   * A signed-out phone keeps it because every chip in it is a link to the login
+   * page and a dial has nowhere to send anybody — and because with no reaction
+   * to make, what is left of that row is the tally, which is worth reading.
    */
   const compact = useCompactViewport();
-  const dialId = useId();
-  const [dialOpen, setDialOpen] = useState(false);
-  /** What is under the lens, which is not yet a reaction — see `onCommit`. */
+  const dialIsPicker = compact && signedIn;
+
+  /** What is under the lens, which is not yet a reaction — see `commitFromDial`. */
   const [aim, setAim] = useState<ReactionEmoji>(DEFAULT_REACTION_EMOJI);
 
-  // One drawer instance now serves every flush the sheet opens, so the dial has
-  // to be put away between them — left open, it would arrive over a stranger's
-  // flush still aimed at the emoji chosen for the last one.
+  // Aimed at the viewer's own reaction when they have one, so the dial arrives
+  // on the emoji they would press again to take it back rather than on 🚽. Keyed
+  // to the flush as well: one drawer now serves every flush the sheet opens, and
+  // left alone it would arrive over a stranger's flush still pointing at the
+  // emoji chosen for the last one.
   useEffect(() => {
-    setDialOpen(false);
+    setAim(toReactionEmoji(myEmoji));
+    // `myEmoji` deliberately absent: this is the dial's starting position, and
+    // re-seating it every time the viewer reacts would drag the lens back off
+    // whatever they had just spun to.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subject.uri]);
-
-  // Aimed at the viewer's own reaction when they have one, so the dial opens on
-  // the emoji they would press again to take it back rather than on 🚽.
-  useEffect(() => {
-    if (dialOpen) setAim(toReactionEmoji(myEmoji));
-  }, [dialOpen, myEmoji]);
 
   const commitFromDial = (emoji: string) => {
     const chosen = toReactionEmoji(emoji);
-    setDialOpen(false);
     // Pressing the one you already have means the same here as pressing it in
     // the reel: take it back.
     if (viewerReacted && myEmoji === chosen) void onUnreact();
@@ -302,6 +306,41 @@ export default function EngagementDrawer({
   return (
     <div className={styles.drawer}>
       <div className={styles.reactions}>
+        {dialIsPicker && (
+          <div className={styles.dialTray}>
+            <div className={styles.dialHead}>
+              <span className={styles.dialName}>{REACTION_EMOJI_LABELS[aim]}</span>
+              {/* What this one already has, so spinning past an emoji says how
+                  many people got there first. The reel used to carry these on
+                  the chips themselves and the dial has no room beside a glyph
+                  for a number. */}
+              {(tally.get(aim) ?? 0) > 0 && (
+                <span className={styles.dialTally}>
+                  {formatCount(tally.get(aim) ?? 0)}
+                </span>
+              )}
+            </div>
+
+            <EmojiDial
+              emojis={REACTION_EMOJIS}
+              labels={REACTION_EMOJI_LABELS}
+              value={aim}
+              onChange={(emoji) => setAim(toReactionEmoji(emoji))}
+              onCommit={commitFromDial}
+              activeEmoji={typeof myEmoji === 'string' ? myEmoji : null}
+              label="Spin to a reaction"
+            />
+
+            {/* The dial's own lens is tappable and does the same thing. This is
+                here because a target you have to know about is not a target:
+                the button says out loud what the emoji under the lens will do. */}
+            <button type="button" className={styles.dialCommit} onClick={() => commitFromDial(aim)}>
+              {viewerReacted && myEmoji === aim ? 'Take back' : 'React with'}{' '}
+              <span aria-hidden="true">{aim}</span>
+            </button>
+          </div>
+        )}
+
         <ReactionBar
           subject={subject}
           counts={counts}
@@ -311,12 +350,10 @@ export default function EngagementDrawer({
           onUnreact={onUnreact}
           signedIn={signedIn}
           error={barError}
-          // A pointer keeps the inline unfolding it has always had; a phone
-          // gets the dial instead. Signed out there is nothing to aim, so the
-          // chip goes back to simply showing the rest of the palette.
-          onMore={compact && signedIn ? () => setDialOpen((wasOpen) => !wasOpen) : undefined}
-          moreOpen={dialOpen}
-          moreControlsId={dialId}
+          // With the dial standing in as the picker there is no second one to
+          // draw. What is left of the bar is its readout, which the dial does
+          // not duplicate.
+          showPicker={!dialIsPicker}
         >
           {/* Passed in rather than rendered beside the bar: it belongs in the
               same padded readout as the count it elaborates on, and that panel
@@ -355,43 +392,6 @@ export default function EngagementDrawer({
           ) : null}
         </ReactionBar>
 
-        {/* The rest of the palette, sprung open by the chip at the end of the
-            reel. Mounted only while it is open rather than hidden: the dial
-            runs an animation frame loop for as long as it exists, and a feed
-            of forty rows each holding a dormant one would be forty loops
-            positioning thirty-two chips apiece against nobody's finger. */}
-        {compact && dialOpen && (
-          <div id={dialId} className={styles.dialTray}>
-            <div className={styles.dialHead}>
-              <span className={styles.dialName}>{REACTION_EMOJI_LABELS[aim]}</span>
-              <button
-                type="button"
-                className={styles.dialDismiss}
-                onClick={() => setDialOpen(false)}
-              >
-                Done
-              </button>
-            </div>
-
-            <EmojiDial
-              emojis={REACTION_EMOJIS}
-              labels={REACTION_EMOJI_LABELS}
-              value={aim}
-              onChange={(emoji) => setAim(toReactionEmoji(emoji))}
-              onCommit={commitFromDial}
-              activeEmoji={typeof myEmoji === 'string' ? myEmoji : null}
-              label="Spin to a reaction"
-            />
-
-            {/* The dial's own lens is tappable and does the same thing. This is
-                here because a target you have to know about is not a target:
-                the button says out loud what the emoji under the lens will do. */}
-            <button type="button" className={styles.dialCommit} onClick={() => commitFromDial(aim)}>
-              {viewerReacted && myEmoji === aim ? 'Take back' : 'React with'}{' '}
-              <span aria-hidden="true">{aim}</span>
-            </button>
-          </div>
-        )}
       </div>
 
       <div className={styles.thread}>
