@@ -102,7 +102,6 @@ export default function SwipeToReact({
 }: SwipeToReactProps) {
   const { play } = useSound();
 
-  const [offset, setOffset] = useState(0);
   const [side, setSide] = useState<Side>('left');
   const [armed, setArmed] = useState(false);
   const [swiping, setSwiping] = useState(false);
@@ -112,8 +111,11 @@ export default function SwipeToReact({
   // Refs rather than state for everything the pointer handlers read: a move
   // handler that depended on rendered state would act on the previous frame's
   // numbers at 120Hz.
+  const hostRef = useRef<HTMLDivElement>(null);
   const startX = useRef(0);
   const startY = useRef(0);
+  /** A pending write, coalesced into one per frame. */
+  const frame = useRef(0);
   const claimed = useRef(false);
   const abandoned = useRef(false);
   const armedRef = useRef(false);
@@ -124,6 +126,38 @@ export default function SwipeToReact({
   // opens the sheet.
   const swallowClick = useRef(false);
 
+  /**
+   * Moves the row, without going through React.
+   *
+   * The offset used to be state, which meant a re-render of this component and
+   * everything inside it — the whole row — for every pointermove. On a 120Hz
+   * screen that is 120 reconciliations a second to animate one transform the
+   * component already knows the answer for, and React treats pointermove as a
+   * continuous-priority update it is free to defer, so the row visibly lagged
+   * the finger and dropped frames under any other load. This is the same rule
+   * EmojiDial follows for the same reason: what moves is written to the DOM,
+   * and state is kept for the things that are genuinely discrete — which side
+   * is showing, whether it is armed, whether a drag is live.
+   *
+   * Writes are coalesced into one per frame, because a high-rate pointer sends
+   * several events between paints and only the last of them can be seen.
+   */
+  const writeOffset = useCallback((px: number) => {
+    offsetRef.current = px;
+    if (frame.current) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      hostRef.current?.style.setProperty('--swipe-x', `${offsetRef.current.toFixed(1)}px`);
+    });
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (frame.current) cancelAnimationFrame(frame.current);
+    },
+    [],
+  );
+
   const emojiFor = (which: Side) => (which === 'left' ? LEFT_EMOJI : RIGHT_EMOJI);
 
   /** Whether releasing now would take a reaction back rather than add one. */
@@ -133,11 +167,10 @@ export default function SwipeToReact({
     claimed.current = false;
     abandoned.current = false;
     armedRef.current = false;
-    offsetRef.current = 0;
-    setOffset(0);
+    writeOffset(0);
     setArmed(false);
     setSwiping(false);
-  }, []);
+  }, [writeOffset]);
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (disabled) return;
@@ -191,8 +224,7 @@ export default function SwipeToReact({
     // Asymptotic: the row approaches MAX and never passes it, however hard the
     // drag. A linear follow would let a wide gesture throw the row off the card.
     const travel = MAX * (1 - Math.exp(-Math.abs(dx) / RESIST));
-    offsetRef.current = dx < 0 ? -travel : travel;
-    setOffset(offsetRef.current);
+    writeOffset(dx < 0 ? -travel : travel);
 
     const nowArmed = travel >= THRESHOLD;
     if (nowArmed !== armedRef.current) {
@@ -227,8 +259,10 @@ export default function SwipeToReact({
     // until the PDS answered would read as the gesture having jammed.
     setSettling(true);
     setSwiping(false);
-    setOffset(0);
-    offsetRef.current = 0;
+    // NOT written here. The transition that animates the row home lives on
+    // .settling, and React applies that class on the next commit — so zeroing
+    // the offset now would snap the row back before there was anything to
+    // transition. The effect below does it once the class is on.
     armedRef.current = false;
     setArmed(false);
     claimed.current = false;
@@ -243,6 +277,19 @@ export default function SwipeToReact({
       void (takeBack ? onUnreact() : onReact(emoji));
     }
   };
+
+  /**
+   * Sends the row home once the settle transition is actually on it.
+   *
+   * finish() sets `settling` but deliberately does not zero the offset: React
+   * applies the class on the next commit, and writing 0 before then would snap
+   * the row back with nothing to animate. This runs after that commit, so the
+   * transition has a start value and a class to run under.
+   */
+  useEffect(() => {
+    if (!settling) return;
+    writeOffset(0);
+  }, [settling, writeOffset]);
 
   /**
    * Eats the click that follows a swipe.
@@ -312,7 +359,7 @@ export default function SwipeToReact({
     <div
       className={hostClass}
       aria-busy={busy || undefined}
-      style={{ '--swipe-x': `${offset}px` } as React.CSSProperties}
+      ref={hostRef}
       onPointerDown={disabled ? undefined : onPointerDown}
       onPointerMove={disabled ? undefined : onPointerMove}
       onPointerUp={disabled ? undefined : finish}
