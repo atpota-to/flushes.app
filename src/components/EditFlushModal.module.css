@@ -187,11 +187,17 @@
    such rule — showed a single ring on the identical markup. */
 
 /* Was --error-color (#ff5252) on --error-background, which is 2.9:1 in light
-   mode; --bad on --bad-soft is 4.92:1 light / 4.65:1 dark. */
+   mode; --bad on --bad-soft is 4.92:1 light / 4.65:1 dark.
+
+   --r-lg, matching the composer's. These two sheets are the same form and sit
+   at the same depth — a --bad-soft strip directly inside an --r-xl sheet — so
+   the same failure was arriving with a different corner depending on which one
+   you had open. Every other error well in the app that sits on a page or in a
+   sheet is --r-lg too; this was the exception. */
 .error {
   padding: var(--space-4);
   margin-bottom: var(--space-5);
-  border-radius: var(--r-md);
+  border-radius: var(--r-lg);
   background-color: var(--bad-soft);
   color: var(--bad);
   font-size: var(--text-sm);

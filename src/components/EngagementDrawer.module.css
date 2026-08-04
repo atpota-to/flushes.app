@@ -2,10 +2,20 @@
    Engagement drawer — Squish
 
    The panel that expands inside a feed row: the eight wells, a line naming who
-   reacted, the thread and the composer. It is a --panel-2 tray at --r-md
-   lifted by --sh-1 — the same object `ReplyThread` builds each of its replies
-   from, which is what makes a tray of them read as belonging to the row rather
-   than as a second card stacked on it.
+   reacted, the thread and the composer. It is a --panel-2 tray at --r-lg
+   lifted by --sh-1 — one step in from the --r-xl row it opens inside, and one
+   step out from the --r-md surfaces it holds, so a tray of them reads as
+   belonging to the row rather than as a second card stacked on it.
+
+   The step matters more than the value. This tray was --r-md, which is the
+   shape `ReplyThread` gives each of its replies — and it CONTAINS the card
+   those replies sit in, and the reaction reel beside it, both of which were
+   --r-lg. A 22px corner inside a 16px one does not read as a smaller box
+   nested in a bigger one; it reads as two curves that disagree, because the
+   gap between the two edges is 16px along the straight runs and half again
+   that in the corners. Corners step down with depth here: --r-xl row,
+   --r-lg tray, --r-md reel and reply card, --r-sm inside those. Nothing in
+   this stack is rounder than the thing it sits in.
 
    Two structural notes for whoever integrates it, because they are not
    expressible from inside this file:
@@ -43,7 +53,7 @@
      above, which would otherwise cut it off at the panel's bottom edge. */
   margin-bottom: var(--space-1);
   padding: var(--space-4);
-  border-radius: var(--r-md);
+  border-radius: var(--r-lg);
   background-color: var(--panel-2);
   color: var(--ink);
   box-shadow: var(--sh-1);

@@ -95,7 +95,11 @@
      widen the whole card instead of truncating inside it. */
   min-width: 0;
   padding: var(--space-2) var(--space-4);
-  border-radius: var(--r-lg);
+  /* One step in from the card's --r-lg. At --r-lg it was the card's own corner
+     reprinted 20px inside it, which reads as two curves disagreeing rather
+     than as a row nested in a panel — the gap between the two edges is 20px
+     down the straight runs and visibly more through the corner. */
+  border-radius: var(--r-md);
   background-color: var(--panel-2);
   box-shadow: var(--sh-1);
 }
@@ -230,7 +234,8 @@
 .empty {
   margin: 0;
   padding: var(--space-4);
-  border-radius: var(--r-lg);
+  /* Stands where a .row would, so it takes a row's corner. */
+  border-radius: var(--r-md);
   background-color: var(--sky-softer);
   box-shadow: inset 0 2px 0 var(--shadow-tint);
   font-size: var(--text-base);

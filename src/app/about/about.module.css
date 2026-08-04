@@ -191,7 +191,10 @@
   width: 100%;
   aspect-ratio: 16 / 9;
   margin: var(--space-5) 0 0;
-  border-radius: var(--r-lg);
+  /* One step in from the .section it sits in, which is --r-lg. Matching it
+     put the section's own corner back 16px inside itself, and the gap between
+     the two edges then opened up through the corner and nowhere else. */
+  border-radius: var(--r-md);
   overflow: hidden;
   background-color: var(--sky-softer);
   box-shadow: var(--sh-2);
