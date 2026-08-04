@@ -1,0 +1,162 @@
+/* ==========================================================================
+   Swipe to react — Squish
+
+   The card is the host; this module adds the well underneath it and the sliding
+   layer above. The card's own paint — ground, radius, offset shadow — stays in
+   whichever page module owns the row, so a feed row and a profile row keep
+   looking like themselves.
+   ========================================================================== */
+
+.host {
+  position: relative;
+  /* The browser keeps vertical scrolling; this component only ever claims the
+     horizontal axis. Without it the first frame of every drag is swallowed by
+     the scroller and the row jumps. */
+  touch-action: pan-y;
+}
+
+/* Clipped only while a drag is live.
+   overflow-x, deliberately, and `clip` rather than `hidden`: the milestone
+   sticker overhangs the card's TOP and BOTTOM edges and none of its five slots
+   needs width the card does not already have, so clipping one axis keeps the
+   sticker whole. `hidden` on one axis forces the other to `auto` and would make
+   the card a scroll container; `clip` is the one value that does not.
+   Permanent clipping would cost the focus rings that trace just outside the
+   handle and timestamp links, so it is scoped to the gesture. */
+.host.swiping {
+  overflow-x: clip;
+  /* Held above the neighbouring rows for the length of the drag, the same lift
+     .feedItem takes on hover — .slide's transform makes a stacking context, and
+     the sticker's z-index is trapped inside it while that lasts. */
+  z-index: 2;
+}
+
+.slide {
+  /* Positioned, so it paints above the well: an absolutely positioned sibling
+     otherwise paints over a static block whatever the DOM order says. */
+  position: relative;
+}
+
+/* Only while dragging or springing back. See the note in the component: a
+   transform that existed at rest would trap the sticker under the next row.
+ *
+ * The ground travels with the row, and that is what makes this read as a card
+ * being pushed aside rather than as text sliding over a coloured panel. The
+ * well below is the size of the whole card, so without a ground of its own the
+ * moving layer is transparent and the colour covers everything the instant the
+ * drag begins.
+ *
+ * `background: inherit` rather than a restated --panel: the row underneath is
+ * white on an ordinary flush and --warn-soft on a milestone, and inheriting
+ * picks up whichever the card computed without this module needing to know the
+ * difference — or needing a second rule the day a third kind of row appears.
+ *
+ * The negative margin and the padding that undoes it are layout-neutral: the
+ * content does not move by a pixel, but the box being painted now reaches the
+ * card's edges instead of stopping inside its padding, so no rim of untinted
+ * card is left showing around the part that moved. */
+.host.swiping .slide,
+.host.settling .slide {
+  transform: translateX(var(--swipe-x, 0px));
+  margin: calc(-1 * var(--row-pad-y)) calc(-1 * var(--row-pad-x));
+  padding: var(--row-pad-y) var(--row-pad-x);
+  background: inherit;
+  border-radius: var(--r-xl);
+}
+
+.host.settling .slide {
+  transition: transform var(--dur-4) var(--spring);
+}
+
+/* ==========================================================================
+   The well
+
+   Sized to the card and sitting under it, so what is revealed is the ground
+   the row was lying on rather than a panel sliding in. The emoji is pinned to
+   whichever edge the row is uncovering.
+   ========================================================================== */
+.well {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  border-radius: var(--r-xl);
+  padding: 0 var(--space-5);
+  opacity: 0;
+  transition:
+    opacity var(--dur-2) var(--ease-out),
+    background-color var(--dur-2) var(--ease-out);
+  pointer-events: none;
+}
+
+/* Sliding left uncovers the right-hand edge, and the other way about. */
+.well[data-side='left'] {
+  justify-content: flex-end;
+  background-color: var(--em-b-1);
+}
+
+.well[data-side='right'] {
+  justify-content: flex-start;
+  background-color: var(--em-a-1);
+}
+
+.host.swiping .well,
+.host.settling .well {
+  opacity: 1;
+}
+
+/* Past the mark. The deeper shade of the same family rather than a new colour:
+   the well has already said which reaction this is, and the state it is
+   changing to is "this will happen", not "this is something else". */
+.well[data-armed][data-side='left'] {
+  background-color: var(--em-b-2);
+}
+
+.well[data-armed][data-side='right'] {
+  background-color: var(--em-a-2);
+}
+
+/* Releasing here takes the reaction back rather than adding one. Off the
+   colour entirely — a removal that looked like a commit is the one confusion
+   worth spending a token on. */
+.well[data-remove] {
+  background-color: var(--sky-softer);
+}
+
+.wellEmoji {
+  font-size: var(--text-xl);
+  line-height: 1;
+  /* The measured optical correction every emoji in the app carries. */
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
+  transform: scale(0.55);
+  opacity: 0.75;
+  transition:
+    transform var(--dur-2) var(--spring-big),
+    opacity var(--dur-2) var(--ease-out);
+}
+
+.well[data-armed] .wellEmoji {
+  transform: scale(1.1);
+  opacity: 1;
+}
+
+/* ==========================================================================
+   Reduced motion
+
+   The row still follows the finger, and that is the point of the setting
+   rather than an exception to it: this is direct manipulation, not decoration,
+   and a row that stopped tracking would read as broken rather than as calm.
+   What goes is the spring on the way home — it becomes a straight, short move
+   — and the emoji's overshoot.
+
+   globals.css collapses every duration to 0.01ms under this query, so the
+   settle lands instantly and the transitionend that clears the state still
+   fires. Nothing here needs to restate that; the transform stands, on purpose.
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .well[data-armed] .wellEmoji {
+    transform: scale(1);
+  }
+}
