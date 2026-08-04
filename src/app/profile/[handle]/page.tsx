@@ -1404,14 +1404,21 @@ export default function ProfilePage() {
   const statsLoading = profileStats === null;
 
   /**
-   * The qualifier over the index block.
+   * The qualifier over the index block, and it now appears only when it has
+   * something to say.
    *
-   * Always names where those numbers come from, because a streak and a badge
-   * are counted from the mirror and the headline total a screen above them is
-   * not — see the note at the top of this file. It names the second figure only
-   * when the two are far enough apart for a reader to notice, and it is a plain
-   * line of prose in the section's own voice rather than a warning: the drift
-   * is a fact about how the site is plumbed, not a fault the reader can act on.
+   * It used to be unconditional — "Counted from the flushes.app index." stood
+   * over this section on every profile, every visit. That is a true sentence
+   * about the plumbing and a reader has no use for it: the numbers below are
+   * the same numbers whether or not they know which side of the site counted
+   * them, and a permanent line of provenance over a streak badge reads as a
+   * disclaimer on something nobody doubted.
+   *
+   * What is worth saying is when the two sides disagree, because then the
+   * figure here and the total a screen above it visibly differ and the reader
+   * can see it. That line stays, still as plain prose in the section's own
+   * voice rather than a warning: the drift is a fact about how the site is
+   * plumbed, not a fault anybody can act on.
    *
    * Only compared once the crawl has finished. `totalCount` climbs a page at a
    * time while it runs, so comparing mid-crawl would show every account a large
@@ -1546,15 +1553,15 @@ export default function ProfilePage() {
           crawl; see the note at the top of the file for which owns what. */}
       {!statsUnavailable && (
         <div className={styles.insights}>
-          <p className={styles.indexNote}>
-            {showIndexDrift && indexTotal !== null
-              ? `Counted from the flushes.app index, which has ${indexTotal.toLocaleString(
-                  'en-US',
-                )} flushes for this account against ${totalCount.toLocaleString(
-                  'en-US',
-                )} in the repo.`
-              : 'Counted from the flushes.app index.'}
-          </p>
+          {showIndexDrift && indexTotal !== null && (
+            <p className={styles.indexNote}>
+              {`Counted from the flushes.app index, which has ${indexTotal.toLocaleString(
+                'en-US',
+              )} flushes for this account against ${totalCount.toLocaleString(
+                'en-US',
+              )} in the repo.`}
+            </p>
+          )}
 
           <section className={styles.activity} aria-labelledby={activityHeadingId}>
             <h2 id={activityHeadingId} className={styles.activityHeading}>
