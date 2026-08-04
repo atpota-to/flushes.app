@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import styles from './HoldToFlush.module.css';
 import { tick } from '@/lib/motion';
 import { blowBubbles } from '@/lib/soap';
+import { swallowTapAfterRelease } from '@/lib/ghost-tap';
 import { useSound } from '@/lib/sound-context';
 
 /**
@@ -82,6 +83,10 @@ export default function HoldToFlush({
   // Held down and repeating: a keyboard sends keydown over and over while a key
   // is down, and each repeat would otherwise restart the hold from zero.
   const keyDown = useRef(false);
+  // Whether a finger or a cursor is on the button right now, as opposed to a
+  // key. It decides whether the completed hold has a release still to come —
+  // see the note in `complete`.
+  const pointerDown = useRef(false);
 
   const stopLoop = useCallback(() => {
     if (raf.current) cancelAnimationFrame(raf.current);
@@ -101,6 +106,16 @@ export default function HoldToFlush({
     stopLoop();
     setFill(1);
     setHolding(false);
+
+    // This is the one control in the app that acts while the finger is still
+    // down, and what it does is close the sheet it lives in. The gesture is not
+    // over: the browser will finish it with a click aimed wherever the finger
+    // comes up, which by then is the feed. Posting a flush would open a sheet
+    // for a stranger's flush, and nothing about that reads as a bug you caused.
+    // So the tail of this press is swallowed. Only for a press — a hold
+    // finished on the keyboard has no release left to send.
+    if (pointerDown.current) swallowTapAfterRelease();
+
     tick([12, 40, 24]);
     play('flush');
     blowBubbles(buttonRef.current, { count: 10, rise: 150, size: [8, 22] });
@@ -174,10 +189,17 @@ export default function HoldToFlush({
         } catch {
           // Nothing to capture.
         }
+        pointerDown.current = true;
         begin();
       }}
-      onPointerUp={end}
-      onPointerCancel={end}
+      onPointerUp={() => {
+        pointerDown.current = false;
+        end();
+      }}
+      onPointerCancel={() => {
+        pointerDown.current = false;
+        end();
+      }}
       onKeyDown={(event) => {
         if (event.key !== 'Enter' && event.key !== ' ') return;
         // A button fires click on Enter and Space; this control is doing its own
@@ -193,9 +215,13 @@ export default function HoldToFlush({
         end();
       }}
       // Focus can leave mid-hold — a screen reader moving on, a window losing
-      // focus — and a fill left running would complete unattended.
+      // focus — and a fill left running would complete unattended. It is also
+      // where the press flag gets cleared when a successful post closed the
+      // sheet out from under the finger, since the button is no longer on
+      // screen to be released over.
       onBlur={() => {
         keyDown.current = false;
+        pointerDown.current = false;
         end();
       }}
     >
