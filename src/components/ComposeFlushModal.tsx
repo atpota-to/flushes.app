@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import styles from './ComposeFlushModal.module.css';
 import HoldToFlush from './HoldToFlush';
+import { useCascade } from '@/lib/cascade-context';
 import { useSheetDialog } from '@/lib/useSheetDialog';
 import { useCompactViewport } from '@/lib/useCompactViewport';
 import EmojiDial from './EmojiDial';
@@ -54,6 +55,7 @@ export default function ComposeFlushModal({
   onPost,
   checkBeforePost,
 }: ComposeFlushModalProps) {
+  const { cascade } = useCascade();
   // Stored with the "is " prefix, the way the record is written; the field
   // shows and edits only the part after it.
   const [text, setText] = useState('is ');
@@ -163,6 +165,13 @@ export default function ComposeFlushModal({
     try {
       await onPost(text, selectedEmoji);
       onClose();
+      // After the close, not before it, and after the write rather than at the
+      // end of the hold. The sheet drops away and the water comes down behind
+      // it; firing on the hold instead would celebrate a post that can still
+      // fail, and the error would arrive underneath a cascade saying it had
+      // worked. The hold's own bubbles and sound already answer the gesture
+      // immediately, so nothing is waiting on the round trip that needs to.
+      cascade();
     } catch (err) {
       setError(messageOf(err, 'Could not post that flush.'));
     } finally {
