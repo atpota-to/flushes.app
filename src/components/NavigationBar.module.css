@@ -537,9 +537,13 @@
     font-size: var(--text-base);
   }
 
-  .navSearch {
-    flex: 1 1 16rem;
-  }
+  /* No flex sizing on .navSearch here, and that is deliberate. This width still
+     gets the collapsed panel — .navPanelInner is a COLUMN until 1080px — so a
+     `flex: 1 1 16rem` written for the old inline bar resolved its basis against
+     the main axis and became a 256px HEIGHT on a 52px field. That was 204px of
+     empty panel between the search and the fundraiser at every width from 768
+     to 1079. Anything sizing the field belongs in the 1080px block, where the
+     row is actually a row. */
 }
 
 /* ==========================================================================

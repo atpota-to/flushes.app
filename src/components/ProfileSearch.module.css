@@ -1,6 +1,7 @@
-/* Mobile first: the field fills whatever the nav bar hands it. The nav owns
-   the width (flex-basis on .navSearch), so the cap below only binds if this
-   component is ever used outside it. */
+/* Mobile first: the field fills whatever the nav bar hands it, at every width.
+   The nav owns the width — the full panel while the menu is a stack, a
+   flex-basis on .navSearch once it is a row — and nothing here caps it. There
+   used to be a 340px cap for tablets and up; see the note in that block. */
 .searchContainer {
   position: relative;
   width: 100%;
@@ -320,9 +321,12 @@
    Tablet
    ========================================================================== */
 @media (min-width: 768px) {
-  .searchContainer {
-    max-width: 340px;
-  }
+  /* No cap on .searchContainer. There was one at 340px, from when this sat in
+     an inline bar that could hand it more width than a field wants. From 768 to
+     1079 it now sits in the stacked panel, where the nav hands it the full
+     width and every other control takes it — so the cap only left the field
+     ending short of the pills above it. Above 1080 the nav's own
+     `flex: 0 1 210px` is the bound, and 340px never applied. */
 
   .suggestionsContainer {
     padding: var(--space-3);
