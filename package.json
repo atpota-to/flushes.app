@@ -7,7 +7,9 @@
   "engines": {
     "node": ">=20.19.0"
   },
+  "types": "types/.design-sync/entry.d.ts",
   "scripts": {
+    "build:types": "tsc -p .design-sync/tsconfig.dts.json",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

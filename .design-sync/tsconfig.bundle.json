@@ -1,0 +1,23 @@
+{
+  // Bundle-time module resolution for /design-sync (cfg.tsconfig points here).
+  //
+  // The converter feeds `compilerOptions.paths` to an esbuild resolve plugin.
+  // Two jobs:
+  //   1. `@/*` — the repo's own alias, same mapping as the root tsconfig.
+  //   2. next/* — redirect Next's client runtime to the host shims in
+  //      ./shims. Bundling the real modules pulls in the app router, which
+  //      reads `process.env.__NEXT_*`; `process` doesn't exist in a browser
+  //      IIFE, so the bundle threw on evaluation and window.Squish came up
+  //      empty. See the header of each shim.
+  //
+  // baseUrl is ".." so every target below resolves from the repo root.
+  "compilerOptions": {
+    "baseUrl": "..",
+    "paths": {
+      "@/*": ["./src/*"],
+      "next/link": ["./.design-sync/shims/next-link.tsx"],
+      "next/image": ["./.design-sync/shims/next-image.tsx"],
+      "next/navigation": ["./.design-sync/shims/next-navigation.ts"]
+    }
+  }
+}

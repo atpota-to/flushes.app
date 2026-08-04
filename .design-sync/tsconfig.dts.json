@@ -1,0 +1,43 @@
+{
+  // Declaration build for /design-sync.
+  //
+  // flushes.app is an app, not a library, so it has no .d.ts tree — and the
+  // converter reads component prop contracts out of exactly that. Without one
+  // every emitted <Name>.d.ts degrades to `[key: string]: unknown`, which is
+  // the API the design agent would then be coding against. These components
+  // have real, carefully documented prop interfaces; this build is what
+  // carries them (JSDoc included) into the sync.
+  //
+  // Output goes to types/ at the repo root because the converter's types-root
+  // discovery probes build/ts, dist/types, types, lib, dist in that order —
+  // and package.json's "types" field points at the entry inside it.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "declarationMap": false,
+    "outDir": "../types",
+    "rootDir": "..",
+    "incremental": false,
+    // The app's own build never compiles these files (tsconfig.json excludes
+    // .design-sync), so the aliases the shims rely on are restated here.
+    "baseUrl": "..",
+    "paths": {
+      "@/*": ["./src/*"],
+      "next/link": ["./.design-sync/shims/next-link.tsx"],
+      "next/image": ["./.design-sync/shims/next-image.tsx"],
+      "next/navigation": ["./.design-sync/shims/next-navigation.ts"]
+    }
+  },
+  "include": [
+    "./dts/ambient.d.ts",
+    "./entry.tsx",
+    "./preview-root.tsx",
+    "./shims/**/*.ts",
+    "./shims/**/*.tsx",
+    "../src/**/*.ts",
+    "../src/**/*.tsx"
+  ],
+  "exclude": ["../node_modules", "../src/app/api/**"]
+}

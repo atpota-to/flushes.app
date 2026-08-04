@@ -1,0 +1,77 @@
+{
+  "pkg": "im-flushing",
+  "globalName": "Squish",
+  "shape": "package",
+  "buildCmd": "npm run build:types",
+  "srcDir": "src/components",
+  "tsconfig": ".design-sync/tsconfig.bundle.json",
+  "entry": ".design-sync/entry.tsx",
+  "cssEntry": "src/app/globals.css",
+  "readmeHeader": ".design-sync/conventions.md",
+  "runtimeFontPrefixes": ["decoy"],
+  "provider": { "component": "SquishRoot" },
+  "overrides": {
+    "NavigationBar": { "cardMode": "single", "viewport": "1280x420" },
+    "HomeSkeleton": { "cardMode": "single", "viewport": "1000x900" },
+
+    "ComposeFlushModal": { "cardMode": "single", "primaryStory": "Open", "viewport": "900x760" },
+    "EditFlushModal": { "cardMode": "single", "primaryStory": "Editing", "viewport": "900x760" },
+    "FlushSheet": { "cardMode": "single", "primaryStory": "Open", "viewport": "900x700" },
+
+    "FlushCascade": { "cardMode": "single", "primaryStory": "OverAPage", "viewport": "900x700" },
+    "Waterline": { "cardMode": "single", "primaryStory": "AtRest", "viewport": "900x700" }
+  },
+  "libOverrides": {
+    "css.mjs": "upstream drops quoted remote @font-face blocks; SQUISH loads decoy-centred from Typekit over quoted https"
+  },
+  "componentSrcMap": {
+    "ReplyThread": "src/components/ReplyThread.tsx",
+    "ReactionBar": "src/components/ReactionBar.tsx",
+    "SwipeToReact": "src/components/SwipeToReact.tsx",
+    "EngagementDrawer": "src/components/EngagementDrawer.tsx",
+    "FlushSheet": "src/components/FlushSheet.tsx",
+
+    "ComposeFlushModal": "src/components/ComposeFlushModal.tsx",
+    "EditFlushModal": "src/components/EditFlushModal.tsx",
+    "HoldToFlush": "src/components/HoldToFlush.tsx",
+    "EmojiDial": "src/components/EmojiDial.tsx",
+
+    "ContributionGraph": "src/components/ContributionGraph.tsx",
+    "EmojiTrends": "src/components/EmojiTrends.tsx",
+    "LiveOdometer": "src/components/LiveOdometer.tsx",
+    "AchievementGrid": "src/components/AchievementGrid.tsx",
+    "StreakBadge": "src/components/StreakBadge.tsx",
+    "FlushBuddies": "src/components/FlushBuddies.tsx",
+
+    "NavigationBar": "src/components/NavigationBar.tsx",
+    "SiteFooter": "src/components/SiteFooter.tsx",
+    "ThemeToggle": "src/components/ThemeToggle.tsx",
+    "SoundToggle": "src/components/SoundToggle.tsx",
+    "ProfileSearch": "src/components/ProfileSearch.tsx",
+
+    "FundraiserBar": "src/components/FundraiserBar.tsx",
+    "DonationRow": "src/components/DonationRow.tsx",
+
+    "Waterline": "src/components/Waterline.tsx",
+    "FlushCascade": "src/components/FlushCascade.tsx",
+    "TileParallax": "src/components/TileParallax.tsx",
+
+    "Skeleton": "src/components/Skeleton.tsx",
+    "FeedRowSkeleton": "src/components/Skeleton.tsx",
+    "StatCardSkeleton": "src/components/Skeleton.tsx",
+    "HomeSkeleton": "src/components/HomeSkeleton.tsx",
+
+    "FirstFlushNote": "src/components/FirstFlushNote.tsx",
+
+    "ButtonSounds": null,
+    "EmojiLift": null,
+    "ScrollToTop": null,
+    "ServiceWorkerRegistrar": null,
+
+    "SquishRoot": null,
+    "ThemeProvider": null,
+    "SoundProvider": null,
+    "AuthProvider": null,
+    "CascadeProvider": null
+  }
+}
