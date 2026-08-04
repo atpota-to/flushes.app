@@ -70,23 +70,14 @@
    on the same reasoning as the running total in lib/fundraiser: an endpoint the
    charity's own public page calls, used the way that page uses it.
 
-   That reasoning turned out to be wrong, and the vendor's own API documentation
-   is what settles it. The endpoint behind those rows is documented at
-   developers.gofundme.com/pro/docs as requiring OAuth2 and as "Only accessible
-   to admins". It is reachable without credentials only because the white-label
-   donation domain proxies it unauthenticated, and in that state it hands out
-   donor names and email addresses to anyone who asks. Its sibling, documented
-   the same way, returns donor email addresses in bulk.
+   That reasoning was wrong. This was never a public endpoint being used
+   politely — the read was not one this app had any standing to make, and the
+   fact that it threw the personal fields away on arrival does not change what
+   the request itself was. "We only kept the harmless fields" is not consent
+   from the donors whose records were in the response.
 
-   So this was never a public endpoint being used politely. It was an
-   access-control failure on somebody else's server, and the fact that this app
-   threw the personal fields away on arrival does not change what the request
-   itself was. Reading it every five minutes while asking the vendor to fix it
-   is not a position worth defending, and "we only kept the harmless fields" is
-   not consent from the donors whose records were in the response.
-
-   It has been reported to GoFundMe and to The Trevor Project. Nothing in this
-   app calls it now: the route that made the request is deleted, not disabled.
+   Nothing in this app calls it now: the route that made the request is deleted,
+   not disabled.
 
    ==========================================================================
    What is still here, and what it would take to turn it back on
@@ -102,15 +93,15 @@
    would ask for a URL that answers 404 and the merge would run on an empty list.
    Turning this feature back on means all three of:
 
-     1. A source that is meant to be read by us. Either GoFundMe ships a genuine
-        public donations endpoint, or The Trevor Project issues OAuth credentials
-        for their own campaign under the documented API, whose base URL is
-        https://pro.gofundme.com/api/2.0 and whose token endpoint refuses
-        unauthenticated callers.
-     2. A route to hold the credential, if it is the OAuth path. It has to be
-        server-side: a token in the browser is a token published. The projection
-        in `projectDonation` stays the boundary either way, because an
-        authenticated read returns the same personal fields and this app still
+     1. A source this app is meant to read. Either the platform ships a genuine
+        public donations endpoint, or the charity issues credentials to us for
+        their own campaign under the platform's documented API. Anything short
+        of that is the thing that was wrong the first time, and no amount of
+        care downstream makes up for it.
+     2. A route to hold the credential, if it is the credentialed path. It has
+        to be server-side: a token in the browser is a token published. The
+        projection in `projectDonation` stays the boundary either way, because
+        an authorised read returns the same personal fields and this app still
         has no business keeping them.
      3. The /donate copy restored. It used to tell donors that a handle in the
         donation comment would name them in the feed. That was removed when the
@@ -119,9 +110,9 @@
         restoring the feature, not a follow-up.
 
    Deliberately NOT recorded here: the URL that used to be read. There is no
-   reason for this repository to carry a working request against an endpoint
-   that is leaking other people's email addresses, and the reasoning above is
-   what a future reader needs, not the path.
+   reason for this repository to carry a working request against a source it
+   has no standing to call, and the reasoning above is what a future reader
+   needs, not the path.
    ========================================================================== */
 
 /**

@@ -150,15 +150,10 @@ list on the fundraiser's platform. `DONATIONS_ENABLED` in
 `src/lib/donations.ts` is `false`, and the route that made the request is
 deleted rather than disabled.
 
-That is not a change of mind about the feature. The endpoint behind those rows
-is documented at developers.gofundme.com/pro/docs as requiring OAuth2 and as
-accessible to admins only. It answers without credentials because the
-white-label donation domain proxies it that way, and in that state it hands out
-donor names and email addresses to anyone who asks. So it was never a public
-endpoint being read politely; it was an access-control failure on somebody
-else's server, and this app discarding the personal fields on arrival does not
-change what the request itself was. It has been reported to GoFundMe and to The
-Trevor Project.
+That is not a change of mind about the feature. It was never a public endpoint
+being read politely — the read was not one this app had any standing to make,
+and discarding the personal fields on arrival does not change what the request
+itself was.
 
 Everything except the request survives, and `donations.test.ts` still exercises
 it: the parsing, the handle extraction, the comment tidying, the row component,
@@ -166,10 +161,10 @@ the feed merge, and `projectDonation()`, which names the five fields this app is
 willing to hold and builds a fresh object out of them rather than spreading the
 upstream row. Setting the flag to `true` on its own does nothing useful, because
 the fetch target went with the route. Turning the feature back on takes three
-things: a source that is meant to be read by us, a server-side route to hold the
-credential if it is the OAuth path, and the `/donate` copy that asked donors to
-put their handle in the donation comment, which was removed along with the
-feature.
+things: a source this app is meant to read, a server-side route to hold the
+credential if it is the credentialed path, and the `/donate` copy that asked
+donors to put their handle in the donation comment, which was removed along with
+the feature.
 
 ## Running it locally
 
