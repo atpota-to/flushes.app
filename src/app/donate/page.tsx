@@ -126,25 +126,61 @@ export default function DonatePage() {
           sources in prose: that paragraph spent four lines saying what these
           two lines say, on a card whose whole job is to be quick.
 
-          Every figure here was checked against the source, not against a
-          summary of it:
+          Every figure was checked against the source, not against a summary of
+          it:
 
+            None, 11% v 7%, 55% / 32% / 8% — Herman JL, Flores AR, Redfield E,
+              "Safety and Privacy in Public Restrooms and Other Gendered
+              Facilities", Williams Institute, UCLA School of Law, February
+              2025.
             58% / aOR 1.66 — Price-Feeney M, Green AE, Dorison SH, "Impact of
               Bathroom Discrimination on Mental Health Among Transgender and
               Nonbinary Youth", J Adolesc Health 2021;68(6):1142-1147,
               doi:10.1016/j.jadohealth.2020.11.001. Online first November 2020,
               which is why The Trevor Project cites it as a 2020 study; 2021 is
               the issue of record and the year printed here.
-            90% / 94%, 8% v 13%, 7% v 18% — The Trevor Project, 2025 U.S.
-              National Survey on the Mental Health of LGBTQ+ Young People,
-              published May 2026, n > 16,000, ages 13-24.
+            8% v 13% — The Trevor Project, 2025 U.S. National Survey on the
+              Mental Health of LGBTQ+ Young People, published May 2026,
+              n > 16,000, ages 13-24.
+
+          Three of the Williams Institute figures need care:
+
+          55% is that brief's number for "not using the restroom when they
+          needed to go", from the 2015 U.S. Transgender Survey. The figure
+          usually quoted from that survey is 59%, which is a different question
+          — avoiding a public restroom out of fear of confrontation. This page
+          cites the brief, so it prints the brief's measure. Do not "correct"
+          it to 59 against a headline somewhere.
+
+          11% is the brief's own Data Points rounding; its running text says
+          "nearly 11%". Rounded, it is the number the Institute publishes
+          itself, and the 7% beside it is the whole point of the pair. Its
+          denominator is not all transgender men — it is transgender men living
+          full time as men who regularly used women's restrooms in the last
+          year, against those who regularly used men's. The row says "who
+          regularly used" for that reason and the clause is not padding: read
+          as a share of all transgender men it is a different and much bigger
+          claim than the one the Institute made.
+
+          Both USTS figures are self-selected survey samples rather than
+          probability samples, which is why the rows say "surveyed" and name no
+          population. The percentages describe respondents.
+
+          "None" is a claim of absence and is stated as what the studies found
+          rather than as a fact about the world: two studies looked and neither
+          found anything, which is what the brief says and all it says.
 
           The 1.66 is stated as odds against the odds of the group who were not
           discriminated against, and never as "1.66 times as likely" or "66%
           more likely": an adjusted odds ratio is not a risk ratio, and both of
           those phrasings claim something the study did not measure. The Trevor
           Project's own press copy says "more than 1.5 times the odds" for this
-          same number. */}
+          same number.
+
+          Two figures that used to be here have gone, both about anti-LGBTQ+
+          policy and pronoun respect rather than about bathrooms: 90% stress or
+          anxiety, and 7% v 18% on pronouns at home. They were strong and they
+          were off-subject on a card attached to a page about bathroom bills. */}
       <section className={styles.section}>
         <h2>Quick facts</h2>
 
@@ -172,6 +208,42 @@ export default function DonatePage() {
             an expression container between text nodes drops the space instead
             of preserving it, which welds the words together. */}
         <ul className={styles.facts} role="list">
+          {/* First, because it is the one that answers the reason these laws
+              are given for. The row breaks the "FIGURE of X" pattern the other
+              four keep, which is deliberate: a finding of nothing is a
+              different kind of fact and reads as one. */}
+          <li className={styles.fact}>
+            <span className={styles.factFigure}>None</span>
+            <p>
+              Two studies looked for evidence that letting transgender people
+              use the bathroom matching their gender identity makes anyone else
+              less safe. Neither found any: one matched Massachusetts towns
+              with those protections against towns without and read the
+              assault, sex crime and voyeurism reports on either side of the
+              change, and the other found no rise in violent crime by strangers
+              across states and
+              counties.<sup className={styles.cite}>1</sup>
+            </p>
+          </li>
+          <li className={styles.fact}>
+            <span className={styles.factFigure}>11%</span>
+            <p>
+              of transgender men who regularly used women&rsquo;s restrooms,
+              which is the door a bathroom bill sends them to, were verbally
+              harassed in one. Among the transgender men who used men&rsquo;s
+              restrooms instead, it was
+              7%.<sup className={styles.cite}>1</sup>
+            </p>
+          </li>
+          <li className={styles.fact}>
+            <span className={styles.factFigure}>55%</span>
+            <p>
+              of transgender adults surveyed did not use a restroom when they
+              needed to go. 32% avoided eating and drinking so they would not
+              have to, and 8% got a urinary tract or kidney problem out of
+              it.<sup className={styles.cite}>1</sup>
+            </p>
+          </li>
           <li className={styles.fact}>
             <span className={styles.factFigure}>58%</span>
             <p>
@@ -180,16 +252,7 @@ export default function DonatePage() {
               identity. Their odds of a suicide attempt in the past year were
               1.66 times those of the young people who had not been, after
               adjusting for the other discrimination they
-              reported.<sup className={styles.cite}>1</sup>
-            </p>
-          </li>
-          <li className={styles.fact}>
-            <span className={styles.factFigure}>90%</span>
-            <p>
-              of LGBTQ+ young people said recent anti-LGBTQ+ laws, policies and
-              debates had caused them stress or anxiety. Among transgender and
-              nonbinary young people it was
-              94%.<sup className={styles.cite}>2</sup>
+              reported.<sup className={styles.cite}>2</sup>
             </p>
           </li>
           <li className={styles.fact}>
@@ -198,24 +261,32 @@ export default function DonatePage() {
               of transgender and nonbinary young people with a gender-neutral
               bathroom at school had attempted suicide in the past year. Of
               those without one,
-              13%.<sup className={styles.cite}>2</sup>
-            </p>
-          </li>
-          <li className={styles.fact}>
-            <span className={styles.factFigure}>7%</span>
-            <p>
-              of transgender and nonbinary young people whose whole household
-              respected their pronouns had attempted suicide in the past year.
-              Where nobody in the household did,
-              18%.<sup className={styles.cite}>2</sup>
+              13%.<sup className={styles.cite}>3</sup>
             </p>
           </li>
         </ul>
 
         {/* aria-label rather than a visible "Sources" heading: a list is
             nameable by the author, so a screen reader announces what this is
-            without the page spending a line saying it. */}
+            without the page spending a line saying it.
+
+            Ordered by first use above, which is what puts the Williams
+            Institute at 1 and moved the other two down. If a fact is ever
+            reordered, the markers and this list have to be renumbered
+            together, because <ol> counts and does not read. */}
         <ol className={styles.sources} aria-label="Sources">
+          <li>
+            Herman, Flores and Redfield,{' '}
+            <a
+              href="https://williamsinstitute.law.ucla.edu/publications/safety-in-restrooms-and-facilites/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Safety and Privacy in Public Restrooms and Other Gendered
+              Facilities
+            </a>
+            , Williams Institute at UCLA School of Law, 2025.
+          </li>
           <li>
             Price-Feeney, Green and Dorison,{' '}
             <a
