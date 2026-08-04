@@ -4,7 +4,8 @@ The Internet's Bathroom. Post what you're doing in the bathroom; it gets
 written to your own AT Protocol repository as an `im.flushing.right.now`
 record, not to a database this app owns.
 
-It also raises money for The Trevor Project and handles none of it; see
+It also raises money for The Trevor Project, a suicide prevention and crisis
+intervention nonprofit for LGBTQ+ young people; see
 [The fundraiser](#the-fundraiser).
 
 Live at [flushes.app](https://flushes.app).
@@ -65,17 +66,37 @@ record after the fact only makes it vanish with no explanation.
 
 Flushes raises money for The Trevor Project at
 [give.thetrevorproject.org/flushes](https://give.thetrevorproject.org/flushes).
+
+The subject of the appeal is bathroom bills: laws dictating which public
+restroom a person is allowed to use, typically the one matching the sex on their
+birth certificate rather than the one matching who they are. `/donate` makes the
+argument and carries the counted figures behind it, each cited to the study it
+came from and annotated with what that study did and did not measure. `/about`
+gives it two sentences and a link here. The argument itself is four short
+sentences, and they live in `STATEMENT_LEAD`, `STATEMENT_WHY` and `ASK` rather
+than on any page, so no surface can restate it slightly differently.
+
 No money passes through this app. `/donate` is the only page that links out to
 the charity's platform and the giving happens there, so there is no payment
 handling here, no charitable-solicitation registration, and no question about
 where the money went, because it never touched this deployment.
 
-`src/lib/fundraiser.ts` holds the campaign's facts and every line of its copy.
-The home masthead, `/donate`, `/about`, `/stats` and the line that appears after
-your first flush all read the same constants, so five surfaces cannot drift into
-saying five slightly different things. The register in that file is plain on
-purpose: the rest of Flushes is silly, and the sentences that make the ask are
-not.
+`src/lib/fundraiser.ts` holds the campaign's facts and every line of its copy,
+read by the home masthead, `/donate`, `/about`, `/stats`, the line that appears
+after your first flush, the bar and buttons that carry the ask, and the site's
+own share card. Four rules hold across all of them, and the reasoning for each
+sits on the constant it belongs to: the register stays plain, because Flushes is
+silly and the ask is not; no puns and no bathroom humour; no guilt; and one ask
+per surface. The
+buttons name the charity instead of reading a bare "Donate", which on a site's
+own page means "give money to this site" to everybody who has ever seen one. The
+footer is the one deliberate exception, where the label is a signpost rather
+than a pitch.
+
+The masthead's stance line, `ALL_GENDER_LINE`, is the one piece of this that is
+neither an ask nor a link. It sits under the tagline and on the share card, and
+it is what makes the bar beneath it make sense to somebody who never clicks
+anything.
 
 ### The running total, and its two sources
 
