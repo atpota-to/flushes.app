@@ -382,8 +382,8 @@ export function formatAsOf(iso: string | null): string | null {
    ==========================================================================
 
    Written once, reused everywhere, and deliberately in a different register
-   from the rest of the app. Flushes is a joke; these three sentences are not,
-   and the moment they start doing bits the joke and the ask both stop working.
+   from the rest of the app. Flushes is silly; these three sentences are not,
+   and the moment they start doing bits the app and the ask both stop working.
    No puns, no bathroom humour, no guilt, and one ask per surface.
 
    The pieces are separate strings rather than one paragraph because the
@@ -396,16 +396,48 @@ export function formatAsOf(iso: string | null): string | null {
    what the sentences can assume; the reasons are on the constants.
    ========================================================================== */
 
-/** The turn. Two sentences, and the whole argument is in them. */
+/**
+ * The turn. Two sentences, and the whole argument is in them.
+ *
+ * This called Flushes "a joke about bathrooms" for a long time, and the word
+ * was wrong about its own site. A joke is a thing with a punchline that is
+ * over once you have heard it; Flushes is a silly app that people open every
+ * day, which is why /about calls the start of it "a bit" rather than a gag.
+ * "Joke" also handed away more than the sentence meant to: it said the whole
+ * thing was unserious, on the one page where the site asks to be taken
+ * seriously about something else.
+ *
+ * Both sentences carry the same adjective, because the repetition is the
+ * mechanism rather than an accident of phrasing: light thing, same word, not
+ * light at all. Anything replacing this has to keep two properties. The first
+ * sentence says what Flushes is about, or the jump to bathroom bills in the
+ * second has nothing to hinge on. The second is about bathroom bills by name,
+ * because STATEMENT_WHY opens with "They" and carries no antecedent of its own
+ * — see FLUSH_NOTE_WHY, which exists because that pronoun had nothing to point
+ * at on the one surface this lead does not run above.
+ */
 export const STATEMENT_LEAD =
-  'Flushes is a joke about bathrooms. Bathroom bills are not a joke.';
+  'Flushes is a silly app about going to the bathroom. Bathroom bills are not silly.';
 
 /** What the bills actually do, in one sentence. */
 export const STATEMENT_WHY =
   'They make a normal daily thing dangerous for trans people.';
 
-/** The ask. One sentence, no imperative stacking, no second request. */
-export const ASK = `If this site made you laugh, put a few dollars toward ${ORG_NAME}.`;
+/**
+ * The ask. One sentence, no imperative stacking, no second request.
+ *
+ * "Made you smile" and not "made you laugh", which is what it said while
+ * STATEMENT_LEAD above it still called the site a joke. A laugh is what you
+ * owe a joke; a smile is what a silly app actually gets, most days, from
+ * somebody posting that they went to the bathroom. The smaller claim is also
+ * the easier one to have met, and this sentence only works on a reader who
+ * agrees with its premise.
+ *
+ * It names Flushes rather than "this site" for the same reason: the whole
+ * statement now opens on the name, and a pronoun for it three sentences later
+ * is a step further away from the reader, not closer.
+ */
+export const ASK = `If Flushes made you smile, put a few dollars toward ${ORG_NAME}.`;
 
 /**
  * The post-flush line's own why, in place of STATEMENT_WHY.
@@ -422,11 +454,13 @@ export const FLUSH_NOTE_WHY =
 /**
  * The post-flush line's ask, in place of ASK.
  *
- * Two differences from ASK, both because of where it appears. It says "enjoying
- * Flushes" rather than "this site made you laugh", because the reader has just
- * posted a flush and is plainly still here. And it names the fundraiser rather
- * than only the charity, so the surface furthest from /donate still says the
- * money goes to a campaign of ours running on the charity's platform.
+ * Two differences from ASK, both because of where it appears. It says "you're
+ * enjoying Flushes", present and ongoing, where ASK says "Flushes made you
+ * smile" and puts it in the past: this lands on somebody who has just posted a
+ * flush and is plainly still here, so the past tense would be describing a
+ * visit they have not finished. And it names the fundraiser rather than only
+ * the charity, so the surface furthest from /donate still says the money goes
+ * to a campaign of ours running on the charity's platform.
  */
 export const FLUSH_NOTE_ASK = `If you’re enjoying Flushes, contribute a few dollars towards our fundraiser for ${ORG_NAME}.`;
 
@@ -467,6 +501,40 @@ export const SHORT_ASK = 'Raising for trans kids';
  * reading as protesting.
  */
 export const ASK_CTA = `Donate to ${ORG_NAME}`;
+
+/**
+ * The trans flag, at the end of every donate control in the app.
+ *
+ * Written here rather than typed into each of the four buttons, because it is
+ * not one character. It is U+1F3F3 U+FE0F U+200D U+26A7 U+FE0F — a waving white
+ * flag, a variation selector, a zero-width joiner, the transgender symbol, and
+ * another variation selector — and every part of that is invisible in an
+ * editor. A copy that loses the joiner renders as a white flag followed by a
+ * loose ⚧, which is a different thing on a button asking for money for trans
+ * kids. One constant, and the codepoints are asserted in the test suite.
+ *
+ * It is decoration and not label: every button it sits on already says what it
+ * does in words, so each one renders it inside an aria-hidden span rather than
+ * letting a screen reader read "transgender flag" after a complete sentence.
+ *
+ * Every call site does the same two things with it, and both are load-bearing:
+ *
+ *   1. Joins it to the label with an escaped U+00A0 rather than a space.
+ *      "Donate to The Trevor Project" wraps to two lines inside its own button
+ *      on a 320px phone, and an ordinary space there lets the flag fall onto a
+ *      line by itself. The escape and not a typed non-breaking space, because
+ *      the character is invisible in an editor and the next person would tidy
+ *      it into an ordinary one.
+ *   2. Wraps the label and the flag together in one element. Every one of the
+ *      four controls is a flex container, and flex makes an anonymous item out
+ *      of each text run — so an unwrapped label and flag are two items, the
+ *      non-breaking space between them binds nothing, and a label that wraps
+ *      leaves the flag floating beside it, vertically centred against two
+ *      lines. Inside one wrapper it is ordinary inline text again and (1)
+ *      works. This is the bug that looks fixed at every width you happen to
+ *      test at and appears at 320px.
+ */
+export const TRANS_FLAG = '\u{1F3F3}\u{FE0F}\u{200D}\u{26A7}\u{FE0F}';
 
 /**
  * The site's stance, sitting under the tagline.

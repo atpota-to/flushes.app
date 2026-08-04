@@ -641,8 +641,8 @@ export async function resolveDidToHandleCached(
  * **A failure to ask is never cached.** This is the whole reason `fetchJson`
  * grew an outcome type. The previous version wrote `null` into `pdsCache` for
  * any failure at all, so one aborted lookup — and aborts are routine, since
- * `mapWithConcurrency` runs these under a 5s route budget — recorded "this DID
- * has no usable PDS" for ten minutes. Measured: a cold-start burst of 60
+ * callers run these under a route deadline — recorded "this DID has no usable
+ * PDS" for ten minutes. Measured: a cold-start burst of 60
  * concurrent requests for one real flush's OG card served the generic fallback
  * 25 times, and a serial run poisoned the cache on its first failure and then
  * served the generic PNG for every subsequent card until the process restarted.
@@ -746,43 +746,4 @@ export async function getRecord(
   if (body.value === undefined) return null;
 
   return { uri: body.uri, cid: body.cid, value: body.value };
-}
-
-/**
- * Run `worker` over `items` with at most `limit` in flight, dropping the ones
- * that return null or throw.
- *
- * Hydrating a flush's interactions means one PDS round trip per author, so it
- * is the only expensive thing the read routes do and it is the only place they
- * can fall over. The discipline is the same in both of them: bounded fan-out
- * so we don't open a hundred sockets at a stranger's server, and per-item
- * failure so one dead PDS costs one reaction rather than the whole response.
- *
- * Results keep the order of `items`; callers re-sort as they need to. This
- * lives in `pds.ts` because both interaction routes need it and hydration is
- * the only thing it is used for.
- */
-export async function mapWithConcurrency<In, Out>(
-  items: readonly In[],
-  limit: number,
-  worker: (item: In, index: number) => Promise<Out | null>,
-): Promise<Out[]> {
-  const results: (Out | null)[] = new Array<Out | null>(items.length).fill(null);
-  let next = 0;
-
-  const runners = Array.from({ length: Math.min(Math.max(limit, 1), items.length) }, async () => {
-    for (;;) {
-      const index = next++;
-      if (index >= items.length) return;
-      try {
-        results[index] = await worker(items[index], index);
-      } catch {
-        // Deliberately swallowed: a worker that throws is one skipped record.
-        results[index] = null;
-      }
-    }
-  });
-
-  await Promise.all(runners);
-  return results.filter((value): value is Out => value !== null);
 }

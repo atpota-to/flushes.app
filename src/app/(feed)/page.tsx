@@ -31,6 +31,7 @@ import { FLUSHING_NSID } from '@/lib/oauth/scopes';
 import { stickerPlacementFor } from '@/lib/sticker-placement';
 import { toReactionEmoji, type ReactionEmoji } from '@/lib/reaction-emoji';
 import { parseAtUri, type FlushEntry } from '@/lib/types/flush';
+import { insertByRecency } from '@/lib/flush-order';
 import type { HydratedReply, InteractionCounts, StrongRef } from '@/lib/types/interactions';
 import { fetchJson, isAbortError, errorMessage, useJsonQuery } from '@/lib/fetch-json';
 import { useFlushActions } from '@/lib/useFlushActions';
@@ -317,6 +318,12 @@ export default function Home() {
   //   refreshing  - the list stays mounted; the Refresh button says so
   //   loadingMore - the list stays mounted; the Load-older button says so
   const [entries, setEntries] = useState<FlushEntry[]>([]);
+  // Opaque keyset cursor from the API — `(sort_at, id)` of the last row the
+  // database returned. The client used to derive this itself by digging the
+  // oldest numeric id out of the list, which meant it had to know the feed's
+  // ordering and special-case live rows that have no id yet. Null means the
+  // bottom of the feed, so the Load-older button has something to hide on.
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -360,7 +367,14 @@ export default function Home() {
       setEntries((current) =>
         // A create can arrive twice (reconnect replay), and our own flush
         // arrives here as well as via the optimistic path, so uri is the guard.
-        current.some((e) => e.uri === entry.uri) ? current : [entry, ...current],
+        //
+        // Placed by timestamp rather than prepended. Almost every live arrival
+        // is genuinely the newest and lands at the front either way, but a
+        // record written with a backdated createdAt is exactly what put
+        // yesterday evening's flushes above this morning's in the old feed —
+        // and an unconditional prepend would reintroduce that on the client
+        // after the server stopped doing it.
+        current.some((e) => e.uri === entry.uri) ? current : insertByRecency(current, entry),
       );
       setNewEntryUris((current) => {
         const next = new Set(current);
@@ -1191,12 +1205,15 @@ export default function Home() {
         ? `/api/bluesky/feed-simple?refresh=true&_t=${timestamp}`
         : `/api/bluesky/feed-simple?_t=${timestamp}`;
 
-      const data = await fetchJson<{ entries?: FlushEntry[] }>(url, {
+      const data = await fetchJson<{ entries?: FlushEntry[]; nextCursor?: string | null }>(url, {
         signal: controller.signal,
         noStore: true,
       });
       const received = data.entries ?? [];
       const receivedUris = new Set(received.map((entry) => entry.uri));
+      // A fresh first page resets the walk; anything already loaded below it is
+      // replaced by `setEntries(received)` a few lines down.
+      setNextCursor(data.nextCursor ?? null);
 
       // Highlight rows that are new to this tab, but never one of our own
       // optimistic rows: it is already on screen and animating it in again
@@ -1235,14 +1252,10 @@ export default function Home() {
 
   // Append the next page of older entries.
   const loadOlderEntries = async () => {
-    // The cursor must be a database id, and live rows from Jetstream are keyed
-    // by uri because no row exists for them yet. They are prepended, so the
-    // last entry is normally a database row anyway — but find the last numeric
-    // id explicitly rather than depending on that.
-    const oldestEntry = [...entries]
-      .reverse()
-      .find((entry) => typeof entry.id === 'number' || /^\d+$/.test(String(entry.id)));
-    if (!oldestEntry) return;
+    // The API hands out the cursor, so there is nothing to derive from the list
+    // — which is what the old code did, and it had to skip live rows that have
+    // no database id yet to do it. Null is the bottom of the feed.
+    if (!nextCursor) return;
 
     setLoadingMore(true);
     setError(null);
@@ -1253,17 +1266,23 @@ export default function Home() {
     latestOlderFetch.current = controller;
 
     try {
-      const url = `/api/bluesky/feed-simple?before=${oldestEntry.id}&_t=${Date.now()}`;
-      const data = await fetchJson<{ entries?: FlushEntry[] }>(url, {
+      const url = `/api/bluesky/feed-simple?before=${encodeURIComponent(nextCursor)}&_t=${Date.now()}`;
+      const data = await fetchJson<{ entries?: FlushEntry[]; nextCursor?: string | null }>(url, {
         signal: controller.signal,
         noStore: true,
       });
 
       const older = data.entries ?? [];
+      setNextCursor(data.nextCursor ?? null);
       if (older.length > 0) {
         // The list is never unmounted now, so the scroll position never moves
         // and the old save/restore around this append is gone.
-        setEntries((current) => [...current, ...older]);
+        // De-duped by uri: a live arrival can already be holding a row this
+        // page also returns, and keyset paging means that row is not skipped.
+        setEntries((current) => {
+          const held = new Set(current.map((entry) => entry.uri));
+          return [...current, ...older.filter((entry) => !held.has(entry.uri))];
+        });
       }
     } catch (err) {
       // This branch used to report an aborted request as a failure.
@@ -1686,16 +1705,19 @@ export default function Home() {
                     );
                   })}
 
-                  {/* Only when there are flushes to page back from.
-                      `feedRows` can be non-empty on donations alone — the index
-                      being unreachable is exactly when that happens — and
-                      `loadOlderEntries` needs a database id for its cursor, so
-                      the button would have been on screen doing nothing. */}
+                  {/* Two conditions, answering two different questions.
+                      `entries.length` because `feedRows` can be non-empty on
+                      donations alone — the index being unreachable is exactly
+                      when that happens — and there is nothing to page back
+                      from. `nextCursor` because the API hands one out until
+                      the bottom of the feed, and null means there is nothing
+                      further to walk to. */}
                   {entries.length > 0 && (
                   <button
                     className={styles.loadMoreButton}
                     onClick={loadOlderEntries}
-                    disabled={loadingMore || refreshing}
+                    disabled={loadingMore || refreshing || !nextCursor}
+                    hidden={!nextCursor}
                   >
                     {loadingMore && (
                       <span className={styles.buttonSpinner} aria-hidden="true" />
