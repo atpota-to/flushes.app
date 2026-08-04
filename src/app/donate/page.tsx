@@ -58,9 +58,14 @@ export default function DonatePage() {
           for the reader who wants to know more before deciding, and none of it
           asks again. */}
       <section className={styles.appeal}>
-        <p className={styles.lead}>{STATEMENT_LEAD}</p>
-        <p className={styles.lead}>{STATEMENT_WHY}</p>
-        <p className={styles.ask}>{ASK}</p>
+        {/* One paragraph, not three. The pieces are separate constants
+            because other surfaces take only some of them (see lib/fundraiser),
+            but /donate takes all three and they are four short sentences of a
+            single argument — set apart they read as a stack of pronouncements
+            with nothing between them. */}
+        <p className={styles.lead}>
+          {STATEMENT_LEAD} {STATEMENT_WHY} {ASK}
+        </p>
 
         <a
           className={styles.donateButton}
@@ -133,16 +138,11 @@ export default function DonatePage() {
           </a>{' '}
           before giving them anything.
         </p>
-      </section>
 
-      <section className={styles.section}>
-        <h2>If you cannot give</h2>
-        <p>
-          Then do not. This is a website about flushing toilets and nobody owes
-          it anything. Sharing the link, or knowing what a bathroom bill
-          actually does the next time one comes up where you live, is worth more
-          than a guilty five dollars.
-        </p>
+        {/* The way back out, and on the last card rather than a card of their
+            own: these are --sky-softer pills drawn to sit on --panel, and the
+            page ground would leave them barely a shade off it. They outlived
+            the "If you cannot give" section they used to close. */}
         <div className={styles.actionLinks}>
           <Link href="/" className={styles.actionLink}>
             Back to the feed
