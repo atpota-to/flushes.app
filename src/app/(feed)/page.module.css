@@ -1391,3 +1391,125 @@
     animation: none;
   }
 }
+
+/* ==========================================================================
+   The hundredth
+
+   A milestone sticker arrives with four sparkles thrown off it.
+
+   No markup for them: two come off .sticker and two off .stickerEmoji, as
+   pseudo-elements, which is four without either page.tsx or the profile page
+   needing to render a single extra span for a decoration. Both files carry the
+   same sticker, so both carry this.
+
+   The shape AND the colour are the wall's own sparkle — the same eight-point
+   clip-path and the same --glint-core / --glint pair that .glints span uses in
+   globals.css — so the app has one sparkle rather than two that nearly match.
+
+   These ran --glint-core into --warn first, on the reasoning that the burst
+   should belong to the amber sticker it is celebrating. Rendered, that was
+   wrong twice over: --warn is #8a5a12, a dark brown picked to be legible as
+   TEXT on --warn-soft, and as a fill it came out muddy rather than warm. The
+   blue reads as a catch of light, which is what a sparkle is.
+
+   They run once. An infinite loop on a row that stays on screen would turn a
+   moment into a decoration, and the sticker is already permanent.
+   ========================================================================== */
+
+.sticker::before,
+.sticker::after,
+.stickerEmoji::before,
+.stickerEmoji::after {
+  content: '';
+  position: absolute;
+  width: var(--spark-size, 12px);
+  height: var(--spark-size, 12px);
+  background: radial-gradient(circle at 50% 50%, var(--glint-core) 0%, var(--glint) var(--glint-core-stop));
+  clip-path: polygon(
+    50% 0%, 59% 41%, 100% 50%, 59% 59%,
+    50% 100%, 41% 59%, 0% 50%, 41% 41%
+  );
+  filter: drop-shadow(0 0 5px var(--glint-glow));
+  opacity: 0;
+  pointer-events: none;
+  animation: stickerSparkle 900ms var(--ease-out) backwards;
+}
+
+/* Out and away, fading as it goes. The travel is a custom property per corner
+   so one keyframe list serves all four. */
+@keyframes stickerSparkle {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.2) rotate(-40deg);
+  }
+  35% {
+    opacity: 1;
+    transform: translate(var(--spark-x), var(--spark-y)) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--spark-x) * 1.6), calc(var(--spark-y) * 1.6))
+      scale(0.35) rotate(28deg);
+  }
+}
+
+/* Four corners, four delays. Uneven spacing, because four sparkles on one
+   beat read as a single flash rather than as a burst — the same reason the
+   wall's glints are unevenly delayed and the nav roll's nudge is two shakes
+   of different sizes. The sticker's own entrance is --dur-3 on a spring, so
+   nothing here starts before ~180ms and the pill has landed first. */
+.sticker::before {
+  top: -4px;
+  left: -2px;
+  --spark-x: -10px;
+  --spark-y: -9px;
+  --spark-size: 18px;
+  animation-delay: 180ms;
+}
+
+.sticker::after {
+  top: 50%;
+  right: -4px;
+  --spark-x: 11px;
+  --spark-y: -6px;
+  --spark-size: 14px;
+  animation-delay: 310ms;
+}
+
+/* .stickerEmoji is the containing block for its own two. It is an inline-level
+   span in a flex row, so it needs to be positioned for that and nothing else
+   about it changes. */
+.stickerEmoji {
+  position: relative;
+}
+
+.stickerEmoji::before {
+  bottom: -3px;
+  left: -6px;
+  --spark-x: -9px;
+  --spark-y: 9px;
+  --spark-size: 13px;
+  animation-delay: 250ms;
+}
+
+.stickerEmoji::after {
+  top: -6px;
+  left: 2px;
+  --spark-x: 4px;
+  --spark-y: -11px;
+  --spark-size: 15px;
+  animation-delay: 420ms;
+}
+
+/* Gone entirely rather than merely still. The 0.01ms rule in globals.css would
+   land these on their final keyframe, which is opacity 0 — correct by luck
+   rather than by intent, and one edit away from leaving four stars frozen on
+   the card. This says it on purpose, the same way .glints does. */
+@media (prefers-reduced-motion: reduce) {
+  .sticker::before,
+  .sticker::after,
+  .stickerEmoji::before,
+  .stickerEmoji::after {
+    display: none;
+  }
+}
