@@ -25,6 +25,14 @@ import ContributionGraph from '@/components/ContributionGraph';
 import AchievementGrid from '@/components/AchievementGrid';
 import FlushBuddies from '@/components/FlushBuddies';
 import { computeAchievements } from '@/lib/achievements';
+import {
+  buildActivityChart,
+  dayKey,
+  monthKey,
+  type ActivityBucket,
+  type ActivityChart,
+  type ChartGranularity,
+} from '@/lib/activity-chart';
 import { daysInGraphWindow } from '@/lib/contribution-graph';
 import { isAllowedEmoji } from '@/lib/flush-emoji';
 import { milestoneFor } from '@/lib/milestones';
@@ -112,12 +120,15 @@ const MAX_PROFILE_RECORDS = 2000;
 const FEED_PAGE_SIZE = 25;
 
 /**
- * Hard ceiling on the number of bars in the activity chart. The window is
- * derived from the data (first month with a flush through the current month),
- * and a single record with a bogus createdAt would otherwise stretch that to
- * hundreds of hairline bars.
+ * How many bars the activity chart draws before it tightens up.
+ *
+ * The bars are flex children with a minimum width, so past a certain count
+ * they stop sharing the card and start overflowing it — 30 daily bars at the
+ * card's normal 6px/4px will not fit a 360px phone. Everything above this
+ * count gets the narrower geometry instead. The number itself is where a
+ * monthly window stops looking sparse and a daily one starts looking crowded.
  */
-const MAX_CHART_MONTHS = 24;
+const DENSE_CHART_BARS = 16;
 
 /** Both batch routes cap at 25 uris. Their query shapes differ and nothing
  *  hides it: `/api/flush/interactions` wants `uri` REPEATED, `/api/flushes/
@@ -261,14 +272,6 @@ interface RollUpData {
   mostFrequentTime: string;
 }
 
-/** `YYYY-MM` for a date, the key both the chart and the month tally use. */
-const monthKey = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-
-/** `YYYY-MM-DD` for a date. */
-const dayKey = (date: Date) =>
-  `${monthKey(date)}-${String(date.getDate()).padStart(2, '0')}`;
-
 const formatMonthKey = (key: string, withYear = false) => {
   const [year, month] = key.split('-');
   const date = new Date(parseInt(year), parseInt(month) - 1);
@@ -276,6 +279,48 @@ const formatMonthKey = (key: string, withYear = false) => {
     undefined,
     withYear ? { month: 'short', year: 'numeric' } : { month: 'short' },
   );
+};
+
+/**
+ * `2026-08-04` as a date the reader recognises.
+ *
+ * Built from the parts rather than handed to `new Date(key)`, which reads a
+ * bare `YYYY-MM-DD` as midnight *UTC* and formats it back as the 3rd for
+ * everyone west of Greenwich — the same off-by-one-day the chart's keys are
+ * local-time in order to avoid.
+ */
+const formatDayKey = (key: string) => {
+  const [year, month, day] = key.split('-');
+  const date = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
+  return date.toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+};
+
+/** What one bar covers, for its tooltip: a day, a week, or a month. */
+const formatBucket = (bucket: ActivityBucket, granularity: ChartGranularity) => {
+  if (granularity === 'month') return formatMonthKey(bucket.key, true);
+  if (granularity === 'week') return `Week of ${formatDayKey(bucket.key)}`;
+  return formatDayKey(bucket.key);
+};
+
+/**
+ * The pills under either end of the chart.
+ *
+ * They name the window rather than the end buckets, which is why the right-hand
+ * one is the last bucket's *end*: a weekly window closes on the week containing
+ * today, and labelling it with the Saturday that week runs to would print a
+ * date in the future under a chart that stops at this morning.
+ */
+const chartRangeLabels = (chart: ActivityChart): [string, string] => {
+  const first = chart.buckets[0];
+  const last = chart.buckets[chart.buckets.length - 1];
+  if (chart.granularity === 'month') {
+    return [formatMonthKey(first.key, true), formatMonthKey(last.key, true)];
+  }
+  return [formatDayKey(first.key), formatDayKey(last.endKey)];
 };
 
 const formatHour = (hour: number) => {
@@ -327,7 +372,7 @@ export default function ProfilePage() {
   const [error, setError] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [flushesPerDay, setFlushesPerDay] = useState<number>(0);
-  const [chartData, setChartData] = useState<{date: string, count: number}[]>([]);
+  const [chart, setChart] = useState<ActivityChart | null>(null);
   const [emojiStats, setEmojiStats] = useState<EmojiStat[]>([]);
   const [rollUpData, setRollUpData] = useState<RollUpData | null>(null);
   const {
@@ -1017,7 +1062,7 @@ export default function ProfilePage() {
       setTotalCount(0);
       setVisibleCount(FEED_PAGE_SIZE);
       setRollUpData(null);
-      setChartData([]);
+      setChart(null);
       setEmojiStats([]);
       setFlushesPerDay(0);
       // Clearing the DID is what retires the previous profile's stats: the
@@ -1284,56 +1329,15 @@ export default function ProfilePage() {
         const perDay = parseFloat((datedEntries.length / activeDaysCount).toFixed(1));
         setFlushesPerDay(perDay);
 
-        // Generate chart data (group by month).
-        //
-        // The window runs from the first month with a flush to the current
-        // month, so it follows the calendar. It used to be pinned to Jan-Dec
-        // 2025: once the year turned, later months fell outside the zero-fill
-        // and were appended as an unlabelled tail past the December bar.
-        const chartDataMap = new Map<string, number>();
-        const now = new Date();
-        const firstEntryDate = datedEntries.reduce(
-          (earliest, { date }) => (date < earliest ? date : earliest),
-          datedEntries[0].date,
-        );
-
-        const oldestAllowed = new Date(
-          now.getFullYear(),
-          now.getMonth() - (MAX_CHART_MONTHS - 1),
-          1,
-        );
-        const firstEntryMonth = new Date(
-          firstEntryDate.getFullYear(),
-          firstEntryDate.getMonth(),
-          1,
-        );
-        const startMonth = firstEntryMonth > oldestAllowed ? firstEntryMonth : oldestAllowed;
-        const endMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
-        const cursorMonth = new Date(startMonth);
-        while (cursorMonth <= endMonth) {
-          chartDataMap.set(monthKey(cursorMonth), 0);
-          cursorMonth.setMonth(cursorMonth.getMonth() + 1);
-        }
-
-        // Count into the zero-filled window; anything older than it is off the
-        // left edge of the chart and is deliberately dropped.
-        datedEntries.forEach(({ date }) => {
-          const month = monthKey(date);
-          if (chartDataMap.has(month)) {
-            chartDataMap.set(month, chartDataMap.get(month)! + 1);
-          }
-        });
-
-        // Convert map to array and sort by date
-        const chartDataArray = Array.from(chartDataMap.entries())
-          .map(([month, count]): {date: string, count: number} => ({ date: month, count }))
-          .sort((a, b) => a.date.localeCompare(b.date));
-
-        setChartData(chartDataArray);
+        // The window, and the size of the bars filling it, both come from
+        // lib/activity-chart: months once there is a year of history, weeks or
+        // days before that, and never less than the last thirty days. It used
+        // to be months unconditionally, which drew an account's first week as a
+        // single bar the width of the card.
+        setChart(buildActivityChart(datedEntries.map(({ date }) => date), new Date()));
       } else {
         setFlushesPerDay(0);
-        setChartData([]);
+        setChart(null);
       }
     } catch (err) {
       // An abort is a handle change or an unmount, not a failure to report.
@@ -1360,8 +1364,11 @@ export default function ProfilePage() {
     .charAt(0)
     .toUpperCase();
 
-  // Hoisted out of the bar loop, which recomputed the maximum once per bar.
-  const chartMax = chartData.reduce((max, point) => Math.max(max, point.count), 0);
+  // A chart whose busiest bucket is 0 is a zero-filled window with nothing in
+  // it — every bar empty, which renders as a silent blank box. Narrowed to null
+  // here so the card can say so in words instead.
+  const activityChart = chart !== null && chart.max > 0 ? chart : null;
+  const chartRange = activityChart ? chartRangeLabels(activityChart) : null;
 
   // Memoised because the batch effect below depends on it: a fresh array every
   // render would re-run that effect on every render, including the ones the
@@ -1644,33 +1651,52 @@ export default function ProfilePage() {
             {flushesPerDay > 0 && `, averaging ${flushesPerDay} ${flushesPerDay === 1 ? 'flush' : 'flushes'} per active day`}
           </p>
 
-          {/* chartMax of 0 means the window is zero-filled but every bar is
-              empty, which used to render as a silent blank chart. */}
-          {chartMax > 0 ? (
+          {activityChart && chartRange ? (
             <>
-              <div className={styles.chartContainer}>
-                {chartData.map((dataPoint, index) => {
-                  // Calculate height percentage (max of 100%)
-                  const heightPercent = dataPoint.count === 0 ? 0 : Math.min(100, (dataPoint.count / chartMax) * 100);
+              {/* One image rather than a row of unlabelled boxes: the bars are
+                  divs carrying a pointer-only `title`, so without this the
+                  whole chart is silent, and what one bar covers now depends on
+                  how much history the account has. */}
+              <div
+                className={
+                  activityChart.buckets.length > DENSE_CHART_BARS
+                    ? `${styles.chartContainer} ${styles.chartDense}`
+                    : styles.chartContainer
+                }
+                role="img"
+                aria-label={
+                  `Flushes per ${activityChart.granularity}, ` +
+                  `${chartRange[0]} to ${chartRange[1]}. ` +
+                  `Busiest ${activityChart.granularity}: ${activityChart.max} ` +
+                  `${activityChart.max === 1 ? 'flush' : 'flushes'}.`
+                }
+              >
+                {activityChart.buckets.map((bucket) => {
+                  // A share of the tallest bar, with a floor in pixels. At day
+                  // granularity a single flush next to a busy day's dozen is
+                  // under 9% of the plot, and a bar that short is
+                  // indistinguishable from a day with nothing in it. An empty
+                  // bucket still draws nothing at all rather than a stub that
+                  // could be misread as one flush.
+                  const height =
+                    bucket.count === 0
+                      ? '0'
+                      : `max(4px, ${Math.min(100, (bucket.count / activityChart.max) * 100)}%)`;
 
                   return (
                     <div
-                      key={index}
+                      key={bucket.key}
                       className={styles.chartBar}
-                      style={{ height: `${heightPercent}%` }}
-                      title={`${formatMonthKey(dataPoint.date, true)}: ${dataPoint.count} ${dataPoint.count === 1 ? 'flush' : 'flushes'}`}
+                      style={{ height }}
+                      title={`${formatBucket(bucket, activityChart.granularity)}: ${bucket.count} ${bucket.count === 1 ? 'flush' : 'flushes'}`}
                     />
                   );
                 })}
               </div>
 
               <div className={styles.chartLegend}>
-                <span className={styles.chartLegendItem}>
-                  {formatMonthKey(chartData[0].date, true)}
-                </span>
-                <span className={styles.chartLegendItem}>
-                  {formatMonthKey(chartData[chartData.length - 1].date, true)}
-                </span>
+                <span className={styles.chartLegendItem}>{chartRange[0]}</span>
+                <span className={styles.chartLegendItem}>{chartRange[1]}</span>
               </div>
 
               <button

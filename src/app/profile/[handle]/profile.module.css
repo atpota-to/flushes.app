@@ -365,7 +365,7 @@
   position: relative;
 }
 
-/* Same pill bar as the stats page, so the two charts agree. A month with no
+/* Same pill bar as the stats page, so the two charts agree. A bucket with no
    flushes has no bar at all rather than a stub that could be misread as one. */
 .chartBar {
   flex: 1;
@@ -373,6 +373,24 @@
   border-radius: var(--r-pill);
   background-color: var(--sky);
   transition: height var(--dur-3) var(--ease-out);
+}
+
+/* The narrow geometry, for the windows drawn in days or weeks rather than in
+   months — see DENSE_CHART_BARS in the page.
+
+   flex: 1 shares the row out, but min-width is a floor it cannot go under, so a
+   bar count the card cannot afford does not shrink to fit: it overflows, and
+   the overflow is silent because the well has no scroller. Thirty bars at 6px
+   on 4px gaps need 296px, and the well is about 264px across on a 360px phone.
+   At 4px on 3px they need 207px, which fits with room to spare — and at this
+   count a bar is read as part of a shape rather than as a figure of its own, so
+   the width given up costs nothing. */
+.chartDense {
+  gap: 3px;
+}
+
+.chartDense .chartBar {
+  min-width: 4px;
 }
 
 /* Not rendered today; the chart labels its ends with .chartLegend instead. */
