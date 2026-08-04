@@ -20,6 +20,7 @@ import ComposeFlushModal from '@/components/ComposeFlushModal';
 import EngagementDrawer from '@/components/EngagementDrawer';
 import FlushSheet from '@/components/FlushSheet';
 import FirstFlushNote from '@/components/FirstFlushNote';
+import SwipeToReact from '@/components/SwipeToReact';
 import FundraiserBar from '@/components/FundraiserBar';
 import { FeedRowSkeleton } from '@/components/Skeleton';
 import { DONATIONS_ENABLED, parseDonations, type Donation } from '@/lib/donations';
@@ -1584,10 +1585,21 @@ export default function Home() {
 
                     const isOpen = openUri === entry.uri;
 
+                    // The card, and the horizontal gesture on it: left hands
+                    // them a square, right hands them a plunger. A shortcut to
+                    // the reaction bar in the sheet rather than a replacement —
+                    // the bar is still the only route a keyboard can take, and
+                    // nothing this adds is in the accessibility tree. Inert
+                    // while signed out or while the record is still being
+                    // written, because there is nothing to react to yet.
                     return (
-                      <div
+                      <SwipeToReact
                         key={entry.uri}
-                        aria-busy={pending || undefined}
+                        busy={pending}
+                        disabled={!isAuthenticated || pending}
+                        currentEmoji={myReactions[entry.uri]?.emoji ?? null}
+                        onReact={(emoji) => handleReact(entry, emoji)}
+                        onUnreact={() => handleUnreact(entry)}
                         className={`${styles.feedItem} ${
                           isSettled(entry.uri) ? styles.settleItem : ''
                         } ${milestone ? styles.milestoneItem : ''} ${
@@ -1735,7 +1747,7 @@ export default function Home() {
                           </div>
                         </div>
 
-                      </div>
+                      </SwipeToReact>
                     );
                   })}
 

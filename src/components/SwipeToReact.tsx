@@ -1,0 +1,282 @@
+'use client';
+
+import React, { useCallback, useRef, useState, type ReactNode } from 'react';
+import styles from './SwipeToReact.module.css';
+import { tick } from '@/lib/motion';
+import { useSound } from '@/lib/sound-context';
+import type { ReactionEmoji } from '@/lib/reaction-emoji';
+
+/**
+ * Drag a row sideways to react to it.
+ *
+ * Left hands them a square, right hands them a plunger. Two directions rather
+ * than one because a single-direction swipe has to be learned before it is
+ * useful, where a row that answers to both is discovered by anyone who pushes
+ * it either way — and the two glyphs are the two the feed reaches for most.
+ *
+ * This is a shortcut to the reaction bar in the sheet, never a replacement for
+ * it. Everything here is unreachable by keyboard on purpose: a swipe has no
+ * keyboard equivalent worth inventing, and the accessible route already exists
+ * one tap away. Nothing in this component enters the accessibility tree, so a
+ * screen-reader user meets the row exactly as they did before it was added.
+ */
+
+/** Finger travel, in CSS pixels, before a horizontal drag is claimed. */
+const CLAIM = 10;
+
+/** How far the row can travel, and how hard it gets to pull past that. */
+const MAX = 120;
+const RESIST = 110;
+
+/** Travel at which the reaction is armed — about 85px of finger. */
+const THRESHOLD = 64;
+
+const LEFT_EMOJI: ReactionEmoji = '🧻';
+const RIGHT_EMOJI: ReactionEmoji = '🪠';
+
+type Side = 'left' | 'right';
+
+interface SwipeToReactProps {
+  children: ReactNode;
+  /** Classes for the card itself — this component renders it. */
+  className?: string;
+  /** Passed through; the feed marks optimistic rows busy. */
+  busy?: boolean;
+  /**
+   * No session, or a row whose record does not exist yet. The gesture is
+   * inert — not merely uncommitted — so a signed-out visitor never drags a row
+   * to a login prompt they did not ask for.
+   */
+  disabled?: boolean;
+  /** The viewer's reaction on this row, if any. Swiping it again takes it back. */
+  currentEmoji?: string | null;
+  onReact: (emoji: ReactionEmoji) => void | Promise<void>;
+  onUnreact: () => void | Promise<void>;
+}
+
+export default function SwipeToReact({
+  children,
+  className = '',
+  busy,
+  disabled = false,
+  currentEmoji = null,
+  onReact,
+  onUnreact,
+}: SwipeToReactProps) {
+  const { play } = useSound();
+
+  const [offset, setOffset] = useState(0);
+  const [side, setSide] = useState<Side>('left');
+  const [armed, setArmed] = useState(false);
+  const [swiping, setSwiping] = useState(false);
+  const [settling, setSettling] = useState(false);
+
+  // Refs rather than state for everything the pointer handlers read: a move
+  // handler that depended on rendered state would act on the previous frame's
+  // numbers at 120Hz.
+  const startX = useRef(0);
+  const startY = useRef(0);
+  const claimed = useRef(false);
+  const abandoned = useRef(false);
+  const armedRef = useRef(false);
+  const offsetRef = useRef(0);
+  // Set when a drag is claimed, read by the click suppressor below, and
+  // cleared by it. A pointerup at the end of a swipe is followed by a click on
+  // whatever is under the finger — which here is the row's own button, and it
+  // opens the sheet.
+  const swallowClick = useRef(false);
+
+  const emojiFor = (which: Side) => (which === 'left' ? LEFT_EMOJI : RIGHT_EMOJI);
+
+  /** Whether releasing now would take a reaction back rather than add one. */
+  const removes = armed && currentEmoji === emojiFor(side);
+
+  const reset = useCallback(() => {
+    claimed.current = false;
+    abandoned.current = false;
+    armedRef.current = false;
+    offsetRef.current = 0;
+    setOffset(0);
+    setArmed(false);
+    setSwiping(false);
+  }, []);
+
+  const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (disabled) return;
+    // Mouse: primary button only. Touch and pen report 0 here too.
+    if (event.button !== 0) return;
+    startX.current = event.clientX;
+    startY.current = event.clientY;
+    claimed.current = false;
+    abandoned.current = false;
+    setSettling(false);
+  };
+
+  const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (disabled || abandoned.current) return;
+
+    const dx = event.clientX - startX.current;
+    const dy = event.clientY - startY.current;
+
+    if (!claimed.current) {
+      // The gesture is not ours until it is clearly horizontal. A finger that
+      // moves down first is scrolling the feed, and claiming it would stop the
+      // page dead — touch-action: pan-y in the stylesheet lets the browser
+      // keep that case, and this is the pointer-event half of the same rule.
+      if (Math.abs(dy) > CLAIM && Math.abs(dy) > Math.abs(dx)) {
+        abandoned.current = true;
+        return;
+      }
+      if (Math.abs(dx) < CLAIM) return;
+
+      claimed.current = true;
+      swallowClick.current = true;
+      setSwiping(true);
+      // The first few pixels of the drag will have selected a word or two of
+      // the flush text. Dropping the selection on claim is what stops a swipe
+      // leaving a blue smear across the row it just sprang back from.
+      try {
+        document.getSelection()?.removeAllRanges();
+      } catch {
+        // Selection is not available in every embedding.
+      }
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // A pointer that has already been released cannot be captured.
+      }
+    }
+
+    const nextSide: Side = dx < 0 ? 'left' : 'right';
+    setSide(nextSide);
+
+    // Asymptotic: the row approaches MAX and never passes it, however hard the
+    // drag. A linear follow would let a wide gesture throw the row off the card.
+    const travel = MAX * (1 - Math.exp(-Math.abs(dx) / RESIST));
+    offsetRef.current = dx < 0 ? -travel : travel;
+    setOffset(offsetRef.current);
+
+    const nowArmed = travel >= THRESHOLD;
+    if (nowArmed !== armedRef.current) {
+      armedRef.current = nowArmed;
+      setArmed(nowArmed);
+      if (nowArmed) {
+        tick(10);
+        play('swipe');
+      }
+    }
+  };
+
+  const finish = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!claimed.current) {
+      reset();
+      return;
+    }
+
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    } catch {
+      // Already released.
+    }
+
+    const commit = armedRef.current;
+    const emoji = emojiFor(offsetRef.current < 0 ? 'left' : 'right');
+    const takeBack = currentEmoji === emoji;
+
+    // Spring the row home first, so the card is back under the finger before
+    // any round trip resolves. The write is not awaited: the feed owns the
+    // count and the sheet owns the busy state, and a row that sat displaced
+    // until the PDS answered would read as the gesture having jammed.
+    setSettling(true);
+    setSwiping(false);
+    setOffset(0);
+    offsetRef.current = 0;
+    armedRef.current = false;
+    setArmed(false);
+    claimed.current = false;
+
+    if (commit) {
+      tick(16);
+      play('drop');
+      void (takeBack ? onUnreact() : onReact(emoji));
+    }
+  };
+
+  /**
+   * Eats the click that follows a swipe.
+   *
+   * Capture phase on the card, which is an ancestor of the row's own button, so
+   * this runs before the button's handler and can stop it opening the sheet.
+   * Only ever swallows one, and only one that a claimed drag put there.
+   */
+  const onClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!swallowClick.current) return;
+    swallowClick.current = false;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  const hostClass = [
+    className,
+    styles.host,
+    swiping ? styles.swiping : '',
+    settling ? styles.settling : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return (
+    <div
+      className={hostClass}
+      aria-busy={busy || undefined}
+      style={{ '--swipe-x': `${offset}px` } as React.CSSProperties}
+      onPointerDown={disabled ? undefined : onPointerDown}
+      onPointerMove={disabled ? undefined : onPointerMove}
+      onPointerUp={disabled ? undefined : finish}
+      onPointerCancel={disabled ? undefined : finish}
+      onClickCapture={onClickCapture}
+      // A row carries two links — the handle and the timestamp — and a drag
+      // that starts on either one is a native link drag as far as the browser
+      // is concerned. It takes the pointer stream with it: the sequence ends in
+      // pointercancel, the swipe never claims, and the mouseup lands as a click
+      // that opens the sheet. So the whole right-hand end of every row, which
+      // is where a leftward swipe naturally begins, was dead to the gesture.
+      // Cancelling the drag here rather than setting draggable={false} on each
+      // link keeps it one rule that covers anything the row grows later,
+      // images included.
+      onDragStart={(event) => event.preventDefault()}
+    >
+      {/* The well the row uncovers. Rendered at all times rather than mounted
+          on first drag — a node appearing mid-gesture cannot be transitioned
+          from anything, so the colour would pop in a frame late. */}
+      {!disabled && (
+        <span
+          className={styles.well}
+          data-side={side}
+          data-armed={armed ? '' : undefined}
+          data-remove={removes ? '' : undefined}
+          aria-hidden="true"
+        >
+          <span className={styles.wellEmoji}>{emojiFor(side)}</span>
+        </span>
+      )}
+      {/* The part that moves. A wrapper rather than a transform on the row
+          itself, because the row is the page's markup and this component has
+          no selector for it — and because the transform must not exist at rest:
+          a permanent one would trap the milestone sticker's z-index in a
+          stacking context and let the next row paint over it. */}
+      <div
+        className={styles.slide}
+        onTransitionEnd={(event) => {
+          // transitionend bubbles, so anything inside the row that transitions
+          // — the emoji well, a hovered link — would otherwise end the settle.
+          if (event.target !== event.currentTarget) return;
+          if (event.propertyName !== 'transform') return;
+          setSettling(false);
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
