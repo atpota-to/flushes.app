@@ -75,13 +75,35 @@ const SCALE_FALLOFF = 0.42;
 const FADE_FROM = 1.4;
 const FADE_TO = 3;
 
-/** Inertia bleed per frame once the finger is off. */
-const FRICTION = 0.93;
-/** Below this the fling is over and the detent takes the wheel. */
-const SETTLE = 0.004;
-/** How hard the nearest detent pulls, per frame. */
-const SNAP = 0.24;
-/** A fling crosses twenty detents; nobody wants twenty buzzes. */
+/* --------------------------------------------------------------------------
+   The release
+
+   The dial does not coast. Letting go picks the detent it is going to land on
+   there and then, and the frames after that are an ease onto that one number.
+
+   It used to hand the residual velocity to a friction decay and let the two
+   discover a stopping point between them, which is how a picker drifts: at
+   0.93 a frame a firm flick is worth about fourteen frames of travel, so the
+   emoji you released on was rarely the emoji you got. Deciding first also
+   means the throw can be bounded, which friction cannot be.
+   -------------------------------------------------------------------------- */
+
+/**
+ * Below this, letting go means "stop here" rather than "carry on".
+ *
+ * Without it every release throws something, including the slow deliberate
+ * drag somebody uses to land on one particular emoji — which arrived one past
+ * it, every time. Placing carefully and flicking are two different gestures and
+ * this is the line between them. In emoji per frame.
+ */
+const FLICK_MIN = 0.12;
+/** Frames of glide a release is credited with, for choosing its target. */
+const PROJECTION = 6;
+/** The most a single flick may carry, in emoji. A drag is how you go further. */
+const MAX_COAST = 3;
+/** Share of the remaining gap closed each frame — ~170ms to arrive. */
+const APPROACH = 0.22;
+/** A fast sweep crosses a lot of detents; nobody wants a buzz for each. */
 const TICK_SPEED_LIMIT = 0.35;
 /** Enough travel to count as a spin rather than a tap. */
 const TAP_SLOP = 6;
@@ -140,6 +162,11 @@ export default function EmojiDial({
    */
   const motion = useRef({
     index: 0,
+    /** The detent it is heading for. Always a whole number. */
+    target: 0,
+    /** Where it was at the end of the last frame, for measuring how fast it
+     *  is actually moving — see the tick below. */
+    lastFrameIndex: 0,
     velocity: 0,
     dragging: false,
     pointerX: 0,
@@ -166,8 +193,8 @@ export default function EmojiDial({
    * Read once and kept, not asked for sixty times a second.
    *
    * `matchMedia` allocates a fresh MediaQueryList on every call, and the loop
-   * below needs this on every frame to decide whether the fling and the snap's
-   * overshoot are allowed to happen at all.
+   * below reads this every frame to decide whether to ease onto the target or
+   * arrive at it outright. The release reads it too, to drop the throw.
    */
   const reducedRef = useRef(false);
   useEffect(() => {
@@ -194,6 +221,8 @@ export default function EmojiDial({
     const m = motion.current;
     if (m.dragging || wrapIndex(m.index, n) === target) return;
     m.index = target;
+    m.target = target;
+    m.lastFrameIndex = target;
     m.velocity = 0;
     m.detent = target;
   }, [value, emojis, n]);
@@ -209,24 +238,25 @@ export default function EmojiDial({
     const m = motion.current;
 
     if (!m.dragging) {
-      m.index += m.velocity;
-      m.velocity *= FRICTION;
-      if (Math.abs(m.velocity) < SETTLE) {
-        m.velocity = 0;
-        const target = Math.round(m.index);
-        const gap = target - m.index;
-        if (Math.abs(gap) < 0.0008) m.index = target;
-        else m.index += gap * (reducedRef.current ? 1 : SNAP);
-      }
+      const gap = m.target - m.index;
+      if (Math.abs(gap) < 0.0008) m.index = m.target;
+      else m.index += gap * (reducedRef.current ? 1 : APPROACH);
     }
+
+    // How far it actually moved since the last frame, which is not the same as
+    // `velocity`: that is the drag's own figure and reads zero while the dial
+    // is easing onto a target. Pressing End travels thirty-one detents under
+    // the ease, and against `velocity` every one of them would have buzzed.
+    const speed = Math.abs(m.index - m.lastFrameIndex);
+    m.lastFrameIndex = m.index;
 
     const landed = wrapIndex(m.index, n);
     if (landed !== m.detent) {
       m.detent = landed;
       const glyph = emojisRef.current[landed];
-      // A detent you can feel, but only once the spin has slowed enough that
-      // each one is a separate event rather than a buzz.
-      if (Math.abs(m.velocity) < TICK_SPEED_LIMIT && typeof navigator.vibrate === 'function') {
+      // A detent you can feel, but only once it has slowed enough that each one
+      // is a separate event rather than a buzz.
+      if (speed < TICK_SPEED_LIMIT && typeof navigator.vibrate === 'function') {
         navigator.vibrate(6);
       }
       lens.classList.add(styles.lensTick);
@@ -359,7 +389,17 @@ export default function EmojiDial({
     const m = motion.current;
     if (!m.dragging) return;
     m.dragging = false;
-    if (reducedRef.current) m.velocity = 0;
+
+    // Where the flick was heading, rounded to a real detent and then held to
+    // MAX_COAST of wherever the finger actually left it. The clamp is what
+    // makes the control predictable: however hard it is thrown, the emoji you
+    // let go on is at most three away from the one you get.
+    const flicked = Math.abs(m.velocity) >= FLICK_MIN;
+    const glide = reducedRef.current || !flicked ? 0 : m.velocity * PROJECTION;
+    const from = Math.round(m.index);
+    m.target = Math.max(from - MAX_COAST, Math.min(from + MAX_COAST, Math.round(m.index + glide)));
+    m.velocity = 0;
+
     // A press that never went anywhere is a press on whatever is under the
     // lens, not a spin that stopped early.
     if (m.travel < TAP_SLOP) commit();
@@ -376,17 +416,17 @@ export default function EmojiDial({
     switch (event.key) {
       case 'ArrowRight':
       case 'ArrowDown':
-        m.index = Math.round(m.index) + 1;
+        m.target = Math.round(m.target) + 1;
         break;
       case 'ArrowLeft':
       case 'ArrowUp':
-        m.index = Math.round(m.index) - 1;
+        m.target = Math.round(m.target) - 1;
         break;
       case 'Home':
-        m.index = 0;
+        m.target = 0;
         break;
       case 'End':
-        m.index = n - 1;
+        m.target = n - 1;
         break;
       case 'Enter':
       case ' ':
