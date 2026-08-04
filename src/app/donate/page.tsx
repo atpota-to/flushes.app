@@ -211,18 +211,21 @@ export default function DonatePage() {
           {/* First, because it is the one that answers the reason these laws
               are given for. The row breaks the "FIGURE of X" pattern the other
               four keep, which is deliberate: a finding of nothing is a
-              different kind of fact and reads as one. */}
+              different kind of fact and reads as one.
+
+              How the two studies were run used to be spelled out here — the
+              matched Massachusetts towns, the criminal incident reports, the
+              national victimization data. It was the longest row on the card
+              by a distance, and the method is the first thing in the brief the
+              citation already points at. A quick fact that needs six lines is
+              not one. */}
           <li className={styles.fact}>
             <span className={styles.factFigure}>None</span>
             <p>
               Two studies looked for evidence that letting transgender people
               use the bathroom matching their gender identity makes anyone else
-              less safe. Neither found any: one matched Massachusetts towns
-              with those protections against towns without and read the
-              assault, sex crime and voyeurism reports on either side of the
-              change, and the other found no rise in violent crime by strangers
-              across states and
-              counties.<sup className={styles.cite}>1</sup>
+              less safe. Neither found
+              any.<sup className={styles.cite}>1</sup>
             </p>
           </li>
           <li className={styles.fact}>
