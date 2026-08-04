@@ -94,6 +94,11 @@ async function profileCard(profile: OgProfile | null, handle: string): Promise<R
   return mod.default({ params: { handle } });
 }
 
+async function siteCard(): Promise<Response> {
+  const mod = await import('@/app/opengraph-image');
+  return mod.default();
+}
+
 function flush(over: Partial<OgFlush> & { tone?: number }): OgFlush {
   const { tone, ...rest } = over;
   const handle = rest.handle ?? 'dame.is';
@@ -109,6 +114,13 @@ function flush(over: Partial<OgFlush> & { tone?: number }): OgFlush {
 }
 
 const SAMPLES: Sample[] = [
+  {
+    file: 'site-01-home.png',
+    route: '/ · /about · /stats · /donate · /login',
+    title: 'Site · the card every other route inherits',
+    note: 'The masthead: tagline, subline, and the stance chip with its flag.',
+    render: () => siteCard(),
+  },
   {
     file: 'flush-01-short.png',
     route: '/flush/[handle]/[rkey]',

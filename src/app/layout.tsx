@@ -201,27 +201,29 @@ export const metadata: Metadata = {
     ],
     apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
+  // `opengraph-image.tsx` beside this file is picked up by filename and is
+  // inherited by every route that does not draw its own, so the image is no
+  // longer listed here. Its URL arrives relative and Next needs a base to make
+  // it absolute — the same reason `profile/[handle]/layout.tsx` sets one — and
+  // on the staging deployment this resolves to testing.flushes.app, so the card
+  // being tested is the one that build renders.
+  metadataBase: new URL(ORIGIN),
   openGraph: {
     title: 'Flushes',
     description: 'The Internet\'s Bathroom. Post your flushes, see who else is in there, and keep every record in your own AT Protocol repo.',
     url: ORIGIN,
     siteName: 'Flushes',
-    images: [
-      {
-        url: `${ORIGIN}/og-image.jpg`,
-        width: 1200,
-        height: 630,
-        alt: 'Flushes',
-      }
-    ],
     locale: 'en_US',
     type: 'website',
   },
+  // No `images` here either. X falls back to `og:image` when `twitter:image` is
+  // absent, which is what the flush and profile cards have always relied on;
+  // listing the old JPEG would have left this one card pointing at the
+  // pre-redesign art while every other surface moved on.
   twitter: {
     card: 'summary_large_image',
     title: 'Flushes',
     description: 'The Internet\'s Bathroom. Post your flushes, see who else is in there, and keep every record in your own AT Protocol repo.',
-    images: [`${ORIGIN}/og-image.jpg`],
   }
 };
 

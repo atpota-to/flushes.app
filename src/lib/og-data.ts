@@ -259,19 +259,23 @@ export const OG_STYLES: { page: CSSProperties; card: CSSProperties } = {
  * arrives somewhere they have already seen, which is more than a card carrying
  * the same content in an arrangement that exists nowhere else can do.
  *
- * The pill is `NavigationBar`'s: --panel on --sh-2 at --r-xl, the whole lockup
- * on the left, and the right-hand end given over to who the card is about.
- * Doubled like the rest of the geometry.
+ * The pill is `NavigationBar`'s: --panel on --sh-2 at --r-xl, doubled like the
+ * rest of the geometry. What the bar carries is who the card is about on the
+ * left and the lockup on the right.
  *
- * That right-hand end held Feed / Stats / About, which is what the bar really
+ * The right-hand end held Feed / Stats / About, which is what the bar really
  * carries. Three destinations nobody can click were paying for themselves in
  * card space twice over: the width they took, and the row underneath that then
  * had to introduce the handle. The identity moved up here, that row went, and
  * everything below gained its height — which on the profile card is most of a
- * contribution graph. The bar keeps its shape either way, because the app's own
- * right-hand end is an account control too.
+ * contribution graph.
+ *
+ * Identity leads and the lockup sits at the end, which is the opposite of the
+ * bar on screen. On the site itself the wordmark is the way home and belongs
+ * where a reader reaches first; on a card there is nowhere to go, the subject is
+ * what the reader came for, and the logo is the signature at the end of it.
  */
-export function ogNavPill(identity: ReactElement): ReactElement {
+export function ogNavPill(leading: ReactElement): ReactElement {
   return createElement(
     'div',
     {
@@ -287,15 +291,62 @@ export function ogNavPill(identity: ReactElement): ReactElement {
         boxShadow: `0 8px 0 ${OG_PALETTE.shadow}, inset 0 2px 0 ${OG_PALETTE.bevel}`,
       },
     },
-    ogLockup(44),
     // Never allowed to shrink the lockup: a 253-character handle is legal, and
     // a flexible logo would be squeezed to a smear before the identity beside
     // it gave up a pixel. The handle is cut by `ogIdentityLabel` instead.
     createElement(
       'div',
       { style: { display: 'flex', alignItems: 'center', gap: 16, flexShrink: 0 } },
-      identity,
+      leading,
     ),
+    ogLockup(44),
+  );
+}
+
+/**
+ * The site's sections, for the one card with no identity to lead with.
+ *
+ * The home and about pages are about the app rather than about a person, so the
+ * bar's left-hand end carries what the app has in it. This is the only card
+ * where these read as information rather than as three buttons that cannot be
+ * pressed.
+ */
+export function ogNavDestinations(): ReactElement {
+  const destination = (label: string, current: boolean) =>
+    createElement(
+      'div',
+      {
+        key: label,
+        style: {
+          display: 'flex',
+          flexShrink: 0,
+          alignItems: 'center',
+          borderRadius: 999,
+          padding: '12px 30px',
+          fontSize: 30,
+          fontWeight: 800,
+          ...(current
+            ? {
+                backgroundColor: OG_PALETTE.sky,
+                color: OG_PALETTE.onSky,
+                boxShadow: `0 4px 0 ${OG_PALETTE.skyShadow}, inset 0 2px 0 ${OG_PALETTE.bevel}`,
+              }
+            : {
+                backgroundColor: OG_PALETTE.panel2,
+                backgroundImage: OG_CAP,
+                color: OG_PALETTE.ink2,
+              }),
+        },
+      },
+      label,
+    );
+
+  return createElement(
+    'div',
+    { style: { display: 'flex', alignItems: 'center', gap: 12 } },
+    destination('Feed', true),
+    destination('Stats', false),
+    destination('About', false),
   );
 }
 
@@ -350,12 +401,16 @@ export function ogLockup(height: number, gap = 16): ReactElement {
 /**
  * A chip, as the app draws them everywhere: a --sky-soft pill under --ink.
  *
- * Never given a 🧻 to sit beside. Twemoji's roll and the roll in our own lockup
- * are two different drawings of the same object, and a card carrying both reads
- * as a mistake — so where the lockup is present, which is now everywhere, the
- * chip is words alone.
+ * `glyph` is set a step larger than the words, the way the masthead's stance
+ * chip sets its flag: a symbol at label size is mush at the size these are read.
+ *
+ * Never given a 🧻. Twemoji's roll and the roll in our own lockup are two
+ * different drawings of the same object, and a card carrying both reads as a
+ * mistake — so where the lockup is present, which is everywhere, a streak chip
+ * is words alone. That is a rule about the roll and not about emoji: the trans
+ * flag on the site card is the app's own furniture and is drawn here.
  */
-export function ogChip(label: string, fontSize = 32): ReactElement {
+export function ogChip(label: string, fontSize = 32, glyph?: string): ReactElement {
   return createElement(
     'div',
     {
@@ -364,6 +419,7 @@ export function ogChip(label: string, fontSize = 32): ReactElement {
         flexShrink: 0,
         alignItems: 'center',
         alignSelf: 'flex-start',
+        gap: 14,
         borderRadius: 999,
         padding: '12px 28px',
         backgroundColor: OG_PALETTE.chip,
@@ -373,7 +429,14 @@ export function ogChip(label: string, fontSize = 32): ReactElement {
         color: OG_PALETTE.ink,
       },
     },
-    label,
+    glyph
+      ? createElement(
+          'div',
+          { style: { display: 'flex', fontSize: Math.round(fontSize * 1.2), lineHeight: 1 } },
+          glyph,
+        )
+      : null,
+    createElement('div', { style: { display: 'flex' } }, label),
   );
 }
 
