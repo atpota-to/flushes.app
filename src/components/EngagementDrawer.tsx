@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 // From the leaf module rather than from '@/lib/api-client', which re-exports
 // it: that module imports the AT Protocol SDK at its top, and this component is
@@ -7,8 +8,16 @@ import Link from 'next/link';
 // of SDK into the feed's initial bundle. `ReactionBar` and `ReplyThread` take
 // it from the same place for the same reason. It is the same constant.
 import { SCOPE_UPGRADE_REQUIRED } from '@/lib/scope-error';
-import { isAllowedReactionEmoji } from '@/lib/reaction-emoji';
+import {
+  REACTION_EMOJIS,
+  REACTION_EMOJI_LABELS,
+  DEFAULT_REACTION_EMOJI,
+  isAllowedReactionEmoji,
+  toReactionEmoji,
+} from '@/lib/reaction-emoji';
 import type { ReactionEmoji } from '@/lib/reaction-emoji';
+import { useCompactViewport } from '@/lib/useCompactViewport';
+import EmojiDial from './EmojiDial';
 import type {
   HydratedReaction,
   HydratedReply,
@@ -154,6 +163,44 @@ export default function EngagementDrawer({
 }: EngagementDrawerProps) {
   const viewerReacted = typeof myReactionUri === 'string' && myReactionUri !== '';
 
+  /**
+   * The dial, and who gets one.
+   *
+   * A phone gets it and a pointer does not — see `useCompactViewport` for why.
+   * It is not shown at rest either way: the eight one-tap chips above cover the
+   * reactions people actually reach for, and the dial is what the "+24" chip
+   * springs open when somebody wants the rest of the palette. That keeps the
+   * common case at one tap and stops the dial from taking a third of the sheet
+   * off everyone who opened it to read replies.
+   */
+  const compact = useCompactViewport();
+  const dialId = useId();
+  const [dialOpen, setDialOpen] = useState(false);
+  /** What is under the lens, which is not yet a reaction — see `onCommit`. */
+  const [aim, setAim] = useState<ReactionEmoji>(DEFAULT_REACTION_EMOJI);
+
+  // One drawer instance now serves every flush the sheet opens, so the dial has
+  // to be put away between them — left open, it would arrive over a stranger's
+  // flush still aimed at the emoji chosen for the last one.
+  useEffect(() => {
+    setDialOpen(false);
+  }, [subject.uri]);
+
+  // Aimed at the viewer's own reaction when they have one, so the dial opens on
+  // the emoji they would press again to take it back rather than on 🚽.
+  useEffect(() => {
+    if (dialOpen) setAim(toReactionEmoji(myEmoji));
+  }, [dialOpen, myEmoji]);
+
+  const commitFromDial = (emoji: string) => {
+    const chosen = toReactionEmoji(emoji);
+    setDialOpen(false);
+    // Pressing the one you already have means the same here as pressing it in
+    // the reel: take it back.
+    if (viewerReacted && myEmoji === chosen) void onUnreact();
+    else void onReact(chosen);
+  };
+
   // Per-emoji tallies are filtered, not trusted, exactly as `ReactionBar`
   // filters them: `byEmoji` is assembled from records in other people's repos,
   // where the emoji field is whatever that author's client wrote.
@@ -264,6 +311,12 @@ export default function EngagementDrawer({
           onUnreact={onUnreact}
           signedIn={signedIn}
           error={barError}
+          // A pointer keeps the inline unfolding it has always had; a phone
+          // gets the dial instead. Signed out there is nothing to aim, so the
+          // chip goes back to simply showing the rest of the palette.
+          onMore={compact && signedIn ? () => setDialOpen((wasOpen) => !wasOpen) : undefined}
+          moreOpen={dialOpen}
+          moreControlsId={dialId}
         >
           {/* Passed in rather than rendered beside the bar: it belongs in the
               same padded readout as the count it elaborates on, and that panel
@@ -301,6 +354,44 @@ export default function EngagementDrawer({
             </p>
           ) : null}
         </ReactionBar>
+
+        {/* The rest of the palette, sprung open by the chip at the end of the
+            reel. Mounted only while it is open rather than hidden: the dial
+            runs an animation frame loop for as long as it exists, and a feed
+            of forty rows each holding a dormant one would be forty loops
+            positioning thirty-two chips apiece against nobody's finger. */}
+        {compact && dialOpen && (
+          <div id={dialId} className={styles.dialTray}>
+            <div className={styles.dialHead}>
+              <span className={styles.dialName}>{REACTION_EMOJI_LABELS[aim]}</span>
+              <button
+                type="button"
+                className={styles.dialDismiss}
+                onClick={() => setDialOpen(false)}
+              >
+                Done
+              </button>
+            </div>
+
+            <EmojiDial
+              emojis={REACTION_EMOJIS}
+              labels={REACTION_EMOJI_LABELS}
+              value={aim}
+              onChange={(emoji) => setAim(toReactionEmoji(emoji))}
+              onCommit={commitFromDial}
+              activeEmoji={typeof myEmoji === 'string' ? myEmoji : null}
+              label="Spin to a reaction"
+            />
+
+            {/* The dial's own lens is tappable and does the same thing. This is
+                here because a target you have to know about is not a target:
+                the button says out loud what the emoji under the lens will do. */}
+            <button type="button" className={styles.dialCommit} onClick={() => commitFromDial(aim)}>
+              {viewerReacted && myEmoji === aim ? 'Take back' : 'React with'}{' '}
+              <span aria-hidden="true">{aim}</span>
+            </button>
+          </div>
+        )}
       </div>
 
       <div className={styles.thread}>

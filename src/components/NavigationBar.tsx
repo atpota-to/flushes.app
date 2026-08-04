@@ -8,8 +8,11 @@ import { LogIn, LogOut } from 'lucide-react';
 import styles from './NavigationBar.module.css';
 import ProfileSearch from './ProfileSearch';
 import ThemeToggle from './ThemeToggle';
+import SoundToggle from './SoundToggle';
 import FundraiserBar from './FundraiserBar';
 import { useAuth } from '@/lib/auth-context';
+import { useSound } from '@/lib/sound-context';
+import { blowBubbles } from '@/lib/soap';
 import { isAbortError } from '@/lib/fetch-json';
 import { ADMIN_DID, ASK_CTA, TRANS_FLAG } from '@/lib/fundraiser';
 
@@ -24,6 +27,7 @@ const DESTINATIONS = [
 export default function NavigationBar() {
   const pathname = usePathname();
   const { isAuthenticated, signOut, session } = useAuth();
+  const { play } = useSound();
   const [handle, setHandle] = useState<string | null>(null);
 
   // Destinations, search, theme and auth are more than one line can hold on a
@@ -179,7 +183,18 @@ export default function NavigationBar() {
           type="button"
           ref={menuButtonRef}
           className={styles.menuButton}
-          onClick={() => setMenuOpen((open) => !open)}
+          // The roll is soap. Opening the panel sends a few bubbles up off it
+          // and knocks the handle; closing does neither, because a dismissal
+          // that celebrates itself is a dismissal that gets in the way.
+          onClick={(event) => {
+            setMenuOpen((open) => {
+              if (!open) {
+                blowBubbles(event.currentTarget, { count: 6, rise: 110 });
+                play('clunk');
+              }
+              return !open;
+            });
+          }}
           aria-expanded={menuOpen}
           aria-controls={panelId}
           aria-label={menuOpen ? 'Close menu' : 'Open menu'}
@@ -228,6 +243,10 @@ export default function NavigationBar() {
 
           <div className={styles.navEnd}>
             <ThemeToggle />
+            {/* Beside the theme, because they are the same kind of thing: a
+                preference this browser remembers. Sound is off until somebody
+                asks for it here — see lib/sound.ts. */}
+            <SoundToggle />
 
             {isAuthenticated ? (
               <button onClick={handleLogout} className={styles.authButton}>

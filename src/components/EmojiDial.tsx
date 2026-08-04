@@ -1,0 +1,433 @@
+'use client';
+
+import { useCallback, useEffect, useId, useRef } from 'react';
+import styles from './EmojiDial.module.css';
+
+interface EmojiDialProps {
+  /** The palette, in the order it is laid around the rim. */
+  emojis: readonly string[];
+  /** Spoken names, keyed by glyph — a chip whose only content is an emoji has
+   *  the emoji as its accessible name unless something says otherwise. */
+  labels: Readonly<Record<string, string>>;
+  /** The emoji under the lens. The dial is controlled: it never picks its own. */
+  value: string;
+  /** Fired once per detent as the dial turns, with the glyph now under the lens. */
+  onChange: (emoji: string) => void;
+  /**
+   * Fired when the lens itself is tapped. Optional, and the difference between
+   * the dial's two jobs: the composer's dial IS the selection (the form's own
+   * submit commits it), whereas the reaction dial aims and then needs a press to
+   * mean "this one".
+   */
+  onCommit?: (emoji: string) => void;
+  /** The viewer's existing reaction, marked as it passes under the lens. */
+  activeEmoji?: string | null;
+  /** Names the dial for assistive tech: "Pick an emoji for your flush". */
+  label: string;
+  disabled?: boolean;
+}
+
+/* ==========================================================================
+   Geometry
+
+   The radius is set far past the height of the box on purpose: the hub sits
+   below the bottom edge and the card clips it, so all anyone sees is the crown
+   of a much larger disc. STEP falls out of the radius rather than being fixed,
+   which keeps the spacing between two emoji at 46px however flat the arc gets —
+   so RADIUS is the single knob for "how much vertical space does this cost",
+   and nothing else has to move when it turns.
+   ========================================================================== */
+
+const RADIUS = 260;
+/** Radians per emoji, giving the 46px arc pitch the reaction reel uses. */
+const STEP = 46 / RADIUS;
+/** Half the visible band, in emoji. Past this they are not painted at all. */
+const CULL = 4;
+/** Distance from the top of the box down to the crown of the disc. */
+const CROWN = 30;
+/** How far inside the rim the notches ride. */
+const NOTCH_INSET = 56;
+
+/** Inertia bleed per frame once the finger is off. */
+const FRICTION = 0.93;
+/** Below this the fling is over and the detent takes the wheel. */
+const SETTLE = 0.004;
+/** How hard the nearest detent pulls, per frame. */
+const SNAP = 0.24;
+/** A fling crosses twenty detents; nobody wants twenty buzzes. */
+const TICK_SPEED_LIMIT = 0.35;
+/** Enough travel to count as a spin rather than a tap. */
+const TAP_SLOP = 6;
+
+/** Signed distance to item `i` on a ring of `n`, so the palette wraps. */
+function ringDelta(i: number, value: number, n: number): number {
+  const d = ((i - value) % n + n) % n;
+  return d > n / 2 ? d - n : d;
+}
+
+function wrapIndex(value: number, n: number): number {
+  return ((Math.round(value) % n) + n) % n;
+}
+
+/**
+ * The rotary picker.
+ *
+ * A porcelain disc most of the way off the bottom of its box, spun the way a
+ * rotary phone is spun: the drag is genuinely angular, measured about the hub,
+ * so the further from the middle you grab the more leverage you get. What lands
+ * under the lens at twelve o'clock is the selection.
+ *
+ * Everything that moves is written straight to the DOM from one rAF loop rather
+ * than through state. Thirty-two transforms a frame through React would be
+ * thirty-two reconciliations sixty times a second to animate something the
+ * component already knows the answer for; `value` is the only thing the rest of
+ * the app needs, and that is what `onChange` reports, once per detent.
+ */
+export default function EmojiDial({
+  emojis,
+  labels,
+  value,
+  onChange,
+  onCommit,
+  activeEmoji = null,
+  label,
+  disabled = false,
+}: EmojiDialProps) {
+  const listId = useId();
+  const n = emojis.length;
+
+  const trackRef = useRef<HTMLDivElement>(null);
+  const faceRef = useRef<HTMLDivElement>(null);
+  const lensRef = useRef<HTMLDivElement>(null);
+  const stopRef = useRef<HTMLDivElement>(null);
+  const liveRef = useRef<HTMLSpanElement>(null);
+  const pipRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const notchRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  /**
+   * Everything the loop mutates, out of React's way.
+   *
+   * `index` is a float — the whole point of the control is the positions
+   * between two emoji — and it is the only source of truth for where the disc
+   * is pointing. The `value` prop is what that float last resolved to.
+   */
+  const motion = useRef({
+    index: 0,
+    velocity: 0,
+    dragging: false,
+    pointerX: 0,
+    pointerY: 0,
+    travel: 0,
+    detent: 0,
+  });
+
+  // Read through refs so the rAF loop can be started once and never restarted:
+  // a loop in a `useEffect` keyed on the callbacks would tear down and rebuild
+  // every time a parent re-rendered mid-spin.
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const onCommitRef = useRef(onCommit);
+  onCommitRef.current = onCommit;
+  const emojisRef = useRef(emojis);
+  emojisRef.current = emojis;
+  const labelsRef = useRef(labels);
+  labelsRef.current = labels;
+  const disabledRef = useRef(disabled);
+  disabledRef.current = disabled;
+
+  /**
+   * Read once and kept, not asked for sixty times a second.
+   *
+   * `matchMedia` allocates a fresh MediaQueryList on every call, and the loop
+   * below needs this on every frame to decide whether the fling and the snap's
+   * overshoot are allowed to happen at all.
+   */
+  const reducedRef = useRef(false);
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => {
+      reducedRef.current = query.matches;
+    };
+    sync();
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
+  }, []);
+
+  /**
+   * The prop, taken as an instruction to turn.
+   *
+   * Only when the two actually disagree: the common case is `value` changing
+   * *because* this dial reported a detent, and re-seating the float on every
+   * one of those would throw away the fractional position mid-spin and make the
+   * disc stutter against the finger.
+   */
+  useEffect(() => {
+    const target = emojis.indexOf(value);
+    if (target < 0) return;
+    const m = motion.current;
+    if (m.dragging || wrapIndex(m.index, n) === target) return;
+    m.index = target;
+    m.velocity = 0;
+    m.detent = target;
+  }, [value, emojis, n]);
+
+  /** One frame: settle the disc, report a crossing, then lay everything out. */
+  const render = useCallback(() => {
+    const track = trackRef.current;
+    const face = faceRef.current;
+    const lens = lensRef.current;
+    const stop = stopRef.current;
+    if (!track || !face || !lens || !stop) return;
+
+    const m = motion.current;
+
+    if (!m.dragging) {
+      m.index += m.velocity;
+      m.velocity *= FRICTION;
+      if (Math.abs(m.velocity) < SETTLE) {
+        m.velocity = 0;
+        const target = Math.round(m.index);
+        const gap = target - m.index;
+        if (Math.abs(gap) < 0.0008) m.index = target;
+        else m.index += gap * (reducedRef.current ? 1 : SNAP);
+      }
+    }
+
+    const landed = wrapIndex(m.index, n);
+    if (landed !== m.detent) {
+      m.detent = landed;
+      const glyph = emojisRef.current[landed];
+      // A detent you can feel, but only once the spin has slowed enough that
+      // each one is a separate event rather than a buzz.
+      if (Math.abs(m.velocity) < TICK_SPEED_LIMIT && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(6);
+      }
+      lens.classList.add(styles.lensTick);
+      window.setTimeout(() => lens.classList.remove(styles.lensTick), 90);
+      if (liveRef.current) liveRef.current.textContent = labelsRef.current[glyph] ?? glyph;
+      onChangeRef.current(glyph);
+    }
+
+    // One layout read, then only writes — so the frame never forces a
+    // synchronous reflow partway through positioning thirty-two chips.
+    const width = track.clientWidth;
+    const hubX = width / 2;
+    const hubY = CROWN + RADIUS;
+
+    face.style.width = face.style.height = `${RADIUS * 2}px`;
+    face.style.left = `${hubX - RADIUS}px`;
+    face.style.top = `${hubY - RADIUS}px`;
+    stop.style.top = `${CROWN + 34}px`;
+    lens.style.left = `${hubX - 28}px`;
+    lens.style.top = `${CROWN - 28}px`;
+
+    for (let i = 0; i < n; i++) {
+      const delta = ringDelta(i, m.index, n);
+      const away = Math.abs(delta);
+      const pip = pipRefs.current[i];
+      const notch = notchRefs.current[i];
+
+      if (notch) {
+        if (away > CULL + 3) {
+          notch.style.opacity = '0';
+        } else {
+          const a = -Math.PI / 2 + delta * STEP;
+          notch.style.opacity = String(0.3 * Math.max(0, 1 - away / (CULL + 3)));
+          notch.style.transform =
+            `translate(${hubX + (RADIUS - NOTCH_INSET) * Math.cos(a)}px,` +
+            `${hubY + (RADIUS - NOTCH_INSET) * Math.sin(a)}px)` +
+            ` rotate(${(a * 180) / Math.PI + 90}deg)`;
+        }
+      }
+
+      if (!pip) continue;
+      if (away > CULL + 1.2) {
+        pip.style.opacity = '0';
+        pip.style.pointerEvents = 'none';
+        continue;
+      }
+      const a = -Math.PI / 2 + delta * STEP;
+      pip.style.opacity = String(Math.max(0, 1 - away / (CULL + 1.4)));
+      pip.style.transform =
+        `translate(${hubX + RADIUS * Math.cos(a)}px,${hubY + RADIUS * Math.sin(a)}px)` +
+        ` scale(${1.28 / (1 + away * 0.3)})`;
+      // Under the lens the chip drops its own well so the sky face shows
+      // through it, and has to clear the neighbours either side — they are
+      // opaque, they overlap it, and at the default paint order their rims
+      // would be drawn across the lens.
+      const focused = away < 0.5;
+      pip.style.zIndex = focused ? '21' : String(10 - Math.round(away));
+      pip.classList.toggle(styles.pipFocused, focused);
+    }
+  }, [n]);
+
+  /** One loop for the life of the component. */
+  useEffect(() => {
+    let frame = 0;
+    const loop = () => {
+      render();
+      frame = requestAnimationFrame(loop);
+    };
+    frame = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(frame);
+  }, [render]);
+
+  /* ------------------------------------------------------------------------
+     The spin
+
+     Angular, about the hub, rather than a horizontal drag dressed up as one.
+     It is what makes the leverage real: a small flick near the middle of the
+     disc nudges one emoji, the same flick out at the rim throws you across the
+     palette, because the same distance travelled is a much smaller angle down
+     there.
+     ------------------------------------------------------------------------ */
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (disabledRef.current) return;
+    const m = motion.current;
+    trackRef.current?.setPointerCapture(event.pointerId);
+    m.dragging = true;
+    m.velocity = 0;
+    m.travel = 0;
+    m.pointerX = event.clientX;
+    m.pointerY = event.clientY;
+    event.preventDefault();
+  };
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const m = motion.current;
+    if (!m.dragging) return;
+    const track = trackRef.current;
+    if (!track) return;
+
+    const box = track.getBoundingClientRect();
+    const hubX = box.left + box.width / 2;
+    const hubY = box.top + CROWN + RADIUS;
+
+    const before = Math.atan2(m.pointerY - hubY, m.pointerX - hubX);
+    const after = Math.atan2(event.clientY - hubY, event.clientX - hubX);
+    let swept = after - before;
+    if (swept > Math.PI) swept -= 2 * Math.PI;
+    if (swept < -Math.PI) swept += 2 * Math.PI;
+
+    m.travel += Math.abs(event.clientX - m.pointerX) + Math.abs(event.clientY - m.pointerY);
+    m.pointerX = event.clientX;
+    m.pointerY = event.clientY;
+
+    // Turning the disc clockwise brings the emoji before this one to the top,
+    // so the index falls as the angle grows.
+    const step = -swept / STEP;
+    m.index += step;
+    // An exponential average, not the last frame raw: one jittery sample at the
+    // moment of release should not decide how far the fling carries.
+    m.velocity = m.velocity * 0.6 + step * 0.4;
+  };
+
+  const endDrag = () => {
+    const m = motion.current;
+    if (!m.dragging) return;
+    m.dragging = false;
+    if (reducedRef.current) m.velocity = 0;
+    // A press that never went anywhere is a press on whatever is under the
+    // lens, not a spin that stopped early.
+    if (m.travel < TAP_SLOP) commit();
+  };
+
+  const commit = () => {
+    if (disabledRef.current) return;
+    onCommitRef.current?.(emojisRef.current[wrapIndex(motion.current.index, n)]);
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (disabledRef.current) return;
+    const m = motion.current;
+    switch (event.key) {
+      case 'ArrowRight':
+      case 'ArrowDown':
+        m.index = Math.round(m.index) + 1;
+        break;
+      case 'ArrowLeft':
+      case 'ArrowUp':
+        m.index = Math.round(m.index) - 1;
+        break;
+      case 'Home':
+        m.index = 0;
+        break;
+      case 'End':
+        m.index = n - 1;
+        break;
+      case 'Enter':
+      case ' ':
+        commit();
+        break;
+      default:
+        return;
+    }
+    m.velocity = 0;
+    event.preventDefault();
+  };
+
+  /**
+   * Which option is marked, for assistive tech.
+   *
+   * Taken from the `value` prop rather than from the float the loop is turning.
+   * That float lives in a ref, so moving it does not re-render — the chips are
+   * repositioned by hand every frame precisely so that it doesn't — and an
+   * `aria-selected` computed from it would keep whatever it happened to be at
+   * the last render React did do. `value` is a prop, `onChange` fires on every
+   * detent, so this is both correct and re-rendered exactly when it changes.
+   */
+  const selected = Math.max(0, emojis.indexOf(value));
+
+  return (
+    <div className={styles.dial}>
+      <div
+        ref={trackRef}
+        id={listId}
+        role="listbox"
+        aria-label={label}
+        aria-disabled={disabled || undefined}
+        tabIndex={disabled ? -1 : 0}
+        className={styles.track}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onKeyDown={handleKeyDown}
+      >
+        <div ref={faceRef} className={styles.face} aria-hidden="true" />
+        {emojis.map((emoji, i) => (
+          <div
+            key={`notch-${emoji}`}
+            aria-hidden="true"
+            className={styles.notch}
+            ref={(el) => {
+              notchRefs.current[i] = el;
+            }}
+          />
+        ))}
+        <div ref={stopRef} className={styles.stop} aria-hidden="true" />
+        <div ref={lensRef} className={styles.lens} aria-hidden="true" />
+        {emojis.map((emoji, i) => (
+          <div
+            key={emoji}
+            role="option"
+            aria-selected={i === selected}
+            aria-label={labels[emoji] ?? emoji}
+            className={`${styles.pip} ${emoji === activeEmoji ? styles.pipActive : ''}`}
+            ref={(el) => {
+              pipRefs.current[i] = el;
+            }}
+          >
+            {emoji}
+          </div>
+        ))}
+      </div>
+
+      {/* The name of what is under the lens. Polite rather than assertive: a
+          spin crosses a dozen of these and an assertive region would interrupt
+          itself the whole way down. */}
+      <span ref={liveRef} role="status" aria-live="polite" className={styles.visuallyHidden} />
+    </div>
+  );
+}

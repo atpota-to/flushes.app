@@ -3,7 +3,6 @@
 import {
   useCallback,
   useEffect,
-  useId,
   useMemo,
   useRef,
   useState,
@@ -19,6 +18,7 @@ import DonationRow from '@/components/DonationRow';
 import EditFlushModal from '@/components/EditFlushModal';
 import ComposeFlushModal from '@/components/ComposeFlushModal';
 import EngagementDrawer from '@/components/EngagementDrawer';
+import FlushSheet from '@/components/FlushSheet';
 import FirstFlushNote from '@/components/FirstFlushNote';
 import FundraiserBar from '@/components/FundraiserBar';
 import { FeedRowSkeleton } from '@/components/Skeleton';
@@ -31,6 +31,7 @@ import { FLUSHING_NSID } from '@/lib/oauth/scopes';
 import { stickerPlacementFor } from '@/lib/sticker-placement';
 import { toReactionEmoji, type ReactionEmoji } from '@/lib/reaction-emoji';
 import { parseAtUri, type FlushEntry } from '@/lib/types/flush';
+import { insertByRecency } from '@/lib/flush-order';
 import type { HydratedReply, InteractionCounts, StrongRef } from '@/lib/types/interactions';
 import { fetchJson, isAbortError, errorMessage, useJsonQuery } from '@/lib/fetch-json';
 import { useFlushActions } from '@/lib/useFlushActions';
@@ -351,6 +352,12 @@ export default function Home() {
   //   refreshing  - the list stays mounted; the Refresh button says so
   //   loadingMore - the list stays mounted; the Load-older button says so
   const [entries, setEntries] = useState<FlushEntry[]>([]);
+  // Opaque keyset cursor from the API — `(sort_at, id)` of the last row the
+  // database returned. The client used to derive this itself by digging the
+  // oldest numeric id out of the list, which meant it had to know the feed's
+  // ordering and special-case live rows that have no id yet. Null means the
+  // bottom of the feed, so the Load-older button has something to hide on.
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -394,7 +401,14 @@ export default function Home() {
       setEntries((current) =>
         // A create can arrive twice (reconnect replay), and our own flush
         // arrives here as well as via the optimistic path, so uri is the guard.
-        current.some((e) => e.uri === entry.uri) ? current : [entry, ...current],
+        //
+        // Placed by timestamp rather than prepended. Almost every live arrival
+        // is genuinely the newest and lands at the front either way, but a
+        // record written with a backdated createdAt is exactly what put
+        // yesterday evening's flushes above this morning's in the old feed —
+        // and an unconditional prepend would reintroduce that on the client
+        // after the server stopped doing it.
+        current.some((e) => e.uri === entry.uri) ? current : insertByRecency(current, entry),
       );
       setNewEntryUris((current) => {
         const next = new Set(current);
@@ -870,9 +884,7 @@ export default function Home() {
    * fetched per row is that row's replies — once, when it is first opened.
    * ------------------------------------------------------------------ */
 
-  const idBase = useId();
-
-  /** The one row whose drawer is open, or null. */
+  /** The one flush the sheet is showing, or null. */
   const [openUri, setOpenUri] = useState<string | null>(null);
   /**
    * The row that is on its way shut.
@@ -939,6 +951,16 @@ export default function Home() {
       }
     }
   }, []);
+
+  /**
+   * The flush the sheet is showing.
+   *
+   * `closingUri` is the fallback rather than a second state: the sheet animates
+   * out over a couple of hundred milliseconds and a panel that emptied the frame
+   * the reader tapped Close would flash blank on the way down.
+   */
+  const sheetUri = openUri ?? closingUri;
+  const sheetEntry = sheetUri ? entries.find((entry) => entry.uri === sheetUri) ?? null : null;
 
   const toggleDrawer = (uri: string) => {
     const opening = openUri !== uri;
@@ -1217,12 +1239,15 @@ export default function Home() {
         ? `/api/bluesky/feed-simple?refresh=true&_t=${timestamp}`
         : `/api/bluesky/feed-simple?_t=${timestamp}`;
 
-      const data = await fetchJson<{ entries?: FlushEntry[] }>(url, {
+      const data = await fetchJson<{ entries?: FlushEntry[]; nextCursor?: string | null }>(url, {
         signal: controller.signal,
         noStore: true,
       });
       const received = data.entries ?? [];
       const receivedUris = new Set(received.map((entry) => entry.uri));
+      // A fresh first page resets the walk; anything already loaded below it is
+      // replaced by `setEntries(received)` a few lines down.
+      setNextCursor(data.nextCursor ?? null);
 
       // Highlight rows that are new to this tab, but never one of our own
       // optimistic rows: it is already on screen and animating it in again
@@ -1261,14 +1286,10 @@ export default function Home() {
 
   // Append the next page of older entries.
   const loadOlderEntries = async () => {
-    // The cursor must be a database id, and live rows from Jetstream are keyed
-    // by uri because no row exists for them yet. They are prepended, so the
-    // last entry is normally a database row anyway — but find the last numeric
-    // id explicitly rather than depending on that.
-    const oldestEntry = [...entries]
-      .reverse()
-      .find((entry) => typeof entry.id === 'number' || /^\d+$/.test(String(entry.id)));
-    if (!oldestEntry) return;
+    // The API hands out the cursor, so there is nothing to derive from the list
+    // — which is what the old code did, and it had to skip live rows that have
+    // no database id yet to do it. Null is the bottom of the feed.
+    if (!nextCursor) return;
 
     setLoadingMore(true);
     setError(null);
@@ -1279,17 +1300,23 @@ export default function Home() {
     latestOlderFetch.current = controller;
 
     try {
-      const url = `/api/bluesky/feed-simple?before=${oldestEntry.id}&_t=${Date.now()}`;
-      const data = await fetchJson<{ entries?: FlushEntry[] }>(url, {
+      const url = `/api/bluesky/feed-simple?before=${encodeURIComponent(nextCursor)}&_t=${Date.now()}`;
+      const data = await fetchJson<{ entries?: FlushEntry[]; nextCursor?: string | null }>(url, {
         signal: controller.signal,
         noStore: true,
       });
 
       const older = data.entries ?? [];
+      setNextCursor(data.nextCursor ?? null);
       if (older.length > 0) {
         // The list is never unmounted now, so the scroll position never moves
         // and the old save/restore around this append is gone.
-        setEntries((current) => [...current, ...older]);
+        // De-duped by uri: a live arrival can already be holding a row this
+        // page also returns, and keyset paging means that row is not skipped.
+        setEntries((current) => {
+          const held = new Set(current.map((entry) => entry.uri));
+          return [...current, ...older.filter((entry) => !held.has(entry.uri))];
+        });
       }
     } catch (err) {
       // This branch used to report an aborted request as a failure.
@@ -1546,7 +1573,6 @@ export default function Home() {
                     const ordinal = ordinals[entry.uri];
                     const milestone =
                       typeof ordinal === 'number' ? milestoneFor(ordinal) : null;
-                    const mine = myReactions[entry.uri] ?? null;
 
                     // Where the sticker lands and how far it leans, hashed from
                     // the flush's own URI by the same FNV-1a the emoji wells
@@ -1557,13 +1583,6 @@ export default function Home() {
                     const sticker = milestone ? stickerPlacementFor(entry.uri) : null;
 
                     const isOpen = openUri === entry.uri;
-                    // Kept mounted a moment past the close so the panel has
-                    // something to collapse; see closingUri.
-                    const drawerMounted = isOpen || closingUri === entry.uri;
-                    // The at:// URI is not an id — a colon and slashes are legal
-                    // in one, but this is read back by aria-controls and there
-                    // is nothing to gain from making it hostile to debug.
-                    const drawerId = `${idBase}-drawer-${entry.uri.replace(/[^a-zA-Z0-9]+/g, '-')}`;
 
                     return (
                       <div
@@ -1621,8 +1640,13 @@ export default function Home() {
                             <button
                               type="button"
                               className={styles.rowToggle}
+                              // aria-haspopup rather than aria-controls: what
+                              // this opens is a modal sheet in the top layer,
+                              // not a region inside the row, and there is no id
+                              // in this subtree for aria-controls to point at.
+                              // aria-expanded still carries whether it is up.
+                              aria-haspopup="dialog"
                               aria-expanded={isOpen}
-                              aria-controls={drawerId}
                               onClick={() => toggleDrawer(entry.uri)}
                             >
                               <span className={styles.visuallyHidden}>
@@ -1711,57 +1735,23 @@ export default function Home() {
                           </div>
                         </div>
 
-                        {/* The drawer. The wrapper animates 0fr -> 1fr and the
-                            clip's overflow is what makes a grid item's automatic
-                            minimum size zero — without it the row never
-                            collapses. The clip is rendered for every confirmed
-                            row whether or not it holds anything, because
-                            aria-controls above has to resolve to something. */}
-                        {!pending && (
-                          <div
-                            className={`${styles.drawerWrap} ${
-                              isOpen ? styles.drawerWrapOpen : ''
-                            }`}
-                          >
-                            <div className={styles.drawerClip} id={drawerId}>
-                              {drawerMounted && (
-                                <EngagementDrawer
-                                  subject={{ uri: entry.uri, cid: entry.cid }}
-                                  counts={rowCounts}
-                                  replies={replyThreads[entry.uri] ?? []}
-                                  loading={repliesLoading[entry.uri] ?? false}
-                                  signedIn={isAuthenticated}
-                                  viewerDid={did ?? null}
-                                  myReactionUri={mine?.uri ?? null}
-                                  myEmoji={mine?.emoji ?? null}
-                                  onReact={(emoji) => handleReact(entry, emoji)}
-                                  onUnreact={() => handleUnreact(entry)}
-                                  onReply={(text, emoji, parent) =>
-                                    handleReply(entry, text, emoji, parent)
-                                  }
-                                  onDeleteReply={(replyUri) =>
-                                    handleDeleteReply(entry, replyUri)
-                                  }
-                                  error={reactionErrors[entry.uri] ?? null}
-                                />
-                              )}
-                            </div>
-                          </div>
-                        )}
                       </div>
                     );
                   })}
 
-                  {/* Only when there are flushes to page back from.
-                      `feedRows` can be non-empty on donations alone — the index
-                      being unreachable is exactly when that happens — and
-                      `loadOlderEntries` needs a database id for its cursor, so
-                      the button would have been on screen doing nothing. */}
+                  {/* Two conditions, answering two different questions.
+                      `entries.length` because `feedRows` can be non-empty on
+                      donations alone — the index being unreachable is exactly
+                      when that happens — and there is nothing to page back
+                      from. `nextCursor` because the API hands one out until
+                      the bottom of the feed, and null means there is nothing
+                      further to walk to. */}
                   {entries.length > 0 && (
                   <button
                     className={styles.loadMoreButton}
                     onClick={loadOlderEntries}
-                    disabled={loadingMore || refreshing}
+                    disabled={loadingMore || refreshing || !nextCursor}
+                    hidden={!nextCursor}
                   >
                     {loadingMore && (
                       <span className={styles.buttonSpinner} aria-hidden="true" />
@@ -1795,6 +1785,49 @@ export default function Home() {
         </div>
 
       </div>
+
+      {/* One sheet for the whole feed rather than a panel per row.
+          `sheetEntry` follows `closingUri` past the close so the panel still
+          has a flush in it while it animates out — the same reason the drawer
+          used to stay mounted through its collapse. */}
+      <FlushSheet
+        isOpen={openUri !== null}
+        onClose={() => {
+          if (openUri !== null) toggleDrawer(openUri);
+        }}
+        flush={
+          sheetEntry
+            ? {
+                emoji: sheetEntry.emoji,
+                author: isOwnFlush(sheetEntry.authorDid) ? 'You' : sheetEntry.authorHandle,
+                text: displayText(sheetEntry),
+                timestamp: (
+                  <time dateTime={sheetEntry.createdAt}>
+                    {formatRelativeTime(sheetEntry.createdAt)}
+                  </time>
+                ),
+              }
+            : null
+        }
+      >
+        {sheetEntry && (
+          <EngagementDrawer
+            subject={{ uri: sheetEntry.uri, cid: sheetEntry.cid }}
+            counts={counts[sheetEntry.uri] ?? null}
+            replies={replyThreads[sheetEntry.uri] ?? []}
+            loading={repliesLoading[sheetEntry.uri] ?? false}
+            signedIn={isAuthenticated}
+            viewerDid={did ?? null}
+            myReactionUri={myReactions[sheetEntry.uri]?.uri ?? null}
+            myEmoji={myReactions[sheetEntry.uri]?.emoji ?? null}
+            onReact={(emoji) => handleReact(sheetEntry, emoji)}
+            onUnreact={() => handleUnreact(sheetEntry)}
+            onReply={(text, emoji, parent) => handleReply(sheetEntry, text, emoji, parent)}
+            onDeleteReply={(replyUri) => handleDeleteReply(sheetEntry, replyUri)}
+            error={reactionErrors[sheetEntry.uri] ?? null}
+          />
+        )}
+      </FlushSheet>
     </div>
   );
 }

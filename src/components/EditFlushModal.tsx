@@ -4,11 +4,14 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import styles from './EditFlushModal.module.css';
 import { useSheetDialog } from '@/lib/useSheetDialog';
+import { useCompactViewport } from '@/lib/useCompactViewport';
+import EmojiDial from './EmojiDial';
 import { violatesPostingRules, sanitizeText, isAllowedEmoji } from '@/lib/content-filter';
 import {
   FLUSH_EMOJIS as APPROVED_EMOJIS,
   FLUSH_EMOJI_LABELS as EMOJI_LABELS,
   DEFAULT_FLUSH_EMOJI,
+  toFlushEmoji,
 } from '@/lib/flush-emoji';
 import { MAX_FLUSH_LENGTH } from './ComposeFlushModal';
 
@@ -41,6 +44,9 @@ function messageOf(err: unknown, fallback: string): string {
 export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, onClose }: EditFlushModalProps) {
   const [text, setText] = useState('');
   const [selectedEmoji, setSelectedEmoji] = useState<string>(DEFAULT_FLUSH_EMOJI);
+  // Dial on a phone, grid on a pointer — the same fork the composer makes, for
+  // the same reason. See the note there.
+  const compact = useCompactViewport();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -288,30 +294,43 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
           <span className={styles.groupLabel} id={emojiLabelId}>
             Pick an emoji for your flush
           </span>
-          <div className={styles.emojiGrid} role="radiogroup" aria-labelledby={emojiLabelId}>
-            {APPROVED_EMOJIS.map((emoji, index) => {
-              const isSelected = selectedEmoji === emoji;
-              return (
-                <button
-                  key={emoji}
-                  ref={(el) => {
-                    emojiRefs.current[index] = el;
-                  }}
-                  type="button"
-                  role="radio"
-                  aria-checked={isSelected}
-                  aria-label={EMOJI_LABELS[emoji] ?? emoji}
-                  tabIndex={isSelected ? 0 : -1}
-                  onClick={() => setSelectedEmoji(emoji)}
-                  onKeyDown={(event) => handleEmojiKeyDown(event, index)}
-                  className={`${styles.emojiButton} ${isSelected ? styles.selected : ''}`}
-                  disabled={isSubmitting}
-                >
-                  <span aria-hidden="true">{emoji}</span>
-                </button>
-              );
-            })}
-          </div>
+          {compact ? (
+            <div className={styles.emojiDial}>
+              <EmojiDial
+                emojis={APPROVED_EMOJIS}
+                labels={EMOJI_LABELS}
+                value={toFlushEmoji(selectedEmoji)}
+                onChange={setSelectedEmoji}
+                label="Pick an emoji for your flush"
+                disabled={isSubmitting}
+              />
+            </div>
+          ) : (
+            <div className={styles.emojiGrid} role="radiogroup" aria-labelledby={emojiLabelId}>
+              {APPROVED_EMOJIS.map((emoji, index) => {
+                const isSelected = selectedEmoji === emoji;
+                return (
+                  <button
+                    key={emoji}
+                    ref={(el) => {
+                      emojiRefs.current[index] = el;
+                    }}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    aria-label={EMOJI_LABELS[emoji] ?? emoji}
+                    tabIndex={isSelected ? 0 : -1}
+                    onClick={() => setSelectedEmoji(emoji)}
+                    onKeyDown={(event) => handleEmojiKeyDown(event, index)}
+                    className={`${styles.emojiButton} ${isSelected ? styles.selected : ''}`}
+                    disabled={isSubmitting}
+                  >
+                    <span aria-hidden="true">{emoji}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div className={styles.formGroup}>

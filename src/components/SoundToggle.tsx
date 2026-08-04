@@ -1,0 +1,65 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { Volume2, VolumeX } from 'lucide-react';
+import styles from './SoundToggle.module.css';
+import { useSound } from '@/lib/sound-context';
+
+/**
+ * The switch for the app's sound effects, sitting beside the theme toggle in
+ * the navigation panel.
+ *
+ * Same hydration dance as ThemeToggle: the stored preference is only knowable
+ * in the browser, so the server renders the off state and this swaps once
+ * mounted. Off is also the default, so the pre-mount render is what the great
+ * majority of visitors will keep — the swap is the exception, not the rule.
+ *
+ * Switching it ON plays a drop, immediately. That is the point: a mute button
+ * that gives no sign it worked is a button you press twice.
+ */
+export default function SoundToggle() {
+  const [mounted, setMounted] = useState(false);
+  const { enabled, setEnabled, play } = useSound();
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const on = mounted && enabled;
+
+  const toggle = () => {
+    const next = !on;
+    setEnabled(next);
+    // play() reads `enabled` from the context, which has not re-rendered yet,
+    // so this call would be swallowed. The sample is fired by the effect below
+    // instead, once the new value is live.
+  };
+
+  // Confirms the switch with the thing being switched on.
+  useEffect(() => {
+    if (!mounted || !enabled) return;
+    play('drop');
+    // Deliberately keyed to `enabled` alone: this should fire when sound is
+    // turned on, not on every render while it is on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled]);
+
+  return (
+    <button
+      type="button"
+      className={`${styles.soundToggle} font-medium`}
+      onClick={toggle}
+      aria-pressed={on}
+      // Carries the visible label, so speech input has something to say to it
+      // (WCAG 2.5.3) — the same reason ThemeToggle opens with its own.
+      aria-label={`Sound ${on ? 'on' : 'off'}. Turn ${on ? 'off' : 'on'}.`}
+    >
+      {on ? (
+        <Volume2 size={18} aria-hidden="true" />
+      ) : (
+        <VolumeX size={18} aria-hidden="true" />
+      )}
+      <span className={`${styles.soundLabel} font-medium`}>Sound</span>
+    </button>
+  );
+}

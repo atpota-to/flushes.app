@@ -18,6 +18,7 @@ import { formatRelativeTime } from '@/lib/time-utils';
 import { useAuth } from '@/lib/auth-context';
 import EditFlushModal from '@/components/EditFlushModal';
 import EngagementDrawer from '@/components/EngagementDrawer';
+import FlushSheet from '@/components/FlushSheet';
 import { Skeleton, FeedRowSkeleton } from '@/components/Skeleton';
 import StreakBadge from '@/components/StreakBadge';
 import ContributionGraph from '@/components/ContributionGraph';
@@ -204,6 +205,26 @@ function insertReply(list: readonly HydratedReply[], reply: HydratedReply): Hydr
 
 /** The thread as it should appear: the index's copy, minus what this tab has
  *  deleted, plus what it has written that has not come back yet. */
+/**
+ * What a flush says, for the row and for the sheet that opens over it.
+ *
+ * Lifted out of the row's JSX unchanged when the sheet needed to restate the
+ * same words: two copies of this would be two places for the ".is" case to be
+ * fixed in. That case is the app's oldest joke — @dame.is is flushing reads
+ * with the handle supplying the verb, so for those handles the stored "is " is
+ * dropped rather than printed twice.
+ */
+function flushTextFor(entry: FlushEntry, handle: string | null): string {
+  if (!entry.text) return handle && handle.endsWith('.is') ? 'flushing' : 'is flushing';
+  const clean = sanitizeText(entry.text);
+  if (handle && handle.endsWith('.is') && clean.toLowerCase().startsWith('is ')) {
+    return entry.text.length > 63
+      ? `${sanitizeText(entry.text.substring(3, 63))}...`
+      : sanitizeText(entry.text.substring(3));
+  }
+  return entry.text.length > 60 ? `${sanitizeText(entry.text.substring(0, 60))}...` : clean;
+}
+
 function mergeThread(state: ThreadState): HydratedReply[] {
   const removed = new Set(state.removed);
   let merged = state.fetched.filter((reply) => !removed.has(reply.uri));
@@ -395,7 +416,15 @@ export default function ProfilePage() {
    * shrink and the panel vanishes instead of closing.
    */
   const [openUri, setOpenUri] = useState<string | null>(null);
-  const [mountedUris, setMountedUris] = useState<string[]>([]);
+  /**
+   * The flush the sheet is showing.
+   *
+   * Set on open and never cleared: the sheet animates out over a couple of
+   * hundred milliseconds, and a panel that emptied on the frame the reader
+   * tapped Close would flash blank on the way down. `openUri` is what says
+   * whether it is up; this is only what is in it.
+   */
+  const [sheetUri, setSheetUri] = useState<string | null>(null);
 
   /** Base for the `id`/`aria-controls` pair on every row. */
   const rowIdBase = useId();
@@ -830,7 +859,7 @@ export default function ProfilePage() {
       if (openUri !== null) settleReactionDelta(openUri);
 
       setOpenUri((current) => (current === uri ? null : uri));
-      setMountedUris((current) => (current.includes(uri) ? current : [...current, uri]));
+      setSheetUri(uri);
       // Guarded by a ref rather than by looking at `threads`, so the fetch is
       // fired from the event handler and not from inside a state updater —
       // React may run an updater twice, and this one would send the request
@@ -1012,7 +1041,7 @@ export default function ProfilePage() {
       setReactors({});
       setReactionErrors({});
       setOpenUri(null);
-      setMountedUris([]);
+      setSheetUri(null);
 
       // Step 1: Resolve handle to DID
       console.log(`Resolving handle ${handle} to DID...`);
@@ -1341,6 +1370,9 @@ export default function ProfilePage() {
     () => entries.slice(0, visibleCount),
     [entries, visibleCount],
   );
+
+  /** The flush behind the sheet, resolved from the same list the rows come from. */
+  const sheetEntry = sheetUri ? entries.find((entry) => entry.uri === sheetUri) ?? null : null;
   const remainingCount = entries.length - visibleEntries.length;
   // Nothing to show yet: skeletons stand in for the rows that are coming.
   const showFeedSkeletons = loading && entries.length === 0;
@@ -1770,7 +1802,6 @@ export default function ProfilePage() {
             // legal in an id but a trap for anything that later wants to select
             // one.
             const rowId = `${rowIdBase}-${entry.uri.replace(/[^A-Za-z0-9]/g, '')}`;
-            const drawerId = `${rowId}-drawer`;
             const isOpen = openUri === entry.uri;
             const rowCounts = counts[entry.uri] ?? null;
             // The index's number plus whatever the viewer has done to this row
@@ -1790,9 +1821,6 @@ export default function ProfilePage() {
             // does in a feed that prepends, and the same key is what guarantees
             // that.
             const sticker = milestone ? stickerPlacementFor(entry.uri) : null;
-            const mine = myReactions[entry.uri] ?? null;
-            const thread = threads[entry.uri] ?? null;
-            const subject: StrongRef = { uri: entry.uri, cid: entry.cid };
 
             return (
               <div
@@ -1828,18 +1856,18 @@ export default function ProfilePage() {
                     </span>
                   )}
 
-                  {/* The row's tap opens the drawer, so it belongs to a real
-                      <button>: aria-expanded states what it does, aria-controls
-                      names what it opens, and Enter and Space work because it is
-                      a button rather than a div wearing an onClick. It is
-                      stretched over the head of the card only — never over the
-                      drawer it just revealed. */}
+                  {/* The row's tap opens the sheet, so it belongs to a real
+                      <button>: aria-haspopup names what kind of thing it opens,
+                      aria-expanded says whether it is up, and Enter and Space
+                      work because it is a button rather than a div wearing an
+                      onClick. There is no aria-controls — what it opens is a
+                      dialog in the top layer, not a region in this subtree. */}
                   <button
                     type="button"
                     id={rowId}
                     className={styles.rowToggle}
+                    aria-haspopup="dialog"
                     aria-expanded={isOpen}
-                    aria-controls={drawerId}
                     aria-label={`Reactions and replies on the flush posted ${relativeTime}`}
                     onClick={() => toggleDrawer(entry.uri)}
                   />
@@ -1851,19 +1879,7 @@ export default function ProfilePage() {
                       </span>
                       <span className={styles.author}>@{handle}</span>
                       <span className={styles.text}>
-                        {entry.text ? (
-                          handle && handle.endsWith('.is') ?
-                            // For handles ending with .is, remove the "is" prefix if it exists
-                            (sanitizeText(entry.text).toLowerCase().startsWith('is ') ?
-                              (entry.text.length > 63 ? `${sanitizeText(entry.text.substring(3, 63))}...` : sanitizeText(entry.text.substring(3))) :
-                              (entry.text.length > 60 ? `${sanitizeText(entry.text.substring(0, 60))}...` : sanitizeText(entry.text))
-                            ) :
-                            // For regular handles, display normal text
-                            (entry.text.length > 60 ? `${sanitizeText(entry.text.substring(0, 60))}...` : sanitizeText(entry.text))
-                        ) : (
-                          handle && handle.endsWith('.is') ?
-                            'flushing' : 'is flushing'
-                        )}
+                        {flushTextFor(entry, handle)}
                       </span>
                     </div>
                     <div className={styles.contentRight}>
@@ -1925,40 +1941,6 @@ export default function ProfilePage() {
                   </div>
                 </div>
 
-                {/* The wrapper exists on every row whether or not anything is in
-                    it, because `aria-controls` has to point at something that is
-                    in the document. It is a one-row grid animating 0fr → 1fr,
-                    which is what lets the panel open to its own height with no
-                    hardcoded max-height to be wrong about; `.drawerClip` carries
-                    the `overflow: hidden` that makes a grid item's automatic
-                    minimum size zero, without which the row never collapses. */}
-                <div
-                  id={drawerId}
-                  className={`${styles.drawerWrap} ${isOpen ? styles.drawerWrapOpen : ''}`}
-                >
-                  <div className={styles.drawerClip}>
-                    {mountedUris.includes(entry.uri) && (
-                      <EngagementDrawer
-                        subject={subject}
-                        counts={rowCounts}
-                        replies={thread ? mergeThread(thread) : []}
-                        loading={thread?.loading ?? true}
-                        signedIn={isAuthenticated}
-                        viewerDid={session?.sub ?? null}
-                        myReactionUri={mine?.uri ?? null}
-                        myEmoji={mine?.emoji ?? null}
-                        onReact={(emoji) => handleReact(entry, emoji)}
-                        onUnreact={() => handleUnreact(entry)}
-                        onReply={(text, emoji, parent) =>
-                          handleReply(subject, text, emoji, parent)
-                        }
-                        onDeleteReply={(replyUri) => handleDeleteReply(entry.uri, replyUri)}
-                        error={reactionErrors[entry.uri] ?? null}
-                        reactors={reactors[entry.uri] ?? []}
-                      />
-                    )}
-                  </div>
-                </div>
               </div>
             );
           })}
@@ -1984,6 +1966,49 @@ export default function ProfilePage() {
           <p>No flushes found for this user.</p>
         </div>
       ) : null}
+      {/* One sheet for the whole profile rather than a panel per row. Same
+          component the feed opens, wired to this page's own thread state. */}
+      <FlushSheet
+        isOpen={openUri !== null}
+        onClose={() => {
+          if (openUri !== null) toggleDrawer(openUri);
+        }}
+        flush={
+          sheetEntry
+            ? {
+                emoji: sheetEntry.emoji,
+                author: handle,
+                text: flushTextFor(sheetEntry, handle),
+                timestamp: (
+                  <time dateTime={sheetEntry.createdAt}>
+                    {formatRelativeTime(sheetEntry.createdAt)}
+                  </time>
+                ),
+              }
+            : null
+        }
+      >
+        {sheetEntry && (
+          <EngagementDrawer
+            subject={{ uri: sheetEntry.uri, cid: sheetEntry.cid }}
+            counts={counts[sheetEntry.uri] ?? null}
+            replies={threads[sheetEntry.uri] ? mergeThread(threads[sheetEntry.uri]) : []}
+            loading={threads[sheetEntry.uri]?.loading ?? true}
+            signedIn={isAuthenticated}
+            viewerDid={session?.sub ?? null}
+            myReactionUri={myReactions[sheetEntry.uri]?.uri ?? null}
+            myEmoji={myReactions[sheetEntry.uri]?.emoji ?? null}
+            onReact={(emoji) => handleReact(sheetEntry, emoji)}
+            onUnreact={() => handleUnreact(sheetEntry)}
+            onReply={(text, emoji, parent) =>
+              handleReply({ uri: sheetEntry.uri, cid: sheetEntry.cid }, text, emoji, parent)
+            }
+            onDeleteReply={(replyUri) => handleDeleteReply(sheetEntry.uri, replyUri)}
+            error={reactionErrors[sheetEntry.uri] ?? null}
+            reactors={reactors[sheetEntry.uri] ?? []}
+          />
+        )}
+      </FlushSheet>
     </div>
   );
 }

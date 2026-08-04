@@ -1103,6 +1103,64 @@ img {
 .font-black   { font-weight: 800; }
 
 /* ==========================================================================
+   Soap
+   Bubbles rising off something that was tapped, spawned by lib/soap.ts.
+
+   Global rather than a module because the helper writes class names onto nodes
+   it creates itself, with no component in between to hash them.
+
+   The layer is fixed and covers the viewport, so the caller needs no
+   positioned ancestor and nothing gets clipped by a card's overflow. It sits
+   under .site-header (z-index 100) — bubbles crossing over the navigation bar
+   would read as a rendering fault rather than as soap.
+   ========================================================================== */
+.soap-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* The riser. Two elements per bubble: this one carries the vertical path, the
+   one inside it wobbles. See lib/soap.ts for why they are split. */
+.soap-track {
+  position: absolute;
+  animation: soapRise var(--soap-dur, 1800ms) var(--ease-out) var(--soap-delay, 0ms) forwards;
+  will-change: transform, opacity;
+}
+
+/* Soap film: a hard specular dot up and left, a soft bounce down and right,
+   and a rim that picks up both brand families. No border — an outlined circle
+   reads as a bullet, and rule 2 of the system says shading rather than
+   outlines anyway. */
+.soap-bubble {
+  display: block;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.95) 0 7%, rgba(255, 255, 255, 0.4) 13%, transparent 36%),
+    radial-gradient(circle at 72% 74%, rgba(255, 255, 255, 0.4) 0 9%, transparent 30%),
+    radial-gradient(circle at 50% 50%, rgba(91, 173, 240, 0.12), rgba(255, 152, 119, 0.2) 58%, rgba(91, 173, 240, 0.34) 100%);
+  box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.55);
+  animation: soapWobble var(--soap-wobble, 1000ms) ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Swells a little at the top before it goes, which is what a bubble does when
+   the film thins — a bubble that simply faded would read as a fading circle. */
+@keyframes soapRise {
+  0%   { transform: translateY(0) scale(0.4); opacity: 0; }
+  14%  { transform: translateY(-10px) scale(1); opacity: 1; }
+  86%  { opacity: 1; }
+  100% { transform: translateY(var(--soap-rise, -120px)) scale(1.35); opacity: 0; }
+}
+
+@keyframes soapWobble {
+  0%, 100% { transform: translateX(0); }
+  50%      { transform: translateX(var(--soap-drift, 14px)); }
+}
+
+/* ==========================================================================
    Reduced motion
    Near-zero rather than `none`, so transitionend/animationend listeners still
    fire and nothing waits forever on a callback that never arrives. Transforms
@@ -1126,8 +1184,11 @@ img {
   }
 
   /* Gone entirely, not just still: the 0.01ms rule above would leave every
-     sparkle frozen at whatever opacity it happened to be holding. */
-  .glints {
+     sparkle frozen at whatever opacity it happened to be holding. The soap
+     layer is the same case — lib/soap.ts declines to spawn anything under this
+     setting, so this only catches bubbles already in flight when it changes. */
+  .glints,
+  .soap-layer {
     display: none;
   }
 }
