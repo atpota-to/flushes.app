@@ -1,0 +1,1531 @@
+<title>Flushes — Should the gloss curve?</title>
+
+<style>
+/* ==========================================================================
+   FLUSHES — SHOULD THE GLOSS CURVE?
+   Container styles, matched to design/redesign-directions.html: a neutral spec
+   sheet, because the specimens inside it are painted with the app's own tokens
+   and anything opinionated in the frame would compete with them.
+   ========================================================================== */
+
+:root {
+  --paper:  #F5F8FA;
+  --panel:  #FFFFFF;
+  --sunk:   #EDF2F6;
+  --ink:    #10161C;
+  --ink-2:  #52606C;
+  --ink-3:  #7C8A97;
+  --rule:   #D9E1E8;
+  --rule-2: #EAF0F4;
+  --brand:  #23709F;
+
+  --good: #2C7F55;
+  --warn: #9C6714;
+  --crit: #AF3D2B;
+
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --t-2xs: 0.625rem;
+  --t-xs:  0.6875rem;
+  --t-sm:  0.8125rem;
+  --t-md:  0.9375rem;
+  --t-base:1.0625rem;
+  --t-lg:  1.25rem;
+  --t-xl:  1.75rem;
+  --t-3xl: 3.25rem;
+
+  /* The live dial, driven by the slider in section 04. Every recipe below
+     reads it, so anything that does not override it moves with the slider. */
+  --curve: 78%;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper:  #0C1116;
+    --panel:  #131A21;
+    --sunk:   #0F161C;
+    --ink:    #E2E9F0;
+    --ink-2:  #93A2B0;
+    --ink-3:  #6B7986;
+    --rule:   #212B35;
+    --rule-2: #1A222A;
+    --brand:  #6DB8F2;
+
+    --good: #57C08A;
+    --warn: #DCA33E;
+    --crit: #EE8168;
+  }
+}
+
+:root[data-theme="dark"] {
+  --paper:  #0C1116;
+  --panel:  #131A21;
+  --sunk:   #0F161C;
+  --ink:    #E2E9F0;
+  --ink-2:  #93A2B0;
+  --ink-3:  #6B7986;
+  --rule:   #212B35;
+  --rule-2: #1A222A;
+  --brand:  #6DB8F2;
+
+  --good: #57C08A;
+  --warn: #DCA33E;
+  --crit: #EE8168;
+}
+
+:root[data-theme="light"] {
+  --paper:  #F5F8FA;
+  --panel:  #FFFFFF;
+  --sunk:   #EDF2F6;
+  --ink:    #10161C;
+  --ink-2:  #52606C;
+  --ink-3:  #7C8A97;
+  --rule:   #D9E1E8;
+  --rule-2: #EAF0F4;
+  --brand:  #23709F;
+
+  --good: #2C7F55;
+  --warn: #9C6714;
+  --crit: #AF3D2B;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: var(--t-base);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+:where(a, button, input, summary):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* --------------------------------------------------------------- shell --- */
+
+.shell {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 clamp(1.25rem, 4vw, 3rem) 6rem;
+}
+
+@media (min-width: 1080px) {
+  .shell {
+    display: grid;
+    grid-template-columns: 168px minmax(0, 1fr);
+    column-gap: 3.5rem;
+    align-items: start;
+  }
+  .shell > *:not(.rail) { grid-column: 2; }
+}
+
+.rail { display: none; }
+
+@media (min-width: 1080px) {
+  .rail {
+    display: block;
+    grid-column: 1;
+    grid-row: 2 / span 40;
+    position: sticky;
+    top: 2.5rem;
+    font-family: var(--mono);
+    font-size: var(--t-xs);
+    border-top: 1px solid var(--rule);
+    padding-top: 0.75rem;
+  }
+}
+
+.rail__label {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--ink-3);
+  margin-bottom: 0.75rem;
+}
+
+.rail__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+
+.rail a {
+  color: var(--ink-2);
+  text-decoration: none;
+  display: grid;
+  grid-template-columns: 1.9rem 1fr;
+  line-height: 1.35;
+  padding: 0.15rem 0;
+}
+.rail a:hover { color: var(--brand); }
+.rail a span:first-child { color: var(--ink-3); }
+
+/* --------------------------------------------------------------- hero ---- */
+
+.hero {
+  padding: clamp(3rem, 8vw, 5.5rem) 0 clamp(2.5rem, 5vw, 3.5rem);
+  border-bottom: 1px solid var(--rule);
+}
+
+.eyebrow {
+  font-family: var(--mono);
+  font-size: var(--t-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--ink-3);
+  margin: 0 0 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+.eyebrow b { color: var(--brand); font-weight: 500; }
+
+.hero h1 {
+  font-size: clamp(2.1rem, 5.6vw, var(--t-3xl));
+  line-height: 1.03;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+  margin: 0 0 1.5rem;
+  max-width: 17ch;
+  text-wrap: balance;
+}
+
+.hero__lede {
+  max-width: 64ch;
+  font-size: clamp(1.0625rem, 2vw, 1.2rem);
+  line-height: 1.55;
+  color: var(--ink-2);
+  margin: 0 0 1.25rem;
+}
+.hero__lede strong { color: var(--ink); font-weight: 600; }
+
+.hero__meta {
+  margin-top: 2.5rem;
+  display: grid;
+  gap: 1px;
+  background: var(--rule);
+  border: 1px solid var(--rule);
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+.hero__meta div { background: var(--panel); padding: 0.85rem 1rem; }
+.hero__meta dt {
+  font-family: var(--mono);
+  font-size: var(--t-2xs);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--ink-3);
+  margin: 0 0 0.3rem;
+}
+.hero__meta dd { margin: 0; font-size: var(--t-sm); line-height: 1.4; }
+
+/* ------------------------------------------------------------ sections --- */
+
+/* Clears the sticky control bar when the rail's anchors jump here. */
+.sec { padding: clamp(3rem, 7vw, 4.5rem) 0 0; scroll-margin-top: 4.5rem; }
+.sec__head { margin-bottom: 1.75rem; }
+
+.sec__num {
+  font-family: var(--mono);
+  font-size: var(--t-xs);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  display: block;
+  margin-bottom: 0.9rem;
+}
+
+.sec h2 {
+  font-size: clamp(1.5rem, 3.4vw, var(--t-xl));
+  line-height: 1.14;
+  letter-spacing: -0.02em;
+  margin: 0 0 0.75rem;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.sec h3 {
+  font-size: var(--t-lg);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  margin: 2.5rem 0 0.6rem;
+  font-weight: 700;
+}
+
+.prose { max-width: 68ch; }
+.prose p { margin: 0 0 1rem; color: var(--ink-2); }
+.prose p strong { color: var(--ink); font-weight: 600; }
+.prose > p:last-child { margin-bottom: 0; }
+.prose code, code.i {
+  font-family: var(--mono);
+  font-size: 0.86em;
+  background: var(--sunk);
+  border: 1px solid var(--rule-2);
+  padding: 0.08em 0.36em;
+  border-radius: 3px;
+  color: var(--ink);
+}
+
+.note {
+  border-left: 2px solid var(--brand);
+  padding: 0.15rem 0 0.15rem 1rem;
+  margin: 1.5rem 0 0;
+  max-width: 68ch;
+  color: var(--ink-2);
+  font-size: var(--t-md);
+}
+.note b { color: var(--ink); font-weight: 600; }
+
+/* ---------------------------------------------------------- specimens ---- */
+/* Every .stage carries the app's real palette and its real wall tile, so the
+   things standing on it are painted with the same numbers globals.css uses.
+   The app theme is switched independently of this document's theme, because
+   --cap-hi is 0.48 in light and 0.12 in dark and the whole question reads
+   differently on each. */
+
+.stage {
+  --sky: #5badf0;
+  --sky-soft: #dceefb;
+  --sky-softer: #eef7fe;
+  --sky-shadow: #3b8ccb;
+  --on-sky: #0e3555;
+  --panel-app: #ffffff;
+  --ink-app: #1b4f7a;
+  --em-a-1: #7fc4f5;
+  --em-a-2: #5badf0;
+  --em-a-3: #3e90d2;
+  --em-b-1: #ffb99f;
+  --em-b-2: #ff9877;
+  --em-b-3: #e5714e;
+
+  --cap-hi: 0.48;
+  --gloss-a: 0.15;
+  --well-a: 0.7;
+  --bevel: rgba(255, 255, 255, 0.9);
+  --edge-a: 0.07;
+  --shadow-tint: rgba(27, 79, 122, 0.15);
+
+  --ground: #dceefb;
+  --wall: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'80'%20height%3D'80'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'f'%20x1%3D'0'%20y1%3D'0'%20x2%3D'0'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%23e4f2fc'%2F%3E%3Cstop%20offset%3D'0.62'%20stop-color%3D'%23dfeffb'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'80'%20height%3D'80'%20fill%3D'%23d6e9f7'%2F%3E%3Crect%20x%3D'14'%20y%3D'14'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'url(%23f)'%20transform%3D'rotate(45%2040%2040)'%2F%3E%3Crect%20x%3D'-26'%20y%3D'-26'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23ddeefb'%20transform%3D'rotate(45%200%200)'%2F%3E%3Crect%20x%3D'54'%20y%3D'-26'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23ddeefb'%20transform%3D'rotate(45%2080%200)'%2F%3E%3Crect%20x%3D'-26'%20y%3D'54'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23ddeefb'%20transform%3D'rotate(45%200%2080)'%2F%3E%3Crect%20x%3D'54'%20y%3D'54'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23ddeefb'%20transform%3D'rotate(45%2080%2080)'%2F%3E%3C%2Fsvg%3E");
+
+  background-color: var(--ground);
+  background-image: var(--wall);
+  background-size: 40px 40px;
+  background-repeat: repeat;
+  padding: 1.6rem 1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  min-height: 116px;
+}
+
+/* Values lifted from the --dark-* block, not invented. Note what is NOT here:
+   the six --em-* well fills have no dark override in globals.css, so the
+   circles wear the same candy colours in both themes and only the cap moves. */
+:root[data-app="dark"] .stage {
+  --sky: #5badf0;
+  --sky-soft: #0e1c28;
+  --sky-softer: #1a2c3d;
+  --sky-shadow: #0a1620;
+  --on-sky: #0a2437;
+  --panel-app: #17293a;
+  --ink-app: #e4f1fb;
+
+  --cap-hi: 0.12;
+  --gloss-a: 0.045;
+  --well-a: 0.24;
+  --bevel: rgba(255, 255, 255, 0.16);
+  --edge-a: 0.16;
+  --shadow-tint: rgba(2, 8, 16, 0.82);
+
+  --ground: #0d1924;
+  --wall: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'80'%20height%3D'80'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'f'%20x1%3D'0'%20y1%3D'0'%20x2%3D'0'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%231c2a35'%2F%3E%3Cstop%20offset%3D'0.62'%20stop-color%3D'%2312202c'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'80'%20height%3D'80'%20fill%3D'%230d1924'%2F%3E%3Crect%20x%3D'14'%20y%3D'14'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'url(%23f)'%20transform%3D'rotate(45%2040%2040)'%2F%3E%3Crect%20x%3D'-26'%20y%3D'-26'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%200%200)'%2F%3E%3Crect%20x%3D'54'%20y%3D'-26'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%2080%200)'%2F%3E%3Crect%20x%3D'-26'%20y%3D'54'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%200%2080)'%2F%3E%3Crect%20x%3D'54'%20y%3D'54'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%2080%2080)'%2F%3E%3C%2Fsvg%3E");
+}
+
+/* ------------------------------------------------------ the seven caps --- */
+/* Each recipe supplies --cap-layer (the specular pass) and optionally
+   --aux-layer (bounce light, end falloff). The specimens below compose
+   whichever of the two they were given with the soft sheen underneath, which
+   is the same stacking order globals.css uses. */
+
+[data-gloss] {
+  --cap-layer: none;
+  --aux-layer: none;
+}
+
+/* 1 — what ships today. A straight chord at 45%, whatever the shape. */
+[data-gloss="flat"] {
+  --cap-layer:
+    linear-gradient(180deg,
+      rgba(255, 255, 255, var(--cap-hi)) 0%,
+      rgba(255, 255, 255, calc(var(--cap-hi) * 0.5)) 45%,
+      rgba(255, 255, 255, 0) 46%);
+}
+
+/* 2 — the same alphas on an arc. Centre of the ellipse sits above the top
+   edge, so the lit cap bows down in the middle and lifts at the corners. */
+[data-gloss="arc"] {
+  --cap-layer:
+    radial-gradient(var(--curve) 59% at 50% -14%,
+      rgba(255, 255, 255, var(--cap-hi)) 0 24%,
+      rgba(255, 255, 255, calc(var(--cap-hi) * 0.5)) 97%,
+      rgba(255, 255, 255, 0) 98%);
+}
+
+/* 3 — arc plus the light the floor throws back at the underside. */
+[data-gloss="bounce"] {
+  --cap-layer:
+    radial-gradient(var(--curve) 59% at 50% -14%,
+      rgba(255, 255, 255, var(--cap-hi)) 0 24%,
+      rgba(255, 255, 255, calc(var(--cap-hi) * 0.5)) 97%,
+      rgba(255, 255, 255, 0) 98%);
+  --aux-layer:
+    radial-gradient(115% 42% at 50% 116%,
+      rgba(255, 255, 255, calc(var(--cap-hi) * 0.42)),
+      rgba(255, 255, 255, 0) 72%);
+}
+
+/* 4 — the arc with no cut at all. A film of water has no terminator; a sheet
+   of glass does. This is the one that tests which of the two we mean. */
+[data-gloss="soft"] {
+  --cap-layer:
+    radial-gradient(var(--curve) 62% at 50% -14%,
+      rgba(255, 255, 255, var(--cap-hi)) 0 22%,
+      rgba(255, 255, 255, calc(var(--cap-hi) * 0.62)) 74%,
+      rgba(255, 255, 255, calc(var(--cap-hi) * 0.2)) 93%,
+      rgba(255, 255, 255, 0) 100%);
+}
+
+/* 5 — arc pushed left, to the 30%/20% the round wells already put their
+   porcelain highlight at. Makes the whole app agree where the window is. */
+[data-gloss="offaxis"] {
+  --cap-layer:
+    radial-gradient(calc(var(--curve) + 6%) 63% at 36% -16%,
+      rgba(255, 255, 255, var(--cap-hi)) 0 22%,
+      rgba(255, 255, 255, calc(var(--cap-hi) * 0.5)) 96%,
+      rgba(255, 255, 255, 0) 97%);
+}
+
+/* 6 — no curve on the terminator; the ends turn away from the light instead.
+   A pill is an extruded lozenge, and a cylinder's shine line really is
+   straight down the middle. */
+[data-gloss="cyl"] {
+  --cap-layer:
+    linear-gradient(180deg,
+      rgba(255, 255, 255, var(--cap-hi)) 0%,
+      rgba(255, 255, 255, calc(var(--cap-hi) * 0.5)) 45%,
+      rgba(255, 255, 255, 0) 46%);
+  --aux-layer:
+    linear-gradient(90deg,
+      rgba(0, 0, 0, var(--edge-a)) 0%,
+      rgba(0, 0, 0, 0) 15%,
+      rgba(0, 0, 0, 0) 85%,
+      rgba(0, 0, 0, var(--edge-a)) 100%);
+}
+
+/* 7 — everything at once: arc, bounce, end falloff. The ceiling, included so
+   the middle options have something to be judged against. */
+[data-gloss="porcelain"] {
+  --cap-layer:
+    radial-gradient(var(--curve) 59% at 50% -14%,
+      rgba(255, 255, 255, var(--cap-hi)) 0 24%,
+      rgba(255, 255, 255, calc(var(--cap-hi) * 0.5)) 97%,
+      rgba(255, 255, 255, 0) 98%);
+  --aux-layer:
+    radial-gradient(115% 42% at 50% 116%,
+      rgba(255, 255, 255, calc(var(--cap-hi) * 0.42)),
+      rgba(255, 255, 255, 0) 72%),
+    linear-gradient(90deg,
+      rgba(0, 0, 0, var(--edge-a)) 0%,
+      rgba(0, 0, 0, 0) 15%,
+      rgba(0, 0, 0, 0) 85%,
+      rgba(0, 0, 0, var(--edge-a)) 100%);
+}
+
+/* --------------------------------------------------- specimen elements --- */
+/* Geometry copied from the app: 44px minimum, --r-pill, the squish shadow,
+   decoy's weights approximated by the system stack at 700. */
+
+.pill, .well, .card, .chip {
+  font-family: var(--sans);
+  font-weight: 700;
+  border: none;
+  margin: 0;
+  color: var(--on-sky);
+}
+
+.pill {
+  min-height: 44px;
+  padding: 0 1.35rem;
+  border-radius: 999px;
+  font-size: var(--t-md);
+  background-color: var(--sky);
+  background-image: var(--cap-layer), var(--aux-layer),
+    linear-gradient(180deg, rgba(255, 255, 255, var(--gloss-a)), rgba(255, 255, 255, 0) 52%);
+  box-shadow: 0 3px 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 120ms cubic-bezier(0.34, 1.56, 0.64, 1),
+              box-shadow 120ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.pill:active { transform: translateY(3px); box-shadow: 0 0 0 var(--sky-shadow); }
+
+.pill--wide { width: 100%; max-width: 340px; }
+.pill--tall { min-height: 60px; font-size: var(--t-lg); padding: 0 1.9rem; }
+.pill--pressed { transform: translateY(3px); box-shadow: 0 0 0 var(--sky-shadow); }
+
+/* The reaction chip: a --sky-softer fill, so the cap lands on something almost
+   white in the light theme. This is where a curve is hardest to earn. */
+.chip {
+  min-height: 44px;
+  padding: 0 1rem;
+  border-radius: 999px;
+  font-size: var(--t-sm);
+  color: var(--ink-app);
+  background-color: var(--sky-softer);
+  background-image: var(--cap-layer), var(--aux-layer),
+    linear-gradient(180deg, rgba(255, 255, 255, var(--gloss-a)), rgba(255, 255, 255, 0) 52%);
+  box-shadow: 0 3px 0 var(--shadow-tint), inset 0 1px 0 var(--bevel);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+
+/* The round well. --cap-well is the cap plus an off-centre porcelain
+   highlight; only the cap layer changes between recipes. */
+.well {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  line-height: 1;
+  background-color: var(--sky);
+  background-image: var(--cap-layer), var(--aux-layer),
+    radial-gradient(130% 100% at 30% 20%,
+      rgba(255, 255, 255, var(--well-a)), rgba(255, 255, 255, 0) 58%);
+  box-shadow: 0 2px 0 var(--shadow-tint), inset 0 1px 0 var(--bevel);
+}
+
+.well--lg { width: 88px; height: 88px; font-size: 2.6rem; box-shadow: 0 6px 0 var(--shadow-tint), inset 0 1px 0 var(--bevel); }
+.well--xl { width: 132px; height: 132px; font-size: 4rem; box-shadow: 0 6px 0 var(--shadow-tint), inset 0 1px 0 var(--bevel); }
+
+.well[data-tone="0"] { background-color: var(--em-a-2); }
+.well[data-tone="1"] { background-color: var(--em-b-2); }
+.well[data-tone="2"] { background-color: var(--em-a-1); }
+.well[data-tone="3"] { background-color: var(--em-b-1); }
+.well[data-tone="4"] { background-color: var(--em-a-3); }
+.well[data-tone="5"] { background-color: var(--em-b-3); }
+
+/* The flat panel takes --sheen — a weaker cap at 0.55x and 0.3x — and it is
+   pinned here rather than routed through --cap-layer on purpose: the proposal
+   leaves --sheen alone, so a card must look identical in every comparison. */
+.card {
+  width: 100%;
+  max-width: 400px;
+  border-radius: 22px;
+  padding: 0.9rem 1rem;
+  background-color: var(--panel-app);
+  background-image:
+    linear-gradient(180deg,
+      rgba(255, 255, 255, calc(var(--cap-hi) * 0.55)) 0%,
+      rgba(255, 255, 255, calc(var(--cap-hi) * 0.3)) 45%,
+      rgba(255, 255, 255, 0) 46%),
+    linear-gradient(180deg, rgba(255, 255, 255, var(--gloss-a)), rgba(255, 255, 255, 0) 52%);
+  box-shadow: 0 4px 0 var(--shadow-tint), inset 0 1px 0 var(--bevel);
+  color: var(--ink-app);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: left;
+}
+.card__body { min-width: 0; }
+.card__name { font-size: var(--t-sm); font-weight: 700; }
+.card__text { font-size: var(--t-sm); font-weight: 500; opacity: 0.75; }
+
+/* An emoji under the glaze rather than sitting on top of it. Optional, tested
+   in section 06. */
+.glyph--wet { filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.45)); }
+
+/* --------------------------------------------------------- cell grids --- */
+
+.grid {
+  display: grid;
+  gap: 1px;
+  background: var(--rule);
+  border: 1px solid var(--rule);
+  margin-top: 1.5rem;
+}
+.grid--2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.grid--3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.grid--5 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+
+.cell { background: var(--panel); display: flex; flex-direction: column; }
+/* Cells in a row stretch to the tallest one; without this the short ones end
+   in a slab of empty panel instead of more wall. */
+.cell > .stage { flex: 1 0 auto; }
+.cell__head {
+  padding: 0.8rem 1rem 0.7rem;
+  border-bottom: 1px solid var(--rule-2);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.cell__name {
+  font-family: var(--mono);
+  font-size: var(--t-2xs);
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  color: var(--ink);
+  font-weight: 600;
+}
+.cell__tag {
+  font-family: var(--mono);
+  font-size: var(--t-2xs);
+  color: var(--ink-3);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.cell__note {
+  padding: 0.7rem 1rem 0.9rem;
+  font-size: var(--t-sm);
+  line-height: 1.45;
+  color: var(--ink-2);
+  border-top: 1px solid var(--rule-2);
+  margin-top: auto;
+}
+.cell__note b { color: var(--ink); font-weight: 600; }
+
+.verdict {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: var(--t-2xs);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  padding: 0.1rem 0.4rem;
+  border-radius: 3px;
+  margin-right: 0.4rem;
+  vertical-align: 1px;
+}
+.verdict--yes  { color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); }
+.verdict--mid  { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.verdict--no   { color: var(--crit); background: color-mix(in srgb, var(--crit) 12%, transparent); }
+
+/* ---------------------------------------------------------- controls ----- */
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--rule);
+  padding: 0.6rem 0;
+  margin-bottom: -1px;
+}
+.bar__inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 clamp(1.25rem, 4vw, 3rem);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+.bar__label {
+  font-family: var(--mono);
+  font-size: var(--t-2xs);
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  color: var(--ink-3);
+}
+
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 4px; overflow: hidden; }
+.seg button {
+  font-family: var(--mono);
+  font-size: var(--t-xs);
+  letter-spacing: 0.06em;
+  background: var(--panel);
+  color: var(--ink-2);
+  border: none;
+  padding: 0.35rem 0.75rem;
+  cursor: pointer;
+}
+.seg button + button { border-left: 1px solid var(--rule); }
+.seg button[aria-pressed="true"] { background: var(--brand); color: var(--paper); }
+
+.slider { display: flex; align-items: center; gap: 0.75rem; flex: 1 1 260px; min-width: 200px; }
+.slider input[type="range"] { flex: 1; accent-color: var(--brand); min-width: 120px; }
+.slider output {
+  font-family: var(--mono);
+  font-size: var(--t-xs);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  min-width: 8ch;
+}
+
+/* ------------------------------------------------------------ diagram ---- */
+
+.diagram { margin-top: 1.75rem; border: 1px solid var(--rule); background: var(--panel); padding: 1.5rem 1rem 1rem; }
+.diagram svg { display: block; width: 100%; height: auto; max-width: 760px; margin: 0 auto; }
+.diagram figcaption {
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+  max-width: 62ch;
+  margin: 1.25rem auto 0;
+  text-align: center;
+  line-height: 1.5;
+}
+
+/* --------------------------------------------------------------- code ---- */
+
+.code {
+  margin: 1.5rem 0 0;
+  background: var(--sunk);
+  border: 1px solid var(--rule);
+  padding: 1rem 1.1rem;
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: var(--t-sm);
+  line-height: 1.55;
+  color: var(--ink);
+  white-space: pre;
+  tab-size: 2;
+}
+.code i { color: var(--ink-3); font-style: normal; }
+.code b { color: var(--brand); font-weight: 600; }
+
+/* --------------------------------------------------------------- table --- */
+
+.tbl { width: 100%; border-collapse: collapse; margin-top: 1.5rem; font-size: var(--t-sm); }
+.tbl th, .tbl td { text-align: left; padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--rule-2); vertical-align: top; }
+.tbl thead th {
+  font-family: var(--mono);
+  font-size: var(--t-2xs);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--ink-3);
+  font-weight: 500;
+  border-bottom: 1px solid var(--rule);
+}
+.tbl td:first-child { font-family: var(--mono); font-size: var(--t-xs); color: var(--ink); white-space: nowrap; }
+.tbl td { color: var(--ink-2); }
+.tbl__wrap { overflow-x: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  .pill:active { transform: none; }
+}
+</style>
+
+<div class="bar">
+  <div class="bar__inner">
+    <span class="bar__label">Specimens in</span>
+    <span class="seg">
+      <button type="button" data-app-theme="light" aria-pressed="true">Light</button>
+      <button type="button" data-app-theme="dark" aria-pressed="false">Dark</button>
+    </span>
+    <span class="slider">
+      <span class="bar__label" id="curveLabel">Curve</span>
+      <input type="range" id="curveRange" min="52" max="150" value="78" step="1" aria-labelledby="curveLabel">
+      <output for="curveRange" id="curveOut">78%</output>
+    </span>
+    <span class="seg">
+      <button type="button" data-doc-theme="toggle" aria-pressed="false">Invert page</button>
+    </span>
+  </div>
+</div>
+
+<div class="shell">
+
+  <nav class="rail" aria-label="Sections">
+    <div class="rail__label">Contents</div>
+    <ul class="rail__list">
+      <li><a href="#q"><span>01</span><span>The question</span></a></li>
+      <li><a href="#geo"><span>02</span><span>Why it reads flat</span></a></li>
+      <li><a href="#recipes"><span>03</span><span>Seven caps</span></a></li>
+      <li><a href="#ladder"><span>04</span><span>How much curve</span></a></li>
+      <li><a href="#width"><span>05</span><span>Width test</span></a></li>
+      <li><a href="#emoji"><span>06</span><span>The emoji wells</span></a></li>
+      <li><a href="#situ"><span>07</span><span>In a real row</span></a></li>
+      <li><a href="#call"><span>08</span><span>The call</span></a></li>
+    </ul>
+  </nav>
+
+  <header class="hero">
+    <p class="eyebrow">
+      <span>Flushes design</span>
+      <b>Gloss curvature study</b>
+      <span>7 recipes · 6 elements · 2 themes</span>
+    </p>
+    <h1>Should the wet finish bend?</h1>
+    <p class="hero__lede">
+      Today every glossy surface in the app is capped by the same
+      <strong>straight horizontal line at 45% height</strong> — a linear gradient with a hard
+      stop, applied identically to a 340px-wide button and a 44px circle. It is a
+      cheap, consistent, legible device. It is also the one thing in the finish that
+      no real curved object does.
+    </p>
+    <p class="hero__lede">
+      This page swaps that terminator for an arc and shows what changes.
+      <strong>The short answer is yes, but not by much and not everywhere</strong> — the
+      round wells need it badly, the wide pills barely want it, and there is a point
+      about four notches past "slight" where the whole app turns into a 2008 web badge.
+    </p>
+    <dl class="hero__meta">
+      <div><dt>Ships today</dt><dd><code class="i">--cap</code>, <code class="i">--cap-well</code>, <code class="i">--sheen</code></dd></div>
+      <div><dt>Files to touch</dt><dd>globals.css, lib/og-data.ts</dd></div>
+      <div><dt>Modules to touch</dt><dd>None — 60+ call sites read the tokens</dd></div>
+      <div><dt>Dial</dt><dd>One number, <code class="i">--cap-curve</code></dd></div>
+    </dl>
+  </header>
+
+  <section class="sec" id="q">
+    <div class="sec__head">
+      <span class="sec__num">01 — The question</span>
+      <h2>What a straight terminator claims</h2>
+    </div>
+    <div class="prose">
+      <p>
+        The cap is two gradients. The top one runs white at <code>--cap-hi</code> down to
+        half that at 45%, then cuts to nothing at 46% — a one-percent hard stop, which is
+        what makes the shine line read as an edge rather than a fade. The bottom one is a
+        weak overall sheen.
+      </p>
+      <p>
+        A hard, perfectly straight terminator is what you get from <strong>a flat sheet of
+        glass laid over a flat face</strong>, lit by a light much wider than the object. That
+        is a real material, and it is coherent with the rest of the system: hard offset
+        shadows, no outlines, everything a sticker. But the app also calls this finish
+        <em>wet</em>, and the shapes wearing it are pills and circles — objects whose whole
+        premise is that they are rounded.
+      </p>
+      <p>
+        So the question is not "curve or no curve" in the abstract. It is:
+        <strong>is the straight line reading as a deliberate flat glaze, or as a gradient
+        that forgot what shape it was on?</strong> The 44px circles are where that gets
+        decided, and they are also the most-repeated object in the feed.
+      </p>
+    </div>
+  </section>
+
+  <section class="sec" id="geo">
+    <div class="sec__head">
+      <span class="sec__num">02 — Why it reads flat</span>
+      <h2>The terminator is a shape cue, and it is currently lying</h2>
+    </div>
+    <div class="prose">
+      <p>
+        Where a specular highlight ends is set by where the surface normal tips past the
+        light. On a flat face that boundary is a straight line. On a dome it is a closed
+        curve that bows <em>down</em> in the middle, because the middle of a dome faces the
+        light most directly and stays lit longest.
+      </p>
+    </div>
+
+    <figure class="diagram">
+      <svg viewBox="0 0 760 268" role="img" aria-labelledby="geoTitle geoDesc">
+        <title id="geoTitle">Cross-section and front view of a flat cap versus an arced cap</title>
+        <desc id="geoDesc">On a flat profile the lit region ends in a straight line. On a domed profile the same light ends in a curve that dips lower at the centre and lifts at the edges.</desc>
+
+        <defs>
+          <marker id="ray" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+            <path d="M0 0 L7 3.5 L0 7 z" fill="currentColor" opacity="0.5"></path>
+          </marker>
+          <linearGradient id="litFlat" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ffffff" stop-opacity="0.95"></stop>
+            <stop offset="1" stop-color="#ffffff" stop-opacity="0.45"></stop>
+          </linearGradient>
+        </defs>
+
+        <g font-family="ui-monospace, monospace" font-size="10" letter-spacing="0.1em" fill="currentColor" opacity="0.55">
+          <text x="20" y="16">A — FLAT PROFILE (SHIPS TODAY)</text>
+          <text x="410" y="16">B — DOMED PROFILE</text>
+          <text x="20" y="152">RESULTING FRONT VIEW</text>
+          <text x="410" y="152">RESULTING FRONT VIEW</text>
+        </g>
+
+        <!-- incoming light, both panels -->
+        <g stroke="currentColor" stroke-width="1" opacity="0.35" marker-end="url(#ray)">
+          <line x1="40" y1="30" x2="66" y2="52"></line>
+          <line x1="110" y1="30" x2="136" y2="52"></line>
+          <line x1="180" y1="30" x2="206" y2="52"></line>
+          <line x1="250" y1="30" x2="276" y2="52"></line>
+          <line x1="424" y1="30" x2="446" y2="48"></line>
+          <line x1="504" y1="26" x2="526" y2="44"></line>
+          <line x1="596" y1="26" x2="618" y2="44"></line>
+          <line x1="676" y1="30" x2="698" y2="48"></line>
+        </g>
+
+        <!-- A: flat slab cross-section -->
+        <rect x="40" y="62" width="300" height="34" rx="6" fill="#5badf0"></rect>
+        <rect x="40" y="62" width="300" height="15" rx="6" fill="url(#litFlat)"></rect>
+        <line x1="40" y1="77" x2="340" y2="77" stroke="#ffffff" stroke-width="1.5" opacity="0.95"></line>
+        <text x="190" y="112" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="currentColor" opacity="0.55">normals all point the same way</text>
+
+        <!-- B: domed slab cross-section -->
+        <path d="M430 96 L430 82 Q580 44 730 82 L730 96 Z" fill="#5badf0"></path>
+        <path d="M430 82 Q580 44 730 82 L730 74 Q580 34 430 74 Z" fill="#5badf0"></path>
+        <path d="M446 76 Q580 40 714 76 Q580 60 446 76 Z" fill="url(#litFlat)"></path>
+        <path d="M446 76 Q580 60 714 76" stroke="#ffffff" stroke-width="1.5" fill="none" opacity="0.95"></path>
+        <!-- surface normals: dashed, so they read as construction lines rather
+             than as more light. -->
+        <g stroke="currentColor" stroke-width="1" opacity="0.45" stroke-dasharray="2 2">
+          <line x1="472" y1="64" x2="466" y2="52"></line>
+          <line x1="580" y1="50" x2="580" y2="38"></line>
+          <line x1="688" y1="64" x2="694" y2="52"></line>
+        </g>
+        <text x="580" y="112" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="currentColor" opacity="0.55">normals fan out; the middle stays lit longest</text>
+
+        <!-- front views -->
+        <rect x="40" y="164" width="300" height="72" rx="36" fill="#5badf0"></rect>
+        <path d="M76 164 H304 A36 36 0 0 1 340 200 H40 A36 36 0 0 1 76 164 Z" fill="#ffffff" opacity="0.42"></path>
+        <line x1="42" y1="200" x2="338" y2="200" stroke="#ffffff" stroke-width="2" opacity="0.9"></line>
+        <text x="190" y="256" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="currentColor" opacity="0.55">a ruled line, at 45% of any shape</text>
+
+        <rect x="430" y="164" width="300" height="72" rx="36" fill="#5badf0"></rect>
+        <path d="M466 164 H694 A36 36 0 0 1 730 194 Q580 224 430 194 A36 36 0 0 1 466 164 Z" fill="#ffffff" opacity="0.42"></path>
+        <path d="M430 194 Q580 224 730 194" stroke="#ffffff" stroke-width="2" fill="none" opacity="0.9"></path>
+        <text x="580" y="256" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="currentColor" opacity="0.55">a shallow arc, sagging where the face is nearest</text>
+      </svg>
+      <figcaption>
+        The arc bows <em>down</em>, not up. A common first instinct is to curve it the other
+        way, which reads as a cylinder lit from behind.
+      </figcaption>
+    </figure>
+
+    <div class="note">
+      <b>Useful accident of CSS.</b> If the arc's horizontal radius is a percentage of
+      element <em>width</em>, the vertical sag works out to depend only on element
+      <em>height</em> — the width cancels. So one token gives a 44px chip and a 340px bar
+      the same physical amount of bend, which is exactly what you'd want from objects
+      pressed out of the same sheet. Section 05 is the proof.
+    </div>
+  </section>
+
+  <section class="sec" id="recipes">
+    <div class="sec__head">
+      <span class="sec__num">03 — Seven caps</span>
+      <h2>The variations, on a button and a well</h2>
+    </div>
+    <div class="prose">
+      <p>
+        Same alphas throughout — <code>--cap-hi</code> at 0.48 light, 0.12 dark, untouched.
+        Only the geometry of the specular pass changes. Flip the specimens to dark with
+        the control at the top of the page; several of these swap rank between themes.
+      </p>
+    </div>
+
+    <div class="grid grid--2">
+
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">01 · Flat</span><span class="cell__tag">ships today</span></div>
+        <div class="stage" data-gloss="flat">
+          <button class="pill" type="button">Flush</button>
+          <span class="well" data-tone="0">🚽</span>
+          <span class="well" data-tone="1">🧻</span>
+        </div>
+        <p class="cell__note">
+          <span class="verdict verdict--mid">baseline</span>
+          Crisp and consistent. On the pill it passes as a glaze; on the circles the chord
+          cuts the disc in two and reads as a <b>two-tone graphic</b>, not a lit object.
+        </p>
+      </div>
+
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">02 · Arc</span><span class="cell__tag">radial, hard cut</span></div>
+        <div class="stage" data-gloss="arc">
+          <button class="pill" type="button">Flush</button>
+          <span class="well" data-tone="0">🚽</span>
+          <span class="well" data-tone="1">🧻</span>
+        </div>
+        <p class="cell__note">
+          <span class="verdict verdict--yes">strongest</span>
+          The same hard shine line, bent. Circles gain a top the light sits on; the pill is
+          barely different at a glance, which is the point — it <b>keeps its edge and loses
+          the ruler</b>. Corner falloff comes free from the radial.
+        </p>
+      </div>
+
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">03 · Arc + bounce</span><span class="cell__tag">+ underside rim</span></div>
+        <div class="stage" data-gloss="bounce">
+          <button class="pill" type="button">Flush</button>
+          <span class="well" data-tone="0">🚽</span>
+          <span class="well" data-tone="1">🧻</span>
+        </div>
+        <p class="cell__note">
+          <span class="verdict verdict--yes">wettest</span>
+          A soft return light along the bottom, as if the tile wall were throwing some back.
+          This is the layer that actually delivers the word <b>wet</b> — but it eats contrast
+          under the label, so it wants to be wells-only.
+        </p>
+      </div>
+
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">04 · Arc, soft edge</span><span class="cell__tag">no terminator</span></div>
+        <div class="stage" data-gloss="soft">
+          <button class="pill" type="button">Flush</button>
+          <span class="well" data-tone="0">🚽</span>
+          <span class="well" data-tone="1">🧻</span>
+        </div>
+        <p class="cell__note">
+          <span class="verdict verdict--no">off-system</span>
+          Physically the most honest reading of "a film of water". Also the one that
+          <b>dissolves the app's personality</b> — everything hard-edged goes soft-focus and
+          the buttons stop looking pressable. Instructive, not shippable.
+        </p>
+      </div>
+
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">05 · Off-axis dome</span><span class="cell__tag">light at 36%</span></div>
+        <div class="stage" data-gloss="offaxis">
+          <button class="pill" type="button">Flush</button>
+          <span class="well" data-tone="0">🚽</span>
+          <span class="well" data-tone="1">🧻</span>
+        </div>
+        <p class="cell__note">
+          <span class="verdict verdict--mid">tempting</span>
+          Pushes the arc left to agree with the <code>30% 20%</code> highlight already inside
+          every well, so the app finally names one window position. On wide pills the tilt
+          reads as <b>a rendering slip</b> rather than a light source.
+        </p>
+      </div>
+
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">06 · Cylinder</span><span class="cell__tag">straight + end falloff</span></div>
+        <div class="stage" data-gloss="cyl">
+          <button class="pill" type="button">Flush</button>
+          <span class="well" data-tone="0">🚽</span>
+          <span class="well" data-tone="1">🧻</span>
+        </div>
+        <p class="cell__note">
+          <span class="verdict verdict--mid">honest, quiet</span>
+          Keeps the straight terminator — correct for an extruded lozenge — and darkens the
+          two ends where they turn away. Very cheap depth on pills. Does <b>nothing at all
+          for circles</b>, which is where the problem is.
+        </p>
+      </div>
+
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">07 · Porcelain</span><span class="cell__tag">arc + bounce + falloff</span></div>
+        <div class="stage" data-gloss="porcelain">
+          <button class="pill" type="button">Flush</button>
+          <span class="well" data-tone="0">🚽</span>
+          <span class="well" data-tone="1">🧻</span>
+        </div>
+        <p class="cell__note">
+          <span class="verdict verdict--no">too much</span>
+          Everything at once. Included as the ceiling: it proves the individual layers work
+          and that <b>stacking all three is a lozenge sweet</b>, not a bathroom fixture.
+        </p>
+      </div>
+
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">A/B</span><span class="cell__tag">01 vs 02, adjacent</span></div>
+        <div class="stage" data-gloss="flat" style="gap:0.6rem">
+          <span class="well" data-tone="0">🚽</span>
+          <span class="well" data-tone="2">💩</span>
+          <span class="well" data-tone="4">🧼</span>
+        </div>
+        <div class="stage" data-gloss="arc" style="gap:0.6rem; border-top:1px solid var(--rule-2)">
+          <span class="well" data-tone="0">🚽</span>
+          <span class="well" data-tone="2">💩</span>
+          <span class="well" data-tone="4">🧼</span>
+        </div>
+        <p class="cell__note">
+          Flat above, arc below, same fills. The difference is small in isolation and
+          <b>obvious once they're stacked</b> — which is how the feed presents them anyway.
+        </p>
+      </div>
+
+    </div>
+  </section>
+
+  <section class="sec" id="ladder">
+    <div class="sec__head">
+      <span class="sec__num">04 — How much curve</span>
+      <h2>One dial, five notches</h2>
+    </div>
+    <div class="prose">
+      <p>
+        The dial is the arc's horizontal radius as a percentage of element width. Counter-
+        intuitively, <strong>bigger means flatter</strong>: a wide ellipse is a shallow curve.
+        150% is indistinguishable from today's straight line; 52% is a beach ball.
+      </p>
+    </div>
+
+    <div class="grid grid--5">
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">150%</span><span class="cell__tag">1.5px sag</span></div>
+        <div class="stage" data-gloss="arc" style="--curve:150%"><span class="well" data-tone="0">🚽</span></div>
+      </div>
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">105%</span><span class="cell__tag">~3px</span></div>
+        <div class="stage" data-gloss="arc" style="--curve:105%"><span class="well" data-tone="0">🚽</span></div>
+      </div>
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">78%</span><span class="cell__tag">~6px</span></div>
+        <div class="stage" data-gloss="arc" style="--curve:78%"><span class="well" data-tone="0">🚽</span></div>
+      </div>
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">64%</span><span class="cell__tag">~10px</span></div>
+        <div class="stage" data-gloss="arc" style="--curve:64%"><span class="well" data-tone="0">🚽</span></div>
+      </div>
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">52%</span><span class="cell__tag">19px</span></div>
+        <div class="stage" data-gloss="arc" style="--curve:52%"><span class="well" data-tone="0">🚽</span></div>
+      </div>
+    </div>
+
+    <h3>Live, at whatever the slider says</h3>
+    <div class="prose">
+      <p>
+        The control at the top of the page drives these three. Sizes are the app's real
+        ones: the 44px feed well, the 88px composer disc, the 132px profile avatar
+        fallback.
+      </p>
+    </div>
+    <div class="grid grid--2">
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">Wells, three sizes</span><span class="cell__tag" id="curveEcho">--cap-curve: 78%</span></div>
+        <div class="stage" data-gloss="arc" style="gap:1.25rem">
+          <span class="well" data-tone="0">🚽</span>
+          <span class="well well--lg" data-tone="1">🧻</span>
+          <span class="well well--xl" data-tone="2">💧</span>
+        </div>
+        <p class="cell__note">
+          Sag scales with diameter, so all three read as the same material. But they do not
+          hit "too much" together: at 78% the 44px well is right and the 132px disc is
+          already a <b>glass marble</b>. The largest circle sets the ceiling, not the
+          smallest.
+        </p>
+      </div>
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">Pills, three heights</span><span class="cell__tag">44 / 44 / 60px</span></div>
+        <div class="stage" data-gloss="arc" style="gap:0.75rem">
+          <button class="pill" type="button">Flush</button>
+          <button class="chip" type="button">🧻 12</button>
+          <button class="pill pill--tall" type="button">Log in with Bluesky</button>
+        </div>
+        <p class="cell__note">
+          The 60px pill takes more absolute sag than the 44px one, because sag follows
+          height. Geometrically correct, and also the clearest argument against running
+          pills at 78%: the login button here has gone <b>full 2008 web badge</b>. Pills
+          want 105–115%.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="width">
+    <div class="sec__head">
+      <span class="sec__num">05 — Width test</span>
+      <h2>Does a wide button bend more than a narrow one?</h2>
+    </div>
+    <div class="prose">
+      <p>
+        The worry with a percentage-based radial is that a full-width bar gets a wildly
+        deeper arc than a small chip. It does not. All four of these are 44px tall at
+        <code>--cap-curve: 78%</code>, from 90px to 340px wide.
+      </p>
+    </div>
+    <div class="grid grid--2">
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">Arc</span><span class="cell__tag">78% · same 44px height</span></div>
+        <div class="stage" data-gloss="arc" style="flex-direction:column; align-items:center">
+          <button class="pill" type="button">Post</button>
+          <button class="pill" type="button">Flush now</button>
+          <button class="pill" type="button">Log in with Bluesky</button>
+          <button class="pill pill--wide" type="button">Confirm and post to your feed</button>
+        </div>
+        <p class="cell__note">
+          Sag is visually constant down the stack. Width cancels out of the geometry, so
+          <b>the arc is a property of the object's thickness</b>, not of how much label it
+          happens to be carrying.
+        </p>
+      </div>
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">Flat</span><span class="cell__tag">the same four, today</span></div>
+        <div class="stage" data-gloss="flat" style="flex-direction:column; align-items:center">
+          <button class="pill" type="button">Post</button>
+          <button class="pill" type="button">Flush now</button>
+          <button class="pill" type="button">Log in with Bluesky</button>
+          <button class="pill pill--wide" type="button">Confirm and post to your feed</button>
+        </div>
+        <p class="cell__note">
+          For comparison. On pills alone the case for changing anything is <b>weak</b> —
+          the honest verdict here is "slightly nicer", not "fixed".
+        </p>
+      </div>
+    </div>
+
+    <h3>Pressed state</h3>
+    <div class="prose">
+      <p>
+        Worth a look because the squish recipe drops the shadow to zero on
+        <code>:active</code> while the cap stays put. A curved cap on a sunk button reads as
+        the face having <em>rolled</em> under the finger, which flatters the squish.
+      </p>
+    </div>
+    <div class="grid grid--2">
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">Flat · rest / pressed</span><span class="cell__tag">01</span></div>
+        <div class="stage" data-gloss="flat">
+          <button class="pill" type="button">Flush</button>
+          <span class="pill pill--pressed">Flush</span>
+        </div>
+      </div>
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">Arc · rest / pressed</span><span class="cell__tag">02</span></div>
+        <div class="stage" data-gloss="arc">
+          <button class="pill" type="button">Flush</button>
+          <span class="pill pill--pressed">Flush</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="emoji">
+    <div class="sec__head">
+      <span class="sec__num">06 — The emoji wells</span>
+      <h2>Where the curve actually pays for itself</h2>
+    </div>
+    <div class="prose">
+      <p>
+        Six tones, 44px, the most repeated object in the app. The well already carries an
+        off-centre porcelain highlight at <code>30% 20%</code>; what it does not have is a
+        cap that agrees with it. A straight chord across a disc reads as a
+        <strong>waxing-moon graphic</strong> — two flat tones — and the highlight underneath
+        it fights that reading rather than completing it.
+      </p>
+    </div>
+
+    <div class="grid grid--2">
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">Flat · all six tones</span><span class="cell__tag">ships today</span></div>
+        <div class="stage" data-gloss="flat" style="gap:0.6rem">
+          <span class="well" data-tone="0">🚽</span>
+          <span class="well" data-tone="1">🧻</span>
+          <span class="well" data-tone="2">💩</span>
+          <span class="well" data-tone="3">🧼</span>
+          <span class="well" data-tone="4">💧</span>
+          <span class="well" data-tone="5">🪠</span>
+        </div>
+      </div>
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">Arc · all six tones</span><span class="cell__tag">78%</span></div>
+        <div class="stage" data-gloss="arc" style="gap:0.6rem">
+          <span class="well" data-tone="0">🚽</span>
+          <span class="well" data-tone="1">🧻</span>
+          <span class="well" data-tone="2">💩</span>
+          <span class="well" data-tone="3">🧼</span>
+          <span class="well" data-tone="4">💧</span>
+          <span class="well" data-tone="5">🪠</span>
+        </div>
+      </div>
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">Arc + bounce</span><span class="cell__tag">78% + rim</span></div>
+        <div class="stage" data-gloss="bounce" style="gap:0.6rem">
+          <span class="well" data-tone="0">🚽</span>
+          <span class="well" data-tone="1">🧻</span>
+          <span class="well" data-tone="2">💩</span>
+          <span class="well" data-tone="3">🧼</span>
+          <span class="well" data-tone="4">💧</span>
+          <span class="well" data-tone="5">🪠</span>
+        </div>
+        <p class="cell__note">
+          On a circle the bounce has no label to wash out, so the objection from section 03
+          does not apply. This is <b>the glazed-ceramic option</b>, and the one that best
+          matches the tile wall behind it.
+        </p>
+      </div>
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">Off-axis dome</span><span class="cell__tag">agrees with 30%/20%</span></div>
+        <div class="stage" data-gloss="offaxis" style="gap:0.6rem">
+          <span class="well" data-tone="0">🚽</span>
+          <span class="well" data-tone="1">🧻</span>
+          <span class="well" data-tone="2">💩</span>
+          <span class="well" data-tone="3">🧼</span>
+          <span class="well" data-tone="4">💧</span>
+          <span class="well" data-tone="5">🪠</span>
+        </div>
+        <p class="cell__note">
+          The most physically consistent of the four on circles alone. It only fails on
+          wide pills, so it is <b>viable if wells and buttons are allowed different
+          tokens</b> — which they already are.
+        </p>
+      </div>
+    </div>
+
+    <h3>The glyph itself</h3>
+    <div class="prose">
+      <p>
+        The emoji is a colour-font bitmap, so there is no gloss to apply to the artwork.
+        The only lever is whether it sits <em>on</em> the glaze or <em>under</em> it — a
+        1px white bottom shadow makes the glyph read as embedded in a wet film. Shown at
+        88px so it is judgeable; at 44px the effect is close to subliminal.
+      </p>
+    </div>
+    <div class="grid grid--3">
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">On top</span><span class="cell__tag">today</span></div>
+        <div class="stage" data-gloss="arc"><span class="well well--lg" data-tone="0">🚽</span></div>
+      </div>
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">Under the glaze</span><span class="cell__tag">drop-shadow 0 1px 0</span></div>
+        <div class="stage" data-gloss="arc"><span class="well well--lg" data-tone="0"><span class="glyph--wet">🚽</span></span></div>
+      </div>
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">Under, + bounce</span><span class="cell__tag">both</span></div>
+        <div class="stage" data-gloss="bounce"><span class="well well--lg" data-tone="0"><span class="glyph--wet">🚽</span></span></div>
+        <p class="cell__note">
+          <span class="verdict verdict--mid">optional</span>
+          Renders differently per platform emoji font and can smear thin artwork. Fine to
+          skip; it is <b>not part of the curvature question</b>.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="situ">
+    <div class="sec__head">
+      <span class="sec__num">07 — In a real row</span>
+      <h2>The only comparison that decides it</h2>
+    </div>
+    <div class="prose">
+      <p>
+        A feed row: well, card, reaction chips. Everything above is a specimen; this is the
+        density the finish actually has to survive. Flip the specimens to dark — the whole
+        effect runs at a quarter strength there (<code>--cap-hi</code> 0.12 vs 0.48), and
+        the curve is proportionally quieter too.
+      </p>
+    </div>
+
+    <div class="grid grid--2">
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">Flat — today</span><span class="cell__tag">01</span></div>
+        <div class="stage" data-gloss="flat" style="flex-direction:column; align-items:stretch; gap:0.75rem; padding:1.4rem 1.1rem">
+          <div style="display:flex; gap:0.7rem; align-items:flex-start">
+            <span class="well" data-tone="0">🚽</span>
+            <span class="card">
+              <span class="card__body">
+                <span class="card__name">dame.bsky.social</span><br>
+                <span class="card__text">is having a normal one · 2h</span>
+              </span>
+            </span>
+          </div>
+          <div style="display:flex; gap:0.5rem; padding-left:3.2rem; flex-wrap:wrap">
+            <button class="chip" type="button">🧻 12</button>
+            <button class="chip" type="button">💧 4</button>
+            <button class="chip" type="button">＋</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">Arc — proposed</span><span class="cell__tag">02 · 78%</span></div>
+        <div class="stage" data-gloss="arc" style="flex-direction:column; align-items:stretch; gap:0.75rem; padding:1.4rem 1.1rem">
+          <div style="display:flex; gap:0.7rem; align-items:flex-start">
+            <span class="well" data-tone="0">🚽</span>
+            <span class="card">
+              <span class="card__body">
+                <span class="card__name">dame.bsky.social</span><br>
+                <span class="card__text">is having a normal one · 2h</span>
+              </span>
+            </span>
+          </div>
+          <div style="display:flex; gap:0.5rem; padding-left:3.2rem; flex-wrap:wrap">
+            <button class="chip" type="button">🧻 12</button>
+            <button class="chip" type="button">💧 4</button>
+            <button class="chip" type="button">＋</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">Split — wells arc, pills flat</span><span class="cell__tag">recommended</span></div>
+        <div class="stage" style="flex-direction:column; align-items:stretch; gap:0.75rem; padding:1.4rem 1.1rem">
+          <div style="display:flex; gap:0.7rem; align-items:flex-start">
+            <span class="well" data-gloss="bounce" data-tone="0">🚽</span>
+            <span class="card" data-gloss="flat">
+              <span class="card__body">
+                <span class="card__name">dame.bsky.social</span><br>
+                <span class="card__text">is having a normal one · 2h</span>
+              </span>
+            </span>
+          </div>
+          <div style="display:flex; gap:0.5rem; padding-left:3.2rem; flex-wrap:wrap">
+            <button class="chip" data-gloss="arc" style="--curve:112%" type="button">🧻 12</button>
+            <button class="chip" data-gloss="arc" style="--curve:112%" type="button">💧 4</button>
+            <button class="chip" data-gloss="arc" style="--curve:112%" type="button">＋</button>
+          </div>
+        </div>
+        <p class="cell__note">
+          Wells get the full dome and the bounce; pills get a 112% arc that is barely more
+          than a softened straight line; the panel keeps <code>--sheen</code> untouched.
+          <b>The circles change, the layout doesn't.</b>
+        </p>
+      </div>
+
+      <div class="cell">
+        <div class="cell__head"><span class="cell__name">Overdone — for calibration</span><span class="cell__tag">porcelain · 58%</span></div>
+        <div class="stage" data-gloss="porcelain" style="--curve:58%; flex-direction:column; align-items:stretch; gap:0.75rem; padding:1.4rem 1.1rem">
+          <div style="display:flex; gap:0.7rem; align-items:flex-start">
+            <span class="well" data-tone="0">🚽</span>
+            <span class="card">
+              <span class="card__body">
+                <span class="card__name">dame.bsky.social</span><br>
+                <span class="card__text">is having a normal one · 2h</span>
+              </span>
+            </span>
+          </div>
+          <div style="display:flex; gap:0.5rem; padding-left:3.2rem; flex-wrap:wrap">
+            <button class="chip" type="button">🧻 12</button>
+            <button class="chip" type="button">💧 4</button>
+            <button class="chip" type="button">＋</button>
+          </div>
+        </div>
+        <p class="cell__note">
+          Every layer at full strength. Useful as the far end of the range: this is
+          <b>where "curved depth" turns into a candy button</b>, and it is much closer to
+          the recommended setting than it looks.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="call">
+    <div class="sec__head">
+      <span class="sec__num">08 — The call</span>
+      <h2>Yes on the circles, barely on the pills</h2>
+    </div>
+    <div class="prose">
+      <p>
+        The straight terminator is not wrong on a pill — a horizontal lozenge really is a
+        cylinder, and a cylinder's shine line really is straight. It is wrong on a circle,
+        and circles are the app's signature object. So the change worth making is
+        <strong>a big curve on wells, a token one on everything else</strong>, rather than a
+        single global bend.
+      </p>
+      <p>
+        The 112% arc on pills is deliberately almost invisible. Its job is not depth; it is
+        to stop the eye finding a perfectly ruled 1px line at the same height on every
+        object on screen, which is the thing that gives the current finish away.
+      </p>
+    </div>
+
+    <div class="tbl__wrap">
+      <table class="tbl">
+        <thead>
+          <tr><th>Token</th><th>Element</th><th>Setting</th><th>Why</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>--cap</td><td>Buttons, chips, pills</td><td>Arc @ 112%</td>
+            <td>Breaks the ruled line. Reads as a softened edge, not as a dome.</td>
+          </tr>
+          <tr>
+            <td>--cap-well</td><td>Emoji wells, avatars, discs</td><td>Arc @ 78% + bounce</td>
+            <td>Where the flat chord actively misreads. Bounce is safe here — no label to wash out.</td>
+          </tr>
+          <tr>
+            <td>--sheen</td><td>Cards, panels, sheets</td><td>Unchanged</td>
+            <td>A card <em>is</em> a flat plate. Curving it would be the only dishonest one.</td>
+          </tr>
+          <tr>
+            <td>og-data.ts</td><td>OG cards</td><td>Mirror --cap-well</td>
+            <td>Duplicates the gradient verbatim for satori; drifts silently if skipped.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>The diff, if this is the one</h3>
+    <div class="code"><i>/* globals.css — replace the cap definitions. Alphas unchanged. */</i>
+
+<b>--cap-curve:</b> 112%;      <i>/* pills: horizontal radius, % of width. Bigger = flatter. */</i>
+<b>--well-curve:</b> 78%;      <i>/* wells: a real dome */</i>
+
+--cap:
+  radial-gradient(var(--cap-curve) 59% at 50% -14%,
+    rgba(255, 255, 255, var(--cap-hi)) 0 24%,
+    rgba(255, 255, 255, calc(var(--cap-hi) * 0.5)) 97%,
+    rgba(255, 255, 255, 0) 98%),
+  linear-gradient(180deg,
+    rgba(255, 255, 255, var(--gloss-a)),
+    rgba(255, 255, 255, 0) 52%);
+
+--cap-well:
+  radial-gradient(var(--well-curve) 59% at 50% -14%,
+    rgba(255, 255, 255, var(--cap-hi)) 0 24%,
+    rgba(255, 255, 255, calc(var(--cap-hi) * 0.5)) 97%,
+    rgba(255, 255, 255, 0) 98%),
+  <b>radial-gradient(115% 42% at 50% 116%,</b>          <i>/* the bounce */</i>
+    rgba(255, 255, 255, calc(var(--cap-hi) * 0.42)),
+    rgba(255, 255, 255, 0) 72%),
+  radial-gradient(130% 100% at 30% 20%,
+    rgba(255, 255, 255, var(--well-a)),
+    rgba(255, 255, 255, 0) 58%);</div>
+
+    <div class="note">
+      <b>This is a light-theme change.</b> Flip the specimens to dark and the flat and arc
+      wells are close to indistinguishable — at <code>--cap-hi: 0.12</code> there is not
+      enough white in the cap for its shape to register. Nothing breaks, but the whole
+      argument above is about the light theme, and it should be judged there.
+    </div>
+    <div class="note">
+      <b>One thing to check before shipping.</b> Satori renders the OG cards from a
+      hand-copied duplicate of <code>--cap-well</code> in <code>lib/og-data.ts</code>, and
+      its radial-gradient support is narrower than a browser's. That wants a look at a
+      generated card, not just a build that passes.
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  var root = document.documentElement;
+
+  document.querySelectorAll("[data-app-theme]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var mode = btn.getAttribute("data-app-theme");
+      root.setAttribute("data-app", mode);
+      document.querySelectorAll("[data-app-theme]").forEach(function (b) {
+        b.setAttribute("aria-pressed", String(b === btn));
+      });
+    });
+  });
+
+  var docBtn = document.querySelector("[data-doc-theme]");
+  docBtn.addEventListener("click", function () {
+    var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    var current = root.getAttribute("data-theme") || (dark ? "dark" : "light");
+    var next = current === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    docBtn.setAttribute("aria-pressed", String(next === "dark"));
+  });
+
+  var range = document.getElementById("curveRange");
+  var out = document.getElementById("curveOut");
+  var echo = document.getElementById("curveEcho");
+  range.addEventListener("input", function () {
+    var v = range.value + "%";
+    root.style.setProperty("--curve", v);
+    out.textContent = v;
+    echo.textContent = "--cap-curve: " + v;
+  });
+})();
+</script>
