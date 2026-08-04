@@ -215,6 +215,7 @@ export default function ComposeFlushModal({
           <button
             type="button"
             className={styles.closeButton}
+            data-sound="soft"
             onClick={onClose}
             aria-label="Close"
           >

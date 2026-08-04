@@ -19,6 +19,7 @@ import SiteFooter from '@/components/SiteFooter';
 import EmojiLift from '@/components/EmojiLift';
 import ScrollToTop from '@/components/ScrollToTop';
 import TileParallax from '@/components/TileParallax';
+import ButtonSounds from '@/components/ButtonSounds';
 import ServiceWorkerRegistrar from '@/components/ServiceWorkerRegistrar';
 import { EMOJI_LIFT_STORAGE_KEY } from '@/lib/emoji-lift';
 import { siteOrigin } from '@/lib/site-url';
@@ -279,6 +280,10 @@ export default function RootLayout({
                   page, and hands out the trigger. Renders nothing until one
                   runs. */}
               <CascadeProvider>
+                {/* Renders nothing. One delegated listener that gives every
+                    button in the app a bubble when it is pressed; see the
+                    component for how to opt out or ask for a brighter one. */}
+                <ButtonSounds />
                 <header className="site-header">
                   <NavigationBar />
                 </header>

@@ -158,6 +158,10 @@ export default function HoldToFlush({
       }`}
       style={{ '--fill': String(fill) } as React.CSSProperties}
       disabled={disabled || busy}
+      // This button already knocks the handle on press and flushes on
+      // completion, so the delegated tap in ButtonSounds would be a third
+      // sound over the top of them.
+      data-sound="none"
       // While the caller is working the visible label is "Flushing…" and that
       // is the whole story; the rest of the time the label speaks for itself.
       aria-label={busy ? busyLabel : undefined}

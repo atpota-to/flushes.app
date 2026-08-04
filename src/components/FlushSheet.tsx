@@ -103,6 +103,7 @@ export default function FlushSheet({ isOpen, onClose, flush, children }: FlushSh
               className={styles.closeButton}
               onClick={onClose}
               aria-label="Close"
+              data-sound="soft"
             >
               <svg
                 viewBox="0 0 24 24"
