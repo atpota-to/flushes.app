@@ -13,9 +13,9 @@
  *   1. The campaign's facts, and how to read its running total. The total is
  *      not a constant here any more; see "The running total" below for the two
  *      sources and the order they are tried in.
- *   2. The copy. The ask is three sentences and it is written once here, so the
- *      home masthead, /donate, /about, /stats and the post-flush line cannot
- *      drift into saying five slightly different things.
+ *   2. The copy. Every line of it is written here, so the home masthead,
+ *      /donate, /about, /stats and the post-flush line cannot drift into saying
+ *      five slightly different things.
  *
  * No React, no DOM, no imports. The home page, the server-rendered pages and
  * the OG images can all read it.
@@ -388,7 +388,12 @@ export function formatAsOf(iso: string | null): string | null {
 
    The pieces are separate strings rather than one paragraph because the
    surfaces are different lengths: the masthead has room for a label, the
-   post-flush line has room for a sentence, /donate carries all of it.
+   post-flush line for two sentences, /donate carries all of it.
+
+   The post-flush line's two sentences are its own rather than borrowed from
+   /donate's (FLUSH_NOTE_WHY and FLUSH_NOTE_ASK, below). It runs with no lead
+   above it and lands on somebody who has just posted, and both of those change
+   what the sentences can assume; the reasons are on the constants.
    ========================================================================== */
 
 /** The turn. Two sentences, and the whole argument is in them. */
@@ -401,6 +406,29 @@ export const STATEMENT_WHY =
 
 /** The ask. One sentence, no imperative stacking, no second request. */
 export const ASK = `If this site made you laugh, put a few dollars toward ${ORG_NAME}.`;
+
+/**
+ * The post-flush line's own why, in place of STATEMENT_WHY.
+ *
+ * STATEMENT_WHY names what the bills do and opens with "They", which works on
+ * /donate and /about because STATEMENT_LEAD sits directly above it and says what
+ * "they" is. The post-flush note carries no lead, so there the pronoun had
+ * nothing to point at. This sentence states the thing being defended instead of
+ * naming the actor, which needs no antecedent and reads the same alone.
+ */
+export const FLUSH_NOTE_WHY =
+  'Trans people should be able to use the bathroom safely and normally.';
+
+/**
+ * The post-flush line's ask, in place of ASK.
+ *
+ * Two differences from ASK, both because of where it appears. It says "enjoying
+ * Flushes" rather than "this site made you laugh", because the reader has just
+ * posted a flush and is plainly still here. And it names the fundraiser rather
+ * than only the charity, so the surface furthest from /donate still says the
+ * money goes to a campaign of ours running on the charity's platform.
+ */
+export const FLUSH_NOTE_ASK = `If you’re enjoying Flushes, contribute a few dollars towards our fundraiser for ${ORG_NAME}.`;
 
 /**
  * The label above the progress bar, and the shortest form of the ask anywhere
