@@ -83,12 +83,6 @@ export default function DonatePage() {
         {/* No href: a page does not send you to itself, and the button above
             is this surface's one ask. */}
         <FundraiserBar />
-
-        <p className={styles.note}>
-          The money never touches Flushes. That link goes to {ORG_NAME}&rsquo;s own
-          site, you give there, and they hold every dollar of it. Nothing about
-          your donation is stored here, and Flushes takes no cut.
-        </p>
       </section>
 
       <section className={styles.section}>
