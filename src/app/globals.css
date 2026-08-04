@@ -354,18 +354,50 @@
 
   /* --- The wet finish. -------------------------------------------------
      Chosen from the tile mockup: diamond wall at strength 0.12 / radius 4px,
-     "Wet" gloss. Three alpha dials drive the glossy layers ON SURFACES, where
+     "Wet" gloss. Four alpha dials drive the glossy layers ON SURFACES, where
      the light always falls on a coloured or white fill and the only thing
      that changes per theme is how loud it is allowed to be:
-       --cap-hi   the hard-edged glass cap, ending in a shine line at 45%
+       --cap-hi   the glass cap, ending in a hard shine line
        --gloss-a  the soft sheen fading from the top edge of flat panels
        --well-a   the porcelain highlight inside round wells
+       --bounce-a the light the room throws back at a well's underside
      The two layers on the WALL are composed gradients rather than alphas —
      see the block below for why they cannot share one. */
   --cap-hi: 0.48;
   --gloss-a: 0.15;
   --well-a: 0.7;
+  --bounce-a: calc(var(--cap-hi) * 0.42);
   --bevel: rgba(255, 255, 255, 0.9);
+
+  /* --- How much the cap bends. -----------------------------------------
+     The shine line used to be a straight chord at 45%, drawn identically on a
+     340px bar and a 44px circle. On a pill that is defensible — a horizontal
+     lozenge IS a cylinder, and a cylinder's terminator really is straight.
+     On a circle it reads as a chord across a disc rather than as light, and
+     it fought the off-centre highlight already inside every well.
+
+     Both dials below are the horizontal radius of an ellipse centred just
+     above the top edge, as a percentage of element WIDTH. Bigger is flatter:
+     a wide ellipse is a shallow curve. Past ~64% the wells go from glazed to
+     marble, and the biggest circle in the app (the 132px avatar fallback)
+     hits that before the 44px feed well does.
+
+     Width cancels out of the geometry — a percentage radius scales with the
+     box — so the vertical sag depends only on element HEIGHT. That is why two
+     numbers cover every button and every disc in the app: a 90px chip and a
+     340px bar bend the same, and the 60px login pill bends more than the 44px
+     one, which is what a thicker object should do.
+
+     --cap-curve is deliberately almost invisible. Its job is not depth; it is
+     to stop the eye finding a ruled 1px line at the same height on every
+     object on screen, which is what gave the flat finish away. */
+  --cap-curve: 112%;
+  --well-curve: 78%;
+  /* Vertical radius and centre, shared by both. They put the terminator at
+     45% of the height dead centre — where the old straight line was — so the
+     change is the bend and nothing else. */
+  --cap-ry: 59%;
+  --cap-cy: -14%;
 
   /* --- The shine, per theme. --------------------------------------------
      Light and dark are not the same problem. The dark ground is #0e1c28, so
@@ -390,7 +422,11 @@
 
   /* Flat panels: a weak cap plus the soft sheen. On white light-theme panels
      this is a near no-op by construction (white over white) — the finish
-     shows on colour and in the dark theme, exactly as in the mockup. */
+     shows on colour and in the dark theme, exactly as in the mockup.
+
+     Stays straight while --cap and --cap-well bend, and that is the point: a
+     card IS a flat plate. Curving this one would be the only dishonest cap in
+     the app. */
   --sheen:
     linear-gradient(180deg,
       rgba(255, 255, 255, calc(var(--cap-hi) * 0.55)) 0%,
@@ -399,21 +435,46 @@
     linear-gradient(180deg,
       rgba(255, 255, 255, var(--gloss-a)),
       rgba(255, 255, 255, 0) 52%);
-  /* Interactive pills: the full cap. */
+  /* Interactive pills: the full cap, bent by --cap-curve.
+
+     The stops are placed along the RADIUS, not down the box, so they read
+     oddly until you picture where the ellipse starts. Its centre sits at
+     --cap-cy, above the top edge, which means the top edge of the element is
+     already 24% of the way out — hence full --cap-hi held to 24% rather than
+     to 0%. The hard cut is 97%/98% of the radius, which is the same one
+     percent of nothing the flat version cut at 45%/46%.
+
+     That hold is spelled as two stops of the same colour rather than as the
+     `<colour> 0% 24%` double-position shorthand, and every position carries an
+     explicit %. Not a style choice: lib/og-data.ts hand-copies these gradients
+     for satori, which parses neither a bare `0` nor a double position. Keeping
+     the long form here is what lets that copy stay literal.
+
+     A radial also falls off toward the top CORNERS for free, which is what a
+     dome does and what the flat cap could never do. */
   --cap:
-    linear-gradient(180deg,
+    radial-gradient(var(--cap-curve) var(--cap-ry) at 50% var(--cap-cy),
       rgba(255, 255, 255, var(--cap-hi)) 0%,
-      rgba(255, 255, 255, calc(var(--cap-hi) * 0.5)) 45%,
-      rgba(255, 255, 255, 0) 46%),
+      rgba(255, 255, 255, var(--cap-hi)) 24%,
+      rgba(255, 255, 255, calc(var(--cap-hi) * 0.5)) 97%,
+      rgba(255, 255, 255, 0) 98%),
     linear-gradient(180deg,
       rgba(255, 255, 255, var(--gloss-a)),
       rgba(255, 255, 255, 0) 52%);
-  /* Round wells: the cap plus an off-centre porcelain highlight. */
+  /* Round wells: a real dome, the bounce, then the off-centre porcelain
+     highlight. The bounce is the layer that actually earns the word "wet" —
+     a soft return light hugging the underside, as if the tile wall were
+     throwing some back. It is safe here and NOT on --cap because a well
+     never carries text for it to wash out. */
   --cap-well:
-    linear-gradient(180deg,
+    radial-gradient(var(--well-curve) var(--cap-ry) at 50% var(--cap-cy),
       rgba(255, 255, 255, var(--cap-hi)) 0%,
-      rgba(255, 255, 255, calc(var(--cap-hi) * 0.5)) 45%,
-      rgba(255, 255, 255, 0) 46%),
+      rgba(255, 255, 255, var(--cap-hi)) 24%,
+      rgba(255, 255, 255, calc(var(--cap-hi) * 0.5)) 97%,
+      rgba(255, 255, 255, 0) 98%),
+    radial-gradient(115% 42% at 50% 116%,
+      rgba(255, 255, 255, var(--bounce-a)),
+      rgba(255, 255, 255, 0) 72%),
     radial-gradient(130% 100% at 30% 20%,
       rgba(255, 255, 255, var(--well-a)),
       rgba(255, 255, 255, 0) 58%);

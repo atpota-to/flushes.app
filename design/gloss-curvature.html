@@ -1452,15 +1452,23 @@ body {
       </table>
     </div>
 
-    <h3>The diff, if this is the one</h3>
-    <div class="code"><i>/* globals.css — replace the cap definitions. Alphas unchanged. */</i>
-
-<b>--cap-curve:</b> 112%;      <i>/* pills: horizontal radius, % of width. Bigger = flatter. */</i>
+    <h3>Shipped</h3>
+    <div class="prose">
+      <p>
+        This is what landed in <code>globals.css</code>. Alphas untouched; only the
+        geometry of the specular pass and the new bounce layer.
+      </p>
+    </div>
+    <div class="code"><b>--cap-curve:</b> 112%;      <i>/* pills: horizontal radius, % of width. Bigger = flatter. */</i>
 <b>--well-curve:</b> 78%;      <i>/* wells: a real dome */</i>
+<b>--cap-ry:</b> 59%;          <i>/* vertical radius and centre, shared. Together they put */</i>
+<b>--cap-cy:</b> -14%;         <i>/* the terminator at 45% dead centre — where it was. */</i>
+<b>--bounce-a:</b> calc(var(--cap-hi) * 0.42);
 
 --cap:
-  radial-gradient(var(--cap-curve) 59% at 50% -14%,
-    rgba(255, 255, 255, var(--cap-hi)) 0 24%,
+  radial-gradient(var(--cap-curve) var(--cap-ry) at 50% var(--cap-cy),
+    rgba(255, 255, 255, var(--cap-hi)) 0%,
+    rgba(255, 255, 255, var(--cap-hi)) 24%,
     rgba(255, 255, 255, calc(var(--cap-hi) * 0.5)) 97%,
     rgba(255, 255, 255, 0) 98%),
   linear-gradient(180deg,
@@ -1468,16 +1476,27 @@ body {
     rgba(255, 255, 255, 0) 52%);
 
 --cap-well:
-  radial-gradient(var(--well-curve) 59% at 50% -14%,
-    rgba(255, 255, 255, var(--cap-hi)) 0 24%,
+  radial-gradient(var(--well-curve) var(--cap-ry) at 50% var(--cap-cy),
+    rgba(255, 255, 255, var(--cap-hi)) 0%,
+    rgba(255, 255, 255, var(--cap-hi)) 24%,
     rgba(255, 255, 255, calc(var(--cap-hi) * 0.5)) 97%,
     rgba(255, 255, 255, 0) 98%),
   <b>radial-gradient(115% 42% at 50% 116%,</b>          <i>/* the bounce */</i>
-    rgba(255, 255, 255, calc(var(--cap-hi) * 0.42)),
+    rgba(255, 255, 255, var(--bounce-a)),
     rgba(255, 255, 255, 0) 72%),
   radial-gradient(130% 100% at 30% 20%,
     rgba(255, 255, 255, var(--well-a)),
     rgba(255, 255, 255, 0) 58%);</div>
+
+    <div class="note">
+      <b>Why the flat hold is two stops.</b> The obvious way to write the top of the cap is
+      the double-position shorthand, <code>rgba(…) 0% 24%</code>. It cannot be used here:
+      <code>lib/og-data.ts</code> hand-copies these gradients for satori, and satori's
+      parser rejects both a double position and a bare <code>0</code> — it throws, and a
+      throw in an OG route means no preview image at all, on every link ever posted.
+      Explicit <code>%</code> on every stop, colour repeated for the hold. Measured against
+      the bundled parser, not assumed.
+    </div>
 
     <div class="note">
       <b>This is a light-theme change.</b> Flip the specimens to dark and the flat and arc
@@ -1486,10 +1505,9 @@ body {
       argument above is about the light theme, and it should be judged there.
     </div>
     <div class="note">
-      <b>One thing to check before shipping.</b> Satori renders the OG cards from a
-      hand-copied duplicate of <code>--cap-well</code> in <code>lib/og-data.ts</code>, and
-      its radial-gradient support is narrower than a browser's. That wants a look at a
-      generated card, not just a build that passes.
+      <b>The OG card was checked, not assumed.</b> Satori takes the negative-Y arc and the
+      below-the-box bounce without complaint once the stops are spelled out, and a
+      generated card renders the dome rather than the old chord.
     </div>
   </section>
 
