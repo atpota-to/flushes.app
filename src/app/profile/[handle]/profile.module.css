@@ -811,15 +811,16 @@
 
 .contentRight {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-2);
   flex-shrink: 0;
   margin-left: auto;
-  /* Top-aligned, matching the home feed. Centring was right while the timestamp
-     was one line out here on its own; the meta column is two lines now and pairs
-     off with the two on the left, and centring it would put the time on a
-     different line depending on whether the row had been reacted to. */
-  align-self: flex-start;
+  /* Centred against the whole row, matching the home feed, and centred as a
+     stack rather than pinned by its first line: .content is align-items:
+     flex-start for the emoji/text block's sake, so without this the column
+     hangs from the handle's line and is stranded there on any row taller than
+     it. */
+  align-self: center;
 }
 
 /* Time over engagement, right-aligned against the edit button. The gap is what
