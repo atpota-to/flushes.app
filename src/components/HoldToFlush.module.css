@@ -1,0 +1,191 @@
+/* ==========================================================================
+   Hold to flush — Squish
+
+   The primary button, with a level in it. Everything below the water block is
+   the app's ordinary sky-filled pill, restated here rather than inherited so
+   the component can be dropped into any sheet without the sheet having to
+   style it.
+   ========================================================================== */
+
+.hold {
+  position: relative;
+  /* Clips the water to the pill. The level is a plain rectangle; the radius is
+     what makes it read as liquid in a rounded vessel rather than as a bar. */
+  overflow: hidden;
+  isolation: isolate;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-3) var(--space-6);
+  border: none;
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+  background-image: var(--cap);
+  color: var(--on-sky);
+  font-family: inherit;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring);
+
+  /* A long press on a button is a text selection or a callout menu on most
+     platforms unless it is asked not to be, and this control is nothing but
+     long presses. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+
+.hold:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 calc(var(--squish) * 2) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+}
+
+/* Sunk for as long as it is held, rather than for the 120ms of a press: the
+   handle is down, and it stays down until it is let go. */
+.hold.holding:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: 0 0 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+}
+
+.hold:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+
+.hold:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 3px;
+}
+
+/* ==========================================================================
+   The water
+
+   Height straight off --fill, which the component writes every frame. A
+   transform would be cheaper, but scaleY on a block stretches the crest with
+   it — and the crest holding its shape while the level moves is the whole
+   difference between water rising and a bar growing.
+   ========================================================================== */
+/* Pale, not deep, and mixed rather than taken from a token. Two separate
+ * constraints land on the same answer.
+ *
+ * Contrast first. The label is --on-sky, the dark blue chosen to sit on --sky
+ * at 5.23:1. Filling the button with --sky-shadow put that label on a ground
+ * two steps darker: 3.48:1 at the top of the gradient and 2.48:1 at the
+ * bottom, both under AA for 18px bold. The palette in globals.css was computed
+ * rather than eyeballed and cleared AA everywhere before any of this, and a
+ * button that fell out of it while being held is a bad trade for a nicer blue.
+ *
+ * Then the theme. The obvious fix — --panel down to --sky-soft — is right in
+ * light and inverts in dark, where both are near-black and the dark label
+ * disappeared into them entirely. That is the trap: this button is one of the
+ * few surfaces in the app whose ground does NOT flip. --sky is #5badf0 in both
+ * palettes and --on-sky is a dark blue in both, so anything painted between
+ * them has to be theme-stable too, or it is legible in exactly one of them.
+ *
+ * So the water is mixed from --sky towards white. It stays pale in both
+ * themes, it is still derived from the brand blue rather than hard-coded, and
+ * the label clears 7.9:1 (light) and 10.0:1 (dark) against the deepest part of
+ * it. It reads more like this app as well: white porcelain filling, rather
+ * than a progress bar darkening. */
+.water {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  height: calc(var(--fill, 0) * 100%);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--sky) 25%, #fff),
+    color-mix(in srgb, var(--sky) 55%, #fff)
+  );
+  pointer-events: none;
+}
+
+/* The surface. Sits ON the level rather than in it, so it is the top edge of
+   the water wherever that edge happens to be — and it is the meniscus, a
+   bright line where the water meets the wall, not a bar cap. White and a blue
+   shadow rather than --panel and --sky-shadow, for the theme reason above. */
+.crest {
+  position: absolute;
+  left: -25%;
+  right: -25%;
+  top: -3px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--sky) 55%, transparent);
+}
+
+.hold.holding .crest {
+  animation: holdSlosh 900ms ease-in-out infinite;
+}
+
+/* Rocks rather than bobs: a crest that only moved up and down reads as a
+   pulsing line, where a tilt is what says the surface is liquid. Small, because
+   this is behind a label somebody is reading. */
+@keyframes holdSlosh {
+  0%, 100% { transform: rotate(-0.7deg) translateY(0); }
+  50%      { transform: rotate(0.7deg) translateY(1px); }
+}
+
+.label {
+  position: relative;
+  z-index: 1;
+  /* One colour the whole way up. --on-sky clears AA against both grounds the
+     label crosses — 5.23:1 on the dry pill, better than 10:1 on the water —
+     so it never has to change as the level passes it, and a label that
+     switched colour mid-hold would flicker once on every press. The halo is
+     the wordmark's own device, and it is what keeps the glyph edges crisp
+     exactly at the waterline where the two grounds meet. */
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition: transform var(--dur-2) var(--spring);
+}
+
+/* Let go too early. The label bumps once, in the direction the level just
+   fell, and says what it wanted. */
+.hold.nudging .label {
+  animation: holdNudge var(--dur-4) var(--spring);
+}
+
+@keyframes holdNudge {
+  0%   { transform: translateY(-3px); }
+  60%  { transform: translateY(1px); }
+  100% { transform: translateY(0); }
+}
+
+/* ==========================================================================
+   Reduced motion
+
+   The level still moves, and that is deliberate: it is this control's only
+   report of what it is doing, and a button that filled invisibly would leave
+   the people who most need the feedback guessing at a hold they cannot see.
+   The hold itself is function rather than motion and stays for everyone.
+
+   What goes is the slosh — an idle loop — and the label's bump. globals.css
+   collapses both to 0.01ms already; they are restated here because a rocking
+   crest frozen at 0.7deg would leave the surface permanently crooked.
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .hold:hover:not(:disabled),
+  .hold.holding:not(:disabled) {
+    transform: none;
+  }
+
+  .hold.holding .crest {
+    animation: none;
+    transform: none;
+  }
+
+  .hold.nudging .label {
+    animation: none;
+  }
+}
