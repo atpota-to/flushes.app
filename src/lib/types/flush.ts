@@ -35,6 +35,12 @@ export interface FlushRow {
   text: string;
   emoji: string;
   created_at: string;
+  /**
+   * The sanitised `created_at` the feed orders and paginates on, maintained by
+   * a trigger. `created_at` is client-declared and one live row claims
+   * 0001-01-01; this is the value that has been checked against `indexed_at`.
+   */
+  sort_at?: string;
   /** Denormalised onto the row by the firehose worker; may be 'unknown'. */
   handle?: string;
 }
@@ -49,6 +55,12 @@ export interface FlushEntry {
   text: string;
   emoji: string;
   createdAt: string;
+  /**
+   * The key the feed is sorted by — present on rows that came from the index,
+   * absent on rows this tab created moments ago (a live Jetstream arrival, an
+   * optimistic write). `src/lib/flush-order.ts` handles both.
+   */
+  sortAt?: string;
 }
 
 /** Map a stored row onto the client shape. */
@@ -62,6 +74,7 @@ export function toFlushEntry(row: FlushRow): FlushEntry {
     text: row.text,
     emoji: row.emoji,
     createdAt: row.created_at,
+    sortAt: row.sort_at,
   };
 }
 
