@@ -11,7 +11,7 @@ import ThemeToggle from './ThemeToggle';
 import FundraiserBar from './FundraiserBar';
 import { useAuth } from '@/lib/auth-context';
 import { isAbortError } from '@/lib/fetch-json';
-import { ADMIN_DID, ASK_CTA } from '@/lib/fundraiser';
+import { ADMIN_DID, ASK_CTA, TRANS_FLAG } from '@/lib/fundraiser';
 
 /** The fixed destinations, in bar order. Profile is appended when signed in. */
 const DESTINATIONS = [
@@ -279,7 +279,9 @@ export default function NavigationBar() {
                 reads the answer already sitting there. */}
             {menuOpen && <FundraiserBar surface="flat" />}
             <Link href="/donate" className={styles.navDonate} onClick={closeMenu}>
-              {ASK_CTA}
+              <span>
+                {ASK_CTA}{'\u00A0'}<span aria-hidden="true">{TRANS_FLAG}</span>
+              </span>
             </Link>
           </div>
         </div>

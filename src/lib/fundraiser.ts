@@ -469,6 +469,40 @@ export const SHORT_ASK = 'Raising for trans kids';
 export const ASK_CTA = `Donate to ${ORG_NAME}`;
 
 /**
+ * The trans flag, at the end of every donate control in the app.
+ *
+ * Written here rather than typed into each of the four buttons, because it is
+ * not one character. It is U+1F3F3 U+FE0F U+200D U+26A7 U+FE0F — a waving white
+ * flag, a variation selector, a zero-width joiner, the transgender symbol, and
+ * another variation selector — and every part of that is invisible in an
+ * editor. A copy that loses the joiner renders as a white flag followed by a
+ * loose ⚧, which is a different thing on a button asking for money for trans
+ * kids. One constant, and the codepoints are asserted in the test suite.
+ *
+ * It is decoration and not label: every button it sits on already says what it
+ * does in words, so each one renders it inside an aria-hidden span rather than
+ * letting a screen reader read "transgender flag" after a complete sentence.
+ *
+ * Every call site does the same two things with it, and both are load-bearing:
+ *
+ *   1. Joins it to the label with an escaped U+00A0 rather than a space.
+ *      "Donate to The Trevor Project" wraps to two lines inside its own button
+ *      on a 320px phone, and an ordinary space there lets the flag fall onto a
+ *      line by itself. The escape and not a typed non-breaking space, because
+ *      the character is invisible in an editor and the next person would tidy
+ *      it into an ordinary one.
+ *   2. Wraps the label and the flag together in one element. Every one of the
+ *      four controls is a flex container, and flex makes an anonymous item out
+ *      of each text run — so an unwrapped label and flag are two items, the
+ *      non-breaking space between them binds nothing, and a label that wraps
+ *      leaves the flag floating beside it, vertically centred against two
+ *      lines. Inside one wrapper it is ordinary inline text again and (1)
+ *      works. This is the bug that looks fixed at every width you happen to
+ *      test at and appears at 320px.
+ */
+export const TRANS_FLAG = '\u{1F3F3}\u{FE0F}\u{200D}\u{26A7}\u{FE0F}';
+
+/**
  * The site's stance, sitting under the tagline.
  *
  * Not an ask and not a link — it is the one-liner that makes the fundraiser
