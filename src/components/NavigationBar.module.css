@@ -267,8 +267,12 @@
 }
 
 /* A fifth destination (Profile, once signed in) would otherwise sit alone in a
-   half-width cell; let an odd last one span instead. */
-.navLinks > :last-child:nth-child(odd) {
+   half-width cell; let an odd last one span instead. .navEnd carries three
+   controls — theme, sound, auth — and needs the same treatment for its third:
+   the two preferences pair on the first row and the account action spans
+   below them. */
+.navLinks > :last-child:nth-child(odd),
+.navEnd > :last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
 

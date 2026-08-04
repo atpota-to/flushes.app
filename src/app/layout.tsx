@@ -8,6 +8,7 @@ import './globals.css';
 import '@/components/Skeleton.module.css';
 import { AuthProvider } from '@/lib/auth-context';
 import { ThemeProvider } from '@/lib/theme-context';
+import { SoundProvider } from '@/lib/sound-context';
 // From lib/theme, not lib/theme-context: this is a Server Component, and a
 // plain value imported across a 'use client' boundary arrives as a reference
 // proxy rather than the string. See the note in lib/theme.ts.
@@ -164,15 +165,21 @@ export default function RootLayout({
         <ScrollToTop />
         <AuthProvider>
           <ThemeProvider>
-            <header className="site-header">
-              <NavigationBar />
-            </header>
-            <main>{children}</main>
-            {/* Outside <main>, so it is a sibling of the page rather than part
-                of it: a footer inside the main landmark is announced as page
-                content, and this is site furniture. It sets its own measure —
-                see the module. */}
-            <SiteFooter />
+            {/* Inside ThemeProvider so the navigation panel can read both from
+                one place. There is no blocking script for this one and none is
+                needed: silence is both the default and the safe direction to
+                be wrong in for the moment before the effect runs. */}
+            <SoundProvider>
+              <header className="site-header">
+                <NavigationBar />
+              </header>
+              <main>{children}</main>
+              {/* Outside <main>, so it is a sibling of the page rather than
+                  part of it: a footer inside the main landmark is announced as
+                  page content, and this is site furniture. It sets its own
+                  measure — see the module. */}
+              <SiteFooter />
+            </SoundProvider>
           </ThemeProvider>
         </AuthProvider>
         <EmojiLift />
