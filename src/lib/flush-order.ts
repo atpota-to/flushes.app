@@ -21,24 +21,33 @@ import type { FlushEntry } from './types/flush';
 
 /**
  * `createdAt` is client-declared — the lexicon says so in as many words — and
- * one live row claims 0001-01-01. A timestamp is believed unless it is
- * implausible against the moment we learned about the record, in which case
- * that moment is the better answer.
+ * one live row claims 0001-01-01. This mirrors `public.flushing_sort_at()`
+ * exactly; the two must agree or a flush changes position the moment it stops
+ * being a live arrival and becomes a row.
  *
- * Postgres says `interval '1 year'` and this says 365 days; they disagree by a
- * day across a leap year, for a record whose timestamp is almost exactly one
- * year stale. Nothing downstream can tell the difference.
+ * **Backdating is respected.** Someone importing their own history, or writing
+ * a flush this morning meant to have happened last night, keeps the date they
+ * asked for. Substituting "now" for a deliberate backdate would not merely lose
+ * the date — it would promote the flush to the top of the feed, the one thing a
+ * backdated flush must never do.
+ *
+ * The two directions are asymmetric on purpose. The past is believed down to a
+ * floor that exists to catch nonsense rather than age — `0001-01-01`, epoch
+ * zero from a null date, a dead clock battery — and 2020 is comfortably before
+ * any AT Protocol record could exist. The future is never believed: it is
+ * always wrong, and it is the only direction that can be abused, since a flush
+ * dated 2099 would pin itself to the top permanently.
  */
-const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
+const EARLIEST_MS = Date.UTC(2020, 0, 1);
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function flushSortTime(createdAt: string | null | undefined, seenAtMs: number): number {
   if (typeof createdAt !== 'string' || !createdAt) return seenAtMs;
   const ms = Date.parse(createdAt);
   if (Number.isNaN(ms)) return seenAtMs;
-  // A year in the past is a broken clock or a bad string, not a slow relay.
-  if (ms < seenAtMs - YEAR_MS) return seenAtMs;
-  // The future is always wrong; a day of slack absorbs clock skew.
+  // Nonsense, not merely old.
+  if (ms < EARLIEST_MS) return seenAtMs;
+  // A day of slack absorbs ordinary clock skew.
   if (ms > seenAtMs + DAY_MS) return seenAtMs;
   return ms;
 }
