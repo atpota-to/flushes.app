@@ -1,38 +1,24 @@
 /* ==========================================================================
    Waterline — Squish
 
-   A strip of water across the foot of every page, under the credit line.
-
-   Absolutely positioned inside the footer rather than laid out in it, so it
-   adds no height: the footer measures exactly what it did before this existed,
-   and the water fills the space the footer's own padding already reserved.
+   A surface across the viewport with the whole page floating above it.
    ========================================================================== */
 
-.host {
-  position: absolute;
-  inset: auto 0 0 0;
-  /* Tall enough to draw a surface with depth under it, short enough that the
-     water stays inside the band SiteFooter.module.css reserves — see the note
-     on --waterline-band there for the contrast measurement that set it. */
-  height: 88px;
-  z-index: 0;
-  /* Clips the crest to the strip on the frames where a ripple throws it above
-     the top edge. */
-  overflow: hidden;
-  /* The host DOES take pointer events — it is what listens for them. The
-     canvas inside does not, so the credit and the Donate link sitting over
-     this keep their full targets. */
-  pointer-events: auto;
-}
-
-.canvas {
-  display: block;
+.waterline {
+  position: fixed;
+  inset: 0;
+  /* The same negative layer the tile wall and its sparkles live on, and after
+     both of them in the document, so it paints in front of the tile and behind
+     every card, sheet and panel in the app. That is what keeps the app's text
+     off the water — see the contrast note in Waterline.tsx, which is the whole
+     reason this is a background layer rather than a foreground one. */
+  z-index: -1;
+  pointer-events: none;
   width: 100%;
   height: 100%;
-  pointer-events: none;
 }
 
-/* Nothing to stand down for reduced motion here: Waterline.tsx never enters
-   its loop under that setting and paints a single still frame instead. A
-   display: none would leave a blank band where the water is, which is worse
-   than a level that does not move. */
+/* Nothing to stand down for reduced motion here: the component never enters
+   its loop under that setting, does not follow the scroll, and paints one
+   still frame at the resting level. A display: none would take the waterline
+   off the page entirely, which is a bigger change than the setting asks for. */

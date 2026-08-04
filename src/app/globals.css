@@ -500,12 +500,20 @@
   --lemon: var(--em-b-1);
   --grape: var(--em-a-3);
 
-  /* The waterline strip in the footer. Read by Waterline.tsx off the document
+  /* The waterline the page floats on. Read by Waterline.tsx off the document
      rather than declared in its module, because a canvas paints with strings
-     rather than with custom properties and this is where the palette lives. */
-  --waterline-top: rgba(91, 173, 240, 0.42);
-  --waterline-deep: rgba(62, 144, 210, 0.26);
-  --waterline-crest: rgba(255, 255, 255, 0.6);
+     rather than with custom properties and this is where the palette lives.
+     FlushCascade borrows the same three.
+
+     Much fainter than they were while this was a strip in the footer, and the
+     reason is measured rather than aesthetic: the surface now passes behind
+     every heading and credit line that sits directly on the page ground. See
+     the note at the top of Waterline.tsx for the four colours that had to
+     survive it and what each one comes out at. The crest carries the effect;
+     the body only has to suggest depth under it. */
+  --waterline-top: rgba(91, 173, 240, 0.17);
+  --waterline-deep: rgba(62, 144, 210, 0.10);
+  --waterline-crest: rgba(255, 255, 255, 0.55);
 
   --skeleton: #dceaf5;
   --skeleton-highlight: #eef6fc;
@@ -622,9 +630,9 @@
   /* Lighter than the ground rather than darker, which is the opposite of the
      light theme's arm: water reads as water by being brighter than what it
      sits on, and the dark ground is already near-black. */
-  --dark-waterline-top: rgba(124, 195, 245, 0.30);
-  --dark-waterline-deep: rgba(91, 173, 240, 0.14);
-  --dark-waterline-crest: rgba(200, 230, 252, 0.45);
+  --dark-waterline-top: rgba(124, 195, 245, 0.16);
+  --dark-waterline-deep: rgba(91, 173, 240, 0.08);
+  --dark-waterline-crest: rgba(200, 230, 252, 0.42);
 
   --dark-skeleton: #21374b;
   --dark-skeleton-highlight: #2b465e;

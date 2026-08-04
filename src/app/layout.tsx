@@ -19,6 +19,7 @@ import SiteFooter from '@/components/SiteFooter';
 import EmojiLift from '@/components/EmojiLift';
 import ScrollToTop from '@/components/ScrollToTop';
 import TileParallax from '@/components/TileParallax';
+import Waterline from '@/components/Waterline';
 import ButtonSounds from '@/components/ButtonSounds';
 import ServiceWorkerRegistrar from '@/components/ServiceWorkerRegistrar';
 import { EMOJI_LIFT_STORAGE_KEY } from '@/lib/emoji-lift';
@@ -270,6 +271,11 @@ export default function RootLayout({
             wall and the sparkles sitting on it. Mouse only, never scroll, and
             off under prefers-reduced-motion. */}
         <TileParallax />
+        {/* The surface the page floats on. After .glints in the document and
+            on the same negative layer, so it paints in front of the tile and
+            behind every card — which is what keeps the app's text off the
+            water. See the contrast note in the component. */}
+        <Waterline />
         <ScrollToTop />
         <AuthProvider>
           <ThemeProvider>

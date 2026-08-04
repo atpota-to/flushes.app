@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import styles from './SiteFooter.module.css';
 import { TRANS_FLAG } from '@/lib/fundraiser';
-import Waterline from './Waterline';
 
 /**
  * The bottom of every page. Two things and nothing else: who made this, and
@@ -23,11 +22,6 @@ import Waterline from './Waterline';
 export default function SiteFooter() {
   return (
     <footer className={styles.footer}>
-      {/* The one place the page ground is allowed to behave like water. A
-          client island inside an otherwise server-rendered footer, positioned
-          rather than laid out, so it adds no height and the credit below is
-          exactly where it was. */}
-      <Waterline />
       <div className={styles.inner}>
         <p className={styles.credit}>
           Created by{' '}
