@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useRef } from 'react';
+import { prefersReducedMotion, tick } from '@/lib/motion';
 import styles from './EmojiDial.module.css';
 
 interface EmojiDialProps {
@@ -190,21 +191,17 @@ export default function EmojiDial({
   disabledRef.current = disabled;
 
   /**
-   * Read once and kept, not asked for sixty times a second.
+   * The setting, read once a gesture rather than once a frame.
    *
-   * `matchMedia` allocates a fresh MediaQueryList on every call, and the loop
-   * below reads this every frame to decide whether to ease onto the target or
-   * arrive at it outright. The release reads it too, to drop the throw.
+   * `prefersReducedMotion` calls matchMedia, which allocates a MediaQueryList
+   * each time — fine at the two places a gesture starts and ends, not fine
+   * sixty times a second inside the loop. So the loop reads this cache and the
+   * pointer handlers refresh it, which is often enough: nobody changes the
+   * setting mid-flick.
    */
   const reducedRef = useRef(false);
   useEffect(() => {
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const sync = () => {
-      reducedRef.current = query.matches;
-    };
-    sync();
-    query.addEventListener('change', sync);
-    return () => query.removeEventListener('change', sync);
+    reducedRef.current = prefersReducedMotion();
   }, []);
 
   /**
@@ -255,10 +252,10 @@ export default function EmojiDial({
       m.detent = landed;
       const glyph = emojisRef.current[landed];
       // A detent you can feel, but only once it has slowed enough that each one
-      // is a separate event rather than a buzz.
-      if (speed < TICK_SPEED_LIMIT && typeof navigator.vibrate === 'function') {
-        navigator.vibrate(6);
-      }
+      // is a separate event rather than a buzz. `tick` is the app's haptic and
+      // already declines under reduced motion — a buzz against the palm is the
+      // same class of stimulus the setting is about.
+      if (speed < TICK_SPEED_LIMIT) tick(6);
       lens.classList.add(styles.lensTick);
       window.setTimeout(() => lens.classList.remove(styles.lensTick), 90);
       if (liveRef.current) liveRef.current.textContent = labelsRef.current[glyph] ?? glyph;
@@ -347,6 +344,7 @@ export default function EmojiDial({
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (disabledRef.current) return;
     const m = motion.current;
+    reducedRef.current = prefersReducedMotion();
     trackRef.current?.setPointerCapture(event.pointerId);
     m.dragging = true;
     m.velocity = 0;
@@ -412,6 +410,7 @@ export default function EmojiDial({
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (disabledRef.current) return;
+    reducedRef.current = prefersReducedMotion();
     const m = motion.current;
     switch (event.key) {
       case 'ArrowRight':
