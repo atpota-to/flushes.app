@@ -69,6 +69,141 @@
   min-width: 0;
 }
 
+/* ==========================================================================
+   The dial tray
+
+   What the "+24" chip springs open on a phone. A raised --panel card, the same
+   object as the readout above it and the reply card below, so the dial arrives
+   as one more surface in the stack rather than as a thing bolted over the top.
+   --r-md, the step everything at this depth takes.
+
+   It enters with the app's own spring rather than a fade: the whole point of
+   the chip is that something comes up when you press it, and --kf-spring-up
+   from --dur-3 is the arrival every other panel in this app makes.
+   ========================================================================== */
+
+.dialTray {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--r-md);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  box-shadow: var(--sh-2);
+  /* The dial's disc bleeds out of its own box on purpose; this is what cuts it,
+     and it cuts at a --r-md corner rather than at a hard rectangle. */
+  overflow: hidden;
+  animation: var(--kf-spring-up) var(--dur-3) var(--spring-soft) backwards;
+}
+
+.dialHead {
+  /* Above the disc, which bleeds up behind nothing at the top but would if the
+     radius were ever raised. Cheap insurance, and it costs one property. */
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 32px;
+}
+
+/* The name of whatever is under the lens. It is the readout the dial cannot
+   draw on itself — thirty-two glyphs on an arc, and no room beside any of them
+   for a word. */
+.dialName {
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* Puts the dial away without reacting. A quiet text control rather than a
+   second pill: there is already a filled button in this tray and the one that
+   does the thing should be the only one shouting. */
+.dialDismiss {
+  flex: none;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  /* globals.css gives every <button> a shadow along with its fill; without this
+     the quiet text control wears a pill-shaped offset under it. */
+  box-shadow: none;
+  color: var(--sky-text);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* globals.css fills every <button> --sky by element selector, which would make
+   this the loudest thing in the tray; :not(:disabled) is what outranks it. */
+.dialDismiss:hover:not(:disabled) {
+  background: none;
+  color: var(--sky-text-hover);
+  text-decoration: underline;
+}
+
+.dialDismiss:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 2px;
+}
+
+/* The commit. The dial's lens is tappable and does exactly this, but a target
+   nobody is told about is not a target — and this one says in words what the
+   emoji under the lens is about to do. --sky with the glass cap and the hard
+   coloured offset, which is what this app's one loud button looks like. */
+.dialCommit {
+  /* Positioned, so it paints above the part of the disc that bleeds down behind
+     it. Static, it would be painted over — and still be clickable, since the
+     disc is pointer-events: none, which is exactly the kind of bug that does
+     not look like one. */
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+  background-image: var(--cap);
+  color: var(--on-sky);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring);
+}
+
+.dialCommit:hover:not(:disabled) {
+  background-color: var(--sky);
+  background-image: var(--cap);
+  color: var(--on-sky);
+  transform: translateY(-2px);
+  box-shadow: 0 calc(var(--squish) * 2) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+}
+
+.dialCommit:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: 0 0 0 var(--sky-shadow);
+}
+
+.dialCommit:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 3px;
+}
+
 /* The separator between the two halves is space, not a rule — there is no
    hairline in this system, and the reply card's own raised face already says
    where it begins. */
@@ -260,7 +395,9 @@
    transforms down here. globals.css only neutralises animation. */
 @media (prefers-reduced-motion: reduce) {
   .noticeLink:hover,
-  .noticeLink:active {
+  .noticeLink:active,
+  .dialCommit:hover:not(:disabled),
+  .dialCommit:active:not(:disabled) {
     transform: none;
   }
 }

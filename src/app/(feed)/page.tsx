@@ -3,7 +3,6 @@
 import {
   useCallback,
   useEffect,
-  useId,
   useMemo,
   useRef,
   useState,
@@ -19,6 +18,7 @@ import DonationRow from '@/components/DonationRow';
 import EditFlushModal from '@/components/EditFlushModal';
 import ComposeFlushModal from '@/components/ComposeFlushModal';
 import EngagementDrawer from '@/components/EngagementDrawer';
+import FlushSheet from '@/components/FlushSheet';
 import FirstFlushNote from '@/components/FirstFlushNote';
 import FundraiserBar from '@/components/FundraiserBar';
 import { FeedRowSkeleton } from '@/components/Skeleton';
@@ -836,9 +836,7 @@ export default function Home() {
    * fetched per row is that row's replies — once, when it is first opened.
    * ------------------------------------------------------------------ */
 
-  const idBase = useId();
-
-  /** The one row whose drawer is open, or null. */
+  /** The one flush the sheet is showing, or null. */
   const [openUri, setOpenUri] = useState<string | null>(null);
   /**
    * The row that is on its way shut.
@@ -905,6 +903,16 @@ export default function Home() {
       }
     }
   }, []);
+
+  /**
+   * The flush the sheet is showing.
+   *
+   * `closingUri` is the fallback rather than a second state: the sheet animates
+   * out over a couple of hundred milliseconds and a panel that emptied the frame
+   * the reader tapped Close would flash blank on the way down.
+   */
+  const sheetUri = openUri ?? closingUri;
+  const sheetEntry = sheetUri ? entries.find((entry) => entry.uri === sheetUri) ?? null : null;
 
   const toggleDrawer = (uri: string) => {
     const opening = openUri !== uri;
@@ -1512,7 +1520,6 @@ export default function Home() {
                     const ordinal = ordinals[entry.uri];
                     const milestone =
                       typeof ordinal === 'number' ? milestoneFor(ordinal) : null;
-                    const mine = myReactions[entry.uri] ?? null;
 
                     // Where the sticker lands and how far it leans, hashed from
                     // the flush's own URI by the same FNV-1a the emoji wells
@@ -1523,13 +1530,6 @@ export default function Home() {
                     const sticker = milestone ? stickerPlacementFor(entry.uri) : null;
 
                     const isOpen = openUri === entry.uri;
-                    // Kept mounted a moment past the close so the panel has
-                    // something to collapse; see closingUri.
-                    const drawerMounted = isOpen || closingUri === entry.uri;
-                    // The at:// URI is not an id — a colon and slashes are legal
-                    // in one, but this is read back by aria-controls and there
-                    // is nothing to gain from making it hostile to debug.
-                    const drawerId = `${idBase}-drawer-${entry.uri.replace(/[^a-zA-Z0-9]+/g, '-')}`;
 
                     return (
                       <div
@@ -1587,8 +1587,13 @@ export default function Home() {
                             <button
                               type="button"
                               className={styles.rowToggle}
+                              // aria-haspopup rather than aria-controls: what
+                              // this opens is a modal sheet in the top layer,
+                              // not a region inside the row, and there is no id
+                              // in this subtree for aria-controls to point at.
+                              // aria-expanded still carries whether it is up.
+                              aria-haspopup="dialog"
                               aria-expanded={isOpen}
-                              aria-controls={drawerId}
                               onClick={() => toggleDrawer(entry.uri)}
                             >
                               <span className={styles.visuallyHidden}>
@@ -1677,43 +1682,6 @@ export default function Home() {
                           </div>
                         </div>
 
-                        {/* The drawer. The wrapper animates 0fr -> 1fr and the
-                            clip's overflow is what makes a grid item's automatic
-                            minimum size zero — without it the row never
-                            collapses. The clip is rendered for every confirmed
-                            row whether or not it holds anything, because
-                            aria-controls above has to resolve to something. */}
-                        {!pending && (
-                          <div
-                            className={`${styles.drawerWrap} ${
-                              isOpen ? styles.drawerWrapOpen : ''
-                            }`}
-                          >
-                            <div className={styles.drawerClip} id={drawerId}>
-                              {drawerMounted && (
-                                <EngagementDrawer
-                                  subject={{ uri: entry.uri, cid: entry.cid }}
-                                  counts={rowCounts}
-                                  replies={replyThreads[entry.uri] ?? []}
-                                  loading={repliesLoading[entry.uri] ?? false}
-                                  signedIn={isAuthenticated}
-                                  viewerDid={did ?? null}
-                                  myReactionUri={mine?.uri ?? null}
-                                  myEmoji={mine?.emoji ?? null}
-                                  onReact={(emoji) => handleReact(entry, emoji)}
-                                  onUnreact={() => handleUnreact(entry)}
-                                  onReply={(text, emoji, parent) =>
-                                    handleReply(entry, text, emoji, parent)
-                                  }
-                                  onDeleteReply={(replyUri) =>
-                                    handleDeleteReply(entry, replyUri)
-                                  }
-                                  error={reactionErrors[entry.uri] ?? null}
-                                />
-                              )}
-                            </div>
-                          </div>
-                        )}
                       </div>
                     );
                   })}
@@ -1761,6 +1729,49 @@ export default function Home() {
         </div>
 
       </div>
+
+      {/* One sheet for the whole feed rather than a panel per row.
+          `sheetEntry` follows `closingUri` past the close so the panel still
+          has a flush in it while it animates out — the same reason the drawer
+          used to stay mounted through its collapse. */}
+      <FlushSheet
+        isOpen={openUri !== null}
+        onClose={() => {
+          if (openUri !== null) toggleDrawer(openUri);
+        }}
+        flush={
+          sheetEntry
+            ? {
+                emoji: sheetEntry.emoji,
+                author: isOwnFlush(sheetEntry.authorDid) ? 'You' : sheetEntry.authorHandle,
+                text: displayText(sheetEntry),
+                timestamp: (
+                  <time dateTime={sheetEntry.createdAt}>
+                    {formatRelativeTime(sheetEntry.createdAt)}
+                  </time>
+                ),
+              }
+            : null
+        }
+      >
+        {sheetEntry && (
+          <EngagementDrawer
+            subject={{ uri: sheetEntry.uri, cid: sheetEntry.cid }}
+            counts={counts[sheetEntry.uri] ?? null}
+            replies={replyThreads[sheetEntry.uri] ?? []}
+            loading={repliesLoading[sheetEntry.uri] ?? false}
+            signedIn={isAuthenticated}
+            viewerDid={did ?? null}
+            myReactionUri={myReactions[sheetEntry.uri]?.uri ?? null}
+            myEmoji={myReactions[sheetEntry.uri]?.emoji ?? null}
+            onReact={(emoji) => handleReact(sheetEntry, emoji)}
+            onUnreact={() => handleUnreact(sheetEntry)}
+            onReply={(text, emoji, parent) => handleReply(sheetEntry, text, emoji, parent)}
+            onDeleteReply={(replyUri) => handleDeleteReply(sheetEntry, replyUri)}
+            error={reactionErrors[sheetEntry.uri] ?? null}
+          />
+        )}
+      </FlushSheet>
     </div>
   );
 }
