@@ -48,9 +48,10 @@ export const contentType = 'image/png';
  * markup, which cannot be imported into an image. Named so the next person to
  * reword the masthead has somewhere obvious to look.
  *
- * The tagline is a list because the card sets its break by hand — see below.
+ * The tagline is a list of lines because the card breaks it by hand rather
+ * than letting the layout wrap it — see below for why.
  */
-const TAGLINE = ['The Internet’s', 'Bathroom'];
+const TAGLINE = ['The Internet’s Bathroom'];
 const SUBLINE = 'Currently flushing? Tell the world.';
 
 export default async function SiteOgImage(): Promise<Response> {
@@ -72,30 +73,40 @@ function siteCard(): ReactElement {
           padding: '36px 56px',
         }}
       >
-        {/* The lockup leads, at the size a signature takes when it is the only
-            thing standing for the site — there is no bar to carry it now. */}
-        <div style={{ display: 'flex', flexShrink: 0, marginBottom: 30 }}>{ogLockup(62)}</div>
+        {/* The lockup IS the card. At 156px of wordmark it runs 975px of the
+            1016 inside the panel, which is as large as it goes before the roll
+            has to come off the end — and at unfurl size, where a card is 300px
+            wide, a mark this size is the only thing that survives whole. */}
+        <div style={{ display: 'flex', flexShrink: 0 }}>{ogLockup(156, 20)}</div>
 
-        {/* One element per line, and the break chosen here rather than found by
-            the layout. satori gives a wrapping box the height of a single line
+        {/* Everything below is detail under it. The tagline drops from the 92px
+            it ran at when it was the hero to 48 and sits back in --ink-2; the
+            line under it is a caption in --ink-3; the chips are the smallest
+            thing on the card. A reader at thumbnail size gets the mark and the
+            shape of a sentence, which is what a card that size can carry.
+
+            One element per line, and any break chosen here rather than found by
+            the layout: satori gives a wrapping box the height of a SINGLE line
             — as a flex container, as a block, and as a block with a definite
-            width — so the tagline painted its second line straight through the
-            subline underneath. Every line below is one line by construction, so
-            nothing has to be measured. The break is the one the masthead's
-            `text-wrap: balance` picks on a phone. */}
-        {/* `flexShrink: 0` on all three blocks below. A flex child shrinks by
-            default, and satori shrinks the BOX without reflowing the text in
-            it: over-constrain this column by a few pixels and the lines paint
-            through each other, which looks like a broken renderer rather than
-            like a card that ran out of room. Pinned, an overrun would clip at
-            the panel's rounded edge instead — visible, and obviously a layout
-            to fix. The sizes below leave it about 18px of slack. */}
+            width alike — so a tagline that wrapped painted its second line
+            straight through the caption underneath. At 48px this one is a
+            single line with room to spare; a longer one gets broken by hand
+            into another entry rather than left to wrap.
+
+            `flexShrink: 0` throughout, because a flex child shrinks by default
+            and satori shrinks the BOX without reflowing the text inside it.
+            Over-constrain this column by a few pixels and the lines paint
+            through each other, which reads as a broken renderer rather than as
+            a card that ran out of room; pinned, an overrun clips at the panel's
+            rounded edge instead, which is visible and obviously a layout to
+            fix. The sizes here leave about 90px of slack. */}
         <div
           style={{
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             flexShrink: 0,
+            marginTop: 30,
           }}
         >
           {TAGLINE.map((line) => (
@@ -103,11 +114,11 @@ function siteCard(): ReactElement {
               key={line}
               style={{
                 display: 'flex',
-                fontSize: 92,
+                fontSize: 48,
                 fontWeight: 800,
-                lineHeight: 1.06,
-                letterSpacing: '-0.02em',
-                color: OG_PALETTE.ink,
+                lineHeight: 1.1,
+                letterSpacing: '-0.01em',
+                color: OG_PALETTE.ink2,
               }}
             >
               {line}
@@ -119,10 +130,10 @@ function siteCard(): ReactElement {
           style={{
             display: 'flex',
             flexShrink: 0,
-            marginTop: 18,
-            fontSize: 44,
+            marginTop: 10,
+            fontSize: 32,
             fontWeight: 700,
-            color: OG_PALETTE.ink2,
+            color: OG_PALETTE.inkSoft,
           }}
         >
           {SUBLINE}
@@ -131,9 +142,9 @@ function siteCard(): ReactElement {
         {/* The stance and the ask, as the masthead pairs them: the flag rides
             the stance the way it does on the page, and the fundraiser is named
             beside it rather than drawn as a button nobody can press. */}
-        <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0, gap: 16, marginTop: 26 }}>
-          {ogChip(ALL_GENDER_LINE, 34, TRANS_FLAG)}
-          {ogChip(SHORT_ASK, 34)}
+        <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0, gap: 14, marginTop: 24 }}>
+          {ogChip(ALL_GENDER_LINE, 28, TRANS_FLAG)}
+          {ogChip(SHORT_ASK, 28)}
         </div>
       </div>
     </div>
