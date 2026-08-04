@@ -30,6 +30,15 @@ same as production does, so this needs a network connection. Without one the
 cards fall back to the wordmark card, which is the failure being demonstrated
 rather than a bug in the harness.
 
+Rendering is timed per card and the number is in the manifest. It is worth
+watching: the profile card's contribution graph, drawn as one div per day, took
+12 seconds for an active profile and **51** for a mostly empty one, because
+satori resolves `box-shadow` per node and an empty year is 364 nodes that each
+had the inset lip the app's tiles carry. Every one of those would have timed out
+in Slack. Drawn as a single SVG image instead it is 2 seconds, the same as a card
+with no graph at all. Anything here over about three seconds deserves the same
+suspicion.
+
 ## Layout mockups
 
 ```
@@ -40,6 +49,10 @@ Five proposed layouts, each rendered for both routes, written to `out/mock-*`.
 These are proposals rather than a preview of what ships: they are built in this
 directory and nothing in `src/` imports them. What they change, and why, is at
 the top of `mockups.tsx`.
+
+Direction 2, "the app in miniature", is the one the routes now draw — kept here
+alongside the four that were not chosen, because the argument for a layout is
+easier to re-read next to the alternatives it was picked over.
 
 They bundle real font binaries — Nunito and Baloo 2, fetched from Google Fonts on
 first run and cached in `fonts/` — because the shipped cards run Noto Sans 400,

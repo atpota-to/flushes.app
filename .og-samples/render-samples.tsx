@@ -51,6 +51,29 @@ function rkeyForTone(did: string, tone: number): string {
 const DID = 'did:plc:7iza6de2dwap2sbkpav7c6c6';
 const DID_2 = 'did:plc:v7iqoi7jnvpgvbqjqvdxmvpk';
 
+/**
+ * A year of plausible day counts, generated from a seed so two runs draw the
+ * same graph. `density` is the chance a given day has any flushes at all, which
+ * is what makes one profile read as daily and another as occasional.
+ */
+function daysFor(seed: number, density: number, endGap = 0): Array<{ date: string; count: number }> {
+  const days: Array<{ date: string; count: number }> = [];
+  let state = seed >>> 0;
+  const next = () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
+
+  const today = Date.UTC(2026, 7, 4);
+  for (let back = 364; back >= endGap; back -= 1) {
+    const roll = next();
+    if (roll > density) continue;
+    const date = new Date(today - back * 86_400_000).toISOString().slice(0, 10);
+    days.push({ date, count: 1 + Math.floor(next() * (roll < density / 3 ? 6 : 2)) });
+  }
+  return days;
+}
+
 interface Sample {
   file: string;
   route: string;
@@ -196,7 +219,7 @@ const SAMPLES: Sample[] = [
     note: 'Four-digit total at the full 140px hero, active streak chip.',
     render: () =>
       profileCard(
-        { handle: 'dame.is', totalCount: 1284, currentStreak: 37, topEmoji: '🚽' },
+        { handle: 'dame.is', totalCount: 1284, currentStreak: 37, topEmoji: '🚽', days: daysFor(7, 0.82) },
         'dame.is',
       ),
   },
@@ -207,7 +230,7 @@ const SAMPLES: Sample[] = [
     note: 'The hero steps down to 88px so the label stays on one line.',
     render: () =>
       profileCard(
-        { handle: 'flushmaster.bsky.social', totalCount: 1234567, currentStreak: 402, topEmoji: '💩' },
+        { handle: 'flushmaster.bsky.social', totalCount: 1234567, currentStreak: 402, topEmoji: '💩', days: daysFor(11, 0.99) },
         'flushmaster.bsky.social',
       ),
   },
@@ -218,7 +241,7 @@ const SAMPLES: Sample[] = [
     note: 'A real account with nothing indexed: zero and "No active streak".',
     render: () =>
       profileCard(
-        { handle: 'newcomer.bsky.social', totalCount: 0, currentStreak: 0, topEmoji: '🚽' },
+        { handle: 'newcomer.bsky.social', totalCount: 0, currentStreak: 0, topEmoji: '🚽', days: [] },
         'newcomer.bsky.social',
       ),
   },
@@ -229,7 +252,7 @@ const SAMPLES: Sample[] = [
     note: 'Singular "flush" and a one-day streak.',
     render: () =>
       profileCard(
-        { handle: 'firsttimer.example.com', totalCount: 1, currentStreak: 1, topEmoji: '😌' },
+        { handle: 'firsttimer.example.com', totalCount: 1, currentStreak: 1, topEmoji: '😌', days: [{ date: '2026-08-04', count: 1 }] },
         'firsttimer.example.com',
       ),
   },
@@ -242,11 +265,25 @@ const SAMPLES: Sample[] = [
       profileCard(
         {
           handle: 'reallyverylonghandle.subdomain.example.social',
-          totalCount: 92,
+          totalCount: 318,
           currentStreak: 0,
           topEmoji: '🧻',
+          // Stopped two months ago: the graph's right-hand columns go empty,
+          // which is the shape "no active streak" has as a picture.
+          days: daysFor(23, 0.35, 62),
         },
         'reallyverylonghandle.subdomain.example.social',
+      ),
+  },
+  {
+    file: 'profile-06-no-graph.png',
+    route: '/profile/[handle]',
+    title: 'Profile · no day counts',
+    note: 'The RPC answered without a usable `days` array: the graph is dropped rather than drawn empty.',
+    render: () =>
+      profileCard(
+        { handle: 'partial.example.com', totalCount: 640, currentStreak: 12, topEmoji: '💧', days: null },
+        'partial.example.com',
       ),
   },
   {
@@ -264,8 +301,10 @@ it('renders the OG sample spread', async () => {
   const manifest: Array<Record<string, unknown>> = [];
 
   for (const sample of SAMPLES) {
+    const startedAt = process.hrtime.bigint();
     const response = await sample.render();
     const bytes = Buffer.from(await response.arrayBuffer());
+    const ms = Number(process.hrtime.bigint() - startedAt) / 1e6;
     writeFileSync(join(OUT, sample.file), bytes);
 
     const tone = state.flush ? toneFor(state.flush.uri) : null;
@@ -277,11 +316,12 @@ it('renders the OG sample spread', async () => {
       bytes: bytes.length,
       status: response.status,
       cacheControl: response.headers.get('Cache-Control'),
+      renderMs: Math.round(ms),
       tone: tone === null ? null : TONE_NAMES[tone % TONE_NAMES.length],
     });
 
     // eslint-disable-next-line no-console
-    console.log(`${sample.file}  ${bytes.length} bytes  ${response.status}`);
+    console.log(`${sample.file}  ${bytes.length} bytes  ${response.status}  ${ms.toFixed(0)}ms`);
     state.flush = null;
     state.profile = null;
   }

@@ -30,6 +30,7 @@ import { toneFor } from '@/lib/emoji-tone';
 import { DEFAULT_FLUSH_EMOJI, isAllowedEmoji, toFlushEmoji } from '@/lib/flush-emoji';
 import { FLUSHING_NSID } from '@/lib/oauth/scopes';
 import { getRecord, isRecord, resolveDidToHandleCached, resolveHandleToDid } from '@/lib/pds';
+import type { DayCount } from '@/lib/types/stats';
 
 /**
  * Server-only, stated at runtime for the reason `src/lib/pds.ts` states it: a
@@ -75,6 +76,14 @@ const RKEY_PATTERN = /^[A-Za-z0-9._~:-]{1,512}$/;
 /* Card chrome                                                                */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * The families the cards set in. `OG_FONT_FAMILY` is the text face; figures ask
+ * for `OG_FIGURE_FAMILY` by name and fall back to the text face if that file is
+ * the one that went missing.
+ */
+export const OG_FONT_FAMILY = 'Nunito';
+export const OG_FIGURE_FAMILY = 'Flushes Figures';
+
 /** 1200x630 is what unfurl consumers crop to; both routes export it as `size`. */
 export const OG_SIZE = { width: 1200, height: 630 };
 
@@ -99,12 +108,22 @@ export const OG_PALETTE = {
   ground: '#dceefb',
   /** --panel, the card face. */
   panel: '#ffffff',
+  /** --panel-2, the recessed fill under a resting nav pill. */
+  panel2: '#f6fbff',
   /** --ink. 8.59:1 on --panel. */
   ink: '#1b4f7a',
+  /** --ink-2, the label on a resting pill. 6.88:1 on --panel. */
+  ink2: '#2f5f7d',
   /** --ink-3, timestamps and secondary lines. 5.45:1 on --panel. */
   inkSoft: '#4b6e82',
   /** --sky-text, the handle. 5.39:1 on --panel. */
   accent: '#1f6fa8',
+  /** --sky, the logo blue. A ground and a fill, never text. */
+  sky: '#5badf0',
+  /** --sky-shadow, the hard offset under a sky-filled pill. */
+  skyShadow: '#3b8ccb',
+  /** --on-sky, the label on a --sky fill. 5.23:1; white would be 2.42:1. */
+  onSky: '#0e3555',
   /** --sky-soft again, as a chip fill. --ink on it is 7.26:1. */
   chip: '#dceefb',
   /** --shadow-tint. Rule 4: the offset is a blue tint, never grey or black. */
@@ -143,6 +162,20 @@ const OG_CAP_WELL =
   'linear-gradient(180deg, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0.24) 45%, rgba(255, 255, 255, 0) 46%), radial-gradient(130% 100% at 30% 20%, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0) 58%)';
 
 /**
+ * --cap and --sheen, verbatim: the glass cap an interactive pill carries, and
+ * the weaker one flat panels take.
+ *
+ * The cap's hard 45%/46% step is a highlight on something ROUND. On a tall box
+ * it stops being a glass cap and becomes a horizon line drawn across the middle
+ * — which is exactly what it did the first time a coloured panel was given
+ * --cap-well — so panels get the sheen and only pills and wells get the cap.
+ */
+const OG_CAP =
+  'linear-gradient(180deg, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0.24) 45%, rgba(255, 255, 255, 0) 46%), linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0) 52%)';
+const OG_SHEEN =
+  'linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.14) 45%, rgba(255, 255, 255, 0) 46%), linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0) 52%)';
+
+/**
  * Geometry, at twice the app's own numbers.
  *
  * The card is 1128px across where the widest thing in the app is a ~640px
@@ -158,9 +191,18 @@ const OG_CAP_WELL =
  */
 const OG_CARD_RADIUS = 56;
 const OG_CARD_SHADOW = `0 12px 0 ${OG_PALETTE.shadow}`;
-const OG_WELL_SIZE = 300;
-/** Comfortably past the 200px floor, and the well leaves it a 40px ring. */
-const OG_WELL_EMOJI_SIZE = 220;
+
+/**
+ * How much of a well the glyph inside it takes.
+ *
+ * The feed sets a --text-xl glyph (22px) in a 44px disc, so the picture is
+ * exactly half the porcelain. The first version of these cards ran a 220px
+ * glyph in a 300px well — 73% — and the well read as a balloon with a picture
+ * stretched over it rather than as the app's chip made large. Wells here are
+ * sized against the text beside them and take their glyph from this ratio, a
+ * touch over the feed's so the emoji still carries at thumbnail size.
+ */
+const OG_WELL_GLYPH_RATIO = 0.52;
 
 /**
  * The two boxes every card is built from.
@@ -184,7 +226,12 @@ export const OG_STYLES: { page: CSSProperties; card: CSSProperties } = {
     backgroundImage: OG_WALL,
     backgroundSize: '80px 80px',
     backgroundRepeat: 'repeat',
-    padding: '36px 36px 48px',
+    // Tighter than the 36/48 the single-panel card used: this page carries the
+    // navigation bar as well as the panel, and the wall only has to read as a
+    // margin around the app rather than as a mount around one card.
+    padding: '28px 28px 36px',
+    fontFamily: OG_FONT_FAMILY,
+    fontWeight: 700,
   },
   card: {
     flex: 1,
@@ -192,6 +239,7 @@ export const OG_STYLES: { page: CSSProperties; card: CSSProperties } = {
     flexDirection: 'column',
     justifyContent: 'space-between',
     backgroundColor: OG_PALETTE.panel,
+    backgroundImage: OG_SHEEN,
     borderRadius: OG_CARD_RADIUS,
     padding: 44,
     boxShadow: OG_CARD_SHADOW,
@@ -200,6 +248,124 @@ export const OG_STYLES: { page: CSSProperties; card: CSSProperties } = {
     overflow: 'hidden',
   },
 };
+
+/* -------------------------------------------------------------------------- */
+/* The app's own furniture                                                    */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Both cards are a picture of the site: the floating navigation pill across the
+ * top, then one of the app's own panels under it. A reader who follows the link
+ * arrives somewhere they have already seen, which is more than a card carrying
+ * the same content in an arrangement that exists nowhere else can do.
+ *
+ * The pill is `NavigationBar`'s: --panel on --sh-2 at --r-xl, the whole lockup
+ * on the left, destinations as pills on the right with the current one filled
+ * --sky. Doubled like the rest of the geometry.
+ */
+export function ogNavPill(current: 'Feed' | 'Stats' | 'About' = 'Feed'): ReactElement {
+  const destination = (label: 'Feed' | 'Stats' | 'About') =>
+    createElement(
+      'div',
+      {
+        key: label,
+        style: {
+          display: 'flex',
+          flexShrink: 0,
+          alignItems: 'center',
+          borderRadius: 999,
+          padding: '12px 30px',
+          fontSize: 30,
+          fontWeight: 800,
+          ...(label === current
+            ? {
+                backgroundColor: OG_PALETTE.sky,
+                color: OG_PALETTE.onSky,
+                boxShadow: `0 4px 0 ${OG_PALETTE.skyShadow}, inset 0 2px 0 ${OG_PALETTE.bevel}`,
+              }
+            : {
+                backgroundColor: OG_PALETTE.panel2,
+                backgroundImage: OG_CAP,
+                color: OG_PALETTE.ink2,
+              }),
+        },
+      },
+      label,
+    );
+
+  return createElement(
+    'div',
+    {
+      style: {
+        display: 'flex',
+        flexShrink: 0,
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: OG_PALETTE.panel,
+        backgroundImage: OG_SHEEN,
+        borderRadius: 44,
+        padding: '18px 28px',
+        boxShadow: `0 8px 0 ${OG_PALETTE.shadow}, inset 0 2px 0 ${OG_PALETTE.bevel}`,
+      },
+    },
+    ogLockup(44),
+    createElement(
+      'div',
+      { style: { display: 'flex', alignItems: 'center', gap: 12 } },
+      destination('Feed'),
+      destination('Stats'),
+      destination('About'),
+    ),
+  );
+}
+
+/**
+ * The wordmark and the roll together, in the order the navigation bar sets
+ * them. The roll runs a little taller than the wordmark because it is drawn to
+ * the same optical size in the bar.
+ *
+ * It is on every card now. The roll is half the logo and used to appear only on
+ * the generic fallback, so the one thing an unfurl reliably showed of the brand
+ * was four letters in a typeface nothing else on the card was set in.
+ */
+export function ogLockup(height: number, gap = 16): ReactElement {
+  return createElement(
+    'div',
+    { style: { display: 'flex', alignItems: 'center', gap, flexShrink: 0 } },
+    ogWordmark(height),
+    ogRollMark(Math.round(height * 1.28)),
+  );
+}
+
+/**
+ * A chip, as the app draws them everywhere: a --sky-soft pill under --ink.
+ *
+ * Never given a 🧻 to sit beside. Twemoji's roll and the roll in our own lockup
+ * are two different drawings of the same object, and a card carrying both reads
+ * as a mistake — so where the lockup is present, which is now everywhere, the
+ * chip is words alone.
+ */
+export function ogChip(label: string, fontSize = 32): ReactElement {
+  return createElement(
+    'div',
+    {
+      style: {
+        display: 'flex',
+        flexShrink: 0,
+        alignItems: 'center',
+        alignSelf: 'flex-start',
+        borderRadius: 999,
+        padding: '12px 28px',
+        backgroundColor: OG_PALETTE.chip,
+        backgroundImage: OG_CAP,
+        fontSize,
+        fontWeight: 800,
+        color: OG_PALETTE.ink,
+      },
+    },
+    label,
+  );
+}
 
 /* -------------------------------------------------------------------------- */
 /* Brand assets                                                               */
@@ -298,6 +464,92 @@ export function ogWordmark(height = 60): ReactElement | null {
   return brandImage(WORDMARK, height);
 }
 
+/* -------------------------------------------------------------------------- */
+/* Fonts                                                                      */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Why the cards carry font binaries at all.
+ *
+ * `ImageResponse` bundles Noto Sans in a regular face only, and satori will not
+ * synthesise a bold — so before this, the cards were the one surface in the app
+ * running at 400 while Squish rule 5 ("chunky over fine; weight is what reads
+ * as cute") set everything else at 600/700. No amount of layout fixes a card
+ * that cannot set a bold.
+ *
+ * Neither face IS decoy, which is a Typekit webfont and cannot be handed to
+ * satori under its licence. Nunito is the stand-in: rounded terminals, a real
+ * 700 and 800, and — unlike the Noto Sans subset it replaces — Latin Extended,
+ * Cyrillic and Vietnamese, so a flush written outside ASCII draws glyphs rather
+ * than tofu. Baloo 2 sets figures only, and ships subset to the twelve
+ * characters a formatted count can contain; the full family carries Devanagari
+ * and is seventy times the size.
+ *
+ * Paths are written out in full at each call site for the reason the brand PNGs
+ * are: Next traces the serverless bundle statically and cannot follow a path
+ * built from a variable. A font left out of the deployment is a card that
+ * silently reverts to Noto Sans, which is the exact regression this replaced.
+ */
+interface FontAsset {
+  name: string;
+  weight: 400 | 700 | 800;
+  read: () => Buffer;
+}
+
+const CARD_FONTS: FontAsset[] = [
+  {
+    name: OG_FONT_FAMILY,
+    weight: 700,
+    read: () => readFileSync(join(process.cwd(), 'public', 'fonts', 'Nunito-700.ttf')),
+  },
+  {
+    name: OG_FONT_FAMILY,
+    weight: 800,
+    read: () => readFileSync(join(process.cwd(), 'public', 'fonts', 'Nunito-800.ttf')),
+  },
+  {
+    name: OG_FIGURE_FAMILY,
+    weight: 800,
+    read: () => readFileSync(join(process.cwd(), 'public', 'fonts', 'Baloo2-800-figures.ttf')),
+  },
+];
+
+interface LoadedFont {
+  name: string;
+  data: Buffer;
+  weight: 400 | 700 | 800;
+  style: 'normal';
+}
+
+/**
+ * The font set, or `undefined` to let `ImageResponse` use its own Noto Sans.
+ *
+ * All or nothing, and cached including the failure. A partial set is the worst
+ * of the three outcomes: satori has no system fallback, so a card asking for a
+ * family that did not load draws its text as replacement boxes — an unreadable
+ * card, where dropping the whole set gives a merely lighter one. Read once,
+ * because the bytes cannot change within a deploy.
+ */
+let cardFonts: LoadedFont[] | null | undefined;
+
+function ogFonts(): LoadedFont[] | undefined {
+  if (cardFonts !== undefined) return cardFonts ?? undefined;
+
+  try {
+    cardFonts = CARD_FONTS.map((font) => ({
+      name: font.name,
+      data: font.read(),
+      weight: font.weight,
+      style: 'normal' as const,
+    }));
+  } catch (error) {
+    console.error('[og] card fonts could not be read; falling back to the bundled face', error);
+    cardFonts = null;
+  }
+
+  return cardFonts ?? undefined;
+}
+
 /** The roll mark — the other half of the lockup. Null on the same terms. */
 export function ogRollMark(height = 64): ReactElement | null {
   return brandImage(ROLL, height);
@@ -312,7 +564,7 @@ export function ogRollMark(height = 64): ReactElement | null {
  * cards rather than written twice, because two copies of a 300px hero is how the
  * two cards drift apart.
  */
-export function ogEmojiWell(emoji: string, toneKey: string): ReactElement {
+export function ogEmojiWell(emoji: string, toneKey: string, size: number): ReactElement {
   return createElement(
     'div',
     {
@@ -321,13 +573,16 @@ export function ogEmojiWell(emoji: string, toneKey: string): ReactElement {
         flexShrink: 0,
         alignItems: 'center',
         justifyContent: 'center',
-        width: OG_WELL_SIZE,
-        height: OG_WELL_SIZE,
+        width: size,
+        height: size,
         borderRadius: 999,
         backgroundColor: OG_WELL_TONES[toneFor(toneKey) % OG_WELL_TONES.length],
         backgroundImage: OG_CAP_WELL,
-        boxShadow: `0 8px 0 ${OG_PALETTE.shadow}, inset 0 2px 0 ${OG_PALETTE.bevel}`,
-        fontSize: OG_WELL_EMOJI_SIZE,
+        // The offset scales with the disc: the feed's 44px chip sits on --sh-1's
+        // 2px, so a well seven times that size on the same 2px would lie flat on
+        // the panel instead of sitting above it.
+        boxShadow: `0 ${Math.max(4, Math.round(size / 20))}px 0 ${OG_PALETTE.shadow}, inset 0 2px 0 ${OG_PALETTE.bevel}`,
+        fontSize: Math.round(size * OG_WELL_GLYPH_RATIO),
         lineHeight: 1,
       },
     },
@@ -370,7 +625,18 @@ export function truncateOgText(value: string, maxCodePoints: number): string {
   const collapsed = value.replace(/\s+/g, ' ').trim();
   const points = Array.from(collapsed);
   if (points.length <= maxCodePoints) return collapsed;
-  return `${points.slice(0, Math.max(maxCodePoints - 1, 1)).join('')}…`;
+
+  // Trailing dots, hyphens and spaces come off before the ellipsis is added.
+  // Handles are mostly dots, so the cut lands on one often — and
+  // `@benjamin.longwinded.` + `…` renders as a run of four dots, which reads as
+  // a typo rather than as a truncation. Trimmed rather than backed up a whole
+  // label, so the cut still uses every character it is allowed.
+  const cut = points
+    .slice(0, Math.max(maxCodePoints - 1, 1))
+    .join('')
+    .replace(/[\s.\-_]+$/u, '');
+
+  return `${cut || points.slice(0, 1).join('')}…`;
 }
 
 /**
@@ -465,12 +731,15 @@ export async function renderOgCard(
   card: ReactElement,
   { hasData }: { hasData: boolean },
 ): Promise<Response> {
-  const rendered = await renderPng(card);
+  const rendered = await renderPng(card, ogFonts());
   if (rendered) {
     return pngResponse(rendered, hasData ? CARD_CACHE_CONTROL : PLACEHOLDER_CACHE_CONTROL);
   }
 
-  const wordmark = await renderPng(brandCard(false));
+  // No fonts on the retry. If a malformed or truncated font file is what broke
+  // the render, handing satori the same bytes again fails the same way — and
+  // the whole point of this fallback is to be the attempt that cannot.
+  const wordmark = await renderPng(brandCard(false), undefined);
   if (wordmark) return pngResponse(wordmark, PLACEHOLDER_CACHE_CONTROL);
 
   // Nothing left to try: a card of one string in the bundled font failed, so
@@ -481,15 +750,19 @@ export async function renderOgCard(
   return new Response(null, { status: 500, headers: { 'Cache-Control': 'no-store' } });
 }
 
-async function renderPng(card: ReactElement): Promise<ArrayBuffer | null> {
+async function renderPng(
+  card: ReactElement,
+  fonts: LoadedFont[] | undefined,
+): Promise<ArrayBuffer | null> {
   try {
     const response = new ImageResponse(card, {
       ...OG_SIZE,
-      // Without this a 🚽 is a tofu box, which is most of the card gone. The
-      // fonts stay as they ship: `ImageResponse` embeds Noto Sans, and fetching
-      // a webfont per render would add a network round trip to the critical
-      // path of every unfurl for a typeface nobody sees at thumbnail size.
+      // Without this a 🚽 is a tofu box, which is most of the card gone.
       emoji: 'twemoji',
+      // Read off disk rather than fetched: a card must not need the network to
+      // set its own type. Omitted only when the files could not be read, which
+      // `ImageResponse` answers by using the Noto Sans it bundles.
+      ...(fonts ? { fonts } : {}),
     });
     return await response.arrayBuffer();
   } catch (error) {
@@ -720,6 +993,17 @@ export interface OgProfile {
   currentStreak: number;
   /** Their most-used allowed emoji, or 🚽 when they have not flushed yet. */
   topEmoji: string;
+  /**
+   * Days with at least one flush, for the card's contribution graph — the same
+   * array the profile page's own graph is built from.
+   *
+   * Null, not `[]`, when the RPC gave us nothing usable. The two are different
+   * statements and the card draws them differently: an empty array is a real
+   * account with a year of empty tiles, which is true of anyone who has not
+   * flushed yet, while null means we do not know and the card omits the graph
+   * rather than asserting a blank year.
+   */
+  days: DayCount[] | null;
 }
 
 /**
@@ -756,6 +1040,7 @@ export async function getProfileForOg(handle: string): Promise<OgProfile | null>
       totalCount: countFrom(data.totalCount),
       currentStreak: countFrom(data.currentStreak),
       topEmoji: topAllowedEmoji(data.emojiStats),
+      days: dayCountsFrom(data.days),
     };
   } catch (error) {
     console.error('[og] profile lookup failed', error);
@@ -768,6 +1053,31 @@ export async function getProfileForOg(handle: string): Promise<OgProfile | null>
 /** jsonb out of Postgres is `unknown` here, and a card cannot render a NaN. */
 function countFrom(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+}
+
+/**
+ * The RPC's `days` array, narrowed to the shape the graph builder expects.
+ *
+ * Rows that do not parse are dropped rather than defaulted: a day with an
+ * unreadable count contributes nothing to a picture of when someone flushed,
+ * and inventing a zero for it would draw an empty tile on a day we have no
+ * claim about. `buildContributionGraph` ignores dates outside its window and
+ * sums duplicates, so no ordering or de-duplication is owed here.
+ */
+function dayCountsFrom(value: unknown): DayCount[] | null {
+  if (!Array.isArray(value)) return null;
+
+  const days: DayCount[] = [];
+  for (const entry of value) {
+    if (!isRecord(entry)) continue;
+    const { date, count } = entry;
+    // YYYY-MM-DD, which is the key shape the builder's counts map is built on;
+    // anything else cannot line up with a cell and would be silently ignored.
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    if (typeof count !== 'number' || !Number.isFinite(count) || count <= 0) continue;
+    days.push({ date, count: Math.floor(count) });
+  }
+  return days;
 }
 
 /**
