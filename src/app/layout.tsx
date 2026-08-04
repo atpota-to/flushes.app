@@ -37,7 +37,7 @@ import { Analytics } from "@vercel/analytics/react"
  * `black-translucent` value does that. Anything else — including its absence —
  * gives the web view a frame that starts under the status bar and lets iOS fill
  * the strip itself, which is the flat band. See `appleWebApp` in the metadata
- * below, and `.status-shade` in globals.css for the light theme's half of it.
+ * below.
  *
  * In Safari rather than the installed app this is all moot: the strip above the
  * page is Safari's own chrome, it is tinted from theme-color, and no page can
@@ -108,8 +108,8 @@ const emojiLiftScript = `(function(){try{var v=localStorage.getItem(${JSON.strin
  * this is a script rather than two copies of every rule.
  *
  * Blocking, in <head>, for the same reason as the theme script above: what it
- * gates is `.status-shade`, and a shade that appears one frame after the app
- * opens is a flash of unreadable status bar every single launch.
+ * gates is scrolling behaviour, and an attribute that lands after first paint
+ * leaves the app's first gesture behaving like a browser tab's.
  */
 const standaloneScript = `(function(){try{
 if(window.navigator.standalone===true||(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)){
@@ -153,10 +153,14 @@ export const metadata: Metadata = {
    * The cost of the second one is that the clock, the battery and the signal
    * bars are drawn in white and there is no way to ask for anything else — the
    * style is chosen at launch and iOS does not adapt it to what is underneath.
-   * White on the light theme's wall is about 1.1:1, i.e. gone. `.status-shade`
-   * in globals.css is what pays that cost: it darkens the top of the wall in
-   * the light theme only, using the dark theme's own tile so the strip is still
-   * tiled rather than a flat bar.
+   * On the dark theme's wall that is 18:1. On the light theme's it is about
+   * 1.1:1, so the status bar is effectively blank there: the wall running edge
+   * to edge was worth more than the clock, and that is a deliberate trade, not
+   * an oversight. There was a `.status-shade` element here that bought the
+   * contrast back by darkening the top of the light wall with the dark theme's
+   * tile; it was removed because the band read as chrome. Reinstating it means
+   * a fixed strip of `height: calc(env(safe-area-inset-top) * 1.5)` painting
+   * `--dark-wall`, masked to fade out over its bottom third.
    *
    * `title` is the name under the icon; without it iOS uses <title>, which is
    * the per-page one and would put "Plumbing Stats · Flushes" on a home screen
@@ -255,13 +259,6 @@ export default function RootLayout({
           <span style={{ left: '30%', top: '92%', animationDelay: '0.9s', '--glint-size': '22px' } as React.CSSProperties} />
           <span style={{ left: '73%', top: '88%', animationDelay: '3.6s', '--glint-size': '17px' } as React.CSSProperties} />
         </div>
-        {/* The top of the wall, in shadow, so the installed app's white status
-            bar glyphs have something to be white against. Nothing at all in a
-            browser tab, in the dark theme, or in landscape — see globals.css.
-
-            After .glints deliberately: same z-index, later in the DOM, so a
-            sparkle cannot twinkle through the clock. */}
-        <div className="status-shade" aria-hidden="true" />
         <ScrollToTop />
         <AuthProvider>
           <ThemeProvider>

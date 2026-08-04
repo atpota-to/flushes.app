@@ -312,9 +312,13 @@ strip itself, which is the flat band across the top of the tiles.
 `viewport-fit=cover` is necessary for this and is not sufficient — it only says
 where the layout viewport ends. The cost of `black-translucent` is that the
 clock and the battery are drawn in white and stay white, whatever is underneath.
-That is 18:1 on the dark wall and about 1.1:1 on the light one, so in the light
-theme `.status-shade` (globals.css) shades the top of the wall down using the
-dark theme's own tile. None of this applies in a Safari tab, where the strip
+That is 18:1 on the dark wall and about 1.1:1 on the light one, where the status
+bar is effectively blank. That is a deliberate trade — the wall reaching the top
+edge is worth more here than the clock — and not something to "fix" by accident.
+The way back, if it is ever wanted, is a fixed strip of
+`height: calc(env(safe-area-inset-top) * 1.5)` painting `--dark-wall` and masked
+to fade out over its bottom third; it was built, and removed for reading as
+chrome rather than as wall. None of this applies in a Safari tab, where the strip
 above the page is Safari's chrome and takes its colour from `theme-color`.
 
 **The service worker is deliberately small.** It handles same-origin GETs only,
