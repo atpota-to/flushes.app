@@ -1502,6 +1502,13 @@ export default function Home() {
                         )
                       : 0;
                     const replies = safeCount(rowCounts?.replies);
+                    // One number for the at-rest line. From outside the row the
+                    // two are the same fact — somebody answered — and the drawer
+                    // is where they come apart again. The trigger's accessible
+                    // name still names them separately, because a reader who
+                    // cannot see the drawer is the one who most needs to know
+                    // what is in it before opening it.
+                    const engagement = reactions + replies;
                     const ordinal = ordinals[entry.uri];
                     const milestone =
                       typeof ordinal === 'number' ? milestoneFor(ordinal) : null;
@@ -1611,46 +1618,48 @@ export default function Home() {
                               <span className={styles.text}>{displayText(entry)}</span>
                             </div>
                             <div className={styles.contentRight}>
-                              {/* What the row says about itself at rest, and
-                                  nothing at all when there is nothing to say.
-                                  aria-hidden because the drawer trigger's name
-                                  already carries these numbers in words. */}
-                              {!pending && (reactions > 0 || replies > 0) && (
-                                <span className={styles.counts} aria-hidden="true">
-                                  {reactions > 0 && (
-                                    <span className={styles.count}>
-                                      <span className={styles.countGlyph}>🚽</span>
-                                      {reactions.toLocaleString('en-US')}
-                                    </span>
-                                  )}
-                                  {reactions > 0 && replies > 0 && (
-                                    <span className={styles.countDot}>·</span>
-                                  )}
-                                  {replies > 0 && (
-                                    <span className={styles.count}>
-                                      <span className={styles.countGlyph}>💬</span>
-                                      {replies.toLocaleString('en-US')}
-                                    </span>
-                                  )}
-                                </span>
-                              )}
-                              {pending ? (
-                                <span className={styles.pendingLabel}>Posting...</span>
-                              ) : permalink ? (
-                                // The timestamp is the way in to the flush's own
-                                // page. Its own label rather than the bare "4m
-                                // ago" the eye reads: a link announced as a
-                                // duration says nothing about where it goes.
-                                <Link
-                                  href={permalink}
-                                  className={styles.timestampLink}
-                                  aria-label={`Open this flush, posted ${relative}`}
-                                >
-                                  <time dateTime={entry.createdAt}>{relative}</time>
-                                </Link>
-                              ) : (
-                                <span className={styles.timestamp}>{relative}</span>
-                              )}
+                              {/* Time on top, engagement under it — a column,
+                                  not a strip. Horizontally these three sat in
+                                  the way of the flush text, which is the thing
+                                  that ellipses on a phone, and the timestamp
+                                  moved left and right down the feed depending on
+                                  whether the row above had been reacted to.
+                                  Stacked, they pair with the two lines on the
+                                  left: handle beside time, flush beside counts,
+                                  in height the row was already spending. */}
+                              <div className={styles.meta}>
+                                {pending ? (
+                                  <span className={styles.pendingLabel}>Posting...</span>
+                                ) : permalink ? (
+                                  // The timestamp is the way in to the flush's own
+                                  // page. Its own label rather than the bare "4m
+                                  // ago" the eye reads: a link announced as a
+                                  // duration says nothing about where it goes.
+                                  <Link
+                                    href={permalink}
+                                    className={styles.timestampLink}
+                                    aria-label={`Open this flush, posted ${relative}`}
+                                  >
+                                    <time dateTime={entry.createdAt}>{relative}</time>
+                                  </Link>
+                                ) : (
+                                  <span className={styles.timestamp}>{relative}</span>
+                                )}
+                                {/* What the row says about itself at rest, and
+                                    nothing at all when there is nothing to say.
+                                    Words rather than glyphs: 🚽 and 💬 were two
+                                    more emoji on a row that already leads with
+                                    one 44px emoji, and they were the loudest
+                                    quiet thing in the card. aria-hidden because
+                                    the drawer trigger's name already carries the
+                                    numbers, in more detail than this line. */}
+                                {!pending && engagement > 0 && (
+                                  <span className={styles.counts} aria-hidden="true">
+                                    {engagement.toLocaleString('en-US')}{' '}
+                                    {engagement === 1 ? 'reaction' : 'reactions'}
+                                  </span>
+                                )}
+                              </div>
                               {!pending && isOwnFlush(entry.authorDid) && isAuthenticated && (
                                 <button
                                   className={styles.editButton}

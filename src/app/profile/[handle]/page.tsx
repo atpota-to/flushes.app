@@ -1873,56 +1873,47 @@ export default function ProfilePage() {
                       </span>
                     </div>
                     <div className={styles.contentRight}>
-                      {/* At rest the row says only how much there is, beside the
-                          time. Nothing at all when there is nothing: a column of
-                          "🚽 0 · 💬 0" would be forty rows of noise saying the
-                          same thing. The wells themselves are in the drawer. */}
-                      {reactionCount + replyCount > 0 && (
-                        <span className={styles.counts}>
-                          {reactionCount > 0 && (
-                            <span className={styles.count}>
-                              <span aria-hidden="true" className={styles.countGlyph}>
-                                🚽
-                              </span>
-                              {reactionCount.toLocaleString('en-US')}
-                              <span className={styles.visuallyHidden}>
-                                {reactionCount === 1 ? ' reaction' : ' reactions'}
-                              </span>
-                            </span>
-                          )}
-                          {reactionCount > 0 && replyCount > 0 && (
-                            <span aria-hidden="true" className={styles.countDot}>
-                              ·
-                            </span>
-                          )}
-                          {replyCount > 0 && (
-                            <span className={styles.count}>
-                              <span aria-hidden="true" className={styles.countGlyph}>
-                                💬
-                              </span>
-                              {replyCount.toLocaleString('en-US')}
-                              <span className={styles.visuallyHidden}>
-                                {replyCount === 1 ? ' reply' : ' replies'}
-                              </span>
-                            </span>
-                          )}
-                        </span>
-                      )}
-                      {/* The timestamp is the row's way through to the flush's
-                          own page. "3d ago" says nothing about where it goes, so
-                          the link carries its destination in an aria-label; the
-                          visible text is unchanged. */}
-                      {permalink ? (
-                        <Link
-                          href={permalink}
-                          className={`${styles.timestamp} ${styles.timestampLink}`}
-                          aria-label={`Open this flush, posted ${relativeTime}`}
-                        >
-                          {relativeTime}
-                        </Link>
-                      ) : (
-                        <span className={styles.timestamp}>{relativeTime}</span>
-                      )}
+                      {/* Time on top, engagement under it, matching the home
+                          feed: stacked they pair off with the two lines on the
+                          left instead of crowding the flush text out of the
+                          middle of the row. */}
+                      <div className={styles.meta}>
+                        {/* The timestamp is the row's way through to the flush's
+                            own page. "3d ago" says nothing about where it goes, so
+                            the link carries its destination in an aria-label; the
+                            visible text is unchanged. */}
+                        {permalink ? (
+                          <Link
+                            href={permalink}
+                            className={`${styles.timestamp} ${styles.timestampLink}`}
+                            aria-label={`Open this flush, posted ${relativeTime}`}
+                          >
+                            {relativeTime}
+                          </Link>
+                        ) : (
+                          <span className={styles.timestamp}>{relativeTime}</span>
+                        )}
+                        {/* At rest the row says only how much there is, under the
+                            time, and reactions and replies say it in one number:
+                            from outside the row they are the same fact, that
+                            somebody answered. Nothing at all when there is
+                            nothing, because a column of "0 reactions" would be
+                            forty rows of noise saying the same thing. The wells
+                            themselves are in the drawer.
+
+                            Read aloud rather than hidden, unlike the home feed's
+                            copy of this line: the row's own button is labelled
+                            with a time here, not with its engagement, so this is
+                            the only place a reader is told. The words are in the
+                            visible text now, so the screen-reader-only nouns that
+                            used to prop up the glyphs are gone. */}
+                        {reactionCount + replyCount > 0 && (
+                          <span className={styles.counts}>
+                            {(reactionCount + replyCount).toLocaleString('en-US')}{' '}
+                            {reactionCount + replyCount === 1 ? 'reaction' : 'reactions'}
+                          </span>
+                        )}
+                      </div>
                       {isOwnProfile() && isAuthenticated && (
                         <button
                           className={styles.editButton}

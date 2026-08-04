@@ -811,14 +811,27 @@
 
 .contentRight {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
   flex-shrink: 0;
   margin-left: auto;
-  /* Centred against the whole row, matching the home feed — .content is
-     align-items: flex-start for the emoji/text block's sake, so without this
-     the timestamp sat level with the handle and read as high. */
-  align-self: center;
+  /* Top-aligned, matching the home feed. Centring was right while the timestamp
+     was one line out here on its own; the meta column is two lines now and pairs
+     off with the two on the left, and centring it would put the time on a
+     different line depending on whether the row had been reacted to. */
+  align-self: flex-start;
+}
+
+/* Time over engagement, right-aligned against the edit button. The gap is what
+   keeps .timestampLink's target off the counts — the link is lifted above
+   .rowToggle, so any part of it over the numbers would open the flush page on a
+   press aimed at the drawer those numbers summarise. */
+.meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 /* Not rendered today; kept so the row can regain a separate identity line
@@ -888,52 +901,41 @@
   overflow-wrap: break-word;
 }
 
-/* What a row says about its own engagement at rest: "🚽 3 · 💬 1".
+/* What a row says about its own engagement at rest: "3 reactions".
  *
- * Everything else about reacting and replying is behind the tap now, so this is
- * the whole of it — the same weight and tone as the timestamp it sits beside,
- * because it is the same kind of fact. Nothing is rendered at all when both
- * counts are zero: a row nobody has touched should look like a row nobody has
- * touched, not like one wearing two noughts.
+ * A line of type, where it used to be "🚽 3 · 💬 1", and the home feed's copy of
+ * this rule carries the argument. Reactions and replies are one total here for
+ * the same reason: they only come apart once the drawer is open, so the row
+ * carries the sum and the drawer carries the difference.
  *
- * Not a target, and deliberately not lifted above .rowToggle: pressing the
- * numbers is a press on the row, which opens the drawer they summarise. */
+ * The same size, weight and tone as the timestamp above it, because it is the
+ * same kind of fact. Nothing is rendered at all when the total is zero: a row
+ * nobody has touched should look like a row nobody has touched, not like one
+ * wearing a nought.
+ *
+ * Not a target, and deliberately not lifted above .rowToggle: pressing the line
+ * is a press on the row, which opens the drawer it summarises. */
 .counts {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
   flex-shrink: 0;
+  /* The same inset the timestamp's pill carries, so the two lines of the meta
+     column share a right edge rather than ending 12px apart. */
+  padding-inline: var(--space-3);
   font-size: var(--text-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  line-height: 1.2;
   color: var(--ink-3);
   white-space: nowrap;
 }
 
-.count {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.countGlyph {
-  font-size: var(--text-sm);
-  line-height: 1;
-  /* The measured optical correction every emoji in the app carries. */
-  padding-top: var(--emoji-pad-top);
-  padding-bottom: var(--emoji-pad-bottom);
-}
-
-/* A separator, not a word. Held back so the two numbers stay the loudest thing
-   in a line that is already quiet. */
-.countDot {
-  opacity: 0.55;
-}
-
 .timestamp {
+  /* Carried by the plain span and the link alike, so a row whose handle never
+     resolved lines up with the rest of the column. */
+  padding-inline: var(--space-3);
   font-size: var(--text-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  line-height: 1.2;
   color: var(--ink-3);
   white-space: nowrap;
 }
@@ -944,15 +946,20 @@
    saying the same thing forty times over. It takes the accent on hover and on
    keyboard focus, where it is answering a question the reader has just asked.
 
-   44px tall, which costs the row nothing: .content is already at least that
-   because of the 44px emoji well beside it, so the target is carved out of
-   height the row was spending anyway. The horizontal padding is what stops the
-   hover pill closing on the glyphs. */
+   The target is padding cancelled by equal negative margins, so the outer box
+   stays one line of type tall and nothing in the column moves. It was a flat
+   44px while the timestamp was one line beside a 44px emoji well and the height
+   was free; stacked over the counts it would have made every row 20px taller
+   than the card needs to be. 12 above, into the card's own --row-pad-y, which is
+   empty; 8 below, stopping at the counts, because this is lifted above
+   .rowToggle and a pill over the numbers would take the drawer's press. The
+   horizontal padding, on .timestamp above, is what stops the hover pill closing
+   on the glyphs. */
 .timestampLink {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  padding: 0 var(--space-3);
+  padding-block: var(--space-3) var(--space-2);
+  margin-block: calc(-1 * var(--space-3)) calc(-1 * var(--space-2));
   border-radius: var(--r-pill);
   /* Above .rowToggle, so opening the flush still beats opening the drawer. */
   position: relative;
