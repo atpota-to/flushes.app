@@ -1368,21 +1368,15 @@
 }
 
 /* Qualifier under a single card's label — currently only the peak hour, which
-   is measured in whichever timezone the page is being read in. */
+   is measured in whichever timezone the page is being read in. Three words
+   under the number is the whole disclosure now: a paragraph under the grid
+   used to spell out that a flush records an instant and not a zone, which is
+   more than a stat card owes anybody. */
 .wrappedFootnote {
   font-size: var(--text-2xs);
   font-weight: 600;
   color: var(--ink-3);
   line-height: 1.3;
-}
-
-.timezoneNote {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--ink-3);
-  line-height: 1.4;
-  margin: 0;
-  max-width: 60ch;
 }
 
 /* Not rendered today; kept so the identity block can regain an indented text
