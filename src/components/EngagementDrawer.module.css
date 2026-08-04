@@ -59,12 +59,13 @@
   box-shadow: var(--sh-1);
 }
 
-/* The reactions block: the eight wells, `ReactionBar`'s own summary line, and
-   the sentence naming who reacted. */
+/* The reactions block: the reel, and under it `ReactionBar`'s readout panel —
+   its own summary line plus the sentence below, which this component builds and
+   passes in as children so that both land inside the same padded surface. No
+   `gap`, because there is now one child; the panel carries its own margin. */
 .reactions {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -78,8 +79,11 @@
 
 /* ==========================================================================
    Who reacted
-   The one thing the drawer earns that a feed row could not fit. --ink-2 on
-   --panel-2 is 6.7:1.
+   The one thing the drawer earns that a feed row could not fit. It renders
+   inside `ReactionBar`'s readout panel rather than on the drawer's own ground,
+   so the face under it is --panel: --ink-2 on white is 6.88:1, and the glyph
+   wells below keep their --halo, which is --panel and so still matches the
+   surface they separate themselves from.
    ========================================================================== */
 
 .reactors {
@@ -109,7 +113,12 @@
   height: 28px;
   flex-shrink: 0;
   border-radius: var(--r-pill);
-  background-color: var(--panel);
+  /* --sky-softer, not --panel: these sit on the readout panel's white face now,
+     and a white well on a white card is a shadow with nothing inside it. Same
+     inversion `ReplyThread` makes for the emoji beside its heading, and the same
+     one the reaction chips make between the reel and the popover — a round well
+     takes whichever of the two tones its ground is not. */
+  background-color: var(--sky-softer);
   /* The porcelain glaze every round well in the app wears. */
   background-image: var(--cap-well);
   font-size: var(--text-base);
@@ -120,7 +129,9 @@
   padding-bottom: var(--emoji-pad-bottom);
   /* The halo is what separates one well from the one it overlaps — the same
      device the wordmark uses, and the reason the overlap does not turn into a
-     smudge. */
+     smudge. It is a --panel ring, which is the readout panel's own face, so on
+     that surface it reads as a notch cut out of the well behind rather than as
+     a ring drawn around the one in front. */
   box-shadow: var(--sh-1), var(--halo);
 }
 

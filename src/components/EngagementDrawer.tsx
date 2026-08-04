@@ -264,38 +264,43 @@ export default function EngagementDrawer({
           onUnreact={onUnreact}
           signedIn={signedIn}
           error={barError}
-        />
-
-        {sentence !== null ? (
-          <p className={styles.reactors}>
-            {glyphs.length > 0 && (
-              <span className={styles.glyphs} aria-hidden="true">
-                {glyphs.map((glyph) => (
-                  <span key={glyph} className={styles.glyph}>
-                    {glyph}
-                  </span>
-                ))}
+        >
+          {/* Passed in rather than rendered beside the bar: it belongs in the
+              same padded readout as the count it elaborates on, and that panel
+              is `ReactionBar`'s, drawn under the reel it reads out. The line is
+              built here because it is assembled from hydrated reactor records,
+              which `ReactionBar` is not given. */}
+          {sentence !== null ? (
+            <p className={styles.reactors}>
+              {glyphs.length > 0 && (
+                <span className={styles.glyphs} aria-hidden="true">
+                  {glyphs.map((glyph) => (
+                    <span key={glyph} className={styles.glyph}>
+                      {glyph}
+                    </span>
+                  ))}
+                </span>
+              )}
+              <span className={styles.names}>
+                {/* The glyphs are decoration here — the emoji and their tallies
+                    are already on the buttons above — so the sentence is given
+                    the verb they carry visually. */}
+                <span className={styles.visuallyHidden}>Reacted by </span>
+                {sentence}
               </span>
-            )}
-            <span className={styles.names}>
-              {/* The glyphs are decoration here — the emoji and their tallies
-                  are already on the buttons above — so the sentence is given
-                  the verb they carry visually. */}
-              <span className={styles.visuallyHidden}>Reacted by </span>
-              {sentence}
-            </span>
-          </p>
-        ) : showPlaceholder ? (
-          // Placeholders, never a spinner. Silent: `ReactionBar` is already
-          // announcing "Loading reaction counts" from the same block, and two
-          // live regions saying the same thing talk over each other.
-          <p className={styles.reactors} aria-hidden="true">
-            <span className={styles.glyphs}>
-              <Skeleton width="28px" height="28px" radius="50%" />
-            </span>
-            <Skeleton width="11rem" height="0.9rem" />
-          </p>
-        ) : null}
+            </p>
+          ) : showPlaceholder ? (
+            // Placeholders, never a spinner. Silent: `ReactionBar` is already
+            // announcing "Loading reaction counts" from the same block, and two
+            // live regions saying the same thing talk over each other.
+            <p className={styles.reactors} aria-hidden="true">
+              <span className={styles.glyphs}>
+                <Skeleton width="28px" height="28px" radius="50%" />
+              </span>
+              <Skeleton width="11rem" height="0.9rem" />
+            </p>
+          ) : null}
+        </ReactionBar>
       </div>
 
       <div className={styles.thread}>
