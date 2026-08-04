@@ -195,11 +195,25 @@ export default function HoldToFlush({
         end();
       }}
     >
-      {/* The water. aria-hidden: the label already says what is happening, and
-          a rising div announced as anything would be noise. */}
-      <span className={styles.water} aria-hidden="true">
-        <span className={styles.crest} />
-      </span>
+      {/* The water, and only when there is any.
+
+          The crest sits 3px above the level so that it reads as a meniscus
+          rather than a bar cap — which means that at rest, with the level at
+          zero and pinned to the bottom of the pill, half of it was still inside
+          the button: a white line lying across the bottom edge of every dry
+          button on the page. Nothing was filling, so there was no surface for
+          it to be the top of.
+
+          `holding` as well as `fill`, so it is there from the frame the press
+          lands rather than from the first frame the loop reports progress on.
+
+          aria-hidden: the label already says what is happening, and a rising
+          div announced as anything would be noise. */}
+      {(holding || fill > 0) && (
+        <span className={styles.water} aria-hidden="true">
+          <span className={styles.crest} />
+        </span>
+      )}
       <span className={styles.label}>{label}</span>
     </button>
   );
