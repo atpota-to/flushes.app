@@ -1047,6 +1047,33 @@ main {
   pointer-events: auto;
 }
 
+/* EXPERIMENT — delete this one block to revert. Nothing else references it.
+
+   Lets the bar scroll away in a browser tab, which is the only way to get the
+   page showing behind the status bar there.
+
+   iOS 26's Safari looks for a fixed or sticky element near a viewport edge and,
+   finding one, treats it as a toolbar: it stops painting scrolled content into
+   the strip above the page and fills that strip with the element's
+   background-color instead — the root ground here, since .site-header is
+   transparent. That is the flat 62pt band. With no pinned element at the edge
+   the strip gets the scrolled content, faded toward the ground as it nears the
+   top. Nothing else flips it; viewport-fit, theme-color and
+   apple-mobile-web-app-status-bar-style were each tested and make no
+   difference, and narrowing the sticky box only changes which colour is
+   sampled.
+
+   `relative` rather than `static` so z-index still applies — the navigation
+   panel is painted out of this box and drops behind `main` without it.
+
+   Scoped away from the installed app deliberately. There the status bar is
+   already transparent (black-translucent gives the web view the whole screen),
+   so unpinning the bar would cost the pinned navigation and buy nothing. See
+   the note above `viewport` in layout.tsx. */
+html:not([data-display='standalone']) .site-header {
+  position: relative;
+}
+
 a {
   color: var(--sky-text);
   text-decoration: none;

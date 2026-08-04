@@ -43,10 +43,30 @@ import { Analytics } from "@vercel/analytics/react"
  * the strip itself, which is the flat band. See `appleWebApp` in the metadata
  * below.
  *
- * In Safari rather than the installed app this is all moot: the strip above the
- * page is Safari's own chrome, it is tinted from theme-color, and no page can
- * paint into it. The wall reaching the top of the screen is a property of the
- * installed app.
+ * Safari is a separate story, and not the one it looks like. In a tab the strip
+ * above the page reads as a flat 62pt band of exactly #dceefb, with the wall's
+ * pattern starting underneath it — measured on iOS 18.3 and 26.5. The obvious
+ * reading is that Safari owns that strip and no page can paint into it. That is
+ * wrong: scroll almost any other site and its content is plainly visible behind
+ * the clock.
+ *
+ * What actually decides it is `.site-header`. iOS 26's Liquid Glass Safari no
+ * longer tints from theme-color; it looks for a fixed or sticky element near a
+ * viewport edge and, finding one, treats it as a toolbar and fills the strip
+ * with that element's background-color — falling through to the root background
+ * when the element is transparent, which is this app exactly. With no such
+ * element the strip instead gets the scrolled content, faded toward the root
+ * colour as it approaches the top edge.
+ *
+ * Verified by bisection against a reduced page: viewport-fit, theme-color and
+ * apple-mobile-web-app-status-bar-style all make no difference; adding a
+ * `position: sticky; top: 0` header is what flips the strip from bleeding
+ * content to a flat band. Narrowing the sticky box does not dodge the heuristic
+ * either — it just changes which background-color gets sampled.
+ *
+ * So the flat band is the cost of the nav bar staying pinned, and the only way
+ * to trade it back is to let the bar scroll away with the page. Worth knowing
+ * before anyone spends another afternoon on the meta tags.
  *
  * themeColor is the light ground, and the script below moves it for dark: the
  * two-value `media` form would key it to the OS preference, which this app
@@ -154,17 +174,21 @@ export const metadata: Metadata = {
    *   black-translucent   the web view is the whole screen and the status bar
    *                       is composited over it. The wall runs to the top edge.
    *
-   * The cost of the second one is that the clock, the battery and the signal
-   * bars are drawn in white and there is no way to ask for anything else — the
-   * style is chosen at launch and iOS does not adapt it to what is underneath.
-   * On the dark theme's wall that is 18:1. On the light theme's it is about
-   * 1.1:1, so the status bar is effectively blank there: the wall running edge
-   * to edge was worth more than the clock, and that is a deliberate trade, not
-   * an oversight. There was a `.status-shade` element here that bought the
-   * contrast back by darkening the top of the light wall with the dark theme's
-   * tile; it was removed because the band read as chrome. Reinstating it means
-   * a fixed strip of `height: calc(env(safe-area-inset-top) * 1.5)` painting
-   * `--dark-wall`, masked to fade out over its bottom third.
+   * The second one used to cost the status bar: the clock, the battery and the
+   * signal bars were drawn in white whatever was under them, which was 18:1 on
+   * the dark wall and about 1.1:1 on the light one — effectively blank. That is
+   * no longer true. Measured in the installed app on iOS 26.5, iOS picks the
+   * glyph colour from what it is compositing over: black on the light wall
+   * (~17.7:1) and white on the dark one (~16.6:1). The trade this comment used
+   * to describe is gone; both themes now get a readable status bar over a wall
+   * that still runs edge to edge.
+   *
+   * Not re-verified below iOS 26, so the old behaviour may still stand there.
+   * The fix if it ever needs reinstating was a `.status-shade` element that
+   * darkened the top of the light wall with the dark theme's tile — a fixed
+   * strip of `height: calc(env(safe-area-inset-top) * 1.5)` painting
+   * `--dark-wall`, masked to fade out over its bottom third. It was removed
+   * because the band read as chrome, and on iOS 26 it would be a regression.
    *
    * `title` is the name under the icon; without it iOS uses <title>, which is
    * the per-page one and would put "Plumbing Stats · Flushes" on a home screen
