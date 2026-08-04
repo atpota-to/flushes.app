@@ -41,9 +41,22 @@ export default function AboutPage() {
         <p>
           {STATEMENT_LEAD} {STATEMENT_WHY}
         </p>
+        {/* The description is The Trevor Project's own, minus one word. They
+            call themselves "the leading suicide prevention and crisis
+            intervention nonprofit organization for LGBTQ+ young people";
+            "leading" is a claim about themselves and this page states it as
+            fact, so it does not carry it. What is left is what they do, which
+            is the part somebody reading this needs.
+
+            It replaced "and handles none of it itself". That was the money
+            disclosure, and /donate is one tap away and says the same thing
+            better. Somebody who has just been told what a bathroom bill does
+            needs to know who the money reaches before they need to know the
+            accounting. */}
         <p>
-          Flushes is raising money for {ORG_NAME}, and handles none of it
-          itself. <Link href="/donate">Read the whole thing</Link>.
+          Flushes is raising money for {ORG_NAME}, a suicide prevention and
+          crisis intervention nonprofit for LGBTQ+ young people.{' '}
+          <Link href="/donate">Read more</Link>.
         </p>
       </div>
 
