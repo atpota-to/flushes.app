@@ -1,0 +1,24 @@
+/* ==========================================================================
+   Flush cascade — Squish
+
+   The full-screen water. Mounted only while it runs; see the component.
+   ========================================================================== */
+
+.cascade {
+  position: fixed;
+  inset: 0;
+  /* Over everything the page paints, including .site-header at 100. A sheet of
+     water that stopped at the navigation bar would read as a pane rather than
+     as the screen being washed.
+
+     It cannot cover an open <dialog>, which lives in the top layer and paints
+     above any z-index there is. That is fine and slightly deliberate: the
+     compose sheet is already closing when this fires, so the sheet drops away
+     and the water comes down behind it. */
+  z-index: 200;
+  /* Never intercepts anything. The page underneath stays fully usable for the
+     second and a half this takes — you can keep scrolling the feed through it. */
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+}
