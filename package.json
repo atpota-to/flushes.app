@@ -13,6 +13,8 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "lexicons:check": "node scripts/publish-lexicons.mjs --check",
+    "lexicons:publish": "node scripts/publish-lexicons.mjs",
     "test": "vitest run"
   },
   "dependencies": {

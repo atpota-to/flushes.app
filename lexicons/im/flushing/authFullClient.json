@@ -1,0 +1,37 @@
+{
+  "lexicon": 1,
+  "id": "im.flushing.authFullClient",
+  "defs": {
+    "main": {
+      "type": "permission-set",
+      "title": "Flushes",
+      "detail": "Post, edit and delete your own flushes, and the reactions and replies you leave on other people's.",
+      "permissions": [
+        {
+          "type": "permission",
+          "resource": "repo",
+          "collection": ["im.flushing.right.now"],
+          "action": ["create", "update", "delete"]
+        },
+        {
+          "type": "permission",
+          "resource": "repo",
+          "collection": ["im.flushing.reaction"],
+          "action": ["create", "update", "delete"]
+        },
+        {
+          "type": "permission",
+          "resource": "repo",
+          "collection": ["im.flushing.reply"],
+          "action": ["create", "update", "delete"]
+        },
+        {
+          "type": "permission",
+          "resource": "repo",
+          "collection": ["im.flushing.fundraiser"],
+          "action": ["create", "update", "delete"]
+        }
+      ]
+    }
+  }
+}

@@ -102,3 +102,39 @@ export const FUNDRAISER_NSID = 'im.flushing.fundraiser';
  * of three from here on.
  */
 export const SCOPE = `atproto repo:${FLUSHING_NSID} repo:${REACTION_NSID} repo:${REPLY_NSID} repo:${FUNDRAISER_NSID}`;
+
+/**
+ * The permission-set form of the string above, not yet in use.
+ *
+ * `lexicons/im/flushing/authFullClient.json` declares the same four
+ * collections with the same three actions on each, so
+ *
+ *   atproto include:im.flushing.authFullClient
+ *
+ * grants a session exactly what the constant above grants it. What changes is
+ * what the person authorizing reads: a permission set carries a title and a
+ * sentence of its own, so the consent screen says "Flushes / Post, edit and
+ * delete your own flushes..." instead of enumerating four raw NSIDs. That is
+ * the entire benefit, and it is worth having, because four NSIDs is a wall of
+ * text that tells a non-developer nothing.
+ *
+ * Deliberately not swapped in yet, because `include:` is resolved by the
+ * authorization server at authorization time, over DNS and then over our PDS.
+ * Two things have to be true first: `scripts/publish-lexicons.mjs` has to have
+ * written the schema record, and both `_lexicon.flushing.im` and
+ * `_lexicon.right.flushing.im` have to resolve to our DID. Until then a
+ * session using this string would fail at sign-in.
+ *
+ * The trade this makes is worth naming. It puts pds.atpota.to in the sign-in
+ * path for the first time. Existing sessions are untouched by an outage,
+ * since a session carries the grant it was issued rather than re-resolving
+ * anything, and the spec has authorization servers cache permission sets for
+ * 24 hours stale and 90 days before expiry. But a cold cache during downtime
+ * on our PDS is a failed sign-in for a new user, which the four `repo:`
+ * grants above can never be.
+ *
+ * Switching costs nobody a re-authorization, unlike the fundraiser widening
+ * described above: every session in the wild keeps the grant it holds, and
+ * only new authorizations go through the permission set.
+ */
+export const PERMISSION_SET_NSID = 'im.flushing.authFullClient';
