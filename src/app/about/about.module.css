@@ -45,6 +45,18 @@
   text-wrap: balance;
 }
 
+/* The live total, under the subtitle.
+
+   A wrapper rather than the odometer dropped straight into .header: the two
+   elements above it are a heading and a paragraph carrying margins of their
+   own, and this needs its distance measured from the subtitle rather than
+   inherited from whichever of them the browser collapses against. The odometer
+   itself is an inline-flex column, so the header's text-align centres it with
+   nothing else asked of this rule. */
+.ticker {
+  margin-top: var(--space-5);
+}
+
 /* The colophon chip, moved here from the home masthead. A pill on the ground
    rather than a panel: it belongs to the header above it, not to the stack of
    cards below. align-self keeps it at its own width in the flex column. */
@@ -276,6 +288,10 @@
     margin-bottom: var(--space-3);
   }
 
+  .ticker {
+    margin-top: var(--space-6);
+  }
+
   .section {
     padding: var(--space-7) var(--space-6);
   }
@@ -304,6 +320,23 @@
 
   .header {
     column-span: all;
+    margin-bottom: var(--space-5);
+  }
+
+  /* The colophon spans the columns too, so both centred things at the top of
+     the page stay centred on the page.
+
+     Without the span it was laid into column one, and `align-self: center` does
+     not survive the container becoming `display: block` at this breakpoint, so
+     the chip stretched to the full column width and came to rest directly above
+     "How Flushes started" — where a white pill on top of a white card reads as
+     that card's own header rather than as the page's byline. Spanning also
+     moves the gap under the header down here, which is why .header above gives
+     up --space-8 for --space-5. */
+  .creditLine {
+    column-span: all;
+    width: fit-content;
+    margin-inline: auto;
     margin-bottom: var(--space-8);
   }
 

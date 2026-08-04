@@ -57,10 +57,19 @@ async function resolveHandle(did: string, signal: AbortSignal): Promise<string |
 }
 
 type Handlers = {
-  /** A flush that is new to this client. Already filtered and handle-resolved. */
-  onCreate: (entry: FlushEntry) => void;
-  onUpdate: (uri: string, text: string, emoji: string) => void;
-  onDelete: (uri: string) => void;
+  /**
+   * A flush that is new to this client. Already filtered and handle-resolved.
+   *
+   * Optional, and the mirror of the note on the count handlers below: a caller
+   * that only keeps a total does not need it. Leaving it off is not just tidy,
+   * it is the difference between one socket and a stream of outbound requests
+   * — `resolveHandle` below runs per new author, so a no-op passed here would
+   * POST /api/bluesky/profile for every new flusher on the firehose to build
+   * an entry nobody reads.
+   */
+  onCreate?: (entry: FlushEntry) => void;
+  onUpdate?: (uri: string, text: string, emoji: string) => void;
+  onDelete?: (uri: string) => void;
   /**
    * Every create and every delete in the collection, unfiltered — for a caller
    * keeping a running total rather than a list of rows.
@@ -142,7 +151,7 @@ export function useFlushStream({
 
         if (commit.operation === 'delete') {
           handlers.current.onCountDelete?.(uri);
-          handlers.current.onDelete(uri);
+          handlers.current.onDelete?.(uri);
           return;
         }
 
@@ -156,6 +165,11 @@ export function useFlushStream({
         if (commit.operation === 'create') {
           handlers.current.onCountCreate?.(uri);
         }
+
+        // A counting-only caller is done: everything below builds a row, and
+        // the resolution at the foot of this function is a network request per
+        // author that has not been seen yet.
+        if (!handlers.current.onCreate && !handlers.current.onUpdate) return;
 
         const raw = typeof record.text === 'string' ? record.text : '';
         const emoji = typeof record.emoji === 'string' ? record.emoji : '';
@@ -172,9 +186,13 @@ export function useFlushStream({
         if (!isAllowedEmoji(emoji)) return;
 
         if (commit.operation === 'update') {
-          handlers.current.onUpdate(uri, text, emoji);
+          handlers.current.onUpdate?.(uri, text, emoji);
           return;
         }
+
+        // A caller that renders updates but not creates has nothing to do with
+        // what the resolution below produces.
+        if (!handlers.current.onCreate) return;
 
         // Creates need a handle before they can render, because the row links
         // to /profile/<handle>. Resolve first rather than showing a raw DID and
@@ -185,7 +203,7 @@ export function useFlushStream({
           const handle = await resolveHandle(did, abort.signal);
           if (abort.signal.aborted || !handle) return;
 
-          handlers.current.onCreate({
+          handlers.current.onCreate?.({
             // No database row exists yet, so the uri is the identity. FlushEntry
             // types id as string | number precisely because both occur.
             id: uri,

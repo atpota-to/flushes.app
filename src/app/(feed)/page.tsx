@@ -9,7 +9,7 @@ import {
   type CSSProperties,
 } from 'react';
 import Link from 'next/link';
-import { LogIn } from 'lucide-react';
+import { AtSign, LogIn } from 'lucide-react';
 import styles from './page.module.css';
 import { useAuth } from '@/lib/auth-context';
 import { sanitizeText, violatesPostingRules } from '@/lib/content-filter';
@@ -1465,21 +1465,37 @@ export default function Home() {
           <p className={styles.description}>
             Currently flushing? Tell the world.
           </p>
-          {/* The site's stance, in three words, and the only thing in the
-              masthead that is neither a joke nor an ask. It is what makes the
-              bar below it make sense to somebody who never clicks it — and it
-              is deliberately not a link, so the masthead still holds exactly
-              one thing to click.
+          {/* Two chips on one row: what the place is for, and what it is built
+              on. They stack on a narrow phone and sit side by side from 768px.
+
+              The stance line is the site's position in three words, and the
+              only thing in the masthead that is neither a joke nor an ask. It
+              is what makes the bar below it make sense to somebody who never
+              clicks it. Still deliberately not a link: one of these two pills
+              gets to be a target, and it is the one whose subject is a word
+              nobody arrives already knowing.
 
               The flag is not decoration and is not hidden from assistive tech:
               it says who the line is about, which is the one thing three words
               of tracking-letterspaced copy leave to inference. Screen readers
               announce it as "transgender flag" ahead of the words, which is
               the sentence this pill has always meant. */}
-          <p className={styles.allGender}>
-            <span className={styles.allGenderFlag}>🏳️‍⚧️</span>
-            <span>{ALL_GENDER_LINE}</span>
-          </p>
+          <div className={styles.stanceRow}>
+            <p className={styles.allGender}>
+              <span className={styles.allGenderFlag}>🏳️‍⚧️</span>
+              <span>{ALL_GENDER_LINE}</span>
+            </p>
+            {/* Signing in asks for a Bluesky handle, which is a strange thing
+                for a toilet website to want, and this is the shortest honest
+                answer to why. It goes to /about, whose first section explains
+                the protocol in three paragraphs of plain English, rather than
+                out to atproto.com, which is documentation for people building
+                on it and not for the person who just got here. */}
+            <Link href="/about" className={styles.protocolChip}>
+              <AtSign size={14} aria-hidden="true" className={styles.protocolMark} />
+              <span>Built on the AT Protocol</span>
+            </Link>
+          </div>
           {/* The credit chip that sat here is on the About page now: it is a
               colophon, and a colophon between the tagline and the feed is one
               more thing to read past before anything happens. */}

@@ -1,5 +1,6 @@
 import styles from './about.module.css';
 import Link from 'next/link';
+import FlushTicker from '@/components/FlushTicker';
 import { ORG_NAME, STATEMENT_LEAD, STATEMENT_WHY } from '@/lib/fundraiser';
 
 export default function AboutPage() {
@@ -8,6 +9,13 @@ export default function AboutPage() {
       <div className={styles.header}>
         <h1 className={styles.title}>About Flushes</h1>
         <p className={styles.subtitle}>The Internet&rsquo;s Bathroom.</p>
+        {/* The one client island on an otherwise server-rendered page, and the
+            only thing here that is not a fact somebody typed. Inside .header
+            rather than after it, so it inherits the centring and the desktop
+            column-span instead of needing its own of each. */}
+        <div className={styles.ticker}>
+          <FlushTicker />
+        </div>
       </div>
 
       {/* The credit chip from the home masthead. It is a colophon, and a
@@ -23,6 +31,37 @@ export default function AboutPage() {
           @atpota.to
         </a>
       </p>
+
+      {/* First card on the page, and the only one written for somebody who has
+          not used the site yet. Everything below it assumes you know what a
+          flush is; this says so, and spends its middle paragraph on the one
+          word the rest of the app uses without introduction. The Atmosphere
+          shows up as a page title on /login, so a newcomer meets it at the
+          moment they are least able to look it up. */}
+      <div className={styles.section}>
+        <h2>What Flushes is</h2>
+        <p>
+          A social network with one status update: you&rsquo;re in the bathroom.
+          Pick an emoji, finish the sentence that starts &ldquo;is&hellip;&rdquo;,
+          and hold the flush button. You get 59 characters, counting the
+          &ldquo;is&rdquo;. Your line lands in the feed beside everyone else who
+          is in there right now.
+        </p>
+        <p>
+          Signing in uses your Bluesky account, which turns out not to be a
+          Bluesky account. Your handle, your followers and your posts live in an
+          account on the{' '}
+          <a href="https://atproto.com" target="_blank" rel="noopener noreferrer">AT Protocol</a>,
+          the open network Bluesky is built on. Bluesky is one app reading that
+          account. Flushes is another. That whole set of apps is called the
+          Atmosphere.
+        </p>
+        <p>
+          None of it leaves you with a Flushes account. There is nothing to sign
+          up for and nothing to close, and a flush lands in the account you
+          already had before you got here.
+        </p>
+      </div>
 
       <div className={styles.section}>
         <h2>How Flushes started</h2>
