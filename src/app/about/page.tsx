@@ -99,7 +99,7 @@ export default function AboutPage() {
           The record is written to your own personal data server, the same repo
           your Bluesky posts sit in, and not to a database here. Flushes reads
           it; you own it. Delete one whenever you like with a repo browser like{' '}
-          <a href="https://pdsls.dev" target="_blank" rel="noopener noreferrer">pdsls.dev</a>,
+          <a href="https://aturi.to" target="_blank" rel="noopener noreferrer">Aturi</a>,
           and it stops appearing here too.
         </p>
       </div>
