@@ -66,6 +66,10 @@
    description, and this is a different kind of sentence. Small caps-ish
    tracking rather than actual small-caps, which decoy does not carry. */
 .allGender {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
   margin: 0;
   padding: var(--space-1) var(--space-4);
   border-radius: var(--r-pill);
@@ -77,6 +81,21 @@
   letter-spacing: 0.04em;
   color: var(--ink-2);
   overflow-wrap: break-word;
+}
+
+/* Set above the words it leads rather than at their size: this pill runs at
+   --text-xs, and a flag with a symbol inside it is mush at 12px on every
+   platform that draws one. line-height 1 is what keeps the taller glyph from
+   growing the chip — the words' own line box is still the tallest thing here.
+
+   No --emoji-pad-top/bottom. That pair is a per-device measurement of where
+   the flush emoji set sits in its line box, and DonationRow already makes the
+   argument: a lift calibrated for 🚽 applied to a different glyph pushes it
+   off centre in the name of centring it. */
+.allGenderFlag {
+  font-size: var(--text-base);
+  line-height: 1;
+  flex-shrink: 0;
 }
 
 /* ==========================================================================

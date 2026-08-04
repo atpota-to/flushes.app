@@ -4,6 +4,7 @@ import Link from 'next/link';
 import styles from './FundraiserBar.module.css';
 import { Skeleton } from './Skeleton';
 import {
+  ASK_CTA,
   GOAL_USD,
   ORG_NAME,
   SHORT_ASK,
@@ -21,19 +22,17 @@ interface FundraiserBarProps {
    */
   href?: string;
   /**
-   * The action's wording. It changes with the surface: the masthead is the
-   * first thing a reader meets and says what it is, /stats is a page of numbers
-   * and says what to do about one.
+   * The action's wording, for a surface that needs something other than the
+   * standing ask. Nothing passes it today — ASK_CTA names the charity, which is
+   * the thing the button has to do — and it stays because the copy is a
+   * lib/fundraiser string either way: an override chooses between written
+   * lines, it does not invent one.
    */
   cta?: string;
   /**
-   * The line above the track, when SHORT_ASK is not the right one.
-   *
-   * There is exactly one caller that passes this and one reason to: the
-   * navigation panel puts the bar directly above a button that already names
-   * the charity, and SHORT_ASK there says The Trevor Project twice in the same
-   * small box. Every other surface takes the default, and both strings live in
-   * lib/fundraiser — the prop chooses between them, it does not invent copy.
+   * The line above the track, when SHORT_ASK is not the right one. Same
+   * arrangement as `cta` above, and likewise unused since the label and the
+   * button stopped saying the same name.
    */
   lead?: string;
   /**
@@ -75,7 +74,7 @@ interface FundraiserBarProps {
  */
 export default function FundraiserBar({
   href,
-  cta = 'Donate',
+  cta = ASK_CTA,
   lead = SHORT_ASK,
   surface = 'panel',
 }: FundraiserBarProps) {

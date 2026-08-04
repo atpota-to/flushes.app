@@ -11,7 +11,7 @@ import ThemeToggle from './ThemeToggle';
 import FundraiserBar from './FundraiserBar';
 import { useAuth } from '@/lib/auth-context';
 import { isAbortError } from '@/lib/fetch-json';
-import { ADMIN_DID, NAV_ASK, NAV_SHORT_ASK } from '@/lib/fundraiser';
+import { ADMIN_DID, ASK_CTA } from '@/lib/fundraiser';
 
 /** The fixed destinations, in bar order. Profile is appended when signed in. */
 const DESTINATIONS = [
@@ -253,19 +253,18 @@ export default function NavigationBar() {
               other internal surface — the outbound link lives on one page, so
               there is one place to change it and one place that explains what
               it is for before somebody arrives at a payment form. It never
-              reads a bare "Donate"; see NAV_ASK for why.
+              reads a bare "Donate"; see ASK_CTA for why.
 
               The bar is passed no href, so it renders as a readout with no
               button of its own. Two donate controls stacked in one panel would
               be one ask too many, and the one that names the charity is the
               one worth keeping.
 
-              It is passed a different line above the track for the same
-              reason. The bar's own default names the charity, because on the
-              home page nothing else does — but here it is sitting on top of a
-              button that already has, and "The Trevor Project" twice in a box
-              this small reads as a stutter. NAV_SHORT_ASK says what the money
-              is for and lets the button say who gets it.
+              This used to override the line above the track as well, because
+              the bar's default named the charity and this panel already had.
+              The default is SHORT_ASK's "Raising for trans kids" on every
+              surface now, which is what this passed — so the override is gone
+              and the pairing is the same.
 
               Hidden from 1080px up, where this panel is laid out inline as a
               single nowrap row that is already close to full — see the module.
@@ -278,9 +277,9 @@ export default function NavigationBar() {
                 figure nobody on those pages asked to see. The store is
                 module-scoped, so the first open pays for it and every later one
                 reads the answer already sitting there. */}
-            {menuOpen && <FundraiserBar surface="flat" lead={NAV_SHORT_ASK} />}
+            {menuOpen && <FundraiserBar surface="flat" />}
             <Link href="/donate" className={styles.navDonate} onClick={closeMenu}>
-              {NAV_ASK}
+              {ASK_CTA}
             </Link>
           </div>
         </div>
