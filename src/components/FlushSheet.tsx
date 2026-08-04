@@ -71,56 +71,66 @@ export default function FlushSheet({ isOpen, onClose, flush, children }: FlushSh
         tabIndex={-1}
         className={`${styles.sheet} ${closing ? styles.closing : ''}`}
       >
-        {/* The grab handle is decoration — this sheet is not draggable — but it
-            is the one mark that says "this came up from the bottom and can go
-            back down", and it costs nothing to draw. */}
-        <div className={styles.grabber} aria-hidden="true" />
+        {/* The head stays; the body under it scrolls. A reply thread is as long
+            as the conversation, and the way out of the sheet was scrolling away
+            with it — so the close button was reachable only by scrolling back to
+            where you started. It is two boxes rather than a sticky header
+            because the panel paints a gradient over its whole surface, and a
+            sticky bar has to repaint that surface to hide what passes under it. */}
+        <div className={styles.head}>
+          {/* The grab handle is decoration — this sheet is not draggable — but it
+              is the one mark that says "this came up from the bottom and can go
+              back down", and it costs nothing to draw. */}
+          <div className={styles.grabber} aria-hidden="true" />
 
-        <div className={styles.header}>
-          <h2 id={titleId} className={styles.title}>
-            {flush ? (
-              <>
-                <span aria-hidden="true" className={styles.titleEmoji}>
-                  {flush.emoji}
-                </span>
-                <span className={styles.titleText}>
-                  {flush.author === 'You' ? 'You are' : `@${flush.author} is`} flushing
-                </span>
-              </>
-            ) : (
-              'Flush'
-            )}
-          </h2>
-          <button
-            type="button"
-            className={styles.closeButton}
-            onClick={onClose}
-            aria-label="Close"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="20"
-              height="20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              aria-hidden="true"
+          <div className={styles.header}>
+            <h2 id={titleId} className={styles.title}>
+              {flush ? (
+                <>
+                  <span aria-hidden="true" className={styles.titleEmoji}>
+                    {flush.emoji}
+                  </span>
+                  <span className={styles.titleText}>
+                    {flush.author === 'You' ? 'You are' : `@${flush.author} is`} flushing
+                  </span>
+                </>
+              ) : (
+                'Flush'
+              )}
+            </h2>
+            <button
+              type="button"
+              className={styles.closeButton}
+              onClick={onClose}
+              aria-label="Close"
             >
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
+              <svg
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
         </div>
 
-        {flush && (flush.text !== '' || flush.timestamp) && (
-          <div className={styles.quote}>
-            {flush.text !== '' && <p className={styles.quoteText}>{flush.text}</p>}
-            {flush.timestamp && <div className={styles.quoteTime}>{flush.timestamp}</div>}
-          </div>
-        )}
+        <div className={styles.body}>
+          {flush && (flush.text !== '' || flush.timestamp) && (
+            <div className={styles.quote}>
+              {flush.text !== '' && <p className={styles.quoteText}>{flush.text}</p>}
+              {flush.timestamp && <div className={styles.quoteTime}>{flush.timestamp}</div>}
+            </div>
+          )}
 
-        {children}
+          {children}
+        </div>
       </div>
     </dialog>,
     portalTarget,
