@@ -1,24 +1,30 @@
 /**
  * The unfurl for one flusher's profile.
  *
- * Same construction as the flush card — glazed emoji well, white panel on a hard
- * blue offset, tiled wall behind it — with the total in place of the flush text,
- * because it is the one number that survives being shrunk to 300px wide. The
- * streak is a chip, the way a status is a chip everywhere in the app.
+ * Same construction as the flush card — the navigation pill with the handle at
+ * its right-hand end, then one of the app's own panels filling everything below
+ * it — with the profile's two headline numbers in it and a year of their
+ * flushing under them. The graph is the same picture the profile page
+ * draws, built from the same `days` array by the same `buildContributionGraph`,
+ * because a total is a number anyone could have and the shape of a year is the
+ * thing that is actually theirs.
  *
- * Thumbnail-first sizing throughout: the emoji is 220px and nothing is set below
- * 48px.
+ * Thumbnail-first sizing throughout: nothing is set below 30px, and the graph is
+ * built to survive a 4x reduction as texture even where individual days cannot.
  */
 
 import type { ReactElement } from 'react';
+import { buildContributionGraph, type GraphWeek } from '@/lib/contribution-graph';
 import {
   genericOgCard,
   getProfileForOg,
+  ogChip,
   ogEmojiWell,
-  ogIdentityLabel,
+  ogNavIdentity,
+  ogNavPill,
   ogRollMark,
-  ogWordmark,
   renderOgCard,
+  OG_FIGURE_FAMILY,
   OG_PALETTE,
   OG_SIZE,
   OG_STYLES,
@@ -28,7 +34,7 @@ import {
 /**
  * Node, not edge: `getProfileForOg` calls a Supabase RPC with the service-role
  * key, resolves identities through `pds.ts` and its process-lifetime caches, and
- * the brand marks are read off the filesystem.
+ * the brand marks and font binaries are read off the filesystem.
  */
 export const runtime = 'nodejs';
 
@@ -39,12 +45,181 @@ export const runtime = 'nodejs';
  */
 export const dynamic = 'force-dynamic';
 
-export const alt = 'A Flushes profile: the handle, their total flushes, and their current streak';
+export const alt =
+  'A Flushes profile: the handle, their total flushes, their current streak, and a year of their flushing';
 export const size = OG_SIZE;
 export const contentType = 'image/png';
 
 /** Pinned to en-US so the same profile does not unfurl as 1,234 and 1.234. */
 const NUMBER_FORMAT = new Intl.NumberFormat('en-US');
+
+/* -------------------------------------------------------------------------- */
+/* The graph                                                                  */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * A year, as the profile page shows one — 52 columns rather than the page's 53,
+ * because a whole number of weeks divides the card's width evenly and the
+ * difference is one column at the far left of a picture nobody counts.
+ */
+const GRAPH_WEEKS = 52;
+const GRAPH_DAYS = GRAPH_WEEKS * 7;
+
+/**
+ * Cell geometry, chosen from the width it has to fill. 52 columns at a 20px
+ * pitch is 1036px against the 1064px inside the panel, so the strip runs very
+ * nearly the full width and a wider cell would not fit another column's worth;
+ * 7 rows of the same pitch is 136px, which is what is left under the figure now
+ * that the handle rides in the navigation bar rather than in a row of its own.
+ */
+const CELL = 16;
+const CELL_GAP = 4;
+
+/**
+ * The five shades, resolved from the `color-mix()` ramp in
+ * ContributionGraph.module.css — satori computes no colour functions, so the
+ * mixes are done here and the results pasted, exactly as `OG_PALETTE` pastes
+ * the tokens. **Change these with that file.**
+ *
+ *   0  --skeleton, an empty well
+ *   1  --sky 65% over --panel
+ *   2  --sky
+ *   3  --sky 70% over --ink
+ *   4  --sky 40% over --ink
+ *
+ * The light theme only, like everything else on a card: a PNG cannot answer
+ * `prefers-color-scheme`. The endpoints match the ratios that file states for
+ * light — #dceaf5 to #3575a9, a 4.03:1 span.
+ */
+const GRAPH_LEVELS = ['#dceaf5', '#94caf5', '#5badf0', '#4891cd', '#3575a9'];
+
+/** The strip's pixel size, derived so the two agree by construction. */
+const GRAPH_PITCH = CELL + CELL_GAP;
+const GRAPH_WIDTH = GRAPH_WEEKS * GRAPH_PITCH - CELL_GAP;
+const GRAPH_HEIGHT = 7 * GRAPH_PITCH - CELL_GAP;
+
+/**
+ * The year, as ONE image rather than 364 boxes.
+ *
+ * This is a performance fix, not a style choice, and the numbers are worth
+ * writing down. Drawn as flex children — a div per day, each with a fill, a
+ * radius and (on the empty ones) the inset lip the app's tiles carry — a
+ * profile card took 12 seconds to rasterise, and a profile whose year was
+ * mostly empty took **51**, because satori resolves box-shadow per node and an
+ * empty year is 364 nodes that all have one. Every unfurl of a quiet profile
+ * would have timed out in Slack, Discord and Bluesky alike, and the same card
+ * costs 51 seconds of a serverless invocation each time a crawler asks.
+ *
+ * satori hands an SVG data URI to resvg as a nested image, which is the same
+ * road the wall tile takes and is one rasterise pass for the whole strip. The
+ * cost went back to roughly what a card without a graph costs.
+ *
+ * What is lost: the inset lip under an empty tile, which cannot be expressed as
+ * an SVG rect without doubling the geometry. It is affordable — the lip exists
+ * because level 0 sits at 1.23:1 against the app's panel and needs an edge to
+ * be seen at all, and these tiles are 16px on a white card rather than 12px on
+ * a page, where the fill alone carries.
+ */
+function graphImage(weeks: GraphWeek[]): ReactElement {
+  const rects: string[] = [];
+
+  weeks.forEach((week, column) => {
+    week.cells.forEach((cell, row) => {
+      // A padding slot is space, not a day: the window is padded out to whole
+      // weeks at both ends and those cells are `null`, which is a different
+      // statement from "no flushes" and is drawn as nothing at all.
+      if (!cell) return;
+
+      const x = column * GRAPH_PITCH;
+      const y = row * GRAPH_PITCH;
+      // --r-sm/3, the third-of-a-radius that keeps a 16px square from reading
+      // as a circle.
+      rects.push(
+        `<rect x="${x}" y="${y}" width="${CELL}" height="${CELL}" rx="4" fill="${GRAPH_LEVELS[cell.level]}"/>`,
+      );
+      // The glaze a filled tile does with light. Level 0 is left flat: on an
+      // empty tile the highlight pushes the top-left back toward the panel and
+      // dissolves the square it is meant to draw.
+      if (cell.level > 0) {
+        rects.push(
+          `<rect x="${x}" y="${y}" width="${CELL}" height="${CELL}" rx="4" fill="url(#glaze)"/>`,
+        );
+      }
+    });
+  });
+
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${GRAPH_WIDTH}" height="${GRAPH_HEIGHT}">` +
+    '<defs><radialGradient id="glaze" cx="0.3" cy="0.16" r="0.9">' +
+    '<stop offset="0" stop-color="#ffffff" stop-opacity="0.238"/>' +
+    '<stop offset="0.62" stop-color="#ffffff" stop-opacity="0"/>' +
+    '</radialGradient></defs>' +
+    `${rects.join('')}</svg>`;
+
+  return (
+    // Base64 rather than percent-encoding: the payload is machine-generated and
+    // never read by a human, and it cannot be broken by a quote or a hash the
+    // way an inline-escaped one can.
+    //
+    // next/image is not available here in any sense: this tree is handed to
+    // satori, which implements a subset of CSS and knows one element by that
+    // name. There is no LCP to lose — the output is a PNG.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`}
+      width={GRAPH_WIDTH}
+      height={GRAPH_HEIGHT}
+      // Decorative inside a card that carries its own `alt` export, which is
+      // the string a screen reader actually reaches for an unfurled image.
+      alt=""
+    />
+  );
+}
+
+/**
+ * The graph, or null when there is nothing honest to draw.
+ *
+ * Null `days` means the RPC gave us no usable array, which is not the same as a
+ * year with nothing in it — so the card drops the graph and keeps its figure
+ * rather than printing 364 empty tiles about somebody who may well flush daily.
+ * An empty array is drawn: that is a real, true, empty year.
+ */
+function contributionStrip(profile: OgProfile): ReactElement | null {
+  if (!profile.days) return null;
+
+  const graph = buildContributionGraph(profile.days, new Date(), GRAPH_DAYS);
+  if (graph.weeks.length === 0) return null;
+
+  return (
+    // Held to the strip's own width so the caption's two ends line up with the
+    // first and last column rather than with the panel, which would leave the
+    // right-hand label hanging past the picture it is labelling.
+    <div
+      style={{ display: 'flex', flexDirection: 'column', width: GRAPH_WIDTH, marginTop: 34 }}
+    >
+      {graphImage(graph.weeks.slice(-GRAPH_WEEKS))}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          marginTop: 12,
+          fontSize: 26,
+          color: OG_PALETTE.inkSoft,
+        }}
+      >
+        <div style={{ display: 'flex' }}>The past year</div>
+        {/* What the picture actually totals, so the two numbers on the card are
+            never read as disagreeing: the hero is everything they have ever
+            flushed and this is the window the tiles cover. */}
+        <div style={{ display: 'flex' }}>
+          {`${NUMBER_FORMAT.format(graph.totalInRange)} in the last 52 weeks`}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
 
 export default async function ProfileOgImage({
   params,
@@ -59,102 +234,103 @@ export default async function ProfileOgImage({
 
 function profileCard(profile: OgProfile): ReactElement {
   const total = NUMBER_FORMAT.format(profile.totalCount);
+  const graph = contributionStrip(profile);
 
   return (
     <div style={OG_STYLES.page}>
-      <div style={OG_STYLES.card}>
-        <div style={{ display: 'flex', flex: 1, alignItems: 'center', gap: 40 }}>
-          {/* Keyed on the handle, not on a flush URI — there is no flush here,
-              and the handle is what makes this person's card the same colour
-              every time it is drawn. */}
-          {ogEmojiWell(profile.topEmoji, profile.handle)}
+      {/* The handle rides in the bar, so the panel below starts directly under
+          it and takes the height a separate heading row used to. */}
+      {ogNavPill(
+        ogNavIdentity(profile.handle, ogEmojiWell(profile.topEmoji, profile.handle, 56)),
+      )}
 
-          <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
-            <div style={{ display: 'flex', fontSize: 52, color: OG_PALETTE.accent }}>
-              {ogIdentityLabel(profile.handle, 22)}
-            </div>
+      <div
+        style={{
+          flex: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'center',
+          marginTop: 28,
+          backgroundColor: OG_PALETTE.panel,
+          backgroundImage: OG_STYLES.card.backgroundImage,
+          borderRadius: 44,
+          padding: '34px 40px',
+          boxShadow: `0 12px 0 ${OG_PALETTE.shadow}, inset 0 2px 0 ${OG_PALETTE.bevel}`,
+          overflow: 'hidden',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 32 }}>
+          {/* The roll as the mascot beside the figure, at the figure's own
+              scale and not inside a well — StreakBadge's rule, for its reason:
+              every other emoji in the app is an identifier in a disc, and at
+              this size a disc would read as a feed row glued to a stat panel. */}
+          {ogRollMark(124)}
 
-            {/* The hero. `flex-end` rather than a baseline: satori aligns boxes,
-                so the label is pushed down to sit on the number's baseline
-                instead of floating level with its cap height. */}
-            <div style={{ display: 'flex', alignItems: 'flex-end', marginTop: 12 }}>
-              <div style={{ fontSize: heroFontSize(total), lineHeight: 1, color: OG_PALETTE.ink }}>
-                {total}
-              </div>
-              <div
-                style={{
-                  display: 'flex',
-                  flexShrink: 0,
-                  fontSize: 56,
-                  color: OG_PALETTE.inkSoft,
-                  marginLeft: 16,
-                  marginBottom: 6,
-                }}
-              >
-                {profile.totalCount === 1 ? 'flush' : 'flushes'}
-              </div>
-            </div>
-
-            {/* A chip, like the live indicator on the feed: a --sky-soft pill
-                with --ink on it at 7.26:1. Streak state is carried by the words
-                and not by the fill — a card is a flat image, so "amber means at
-                risk" has nowhere to be explained and nothing to be compared
-                against, and the chip is the same colour either way. */}
+          <div style={{ display: 'flex', alignItems: 'center', flex: 1, minWidth: 0 }}>
             <div
               style={{
-                display: 'flex',
-                alignSelf: 'flex-start',
-                alignItems: 'center',
-                marginTop: 24,
-                padding: '14px 32px',
-                borderRadius: 999,
-                backgroundColor: OG_PALETTE.chip,
-                fontSize: 48,
+                fontFamily: OG_FIGURE_FAMILY,
+                fontWeight: 800,
+                fontSize: heroFontSize(total),
+                lineHeight: 1,
                 color: OG_PALETTE.ink,
               }}
             >
-              {profile.currentStreak > 0
-                ? `🧻 ${NUMBER_FORMAT.format(profile.currentStreak)}-day streak`
-                : 'No active streak'}
+              {total}
+            </div>
+            {/* Centred on the figure rather than sat on its baseline, which
+                was a constant tuned by eye — a fifth of the hero — that had to
+                be retuned at every step of the type scale.
+                
+                Centring is honest for this pair, which is worth knowing rather
+                than hoping: measured off the binaries, Baloo's digits ink from
+                -0.018em to 0.625em about the baseline against an ascent of
+                1.078 and a descent of 0.524, which puts their optical centre
+                0.027em from the centre of the line box — 4px at the largest
+                hero this card sets. The figure is as good as centred in its own
+                box, so anything centred against that box lines up with it. */}
+            <div
+              style={{
+                display: 'flex',
+                flexShrink: 0,
+                fontSize: 54,
+                fontWeight: 800,
+                color: OG_PALETTE.inkSoft,
+                marginLeft: 20,
+              }}
+            >
+              {profile.totalCount === 1 ? 'flush' : 'flushes'}
             </div>
           </div>
+
+          {/* Streak state is carried by the words and not by the fill — a card
+              is a flat image, so "amber means at risk" has nowhere to be
+              explained and nothing to be compared against. */}
+          {ogChip(
+            profile.currentStreak > 0
+              ? `${NUMBER_FORMAT.format(profile.currentStreak)}-day streak`
+              : 'No active streak',
+            36,
+          )}
         </div>
 
-        {/* The whole lockup, in the order the navigation bar sets it: wordmark
-            then roll. Kept together rather than pushed to opposite ends —
-            split across a 1040px footer the roll stops reading as half a logo
-            and starts reading as a stray thumbnail in the corner. The flush
-            card puts a date at the other end instead; this one leaves it empty.
-
-            Never shrinks: a wrapped 253-character handle would otherwise take
-            its extra line out of the footer and cut the wordmark in half. */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 20,
-            flexShrink: 0,
-            marginTop: 24,
-          }}
-        >
-          {ogWordmark(60)}
-          {ogRollMark(78)}
-        </div>
+        {graph}
       </div>
     </div>
   );
 }
 
 /**
- * Shrink the hero for the accounts that earned a longer one. A four-digit total
- * is the common case and gets the full size; the steps below it keep
- * "1,234,567 flushes" on one line rather than wrapping the label under the
- * number, which the 700px column beside the well makes tighter than it was when
- * the number had the card's full width. Even the smallest step is nearly twice
- * the 48px floor.
+ * Shrink the hero for the accounts that earned a longer one.
+ *
+ * A four-digit total is the common case and gets the full size; the steps below
+ * it keep "1,234,567 flushes" on one line beside the roll and the streak chip,
+ * which is a tighter row than the figure had when it sat beside a 300px well
+ * with the whole card to itself. Even the smallest step is twice the 30px floor
+ * the rest of the card holds to.
  */
 function heroFontSize(formattedTotal: string): number {
   if (formattedTotal.length <= 5) return 140;
-  if (formattedTotal.length <= 7) return 112;
-  return 88;
+  if (formattedTotal.length <= 7) return 116;
+  return 92;
 }

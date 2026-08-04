@@ -476,14 +476,16 @@ export const FLUSH_NOTE_ASK = `If you’re enjoying Flushes, contribute a few do
  * surface now, so the label is free to do the more useful half, and the pair
  * stopped needing a nav-only variant.
  *
- * "trans kids" rather than the charity's own description of itself. The Trevor
+ * "trans youth" rather than the charity's own description of itself. The Trevor
  * Project's remit is crisis support for LGBTQ+ young people, which is wider
  * than this line, so the line is narrower than the truth rather than wider than
- * it: everybody it names is somebody the money reaches. It is also the reason
+ * it: everybody it names is somebody the money reaches. "Youth" rather than
+ * "kids" because the people this is for are teenagers and young adults as much
+ * as children, and being called a kid at nineteen is being talked past. It is also the reason
  * this site is raising anything — bathroom bills are the subject of the appeal
  * on /donate, and this is that appeal in three words.
  */
-export const SHORT_ASK = 'Raising for trans kids';
+export const SHORT_ASK = 'Fundraising for trans youth';
 
 /**
  * Every button that asks for money, in this app's own chrome.
@@ -511,7 +513,7 @@ export const ASK_CTA = `Donate to ${ORG_NAME}`;
  * another variation selector — and every part of that is invisible in an
  * editor. A copy that loses the joiner renders as a white flag followed by a
  * loose ⚧, which is a different thing on a button asking for money for trans
- * kids. One constant, and the codepoints are asserted in the test suite.
+ * youth. One constant, and the codepoints are asserted in the test suite.
  *
  * It is decoration and not label: every button it sits on already says what it
  * does in words, so each one renders it inside an aria-hidden span rather than

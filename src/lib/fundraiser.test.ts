@@ -11,7 +11,7 @@ import { TRANS_FLAG } from './fundraiser';
  * normalisation passes all drop those silently, and every way of losing one
  * leaves a string that still looks plausible in a diff. Dropping the joiner
  * renders 🏳 ⚧ as two separate glyphs on a button asking for money for trans
- * kids, which is the failure worth a test.
+ * youth, which is the failure worth a test.
  *
  * So this asserts the sequence by codepoint rather than against another
  * literal — comparing one literal to another would pass happily if both were

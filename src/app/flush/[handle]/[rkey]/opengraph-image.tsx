@@ -1,20 +1,19 @@
 /**
  * The unfurl for one flush.
  *
- * It is a feed row, blown up: the glazed emoji well on the left, the handle over
- * the flush text beside it, all on a white panel floating on a hard blue offset
- * over the tiled wall. That is deliberate — the card and the timeline are the
- * same object at two sizes, so a link that unfurls in Slack looks like the page
- * it opens.
+ * It is a picture of the site rather than a card about it: the floating
+ * navigation pill across the top, the feed's own section head with its live
+ * chip, and one row underneath drawn the way the timeline draws one. A reader
+ * who follows the link arrives somewhere they have already seen — which is more
+ * than a card carrying the same words in an arrangement that exists nowhere in
+ * the app can do.
  *
  * Everything is sized for the thumbnail, not for the 1200x630 canvas. Slack
  * renders an unfurl about 360px wide, Bluesky and Discord around 300px, which is
- * a 4x reduction — so the emoji is 220px, no text is under 48px, and hierarchy
- * is carried by size and colour rather than by weight, because the font
- * `ImageResponse` bundles has a regular face only and satori will not synthesise
- * a bold one. (Squish sets its headings at 600/700 in decoy; decoy is a Typekit
- * webfont and cannot be loaded into satori, which is exactly why the wordmark
- * ships as a PNG.)
+ * a 4x reduction — so no text is under 34px and the row's own furniture is the
+ * hierarchy. Weight does the work it does everywhere else in the app now: the
+ * cards carry a real 800 (see `CARD_FONTS` in og-data.ts) rather than leaning on
+ * size alone because the bundled face had one weight.
  */
 
 import type { ReactElement } from 'react';
@@ -22,8 +21,8 @@ import {
   genericOgCard,
   getFlushForOg,
   ogEmojiWell,
-  ogIdentityLabel,
-  ogWordmark,
+  ogNavIdentity,
+  ogNavPill,
   renderOgCard,
   truncateOgText,
   OG_PALETTE,
@@ -60,7 +59,9 @@ export default async function FlushOgImage({
   params: { handle: string; rkey: string };
 }): Promise<Response> {
   const flush = await getFlushForOg(params.handle, params.rkey);
-  return renderOgCard(flush ? flushCard(flush) : genericOgCard(), { hasData: flush !== null });
+  return renderOgCard(flush ? flushCard(flush) : genericOgCard(), {
+    hasData: flush !== null,
+  });
 }
 
 function flushCard(flush: OgFlush): ReactElement {
@@ -69,79 +70,144 @@ function flushCard(flush: OgFlush): ReactElement {
 
   return (
     <div style={OG_STYLES.page}>
-      <div style={OG_STYLES.card}>
-        {/* Takes the card's spare height and centres the pair in it, so a
-            one-line flush sits level with the well rather than clinging to the
-            top edge. */}
-        <div style={{ display: 'flex', flex: 1, alignItems: 'center', gap: 40 }}>
-          {ogEmojiWell(flush.emoji, flush.uri)}
+      {/* The author rides in the bar; the row below is their flush alone. */}
+      {ogNavPill(ogNavIdentity(flush.handle))}
 
-          <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
-            <div style={{ display: 'flex', fontSize: 52, color: OG_PALETTE.accent }}>
-              {ogIdentityLabel(flush.handle, 22)}
-            </div>
-
-            {/* A flush with no text is legal — the lexicon requires the field,
-                not characters in it — and renders as the well and the handle
-                alone rather than as an empty box with a stray line of leading. */}
-            {text ? (
-              <div
-                style={{
-                  // satori clamps to three lines and appends its own ellipsis,
-                  // which is what holds the card together when a record arrives
-                  // from a PDS that did not enforce the lexicon's 59-grapheme
-                  // cap. It needs `display: block`; flex has no line count to
-                  // clamp. Three rather than the old two because the text column
-                  // is 700px now, not the card's full width — the well took the
-                  // left third and the lines got shorter.
-                  display: 'block',
-                  lineClamp: 3,
-                  // 240 characters with no space in them is one word, and a word
-                  // does not wrap: it ran off the right edge of the card and was
-                  // clipped mid-glyph with no ellipsis to show anything missing.
-                  wordBreak: 'break-word',
-                  fontSize: textFontSize(text),
-                  lineHeight: 1.25,
-                  color: OG_PALETTE.ink,
-                  marginTop: 16,
-                }}
-              >
-                {text}
-              </div>
-            ) : null}
-          </div>
+      {/* The feed's own section head, live chip and all. It is what tells a
+          reader that the row below is one of many and that the page it opens is
+          still running — a single row on a ground, with nothing above it, could
+          be anything. */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 16,
+          margin: '30px 6px 18px',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            fontSize: 38,
+            fontWeight: 800,
+            color: OG_PALETTE.ink,
+          }}
+        >
+          Recent Flushes
         </div>
-
-        {/* Rule 2: no rule above the footer. The old card had a 2px hairline
-            here and the redesign's border tokens resolve to transparent, so
-            porting it would have drawn nothing at all — space separates the
-            footer now, which is what the app does. */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between',
+            gap: 10,
             flexShrink: 0,
-            marginTop: 24,
+            borderRadius: 999,
+            padding: '8px 22px',
+            backgroundColor: OG_PALETTE.chip,
+            fontSize: 24,
+            fontWeight: 800,
+            color: OG_PALETTE.accent,
           }}
         >
-          {/* The wordmark, not the words: "flushes.app" set in Noto Sans was
-              the app introducing itself in a typeface it does not use. Null
-              when the PNG is unreadable, and the row still lays out. */}
-          {ogWordmark(60)}
-          {/* Dropped rather than faked when the stored timestamp is
-              implausible, which is why this is a two-child flex row that also
-              reads correctly with one child. */}
-          {date ? (
+          {/* Drawn, not typed. The live dot is `●` in the app's markup, and
+              Nunito has no U+25CF — it rasterised as a replacement box. */}
+          <div
+            style={{
+              display: 'flex',
+              width: 16,
+              height: 16,
+              borderRadius: 999,
+              backgroundColor: OG_PALETTE.sky,
+            }}
+          />
+          Live
+        </div>
+
+        {/* Dropped rather than faked when the stored timestamp is implausible,
+            which is why this row also reads correctly without it. `auto` on the
+            left rather than `space-between` on the parent, so the heading and
+            its live chip stay together when the date is missing. */}
+        {date ? (
+          <div
+            style={{
+              display: 'flex',
+              flexShrink: 0,
+              marginLeft: 'auto',
+              fontSize: 32,
+              color: OG_PALETTE.inkSoft,
+            }}
+          >
+            {date}
+          </div>
+        ) : null}
+      </div>
+
+      {/* One row, drawn the way the feed draws one — well on the left, the
+          flush beside it. The author and the date sit above it now rather than
+          inside it, which is what lets the words run at 60 to 84px instead of
+          sharing the row with two things that are not the flush. */}
+      <div
+        style={{
+          flex: 1,
+          display: 'flex',
+          alignItems: 'center',
+          backgroundColor: OG_PALETTE.panel,
+          backgroundImage: OG_STYLES.card.backgroundImage,
+          borderRadius: 44,
+          padding: '32px 40px',
+          boxShadow: `0 12px 0 ${OG_PALETTE.shadow}, inset 0 2px 0 ${OG_PALETTE.bevel}`,
+          // The row is the last box that can absorb an overlong line, so
+          // clipping stops here rather than spilling past the rounded corner.
+          overflow: 'hidden',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            width: '100%',
+            alignItems: 'center',
+            // A textless flush is the well and nothing else, so it is centred
+            // rather than left hanging against a panel's worth of empty white.
+            justifyContent: text ? 'flex-start' : 'center',
+            gap: 30,
+          }}
+        >
+          {/* 128px, a quarter of what this card used to set, and centred on the
+            text rather than pinned to its top: with the handle up in the bar
+            the words are the only thing it stands beside, so the two read as a
+            pair. When there are no words the emoji IS the flush and takes the
+            panel — the one case where a big well is the subject rather than an
+            oversized bullet in front of one. */}
+          {ogEmojiWell(flush.emoji, flush.uri, text ? 128 : 220)}
+
+          {/* A flush with no text is legal — the lexicon requires the field, not
+              characters in it. The text is the row's second child directly
+              rather than the only thing inside a column: an empty column still
+              takes its `flex: 1` and holds the well against the left edge, so
+              the card meant to be a centred emoji was an emoji in the corner of
+              an empty panel. */}
+          {text ? (
             <div
               style={{
-                display: 'flex',
-                flexShrink: 0,
-                fontSize: 48,
-                color: OG_PALETTE.inkSoft,
+                flex: 1,
+                minWidth: 0,
+                // satori clamps and appends its own ellipsis, which is what
+                // holds the row together when a record arrives from a PDS that
+                // did not enforce the lexicon's 59-grapheme cap. It needs
+                // `display: block`; flex has no line count to clamp.
+                display: 'block',
+                lineClamp: 3,
+                // 240 characters with no space in them is one word, and a word
+                // does not wrap: it ran off the right edge of the card and was
+                // clipped mid-glyph with no ellipsis to show anything missing.
+                wordBreak: 'break-word',
+                fontSize: textFontSize(text),
+                fontWeight: 800,
+                lineHeight: 1.16,
+                color: OG_PALETTE.ink,
               }}
             >
-              {date}
+              {text}
             </div>
           ) : null}
         </div>
@@ -152,18 +218,24 @@ function flushCard(flush: OgFlush): ReactElement {
 
 /**
  * Type scale by length, so a three-word flush is not lost in the middle of the
- * card and a long one still lands inside three lines. Sized against the 700px
- * column beside the well rather than the card's full width: at 48px that column
- * holds about 28 characters a line, which is 84 across three — comfortably past
- * the 76 the truncator lets through. The floor is 48px because below that the
- * text stops being readable in a Bluesky thumbnail, which is the only place most
- * people will ever see it.
+ * row and a long one still lands inside three lines.
+ *
+ * Sized against the ~900px column beside the well — the whole row, now that the
+ * handle is in the navigation bar and the date is in the section head. Nunito
+ * 800 runs about 0.55em to the character, so the floor of 60px holds roughly 27
+ * a line — 82 across three, comfortably past the 76 the truncator lets through,
+ * which is what keeps satori's own ellipsis for records that arrived from a PDS
+ * ignoring the lexicon rather than for ordinary flushes.
+ *
+ * Every step is larger than the old scale at the same length: the row is set in
+ * a real 800 now, where the old card had one regular face and had to carry
+ * hierarchy on size alone.
  */
 function textFontSize(text: string): number {
   const length = Array.from(text).length;
-  if (length <= 24) return 64;
-  if (length <= 48) return 56;
-  return 48;
+  if (length <= 24) return 84;
+  if (length <= 48) return 74;
+  return 60;
 }
 
 /**
