@@ -7,7 +7,7 @@ export default function ShortcutPage() {
 
   const handleDownload = () => {
     // Usually this would be a direct link to the shortcut file
-    window.open('https://www.icloud.com/shortcuts/d1caee7798dc4de3bef4defa0085dd72', '_blank');
+    window.open('https://www.icloud.com/shortcuts/f4e386916d554300997c003c7ef69244', '_blank');
   };
 
   return (

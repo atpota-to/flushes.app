@@ -99,7 +99,7 @@ export const metadata: Metadata = {
   description: 'The Internet\'s Bathroom. Post your flushes, see who else is in there, and keep every record in your own AT Protocol repo.',
   // Add the custom shortcut-version meta tag
   other: {
-    'shortcut-version': '1.0',
+    'shortcut-version': '2.0',
   },
   icons: {
     icon: '/favicon.png',
