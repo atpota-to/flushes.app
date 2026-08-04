@@ -341,7 +341,7 @@ export function computeAchievements(
       {
         id: 'completionist',
         name: 'Completionist',
-        // Interpolated rather than hardcoded as "28": the palette is a single
+        // Interpolated rather than hardcoded as "30": the palette is a single
         // source of truth that has been widened before, and a description that
         // disagreed with the target would be the first thing to go stale.
         description: `Use all ${FLUSH_EMOJIS.length} emoji`,

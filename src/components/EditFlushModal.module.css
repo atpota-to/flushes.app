@@ -254,7 +254,7 @@
   animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
 }
 
-/* Staggered arrival, capped at the eighth cell so 28 emoji do not crawl in over
+/* Staggered arrival, capped at the eighth cell so 30 emoji do not crawl in over
    a second. */
 .emojiButton:nth-child(2) { animation-delay: 30ms; }
 .emojiButton:nth-child(3) { animation-delay: 60ms; }

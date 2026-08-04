@@ -30,7 +30,7 @@ interface EditFlushModalProps {
 
 /**
  * Spoken names for the flush emoji set. Without these each radio's accessible
- * name is the bare glyph, so a screen reader announces 28 buttons that differ
+ * name is the bare glyph, so a screen reader announces 30 buttons that differ
  * only by whatever its own emoji dictionary happens to say — several of these
  * ("2️⃣", "🟤") read as a number or a colour with no hint of what picking them
  * means here.
@@ -64,6 +64,8 @@ const EMOJI_LABELS: Record<string, string> = {
   '2️⃣': 'Number two',
   '🟡': 'Yellow circle',
   '🟤': 'Brown circle',
+  '🏳️‍⚧️': 'Transgender flag',
+  '⚧️': 'Transgender symbol',
 };
 
 /** Unwrap a thrown value without asserting `any` on it. */
