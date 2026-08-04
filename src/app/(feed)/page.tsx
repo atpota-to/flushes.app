@@ -583,6 +583,22 @@ export default function Home() {
     [visibleEntries, donations],
   );
 
+  /**
+   * The row allowed to show what a swipe is.
+   *
+   * The first confirmed flush in the list, by uri rather than by index, so a
+   * live arrival prepending itself does not hand the demonstration to a
+   * different row halfway through it. Donations are not swipeable and
+   * optimistic rows have no record to react to, so neither can be it.
+   */
+  const hintUri = useMemo(() => {
+    for (const row of feedRows) {
+      if (row.kind === 'flush' && !row.pending) return row.entry.uri;
+    }
+    return null;
+  }, [feedRows]);
+
+
   /* ---------------------------------------------------------------------
    * Interactions: reaction/reply counts, ordinals, and the viewer's own
    * reactions.
@@ -1646,6 +1662,12 @@ export default function Home() {
                         busy={pending}
                         disabled={!isAuthenticated || pending}
                         currentEmoji={myReactions[entry.uri]?.emoji ?? null}
+                        // Only the topmost real flush ever demonstrates the
+                        // gesture, and only once per device — SwipeToReact owns
+                        // the "once" and every other condition. A donation row
+                        // is not swipeable and an optimistic one has no record
+                        // to react to, so neither is eligible.
+                        hint={entry.uri === hintUri}
                         onReact={(emoji) => handleReact(entry, emoji)}
                         onUnreact={() => handleUnreact(entry)}
                         className={`${styles.feedItem} ${

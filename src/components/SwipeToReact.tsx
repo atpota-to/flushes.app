@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useCallback, useRef, useState, type ReactNode } from 'react';
+import React, { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import styles from './SwipeToReact.module.css';
-import { tick } from '@/lib/motion';
+import { prefersReducedMotion, tick } from '@/lib/motion';
 import { useSound } from '@/lib/sound-context';
 import type { ReactionEmoji } from '@/lib/reaction-emoji';
 
@@ -34,6 +34,33 @@ const THRESHOLD = 64;
 const LEFT_EMOJI: ReactionEmoji = '🧻';
 const RIGHT_EMOJI: ReactionEmoji = '🪠';
 
+/**
+ * Remembers that this device has been shown that rows can be swiped.
+ *
+ * Named like the other keys this app writes (`flushes-donate-note`,
+ * `flushes-emoji-lift`), and deliberately not scoped to an account: it is a
+ * fact about what a person has been taught, and signing out is not a reason to
+ * teach them again.
+ */
+export const SWIPE_HINT_KEY = 'flushes-swipe-hint';
+
+/** How long after the row settles the hint runs. Long enough that the feed's
+ *  own entrance is over and the eye has landed. */
+const HINT_DELAY_MS = 1100;
+
+/** Matches the keyframe in the module. */
+const HINT_MS = 1250;
+
+/** Writes the flag, swallowing a storage failure. Worst case the hint runs
+ *  once more on a device that cannot remember anything. */
+function markHintSeen(): void {
+  try {
+    window.localStorage.setItem(SWIPE_HINT_KEY, '1');
+  } catch {
+    // Nothing to do.
+  }
+}
+
 type Side = 'left' | 'right';
 
 interface SwipeToReactProps {
@@ -50,6 +77,15 @@ interface SwipeToReactProps {
   disabled?: boolean;
   /** The viewer's reaction on this row, if any. Swiping it again takes it back. */
   currentEmoji?: string | null;
+  /**
+   * Whether this row is the one allowed to demonstrate the gesture.
+   *
+   * The feed passes it for its first real row and nothing else. Being allowed
+   * is not the same as doing it: the component still checks that it has never
+   * happened on this device, that the gesture is live, and that motion is
+   * wanted.
+   */
+  hint?: boolean;
   onReact: (emoji: ReactionEmoji) => void | Promise<void>;
   onUnreact: () => void | Promise<void>;
 }
@@ -60,6 +96,7 @@ export default function SwipeToReact({
   busy,
   disabled = false,
   currentEmoji = null,
+  hint = false,
   onReact,
   onUnreact,
 }: SwipeToReactProps) {
@@ -70,6 +107,7 @@ export default function SwipeToReact({
   const [armed, setArmed] = useState(false);
   const [swiping, setSwiping] = useState(false);
   const [settling, setSettling] = useState(false);
+  const [hinting, setHinting] = useState(false);
 
   // Refs rather than state for everything the pointer handlers read: a move
   // handler that depended on rendered state would act on the previous frame's
@@ -198,6 +236,10 @@ export default function SwipeToReact({
     if (commit) {
       tick(16);
       play('drop');
+      // Somebody who has done it does not need to be shown it. Written here as
+      // well as when the hint runs, so a person who finds the gesture on their
+      // own is never demonstrated to afterwards.
+      markHintSeen();
       void (takeBack ? onUnreact() : onReact(emoji));
     }
   };
@@ -216,11 +258,52 @@ export default function SwipeToReact({
     event.stopPropagation();
   };
 
+  /**
+   * Show the gesture once, on the first row, and never again.
+   *
+   * A swipe is invisible. There is nothing on a row that says it moves, and
+   * the reaction bar in the sheet is a perfectly good route, so somebody could
+   * use this app for a year without discovering it. One nudge — the row slides
+   * far enough to uncover the well, holds long enough for the glyph to be
+   * read, and comes back — is the whole of the teaching.
+   *
+   * Once per device, ever, and the flag is written the moment it starts rather
+   * than when it finishes: a tab closed mid-nudge has still been shown.
+   *
+   * Not under reduced motion, and not while the gesture is inert. Demonstrating
+   * a control to somebody who is signed out, or on a row whose record does not
+   * exist yet, would be teaching them something they cannot do.
+   */
+  useEffect(() => {
+    if (!hint || disabled) return;
+    if (prefersReducedMotion()) return;
+
+    let seen = true;
+    try {
+      seen = window.localStorage.getItem(SWIPE_HINT_KEY) === '1';
+    } catch {
+      // Storage unavailable. Treating that as "already seen" is the right
+      // failure: a demonstration that cannot promise to stop is one that
+      // should not start.
+    }
+    if (seen) return;
+
+    const startAt = window.setTimeout(() => {
+      markHintSeen();
+      setSide('left');
+      setHinting(true);
+      window.setTimeout(() => setHinting(false), HINT_MS);
+    }, HINT_DELAY_MS);
+
+    return () => window.clearTimeout(startAt);
+  }, [hint, disabled]);
+
   const hostClass = [
     className,
     styles.host,
     swiping ? styles.swiping : '',
     settling ? styles.settling : '',
+    hinting ? styles.hinting : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -253,6 +336,7 @@ export default function SwipeToReact({
         <span
           className={styles.well}
           data-side={side}
+          data-hinting={hinting ? '' : undefined}
           data-armed={armed ? '' : undefined}
           data-remove={removes ? '' : undefined}
           aria-hidden="true"

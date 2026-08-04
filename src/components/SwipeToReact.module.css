@@ -160,3 +160,60 @@
     transform: scale(1);
   }
 }
+
+/* ==========================================================================
+   The one-time hint
+
+   A swipe is invisible. Nothing on a row says it moves, and the reaction bar
+   in the sheet is a perfectly good route, so somebody could use this app for a
+   year without finding the gesture. The first row demonstrates it once.
+
+   Far enough to uncover the well and hold there — a flick that only twitched
+   would say "something happened" without saying what. The pause at the extreme
+   is what gives the eye time to read the glyph, and it is most of why this is a
+   keyframe rather than a transition.
+   ========================================================================== */
+
+.host.hinting {
+  overflow-x: clip;
+  z-index: 2;
+}
+
+.host.hinting .slide {
+  margin: calc(-1 * var(--row-pad-y)) calc(-1 * var(--row-pad-x));
+  padding: var(--row-pad-y) var(--row-pad-x);
+  background: inherit;
+  border-radius: var(--r-xl);
+  animation: swipeHint 1250ms var(--ease-out) forwards;
+}
+
+.host.hinting .well {
+  opacity: 1;
+}
+
+/* Out, hold, back. The return is slower than the departure: leaving quickly
+   reads as the row being pulled, and coming back slowly reads as it settling,
+   which is the same asymmetry --ease-out and --ease-in encode everywhere else
+   in the system. */
+@keyframes swipeHint {
+  0%   { transform: translateX(0); }
+  26%  { transform: translateX(-72px); }
+  62%  { transform: translateX(-72px); }
+  100% { transform: translateX(0); }
+}
+
+/* The glyph comes up to full size while the row is held open, so what is
+   uncovered is legible rather than a coloured gap. */
+.host.hinting .wellEmoji {
+  animation: swipeHintEmoji 1250ms var(--ease-out) forwards;
+}
+
+@keyframes swipeHintEmoji {
+  0%   { transform: scale(0.55); opacity: 0.75; }
+  30%  { transform: scale(1.1); opacity: 1; }
+  62%  { transform: scale(1.1); opacity: 1; }
+  100% { transform: scale(0.55); opacity: 0.75; }
+}
+
+/* Nothing to stand down here: the component never starts the hint under
+   reduced motion, so these classes are never applied. */
