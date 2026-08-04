@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useRef } from 'react';
+import { prefersReducedMotion, tick } from '@/lib/motion';
 import styles from './EmojiDial.module.css';
 
 interface EmojiDialProps {
@@ -30,31 +31,80 @@ interface EmojiDialProps {
 /* ==========================================================================
    Geometry
 
-   The radius is set far past the height of the box on purpose: the hub sits
-   below the bottom edge and the card clips it, so all anyone sees is the crown
-   of a much larger disc. STEP falls out of the radius rather than being fixed,
-   which keeps the spacing between two emoji at 46px however flat the arc gets —
-   so RADIUS is the single knob for "how much vertical space does this cost",
-   and nothing else has to move when it turns.
+   The hub sits far below the bottom edge and whatever wraps this clips it, so
+   all anyone sees is the crown of a much larger disc.
+
+   The dial shows two emoji either side of the one under the lens and nothing
+   else. That is what sets everything below. PITCH is the arc distance between
+   two of them, and it has to clear the focused chip's radius plus its
+   neighbour's — 32 + 22, so 62 leaves 8px of air. STEP falls out of PITCH and
+   RADIUS rather than being fixed, which makes RADIUS a pure curvature knob: it
+   changes how deep the arch is without moving the emoji further apart. At 340
+   the outermost visible pair sits 22px below the crown, which is a gentle
+   curve rather than a hoop.
    ========================================================================== */
 
-const RADIUS = 260;
-/** Radians per emoji, giving the 46px arc pitch the reaction reel uses. */
-const STEP = 46 / RADIUS;
-/** Half the visible band, in emoji. Past this they are not painted at all. */
-const CULL = 4;
+const RADIUS = 340;
+/** Arc distance between two emoji. Set by how big the focused one is. */
+const PITCH = 62;
+/** Radians per emoji. */
+const STEP = PITCH / RADIUS;
 /** Distance from the top of the box down to the crown of the disc. */
-const CROWN = 30;
+const CROWN = 42;
 /** How far inside the rim the notches ride. */
-const NOTCH_INSET = 56;
+const NOTCH_INSET = 58;
 
-/** Inertia bleed per frame once the finger is off. */
-const FRICTION = 0.93;
-/** Below this the fling is over and the detent takes the wheel. */
-const SETTLE = 0.004;
-/** How hard the nearest detent pulls, per frame. */
-const SNAP = 0.24;
-/** A fling crosses twenty detents; nobody wants twenty buzzes. */
+/**
+ * The size ramp.
+ *
+ * `1.39` puts the focused chip at 64px against the 46px the CSS gives it, and
+ * `0.42` is a steep enough falloff that the pair either side read as peripheral
+ * rather than as equals: 64px, 45px, 35px.
+ */
+const FOCUS_SCALE = 1.39;
+const SCALE_FALLOFF = 0.42;
+
+/**
+ * Where the band ends.
+ *
+ * Full opacity out to `FADE_FROM` and gone by `FADE_TO`, which is what holds
+ * the answer at two either side. The fade has to finish past the last emoji
+ * anybody is meant to see rather than at it — a chip that appeared at its
+ * final opacity would pop into the band as the dial turned, and the third one
+ * along is only ever on screen while it is on its way in or out.
+ */
+const FADE_FROM = 1.4;
+const FADE_TO = 3;
+
+/* --------------------------------------------------------------------------
+   The release
+
+   The dial does not coast. Letting go picks the detent it is going to land on
+   there and then, and the frames after that are an ease onto that one number.
+
+   It used to hand the residual velocity to a friction decay and let the two
+   discover a stopping point between them, which is how a picker drifts: at
+   0.93 a frame a firm flick is worth about fourteen frames of travel, so the
+   emoji you released on was rarely the emoji you got. Deciding first also
+   means the throw can be bounded, which friction cannot be.
+   -------------------------------------------------------------------------- */
+
+/**
+ * Below this, letting go means "stop here" rather than "carry on".
+ *
+ * Without it every release throws something, including the slow deliberate
+ * drag somebody uses to land on one particular emoji — which arrived one past
+ * it, every time. Placing carefully and flicking are two different gestures and
+ * this is the line between them. In emoji per frame.
+ */
+const FLICK_MIN = 0.12;
+/** Frames of glide a release is credited with, for choosing its target. */
+const PROJECTION = 6;
+/** The most a single flick may carry, in emoji. A drag is how you go further. */
+const MAX_COAST = 3;
+/** Share of the remaining gap closed each frame — ~170ms to arrive. */
+const APPROACH = 0.22;
+/** A fast sweep crosses a lot of detents; nobody wants a buzz for each. */
 const TICK_SPEED_LIMIT = 0.35;
 /** Enough travel to count as a spin rather than a tap. */
 const TAP_SLOP = 6;
@@ -113,6 +163,11 @@ export default function EmojiDial({
    */
   const motion = useRef({
     index: 0,
+    /** The detent it is heading for. Always a whole number. */
+    target: 0,
+    /** Where it was at the end of the last frame, for measuring how fast it
+     *  is actually moving — see the tick below. */
+    lastFrameIndex: 0,
     velocity: 0,
     dragging: false,
     pointerX: 0,
@@ -136,21 +191,17 @@ export default function EmojiDial({
   disabledRef.current = disabled;
 
   /**
-   * Read once and kept, not asked for sixty times a second.
+   * The setting, read once a gesture rather than once a frame.
    *
-   * `matchMedia` allocates a fresh MediaQueryList on every call, and the loop
-   * below needs this on every frame to decide whether the fling and the snap's
-   * overshoot are allowed to happen at all.
+   * `prefersReducedMotion` calls matchMedia, which allocates a MediaQueryList
+   * each time — fine at the two places a gesture starts and ends, not fine
+   * sixty times a second inside the loop. So the loop reads this cache and the
+   * pointer handlers refresh it, which is often enough: nobody changes the
+   * setting mid-flick.
    */
   const reducedRef = useRef(false);
   useEffect(() => {
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const sync = () => {
-      reducedRef.current = query.matches;
-    };
-    sync();
-    query.addEventListener('change', sync);
-    return () => query.removeEventListener('change', sync);
+    reducedRef.current = prefersReducedMotion();
   }, []);
 
   /**
@@ -167,6 +218,8 @@ export default function EmojiDial({
     const m = motion.current;
     if (m.dragging || wrapIndex(m.index, n) === target) return;
     m.index = target;
+    m.target = target;
+    m.lastFrameIndex = target;
     m.velocity = 0;
     m.detent = target;
   }, [value, emojis, n]);
@@ -182,26 +235,27 @@ export default function EmojiDial({
     const m = motion.current;
 
     if (!m.dragging) {
-      m.index += m.velocity;
-      m.velocity *= FRICTION;
-      if (Math.abs(m.velocity) < SETTLE) {
-        m.velocity = 0;
-        const target = Math.round(m.index);
-        const gap = target - m.index;
-        if (Math.abs(gap) < 0.0008) m.index = target;
-        else m.index += gap * (reducedRef.current ? 1 : SNAP);
-      }
+      const gap = m.target - m.index;
+      if (Math.abs(gap) < 0.0008) m.index = m.target;
+      else m.index += gap * (reducedRef.current ? 1 : APPROACH);
     }
+
+    // How far it actually moved since the last frame, which is not the same as
+    // `velocity`: that is the drag's own figure and reads zero while the dial
+    // is easing onto a target. Pressing End travels thirty-one detents under
+    // the ease, and against `velocity` every one of them would have buzzed.
+    const speed = Math.abs(m.index - m.lastFrameIndex);
+    m.lastFrameIndex = m.index;
 
     const landed = wrapIndex(m.index, n);
     if (landed !== m.detent) {
       m.detent = landed;
       const glyph = emojisRef.current[landed];
-      // A detent you can feel, but only once the spin has slowed enough that
-      // each one is a separate event rather than a buzz.
-      if (Math.abs(m.velocity) < TICK_SPEED_LIMIT && typeof navigator.vibrate === 'function') {
-        navigator.vibrate(6);
-      }
+      // A detent you can feel, but only once it has slowed enough that each one
+      // is a separate event rather than a buzz. `tick` is the app's haptic and
+      // already declines under reduced motion — a buzz against the palm is the
+      // same class of stimulus the setting is about.
+      if (speed < TICK_SPEED_LIMIT) tick(6);
       lens.classList.add(styles.lensTick);
       window.setTimeout(() => lens.classList.remove(styles.lensTick), 90);
       if (liveRef.current) liveRef.current.textContent = labelsRef.current[glyph] ?? glyph;
@@ -217,9 +271,9 @@ export default function EmojiDial({
     face.style.width = face.style.height = `${RADIUS * 2}px`;
     face.style.left = `${hubX - RADIUS}px`;
     face.style.top = `${hubY - RADIUS}px`;
-    stop.style.top = `${CROWN + 34}px`;
-    lens.style.left = `${hubX - 28}px`;
-    lens.style.top = `${CROWN - 28}px`;
+    stop.style.top = `${CROWN + 38}px`;
+    lens.style.left = `${hubX - 32}px`;
+    lens.style.top = `${CROWN - 32}px`;
 
     for (let i = 0; i < n; i++) {
       const delta = ringDelta(i, m.index, n);
@@ -228,11 +282,14 @@ export default function EmojiDial({
       const notch = notchRefs.current[i];
 
       if (notch) {
-        if (away > CULL + 3) {
+        // The notches run wider than the emoji do. They are what says the rim
+        // carries on past the band, and the ones out at the edges are clipped
+        // by the wrapper rather than faded out here.
+        if (away > 6) {
           notch.style.opacity = '0';
         } else {
           const a = -Math.PI / 2 + delta * STEP;
-          notch.style.opacity = String(0.3 * Math.max(0, 1 - away / (CULL + 3)));
+          notch.style.opacity = String(0.3 * Math.max(0, 1 - away / 6));
           notch.style.transform =
             `translate(${hubX + (RADIUS - NOTCH_INSET) * Math.cos(a)}px,` +
             `${hubY + (RADIUS - NOTCH_INSET) * Math.sin(a)}px)` +
@@ -241,16 +298,18 @@ export default function EmojiDial({
       }
 
       if (!pip) continue;
-      if (away > CULL + 1.2) {
+      if (away > FADE_TO) {
         pip.style.opacity = '0';
         pip.style.pointerEvents = 'none';
         continue;
       }
       const a = -Math.PI / 2 + delta * STEP;
-      pip.style.opacity = String(Math.max(0, 1 - away / (CULL + 1.4)));
+      pip.style.opacity = String(
+        Math.max(0, 1 - Math.max(0, away - FADE_FROM) / (FADE_TO - FADE_FROM)),
+      );
       pip.style.transform =
         `translate(${hubX + RADIUS * Math.cos(a)}px,${hubY + RADIUS * Math.sin(a)}px)` +
-        ` scale(${1.28 / (1 + away * 0.3)})`;
+        ` scale(${FOCUS_SCALE / (1 + away * SCALE_FALLOFF)})`;
       // Under the lens the chip drops its own well so the sky face shows
       // through it, and has to clear the neighbours either side — they are
       // opaque, they overlap it, and at the default paint order their rims
@@ -285,6 +344,7 @@ export default function EmojiDial({
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (disabledRef.current) return;
     const m = motion.current;
+    reducedRef.current = prefersReducedMotion();
     trackRef.current?.setPointerCapture(event.pointerId);
     m.dragging = true;
     m.velocity = 0;
@@ -327,7 +387,17 @@ export default function EmojiDial({
     const m = motion.current;
     if (!m.dragging) return;
     m.dragging = false;
-    if (reducedRef.current) m.velocity = 0;
+
+    // Where the flick was heading, rounded to a real detent and then held to
+    // MAX_COAST of wherever the finger actually left it. The clamp is what
+    // makes the control predictable: however hard it is thrown, the emoji you
+    // let go on is at most three away from the one you get.
+    const flicked = Math.abs(m.velocity) >= FLICK_MIN;
+    const glide = reducedRef.current || !flicked ? 0 : m.velocity * PROJECTION;
+    const from = Math.round(m.index);
+    m.target = Math.max(from - MAX_COAST, Math.min(from + MAX_COAST, Math.round(m.index + glide)));
+    m.velocity = 0;
+
     // A press that never went anywhere is a press on whatever is under the
     // lens, not a spin that stopped early.
     if (m.travel < TAP_SLOP) commit();
@@ -340,21 +410,22 @@ export default function EmojiDial({
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (disabledRef.current) return;
+    reducedRef.current = prefersReducedMotion();
     const m = motion.current;
     switch (event.key) {
       case 'ArrowRight':
       case 'ArrowDown':
-        m.index = Math.round(m.index) + 1;
+        m.target = Math.round(m.target) + 1;
         break;
       case 'ArrowLeft':
       case 'ArrowUp':
-        m.index = Math.round(m.index) - 1;
+        m.target = Math.round(m.target) - 1;
         break;
       case 'Home':
-        m.index = 0;
+        m.target = 0;
         break;
       case 'End':
-        m.index = n - 1;
+        m.target = n - 1;
         break;
       case 'Enter':
       case ' ':
