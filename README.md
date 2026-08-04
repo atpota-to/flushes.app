@@ -183,6 +183,25 @@ deployments get a `client_id` matching the origin they're actually served from.
 The allowlist that bounds what a Host header may claim is `isAllowedHost` in
 `src/lib/site-url.ts` — see [Domains](#domains) below.
 
+### Signing in versus getting an account
+
+`/login` has two faces and one code path. Signing in resolves a handle or a DID
+to its PDS; getting an account skips resolution and hands `signIn()` a server's
+base URL instead — a PDS or entryway URL is the third identifier the OAuth
+client accepts, and `OAuthResolver.resolve` routes anything matching
+`^https?://` to the service directly. There is no account yet, so no
+`login_hint` goes out and the server shows its own sign-in-or-register page.
+Whoever comes back is authorized like anybody who typed a handle: same
+`/auth/callback`, same scope, same session.
+
+Flushes therefore never creates an account, and could not: registration belongs
+to the PDS, behind its own terms and anti-abuse checks. All this app contributes
+is the list of servers to choose between, in `src/lib/pds-hosts.ts`. Adding one
+is a single entry and needs no other change — it only has to be a real PDS or
+entryway with open registration that speaks OAuth. Anyone running their own can
+skip the list entirely and sign in with its address in the handle field, which
+is the same call with the same result.
+
 ### The wider OAuth scope, and what it breaks
 
 `SCOPE` in `src/lib/oauth/scopes.ts` now names three collections instead of one:
