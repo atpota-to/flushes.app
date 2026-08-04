@@ -7,7 +7,7 @@ export const WithComment = () => (
       donation={{
         id: '48213',
         amountUsd: 25,
-        createdAt: '2026-07-28T14:02:00.000Z',
+        createdAt: '2024-05-15T10:02:00.000Z',
         comment: 'For everyone who ever needed a door that locks.',
         handle: 'wren.bsky.social',
       }}
@@ -22,7 +22,7 @@ export const NoComment = () => (
       donation={{
         id: '48214',
         amountUsd: 10,
-        createdAt: '2026-07-28T09:41:00.000Z',
+        createdAt: '2024-05-15T06:41:00.000Z',
         comment: null,
         handle: 'marlow.bsky.social',
       }}
@@ -37,7 +37,7 @@ export const Anonymous = () => (
       donation={{
         id: '48215',
         amountUsd: 5,
-        createdAt: '2026-07-27T22:15:00.000Z',
+        createdAt: '2024-05-14T22:15:00.000Z',
         comment: 'anonymous, but cheering',
         handle: null,
       }}
@@ -52,7 +52,7 @@ export const Large = () => (
       donation={{
         id: '48216',
         amountUsd: 500,
-        createdAt: '2026-07-26T11:00:00.000Z',
+        createdAt: '2024-05-13T11:00:00.000Z',
         comment: null,
         handle: 'quinn.bsky.social',
       }}
@@ -67,7 +67,7 @@ export const AsAList = () => (
       donation={{
         id: '48213',
         amountUsd: 25,
-        createdAt: '2026-07-28T14:02:00.000Z',
+        createdAt: '2024-05-15T10:02:00.000Z',
         comment: 'For everyone who ever needed a door that locks.',
         handle: 'wren.bsky.social',
       }}
@@ -76,7 +76,7 @@ export const AsAList = () => (
       donation={{
         id: '48214',
         amountUsd: 10,
-        createdAt: '2026-07-28T09:41:00.000Z',
+        createdAt: '2024-05-15T06:41:00.000Z',
         comment: null,
         handle: 'marlow.bsky.social',
       }}
@@ -85,7 +85,7 @@ export const AsAList = () => (
       donation={{
         id: '48215',
         amountUsd: 5,
-        createdAt: '2026-07-27T22:15:00.000Z',
+        createdAt: '2024-05-14T22:15:00.000Z',
         comment: 'anonymous, but cheering',
         handle: null,
       }}

@@ -12,19 +12,8 @@ export const Open = () => (
   <ComposeFlushModal isOpen onClose={noop} onPost={onPost} />
 );
 
-/**
- * `checkBeforePost` returning a string blocks the post and shows it. The rate
- * limit lives on the page rather than in here, because it is derived from the
- * feed the page holds.
- */
-export const RateLimited = () => (
-  <ComposeFlushModal
-    isOpen
-    onClose={noop}
-    onPost={onPost}
-    checkBeforePost={() => 'One flush every couple of minutes, please.'}
-  />
-);
+// `checkBeforePost` has no story here on purpose: it only fires on submit, so
+// at rest it renders pixel-identical to Open. See NOTES.md.
 
 /**
  * Closed renders nothing — the state a page sits in most of the time. An

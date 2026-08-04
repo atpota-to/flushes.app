@@ -7,7 +7,7 @@ const FLUSH = {
   uri: 'at://did:plc:7hq2yzvk4m3n/im.flushing.record/3kv2p9qxwz1',
   text: 'Third one today. No notes.',
   emoji: '🚽',
-  created_at: '2026-08-03T08:55:00.000Z',
+  created_at: '2024-05-15T08:55:00.000Z',
 };
 
 /** Editing an existing flush — the text and emoji arrive filled in. */

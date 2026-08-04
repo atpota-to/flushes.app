@@ -27,7 +27,7 @@ const REPLIES = [
     emoji: '🎉',
     rootUri: SUBJECT.uri,
     parentUri: SUBJECT.uri,
-    createdAt: '2026-08-03T09:14:00.000Z',
+    createdAt: '2024-05-15T09:14:00.000Z',
     depth: 0,
   },
   {
@@ -38,7 +38,7 @@ const REPLIES = [
     text: 'Adding this to the record.',
     rootUri: SUBJECT.uri,
     parentUri: SUBJECT.uri,
-    createdAt: '2026-08-03T10:02:00.000Z',
+    createdAt: '2024-05-15T10:02:00.000Z',
     depth: 0,
   },
 ];

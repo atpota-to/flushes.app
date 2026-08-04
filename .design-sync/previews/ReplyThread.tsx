@@ -21,7 +21,7 @@ const REPLIES = [
     emoji: '🎉',
     rootUri: ROOT.uri,
     parentUri: ROOT.uri,
-    createdAt: '2026-08-03T09:14:00.000Z',
+    createdAt: '2024-05-15T09:14:00.000Z',
     depth: 0,
   },
   {
@@ -31,7 +31,7 @@ const REPLIES = [
     text: 'It was a whole thing. Thank you.',
     rootUri: ROOT.uri,
     parentUri: ref(1).uri,
-    createdAt: '2026-08-03T09:21:00.000Z',
+    createdAt: '2024-05-15T09:21:00.000Z',
     depth: 1,
   },
   {
@@ -42,7 +42,7 @@ const REPLIES = [
     emoji: '🧻',
     rootUri: ROOT.uri,
     parentUri: ref(1).uri,
-    createdAt: '2026-08-03T10:02:00.000Z',
+    createdAt: '2024-05-15T10:02:00.000Z',
     depth: 1,
   },
   {
@@ -52,7 +52,7 @@ const REPLIES = [
     text: 'Solidarity.',
     rootUri: ROOT.uri,
     parentUri: ROOT.uri,
-    createdAt: '2026-08-03T11:40:00.000Z',
+    createdAt: '2024-05-15T11:40:00.000Z',
     depth: 0,
   },
 ];
@@ -103,9 +103,11 @@ export const NoReplies = () => (
  */
 export const WithError = () => (
   <div style={{ maxWidth: '44rem' }}>
+    {/* One reply, not the full thread: the alert renders below the composer,
+        and a four-deep thread pushes both past the bottom of the card. */}
     <ReplyThread
       root={ROOT}
-      replies={REPLIES}
+      replies={REPLIES.slice(0, 1)}
       signedIn
       onReply={onReply}
       error="That reply didn't go through. Your draft is still here."

@@ -29,5 +29,6 @@ export const AtRest = () => (
   </>
 );
 
-/** The surface alone, with nothing over it. */
-export const SurfaceOnly = () => <Waterline />;
+// No "surface alone" story: the waterline rests LOW and rises with scroll, so
+// on a card with nothing in it the surface sits below the crop and the cell is
+// blank. It only reads with something floating on it.

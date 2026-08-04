@@ -108,3 +108,17 @@ it before recording it.)*
   reads it.
 - `ThemeToggle` / `SoundToggle` have exactly one look each; a second cell just
   trips validate's `variantsIdentical`. One cell each is correct.
+- **The capture harness freezes the browser clock to `2024-05-15T12:00:00Z`**
+  (`package-capture.mjs`, `page.clock.setFixedTime`). Any fixture date must be
+  RELATIVE TO THAT, not to today: dates in the real present are in the future
+  as far as the card is concerned, and every relative timestamp collapses to
+  "just now". `ContributionGraph` is the exception — it takes an explicit
+  `today` prop and never reads the clock.
+- **The card viewport crops at ~700px.** A component whose interesting part
+  renders BELOW a long body (ReplyThread's error alert sits under the
+  composer, under the whole thread) needs a shorter body in that cell, not a
+  taller viewport — the viewport override applies to every cell at once.
+- `ComposeFlushModal`'s `checkBeforePost` has no story: it fires on submit
+  only, so at rest it is pixel-identical to `Open`. Same for `ReactionBar`'s
+  `signedIn={false}`, which is kept because the READ-but-not-press distinction
+  is worth documenting even though it barely differs visually.
