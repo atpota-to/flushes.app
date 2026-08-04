@@ -134,13 +134,24 @@ const OG_WALL =
   'url("data:image/svg+xml,%3Csvg%20xmlns%3D\'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg\'%20width%3D\'80\'%20height%3D\'80\'%3E%3Cdefs%3E%3ClinearGradient%20id%3D\'f\'%20x1%3D\'0\'%20y1%3D\'0\'%20x2%3D\'0\'%20y2%3D\'1\'%3E%3Cstop%20offset%3D\'0\'%20stop-color%3D\'%23e4f2fc\'%2F%3E%3Cstop%20offset%3D\'0.62\'%20stop-color%3D\'%23dfeffb\'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D\'80\'%20height%3D\'80\'%20fill%3D\'%23d6e9f7\'%2F%3E%3Crect%20x%3D\'14\'%20y%3D\'14\'%20width%3D\'52\'%20height%3D\'52\'%20rx%3D\'9\'%20fill%3D\'url(%23f)\'%20transform%3D\'rotate(45%2040%2040)\'%2F%3E%3Crect%20x%3D\'-26\'%20y%3D\'-26\'%20width%3D\'52\'%20height%3D\'52\'%20rx%3D\'9\'%20fill%3D\'%23ddeefb\'%20transform%3D\'rotate(45%200%200)\'%2F%3E%3Crect%20x%3D\'54\'%20y%3D\'-26\'%20width%3D\'52\'%20height%3D\'52\'%20rx%3D\'9\'%20fill%3D\'%23ddeefb\'%20transform%3D\'rotate(45%2080%200)\'%2F%3E%3Crect%20x%3D\'-26\'%20y%3D\'54\'%20width%3D\'52\'%20height%3D\'52\'%20rx%3D\'9\'%20fill%3D\'%23ddeefb\'%20transform%3D\'rotate(45%200%2080)\'%2F%3E%3Crect%20x%3D\'54\'%20y%3D\'54\'%20width%3D\'52\'%20height%3D\'52\'%20rx%3D\'9\'%20fill%3D\'%23ddeefb\'%20transform%3D\'rotate(45%2080%2080)\'%2F%3E%3C%2Fsvg%3E")';
 
 /**
- * --cap-well, verbatim: the hard-edged glass cap that ends in a shine line at
- * 45%, plus the off-centre porcelain highlight. It is what makes a round well
- * read as glazed rather than as a flat disc, and satori renders both layers.
- * The alphas are the light theme's --cap-hi (0.48) and --well-a (0.7).
+ * --cap-well, verbatim: the domed glass cap that ends in a hard shine line,
+ * the bounce light along the underside, and the off-centre porcelain
+ * highlight. It is what makes a round well read as glazed rather than as a
+ * flat disc, and satori renders all three layers.
+ *
+ * The alphas are the light theme's --cap-hi (0.48), --bounce-a (0.42 of that,
+ * so 0.2016) and --well-a (0.7); the geometry is --well-curve (78%) with
+ * --cap-ry / --cap-cy (59% / -14%).
+ *
+ * Two things satori's gradient parser rejects, both of which the CSS is
+ * written the long way round to avoid: a bare `0` stop position, and the
+ * `<colour> 0% 24%` double-position shorthand. Every stop below therefore
+ * carries an explicit %, and the flat hold at the top of the cap is spelled
+ * as two stops of the same colour. Keep it that way — the failure is a
+ * throw at render time, which in an OG route means no image at all.
  */
 const OG_CAP_WELL =
-  'linear-gradient(180deg, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0.24) 45%, rgba(255, 255, 255, 0) 46%), radial-gradient(130% 100% at 30% 20%, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0) 58%)';
+  'radial-gradient(78% 59% at 50% -14%, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0.48) 24%, rgba(255, 255, 255, 0.24) 97%, rgba(255, 255, 255, 0) 98%), radial-gradient(115% 42% at 50% 116%, rgba(255, 255, 255, 0.2016), rgba(255, 255, 255, 0) 72%), radial-gradient(130% 100% at 30% 20%, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0) 58%)';
 
 /**
  * Geometry, at twice the app's own numbers.
