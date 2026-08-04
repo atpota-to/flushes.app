@@ -10,10 +10,11 @@
 
 /* ==========================================================================
    Skeleton primitives
-   A placeholder is a soft pill in --skeleton with a highlight band sweeping
-   through it. The tokens are themed in globals.css, so there are no literal
-   fallbacks here and no theme blocks: the dark palette arrives on --skeleton
-   and --skeleton-highlight by itself.
+   A placeholder is a soft pill in --skeleton. A bare one pulses; one inside a
+   composed card goes still and the card fills with water instead — see
+   "Filling, not shimmering" below. The tokens are themed in globals.css, so
+   there are no literal fallbacks here and no theme blocks: the dark palette
+   arrives on --skeleton by itself.
    ========================================================================== */
 
 .skeleton {
@@ -21,27 +22,15 @@
   flex-shrink: 0;
   /* Rule 3: nothing sharper than a pill here. Skeleton.tsx passes its `radius`
      prop through the style attribute (default 4px), so only !important can
-     reach it, and the .tsx is not ours to edit this pass. A 999px radius
-     collapses to a circle on the square avatar blocks, so the callers asking
-     for radius="50%" still get what they wanted. */
+     reach it. A 999px radius collapses to a circle on the square avatar
+     blocks, so the callers asking for radius="50%" still get what they
+     wanted. */
   border-radius: var(--r-pill) !important;
   background-color: var(--skeleton);
-  /* Ends match --skeleton so the tile is seamless: the global `shimmer`
-     travels exactly two tile widths per cycle and therefore loops without a
-     visible jump, at any element width. */
-  background-image: linear-gradient(
-    90deg,
-    var(--skeleton) 0%,
-    var(--skeleton-highlight) 50%,
-    var(--skeleton) 100%
-  );
-  background-size: 420px 100%;
-  background-repeat: repeat-x;
-  background-position: -420px 0;
-  /* Linear, not a spring: an eased infinite loop stutters at the seam. The
-     duration is outside the --dur-* scale on purpose — that scale tops out at
-     520ms, which is for arrivals, not for an ambient loop. */
-  animation: var(--kf-shimmer) 1.4s linear infinite;
+  /* A quiet pulse, for a bar standing on its own somewhere with no card around
+     it. Inside a composed skeleton this is switched off — see .feedRow below,
+     where the card fills with water and two loops at once would be a mess. */
+  animation: var(--kf-skeleton-pulse) 1.6s ease-in-out infinite;
 }
 
 /* Repeated locally rather than left to the global reduced-motion rule, so the
@@ -49,7 +38,71 @@
 @media (prefers-reduced-motion: reduce) {
   .skeleton {
     animation: none;
-    background-image: none;
+  }
+}
+
+/* ==========================================================================
+   Filling, not shimmering
+
+   A placeholder card fills with water and drains, on a loop, instead of having
+   a highlight swept across every bar in it.
+
+   One animated layer per card rather than one per bar. A feed row holds four
+   bars and the old shimmer animated a background-position on each of them, so
+   six placeholder rows meant twenty-four animated elements; this is six, and
+   they are composited transforms rather than background repaints.
+
+   The water is mixed from --sky rather than taken from --skeleton-highlight,
+   because it has to sit legibly over two different grounds — the card and the
+   bars on it — in both palettes, and --sky is one of the few tokens that does
+   not flip.
+   ========================================================================== */
+.filling {
+  position: relative;
+  /* Clips the level to the card's own corners. Nothing in a placeholder
+     overflows it, so there is nothing else to lose. */
+  overflow: hidden;
+}
+
+.filling::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--sky) 26%, transparent),
+    color-mix(in srgb, var(--sky) 14%, transparent)
+  );
+  /* The meniscus, drawn on the water's own top edge so it travels with it. */
+  box-shadow: inset 0 2px 0 color-mix(in srgb, #fff 55%, transparent);
+  transform: translateY(100%);
+  animation: skeletonFill 2.6s ease-in-out infinite;
+}
+
+/* Fills, holds a moment at the brim, then drains — and the hold is what keeps
+   it from reading as a metronome. Deliberately outside the --dur-* scale, like
+   the shimmer it replaces: that scale tops out at 520ms and is for arrivals,
+   not for an ambient loop. */
+@keyframes skeletonFill {
+  0%, 6%    { transform: translateY(100%); }
+  52%, 66%  { transform: translateY(0); }
+  100%      { transform: translateY(100%); }
+}
+
+/* The bars go still inside a filling card: the water is the loading signal
+   there, and a pulse underneath it is a second one saying the same thing. */
+.filling .skeleton {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filling::after {
+    animation: none;
+    /* Parked at a level rather than hidden. The card still reads as a
+       placeholder that is waiting, which is the whole job. */
+    transform: translateY(55%);
   }
 }
 
@@ -79,6 +132,22 @@
   box-shadow: var(--sh-2);
   animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
 }
+
+/* The water is staggered the same way the cards arrive, so a list of
+   placeholders reads as a wave filling rather than as six bowls on one timer.
+   The delay lands on the ::after, not the card — the card's own entrance
+   stagger below is a separate thing and both have to keep their own. */
+.feedRow:nth-child(2)::after { animation-delay: -0.35s; }
+.feedRow:nth-child(3)::after { animation-delay: -0.70s; }
+.feedRow:nth-child(4)::after { animation-delay: -1.05s; }
+.feedRow:nth-child(5)::after { animation-delay: -1.40s; }
+.feedRow:nth-child(6)::after { animation-delay: -1.75s; }
+.feedRow:nth-child(n + 7)::after { animation-delay: -2.10s; }
+
+.statCard:nth-child(2)::after { animation-delay: -0.4s; }
+.statCard:nth-child(3)::after { animation-delay: -0.8s; }
+.statCard:nth-child(4)::after { animation-delay: -1.2s; }
+.statCard:nth-child(n + 5)::after { animation-delay: -1.6s; }
 
 /* Same stagger as .feedItem, capped at eight so a long list does not crawl. */
 .feedRow:nth-child(2) { animation-delay: 40ms; }
