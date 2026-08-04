@@ -274,8 +274,14 @@ export const OG_STYLES: { page: CSSProperties; card: CSSProperties } = {
  * bar on screen. On the site itself the wordmark is the way home and belongs
  * where a reader reaches first; on a card there is nowhere to go, the subject is
  * what the reader came for, and the logo is the signature at the end of it.
+ *
+ * Only the two cards that are ABOUT somebody draw this. The site card has no
+ * subject to introduce and nothing under a bar but itself, so it carries the
+ * lockup directly and skips the chrome — a simulated navigation bar around the
+ * site's own name is set dressing, and it costs the tagline the room to be the
+ * size it should be.
  */
-export function ogNavPill(leading: ReactElement): ReactElement {
+export function ogNavPill(identity: ReactElement): ReactElement {
   return createElement(
     'div',
     {
@@ -297,56 +303,9 @@ export function ogNavPill(leading: ReactElement): ReactElement {
     createElement(
       'div',
       { style: { display: 'flex', alignItems: 'center', gap: 16, flexShrink: 0 } },
-      leading,
+      identity,
     ),
     ogLockup(44),
-  );
-}
-
-/**
- * The site's sections, for the one card with no identity to lead with.
- *
- * The home and about pages are about the app rather than about a person, so the
- * bar's left-hand end carries what the app has in it. This is the only card
- * where these read as information rather than as three buttons that cannot be
- * pressed.
- */
-export function ogNavDestinations(): ReactElement {
-  const destination = (label: string, current: boolean) =>
-    createElement(
-      'div',
-      {
-        key: label,
-        style: {
-          display: 'flex',
-          flexShrink: 0,
-          alignItems: 'center',
-          borderRadius: 999,
-          padding: '12px 30px',
-          fontSize: 30,
-          fontWeight: 800,
-          ...(current
-            ? {
-                backgroundColor: OG_PALETTE.sky,
-                color: OG_PALETTE.onSky,
-                boxShadow: `0 4px 0 ${OG_PALETTE.skyShadow}, inset 0 2px 0 ${OG_PALETTE.bevel}`,
-              }
-            : {
-                backgroundColor: OG_PALETTE.panel2,
-                backgroundImage: OG_CAP,
-                color: OG_PALETTE.ink2,
-              }),
-        },
-      },
-      label,
-    );
-
-  return createElement(
-    'div',
-    { style: { display: 'flex', alignItems: 'center', gap: 12 } },
-    destination('Feed', true),
-    destination('Stats', false),
-    destination('About', false),
   );
 }
 

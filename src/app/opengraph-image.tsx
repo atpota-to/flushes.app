@@ -7,11 +7,18 @@
  * card that predates the redesign and carried a tagline the site had stopped
  * using.
  *
- * It is the masthead, in the frame the other two cards use: the navigation pill
- * across the top, then the tagline, the line under it, and the stance chip —
- * the same three things the home page opens with, in the same order, from the
- * same constants. The trans flag is on the card because it is on the page, and
- * because the fundraiser is the reason the page has a stance to state.
+ * It is the masthead: the lockup, the tagline, the line under it, and the stance
+ * chip beside the fundraiser's short ask — what the home page opens with, in the
+ * order it opens with them, from the same constants. The trans flag is on the
+ * card because it is on the page, and because the fundraiser is the reason the
+ * page has a stance to state.
+ *
+ * No navigation bar, unlike the flush and profile cards. There it earns its
+ * height: it is where the handle lives, and drawing the app around a row or a
+ * stat panel is what makes those cards read as a place rather than as a graphic
+ * about one. This card has no subject to introduce and nothing under the bar but
+ * itself — simulated chrome around the site's own name is set dressing, and it
+ * would push the tagline into a strip when the tagline is the whole point.
  *
  * No data, no lookups: this one is generated at build and served as a file.
  */
@@ -20,8 +27,7 @@ import type { ReactElement } from 'react';
 import { ALL_GENDER_LINE, SHORT_ASK, TRANS_FLAG } from '@/lib/fundraiser';
 import {
   ogChip,
-  ogNavDestinations,
-  ogNavPill,
+  ogLockup,
   renderOgCard,
   OG_PALETTE,
   OG_SIZE,
@@ -53,27 +59,23 @@ export default async function SiteOgImage(): Promise<Response> {
 
 function siteCard(): ReactElement {
   return (
-    <div style={OG_STYLES.page}>
-      {/* Nobody to introduce here, so the bar's leading end carries what the
-          app has in it instead. */}
-      {ogNavPill(ogNavDestinations())}
-
+    // The roomier margin the single-panel cards were drawn with. The 28px on
+    // `OG_STYLES.page` is sized for the cards that carry a navigation bar, where
+    // the wall is a margin around the app; with one panel on it the wall is a
+    // mount around a card and wants the extra.
+    <div style={{ ...OG_STYLES.page, padding: '36px 36px 48px' }}>
       <div
         style={{
-          flex: 1,
-          display: 'flex',
-          flexDirection: 'column',
+          ...OG_STYLES.card,
           alignItems: 'center',
           justifyContent: 'center',
-          marginTop: 28,
-          backgroundColor: OG_PALETTE.panel,
-          backgroundImage: OG_STYLES.card.backgroundImage,
-          borderRadius: 44,
-          padding: '32px 56px',
-          boxShadow: `0 12px 0 ${OG_PALETTE.shadow}, inset 0 2px 0 ${OG_PALETTE.bevel}`,
-          overflow: 'hidden',
+          padding: '36px 56px',
         }}
       >
+        {/* The lockup leads, at the size a signature takes when it is the only
+            thing standing for the site — there is no bar to carry it now. */}
+        <div style={{ display: 'flex', flexShrink: 0, marginBottom: 30 }}>{ogLockup(62)}</div>
+
         {/* One element per line, and the break chosen here rather than found by
             the layout. satori gives a wrapping box the height of a single line
             — as a flex container, as a block, and as a block with a definite
@@ -101,7 +103,7 @@ function siteCard(): ReactElement {
               key={line}
               style={{
                 display: 'flex',
-                fontSize: 96,
+                fontSize: 92,
                 fontWeight: 800,
                 lineHeight: 1.06,
                 letterSpacing: '-0.02em',
@@ -117,8 +119,8 @@ function siteCard(): ReactElement {
           style={{
             display: 'flex',
             flexShrink: 0,
-            marginTop: 20,
-            fontSize: 46,
+            marginTop: 18,
+            fontSize: 44,
             fontWeight: 700,
             color: OG_PALETTE.ink2,
           }}
@@ -129,7 +131,7 @@ function siteCard(): ReactElement {
         {/* The stance and the ask, as the masthead pairs them: the flag rides
             the stance the way it does on the page, and the fundraiser is named
             beside it rather than drawn as a button nobody can press. */}
-        <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0, gap: 16, marginTop: 28 }}>
+        <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0, gap: 16, marginTop: 26 }}>
           {ogChip(ALL_GENDER_LINE, 34, TRANS_FLAG)}
           {ogChip(SHORT_ASK, 34)}
         </div>
