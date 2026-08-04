@@ -1733,12 +1733,6 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <p className={styles.timezoneNote}>
-            Peak Flush Hour comes from your device&rsquo;s clock. A flush records
-            the instant it happened but not the timezone it happened in, so
-            opening this page from another continent shifts the hour.
-          </p>
-
           <button
             className={styles.shareWrappedButton}
             onClick={() => {

@@ -12,9 +12,9 @@
 
    The second is that this page does NOT become two masonry columns at 1080px
    the way About does. About is a set of unrelated facts and reads fine in any
-   order; this is one argument in four parts, and splitting it into columns
-   lets somebody read the ask, then the caveat, then the thing the caveat was
-   about. One column, held to a reading measure.
+   order; this is one argument in three parts — the ask, what the bills do, who
+   the money reaches — and splitting it into columns lets somebody read them
+   out of order. One column, held to a reading measure.
    ========================================================================== */
 
 .container {
@@ -59,7 +59,7 @@
 /* ==========================================================================
    The appeal
    The one card on the page with a tinted ground. --sky-softer rather than a
-   --sky fill: this holds three paragraphs of body text, and the logo blue is a
+   --sky fill: this holds a paragraph of body text, and the logo blue is a
    ground for glyphs and fills, not a surface to set a paragraph on.
    ========================================================================== */
 .appeal {
@@ -75,28 +75,21 @@
   animation: var(--kf-squish-in) var(--dur-3) var(--spring) 60ms backwards;
 }
 
-/* The two setup sentences. One step up from body copy, because they are the
-   argument rather than the detail, and they are short enough to carry it. */
+/* The whole statement, in one paragraph. Body copy — the same size, weight
+   and leading as the prose in the sections below, so the argument reads as
+   writing rather than as a pull quote. It used to be three paragraphs a size
+   up and bold, which shouted at somebody who had not been told anything yet;
+   the card's tinted ground already marks this out as the appeal. */
 .lead {
   margin: 0;
-  max-width: 54ch;
-  font-size: var(--text-lg);
-  font-weight: 600;
-  line-height: 1.55;
+  /* `.section p`'s measure, not a tighter one. This was 54ch when it was a
+     size up — the same measure in bigger type. At body size that reads as the
+     appeal wrapping early next to the prose right under it. */
+  max-width: 66ch;
+  font-size: var(--text-base);
+  font-weight: 500;
+  line-height: 1.7;
   color: var(--ink);
-  overflow-wrap: break-word;
-}
-
-/* The ask itself. Same size as the setup and a shade quieter in colour: it is
-   the sentence that matters and it should not also be the sentence that
-   shouts. The button under it is the emphasis. */
-.ask {
-  margin: 0;
-  max-width: 54ch;
-  font-size: var(--text-lg);
-  font-weight: 600;
-  line-height: 1.55;
-  color: var(--ink-2);
   overflow-wrap: break-word;
 }
 
@@ -137,20 +130,6 @@
 .donateButton:active {
   transform: translateY(var(--squish));
   box-shadow: 0 0 0 var(--sky-shadow);
-}
-
-/* Where the money goes, in small type under everything else. Small because it
-   is a reassurance rather than a pitch — but present, because "we do not
-   handle the money" is the single most useful thing this page can tell
-   somebody who is deciding. */
-.note {
-  margin: 0;
-  max-width: 60ch;
-  font-size: var(--text-sm);
-  font-weight: 500;
-  line-height: 1.6;
-  color: var(--ink-3);
-  overflow-wrap: break-word;
 }
 
 /* ==========================================================================
@@ -305,10 +284,10 @@
     font-size: var(--text-lg);
   }
 
-  .lead,
-  .ask {
-    font-size: var(--text-xl);
-    line-height: 1.45;
+  /* Tracking `.section p` above, so the appeal and the prose stay the same
+     size at every width rather than only at the narrow one. */
+  .lead {
+    font-size: var(--text-lg);
   }
 }
 
