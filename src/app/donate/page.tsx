@@ -71,15 +71,14 @@ export default function DonatePage() {
           Donate to {ORG_NAME}
         </a>
 
-        {/* One sentence, above the fold, because it is the only thing on this
-            page a reader has to know BEFORE they follow the button — the
-            comment box is on the charity's form, and there is no going back to
-            it afterwards. The section further down explains the rest. */}
-        <p className={styles.note}>
-          Donations appear in the Flushes feed as &ldquo;Someone donated.&rdquo; If
-          you want yours to say who you are, put your Bluesky handle in the
-          donation comment.
-        </p>
+        {/* A line used to sit here telling donors that a Bluesky handle in the
+            donation comment would name them in the Flushes feed, and a section
+            below explained how that worked. Both are gone with the feature: the
+            donation rows are switched off (see lib/donations), and a page that
+            asks somebody to type something into another site's form for a
+            benefit that no longer exists is simply lying to them. If a
+            sanctioned source ever arrives, restoring this copy is part of
+            restoring the feature rather than a follow-up. */}
 
         {/* No href: a page does not send you to itself, and the button above
             is this surface's one ask. */}
@@ -89,43 +88,6 @@ export default function DonatePage() {
           The money never touches Flushes. That link goes to {ORG_NAME}&rsquo;s own
           site, you give there, and they hold every dollar of it. Nothing about
           your donation is stored here, and Flushes takes no cut.
-        </p>
-      </section>
-
-      {/*
-        The copy here is deliberately NOT in lib/fundraiser with the rest of the
-        fundraiser's words. That module holds the strings that appear on several
-        surfaces — the masthead, this page, /about, /stats, the line after your
-        first flush — so that they cannot drift into five variations. This is
-        instruction for one surface, read once, by somebody about to fill in a
-        form on another website. Moving it there would make the file a copy deck
-        rather than the shared-copy module it is.
-      */}
-      <section className={styles.section}>
-        <h2>Donations in the feed</h2>
-        <p>
-          Recent donations show up in the main feed alongside the flushes, and by
-          default a row reads &ldquo;Someone donated $25.&rdquo; Nothing else about
-          you appears, because nothing else about you is read: Flushes takes the
-          amount, the time and the comment, and never the name or the contact
-          details attached to a donation. There is no donor list here to leak,
-          because this site does not keep one.
-        </p>
-        <p>
-          If you would rather be named, write your Bluesky handle into the
-          donation comment — @you.bsky.social — and the row will say it was you
-          and link to your profile. That is opt-in in the strict
-          sense: the comment is public on {ORG_NAME}&rsquo;s own page, so a handle
-          written there is something you chose to publish, not something this
-          site went and found out.
-        </p>
-        <p>
-          Two limits on that, both on purpose. Flushes cannot check that a handle
-          belongs to whoever gave, so the row presents it as something the donor
-          wrote rather than as something the site verified. And if you tick the
-          anonymous box while donating, the handle is ignored — the box is the
-          stronger signal, and of the two ways to get this wrong, being named
-          when you asked not to be is the one that cannot be undone.
         </p>
       </section>
 

@@ -1,5 +1,5 @@
 /**
- * Donations as feed items.
+ * Donations as feed items. TURNED OFF — see DONATIONS_ENABLED below.
  *
  * The fundraiser bar says how much has been raised in total. This says that
  * somebody just gave — one row in the feed, next to the flushes, because a
@@ -7,17 +7,18 @@
  * deciding to give $25 is an event.
  *
  * Nothing here is money and nothing here is a ledger, exactly as in
- * lib/fundraiser: these are transcriptions of donations the charity holds,
- * read from the same public endpoint family their own fundraiser page reads.
+ * lib/fundraiser: these are transcriptions of donations the charity holds.
  *
  * ==========================================================================
  * What this module will not carry
  * ==========================================================================
  *
- * The upstream endpoint answers with considerably more about a donor than this
- * app has any business holding — including fields that identify a person
- * directly, by name and by contact details. Flushes stores no personal data
- * about anybody who donates and is not going to start.
+ * A donor list on a fundraising platform answers with considerably more about a
+ * donor than this app has any business holding — including fields that identify
+ * a person directly, by name and by contact details. That is true of the
+ * documented, authenticated API as much as of the endpoint this feature used to
+ * read, so the boundary below matters again the moment a sanctioned source
+ * appears. Flushes stores no personal data about anybody who donates.
  *
  * So `projectDonation` below is an allowlist, and it is the boundary. It names
  * the five fields this app is willing to know and it builds a new object out of
@@ -41,12 +42,14 @@
  * Handles, and why they are a claim
  * ==========================================================================
  *
- * /donate asks donors to put their handle in the donation comment if they want
- * to be named. The comment is public on the charity's own page, so a handle
- * written there is published by the person it belongs to, which is the only
- * consent story this app is willing to rely on.
+ * While this was on, /donate asked donors to put their handle in the donation
+ * comment if they wanted to be named. The comment is public on the charity's own
+ * page, so a handle written there is published by the person it belongs to,
+ * which is the only consent story this app is willing to rely on. That is the
+ * part worth keeping if a sanctioned source ever arrives, and it is why the
+ * extraction below survives the feature being switched off.
  *
- * `extractHandle` finds it and the route resolves it, so a handle that reaches
+ * `extractHandle` finds it and the caller resolves it, so a handle that reaches
  * a reader is at least a real account. What that does NOT establish is that the
  * donor owns it: anybody can type anybody's handle into a comment box. So it is
  * rendered as something the donor said rather than something Flushes checked,
@@ -59,35 +62,88 @@
  * comment — see `projectDonation`.
  */
 
-import { FUNDRAISER_PAGE_ID } from './fundraiser';
+/* ==========================================================================
+   Why this is switched off
+   ==========================================================================
+
+   The donation rows shipped reading a donor list off the fundraiser's platform,
+   on the same reasoning as the running total in lib/fundraiser: an endpoint the
+   charity's own public page calls, used the way that page uses it.
+
+   That reasoning turned out to be wrong, and the vendor's own API documentation
+   is what settles it. The endpoint behind those rows is documented at
+   developers.gofundme.com/pro/docs as requiring OAuth2 and as "Only accessible
+   to admins". It is reachable without credentials only because the white-label
+   donation domain proxies it unauthenticated, and in that state it hands out
+   donor names and email addresses to anyone who asks. Its sibling, documented
+   the same way, returns donor email addresses in bulk.
+
+   So this was never a public endpoint being used politely. It was an
+   access-control failure on somebody else's server, and the fact that this app
+   threw the personal fields away on arrival does not change what the request
+   itself was. Reading it every five minutes while asking the vendor to fix it
+   is not a position worth defending, and "we only kept the harmless fields" is
+   not consent from the donors whose records were in the response.
+
+   It has been reported to GoFundMe and to The Trevor Project. Nothing in this
+   app calls it now: the route that made the request is deleted, not disabled.
+
+   ==========================================================================
+   What is still here, and what it would take to turn it back on
+   ==========================================================================
+
+   Everything except the request. The parsing, the allowlist projection, the
+   handle extraction, the comment tidying, the row component, the feed merge and
+   the tests are all intact and all still exercised by `donations.test.ts`,
+   because none of that was the problem and rebuilding it later would be waste.
+
+   The flag below is the switch. Flipping it to `true` on its own does nothing
+   useful: the fetch target is gone with the route, so `useJsonQuery` in the feed
+   would ask for a URL that answers 404 and the merge would run on an empty list.
+   Turning this feature back on means all three of:
+
+     1. A source that is meant to be read by us. Either GoFundMe ships a genuine
+        public donations endpoint, or The Trevor Project issues OAuth credentials
+        for their own campaign under the documented API, whose base URL is
+        https://pro.gofundme.com/api/2.0 and whose token endpoint refuses
+        unauthenticated callers.
+     2. A route to hold the credential, if it is the OAuth path. It has to be
+        server-side: a token in the browser is a token published. The projection
+        in `projectDonation` stays the boundary either way, because an
+        authenticated read returns the same personal fields and this app still
+        has no business keeping them.
+     3. The /donate copy restored. It used to tell donors that a handle in the
+        donation comment would name them in the feed. That was removed when the
+        feature was, because a site that asks for something it no longer uses is
+        lying to the person filling in the form. Restoring the ask is part of
+        restoring the feature, not a follow-up.
+
+   Deliberately NOT recorded here: the URL that used to be read. There is no
+   reason for this repository to carry a working request against an endpoint
+   that is leaking other people's email addresses, and the reasoning above is
+   what a future reader needs, not the path.
+   ========================================================================== */
+
+/**
+ * Whether the feed shows donation rows.
+ *
+ * Annotated `boolean` rather than inferred, for the reason FUNDRAISER_URL in
+ * lib/fundraiser is annotated `string | null`: inferred, TypeScript narrows this
+ * to the literal `false` and starts reporting the enabled branch in the feed as
+ * unreachable, which would mean deleting the plumbing this flag exists to keep.
+ */
+export const DONATIONS_ENABLED: boolean = false;
 
 /**
  * How many donation rows the feed will ever hold at once.
  *
- * Ten, which is also the `per_page` asked for below. The feed's first page is
- * twenty flushes, and a fundraiser having a good day should not be able to push
- * them off the screen — the point of these rows is that a donation appears among
- * the flushes, not that the feed becomes a donation list.
+ * Ten. The feed's first page is twenty flushes, and a fundraiser having a good
+ * day should not be able to push them off the screen — the point of these rows
+ * is that a donation appears among the flushes, not that the feed becomes a
+ * donation list. `parseDonations` enforces it on the way in, so it holds however
+ * many rows a future source hands over.
  */
 export const MAX_DONATIONS = 10;
-
-/**
- * The public donor list for our fundraising page.
- *
- * Same host, same undocumented-but-public API family as FUNDRAISER_API_URL in
- * lib/fundraiser, and the same assumption behind it: it can change shape or
- * disappear without notice, so every field is checked and any failure means
- * "no donation rows" rather than an error.
- *
- * `sort` is what makes this useful without pagination — newest first, so the
- * first page is the only page anybody needs. `purchased_at` and `donation_id`
- * together rather than either alone: two gifts inside the same second would
- * otherwise come back in an order the upstream does not promise, and the feed
- * would shuffle them between polls.
- */
-export const DONATIONS_API_URL =
-  `https://give.thetrevorproject.org/frs-api/fundraising-pages/${FUNDRAISER_PAGE_ID}/donors` +
-  `?sort=purchased_at:desc,donation_id:desc&per_page=${MAX_DONATIONS}`;
 
 /** The longest donation comment a row will print before ellipsizing. */
 const MAX_COMMENT_CHARS = 100;
@@ -234,7 +290,8 @@ export function tidyComment(text: string): string | null {
  * has been through the content filter and before the handle has been resolved.
  * Both of those need machinery this module deliberately does not import — the
  * filter is a big module and the resolver is server-only — so they happen in
- * the route.
+ * whatever server-side caller reads a source, which is the piece that is gone
+ * while DONATIONS_ENABLED is false.
  */
 export interface ProjectedDonation {
   id: string;
@@ -304,11 +361,13 @@ export function projectDonation(value: unknown): ProjectedDonation | null {
 }
 
 /**
- * Narrow what /api/fundraiser/donations answered with.
+ * Narrow whatever a donations route answered with.
  *
- * The browser re-checks the route's own output rather than trusting it, for the
- * reason `parseFundraiserTotal` does: the response is CDN-cached, so a copy
- * minted by an older deployment can outlive the code that made it.
+ * The browser re-checks the server's output rather than trusting it, for the
+ * reason `parseFundraiserTotal` does: such a response is CDN-cached, so a copy
+ * minted by an older deployment can outlive the code that made it. Still called
+ * with the feature off, where it receives undefined and answers with an empty
+ * list.
  */
 export function parseDonation(value: unknown): Donation | null {
   if (typeof value !== 'object' || value === null) return null;
