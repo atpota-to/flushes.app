@@ -1,163 +1,395 @@
+/* ==========================================================================
+   Shortcut — Squish
+   A centred hero on the sky ground: wordmark-scale title, one big squish
+   button, and a help panel. Mobile first; 1080px sets the help panel beside
+   the hero instead of stretching a 400px column across the page.
+   ========================================================================== */
+
 .container {
-  max-width: 1000px;
-  margin: 0 auto;
-  padding: 2rem 1.5rem;
-  color: var(--foreground-rgb);
+  width: 100%;
+  color: var(--ink);
 }
 
 .header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
   text-align: center;
-  max-width: 500px;
-  margin: auto;
+  max-width: 34rem;
+  margin: 0 auto;
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
 }
 
 .title {
-  font-size: 2.5rem;
-  font-weight: 800;
-  margin-bottom: 0.5rem;
-  color: var(--primary-color);
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  margin-bottom: 0;
+  /* The logo blue as text: 4.53:1 on the --sky-soft ground. */
+  color: var(--sky-text);
+  overflow-wrap: anywhere;
 }
 
 .subtitle {
-  font-size: 1.25rem;
-  color: var(--secondary-foreground);
-  max-width: 600px;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--ink-2);
+  max-width: 38ch;
   margin: 0 auto;
+  line-height: 1.5;
+  text-wrap: balance;
 }
 
+/* ==========================================================================
+   Download — the page's one job, so it is the biggest pressable thing in the
+   app. The resting shadow is exactly --squish tall so the sink below lands
+   the bottom edge back where it started.
+   ========================================================================== */
+.downloadButton {
+  background-image: var(--cap);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  margin-top: var(--space-2);
+  padding: var(--space-4) var(--space-7);
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+  color: var(--on-sky);       /* 5.23:1 — white here would be 2.42:1 */
+  font-size: var(--text-lg);
+  font-weight: 700;
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring),
+    background-color var(--dur-2) var(--ease-out);
+}
+
+.downloadButton:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 var(--sky-shadow);
+}
+
+.downloadButton:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: 0 0 0 var(--sky-shadow);
+}
+
+/* ==========================================================================
+   Panels
+   ========================================================================== */
+.alternativeSection,
+.helpSection {
+  width: 100%;
+  margin-top: var(--space-5);
+  padding: var(--space-5) var(--space-4);
+  border-radius: var(--r-lg);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  box-shadow: var(--sh-2);
+  text-align: left;
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+  animation-delay: 120ms;
+  transition:
+    transform var(--dur-2) var(--spring),
+    box-shadow var(--dur-2) var(--spring);
+}
+
+.alternativeSection:hover,
+.helpSection:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
+}
+
+.alternativeSection h2,
+.helpSection h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin-bottom: var(--space-3);
+}
+
+.alternativeSection p,
+.helpSection p {
+  font-size: var(--text-base);
+  font-weight: 500;
+  color: var(--ink-2);
+  max-width: 66ch;
+  line-height: 1.7;
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.alternativeSection a,
+.helpSection a {
+  color: var(--sky-text);
+  font-weight: 700;
+}
+
+.alternativeSection a:hover,
+.helpSection a:hover {
+  color: var(--sky-text-hover);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 2px;
+}
+
+/* ==========================================================================
+   Walkthrough card and its parts. Not rendered by the current page.tsx — the
+   class names are kept because the module is the page's only stylesheet and
+   removing them here would silently break the markup that brings them back.
+   ========================================================================== */
 .shortcutCard {
   display: flex;
-  background-color: var(--card-background);
-  border-radius: 1rem;
+  flex-direction: column;
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  border-radius: var(--r-xl);
   overflow: hidden;
-  margin-bottom: 3rem;
-  border: 1px solid var(--tile-border);
+  margin-bottom: var(--space-8);
+  box-shadow: var(--sh-2);
 }
 
 .cardContent {
   flex: 1;
-  padding: 2rem;
+  min-width: 0;
+  padding: var(--space-5) var(--space-4);
 }
 
 .shortcutImage {
-  width: 300px;
-  background-color: var(--background-start-rgb);
+  width: 100%;
+  padding: var(--space-6);
+  background-color: var(--sky-softer);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .placeholderImage {
-  width: 200px;
-  height: 300px;
-  background-color: rgba(var(--card-rgb), 0.3);
-  border-radius: 1.5rem;
+  width: 100%;
+  max-width: 200px;
+  height: 260px;
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  border-radius: var(--r-xl);
+  box-shadow: var(--sh-3);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 5rem;
+  font-size: var(--text-4xl);
 }
 
 .featureList {
-  margin: 1.5rem 0;
+  list-style: none;
+  margin: var(--space-5) 0;
+  padding-left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
 .feature {
   display: flex;
   align-items: center;
-  margin-bottom: 1rem;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  color: var(--ink-2);
+  font-size: var(--text-base);
+  font-weight: 600;
+  min-width: 0;
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
 }
 
+.feature:nth-child(2) { animation-delay: 60ms; }
+.feature:nth-child(3) { animation-delay: 120ms; }
+.feature:nth-child(4) { animation-delay: 180ms; }
+.feature:nth-child(5) { animation-delay: 240ms; }
+.feature:nth-child(6) { animation-delay: 300ms; }
+.feature:nth-child(n + 7) { animation-delay: 360ms; }
+
+/* The emoji sits in its own circle so a row of them lines up regardless of
+   how wide each glyph happens to be. */
 .icon {
-  margin-right: 1rem;
-  font-size: 1.25rem;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-pill);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  font-size: var(--text-lg);
+  line-height: 1;
 }
 
-.downloadButton {
-  background-color: var(--primary-color);
-  color: white;
-  border: none;
-  padding: 0.75rem 1.5rem;
-  border-radius: 0.5rem;
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.2s ease;
-  margin-top: 1rem;
-  padding-top: 1rem;
-}
-
-
-.downloadButton:hover {
-  background-color: var(--primary-hover);
-}
-
-.alternativeSection,
-.helpSection {
-  margin-top: 3rem;
-  padding: 2rem;
-  background-color: var(--card-background);
-  border-radius: 1rem;
-  border: 1px solid var(--tile-border);
-}
-
+/* ==========================================================================
+   Copy — the quiet twin of the download button: a panel on a hard tint
+   rather than a sky fill, so only one thing on the page shouts.
+   ========================================================================== */
 .copyButton {
-  background-color: var(--secondary-color);
-  color: white;
-  border: none;
-  padding: 0.75rem 1.5rem;
-  border-radius: 0.5rem;
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.2s ease;
-  margin-top: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--r-pill);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  color: var(--sky-text);
+  font-size: var(--text-base);
+  font-weight: 700;
+  box-shadow: var(--sh-2);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring),
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
 }
 
-.copyButton:hover {
-  background-color: var(--secondary-hover);
+.copyButton:hover:not(:disabled) {
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  color: var(--sky-text-hover);
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
 }
 
-.copied {
-  background-color: var(--success-color);
+.copyButton:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
 }
 
-.copied:hover {
-  background-color: var(--success-hover);
+/* Confirmation state. 4.52:1 in light, 4.97:1 in dark. */
+.copied,
+.copied:hover:not(:disabled) {
+  background-color: var(--ok-soft);
+  color: var(--ok);
 }
 
-/* Responsive styles */
-@media (max-width: 768px) {
+/* ==========================================================================
+   Large phone
+   ========================================================================== */
+@media (min-width: 480px) {
+  .title {
+    font-size: var(--text-4xl);
+  }
+
+  .alternativeSection,
+  .helpSection {
+    padding: var(--space-6) var(--space-5);
+  }
+
+  .cardContent {
+    padding: var(--space-6) var(--space-5);
+  }
+}
+
+/* ==========================================================================
+   Tablet
+   ========================================================================== */
+@media (min-width: 768px) {
+  .header {
+    max-width: 38rem;
+    gap: var(--space-5);
+  }
+
+  .alternativeSection,
+  .helpSection {
+    margin-top: var(--space-7);
+    padding: var(--space-7) var(--space-6);
+  }
+
+  .alternativeSection h2,
+  .helpSection h2 {
+    font-size: var(--text-2xl);
+  }
+
+  .alternativeSection p,
+  .helpSection p {
+    font-size: var(--text-lg);
+  }
+
+  /* Image beside the copy once there is room for both. */
   .shortcutCard {
-    flex-direction: column;
+    flex-direction: row;
+    align-items: stretch;
   }
 
   .shortcutImage {
-    width: 100%;
-    padding: 2rem;
+    flex: none;
+    width: 300px;
   }
 
-  .placeholderImage {
-    width: 100%;
-    max-width: 200px;
-    height: 250px;
-  }
-
-  .title {
-    font-size: 2rem;
+  .cardContent {
+    padding: var(--space-7) var(--space-6);
   }
 }
 
-@media (max-width: 480px) {
-  .container {
-    padding: 1.5rem 1rem;
+/* ==========================================================================
+   Desktop — the hero and the help panel sit side by side. The hero column
+   left-aligns because centred text stops being readable once the line is
+   this long.
+   ========================================================================== */
+@media (min-width: 1080px) {
+  .header {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    grid-template-rows: auto auto auto;
+    align-items: start;
+    column-gap: var(--space-8);
+    row-gap: var(--space-4);
+    max-width: 68rem;
+    text-align: left;
   }
 
   .title {
-    font-size: 1.75rem;
+    grid-column: 1;
+    grid-row: 1;
+    align-self: end;
   }
 
   .subtitle {
-    font-size: 1rem;
+    grid-column: 1;
+    grid-row: 2;
+    margin-inline: 0;
+    max-width: 34ch;
+  }
+
+  .downloadButton {
+    grid-column: 1;
+    grid-row: 3;
+    justify-self: start;
+    margin-top: var(--space-3);
+  }
+
+  .helpSection {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    margin-top: 0;
+    align-self: stretch;
+  }
+}
+
+/* ==========================================================================
+   Reduced motion — globals.css already flattens the animations; these are the
+   transforms this module adds on top.
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .downloadButton:hover:not(:disabled),
+  .downloadButton:active:not(:disabled),
+  .copyButton:hover:not(:disabled),
+  .copyButton:active:not(:disabled),
+  .alternativeSection:hover,
+  .helpSection:hover {
+    transform: none;
   }
 }

@@ -1,0 +1,290 @@
+/* ==========================================================================
+   Admin — Squish
+
+   One form, on the same panel cards every other page in this app is built
+   from. Deliberately not a "dashboard": there is one figure to change here and
+   dressing it up as an operations console would suggest there is more.
+
+   The measure is narrower than /about or /stats because a form is not prose
+   and not a grid — a number field stretched across 1080px is a worse target
+   than one at a readable width.
+   ========================================================================== */
+
+.container {
+  width: 100%;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.header {
+  text-align: center;
+  margin-bottom: var(--space-2);
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  margin-bottom: var(--space-2);
+  /* The logo blue as text: 4.53:1 on the --sky-soft ground. */
+  color: var(--sky-text);
+  overflow-wrap: anywhere;
+}
+
+.subtitle {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--ink-2);
+  max-width: 46ch;
+  margin: 0 auto;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+/* ==========================================================================
+   Panels
+   ========================================================================== */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  align-items: flex-start;
+  padding: var(--space-5) var(--space-4);
+  border-radius: var(--r-lg);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  box-shadow: var(--sh-2);
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) 60ms backwards;
+}
+
+.panelTitle {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin: 0;
+}
+
+.published {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums lining-nums;
+  overflow-wrap: break-word;
+}
+
+.published strong {
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--sky-text);
+}
+
+.muted {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--ink-3);
+  max-width: 60ch;
+  overflow-wrap: break-word;
+}
+
+.help {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--ink-2);
+  max-width: 60ch;
+  overflow-wrap: break-word;
+}
+
+.help a {
+  color: var(--sky-text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 2px;
+}
+
+.help a:hover {
+  color: var(--sky-text-hover);
+}
+
+/* The live component, sitting in a recessed well so it is legible as a preview
+   of something rather than as another part of the form. */
+.preview {
+  width: 100%;
+  padding: var(--space-4);
+  /* One step in from the --r-lg .panel around it, the way .ok and .error are
+     — this was the panel's own corner reprinted inside the panel. */
+  border-radius: var(--r-md);
+  background-color: var(--sky-soft);
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
+}
+
+/* ==========================================================================
+   Fields
+   Side by side from 480px: they are two halves of one figure and reading them
+   as a column suggests an order they do not have.
+   ========================================================================== */
+
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  width: 100%;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.fieldLabel {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+/* globals.css already makes an input a recessed well; this only sets the type,
+   which wants to be the same tabular figures the totals are set in. */
+.input {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.save {
+  min-width: 12rem;
+}
+
+/* ==========================================================================
+   The way in, on the two screens that are not the form
+   ========================================================================== */
+
+.action {
+  background-image: var(--cap);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-3) var(--space-6);
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+  color: var(--on-sky);       /* 5.23:1 — white here would be 2.42:1 */
+  font-size: var(--text-base);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring);
+}
+
+.action:hover {
+  color: var(--on-sky);
+  text-decoration: none;
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 var(--sky-shadow);
+}
+
+.action:active {
+  transform: translateY(var(--squish));
+  box-shadow: 0 0 0 var(--sky-shadow);
+}
+
+/* ==========================================================================
+   Banners
+   ========================================================================== */
+
+/* Which source the site is reading, as a tinted line rather than a banner.
+   It is the normal state of the page — a banner is for something that has
+   just happened, and this has been true since before you opened it. */
+.ok,
+.warn {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-md);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.5;
+  max-width: 60ch;
+}
+
+.ok {
+  background-color: var(--ok-soft);
+  color: var(--ok);
+}
+
+/* --warn, not --bad: the automatic read being down is not a failure of this
+   site, and the fallback it drops to is a figure somebody published on
+   purpose. It wants attention, not alarm. */
+.warn {
+  background-color: var(--warn-soft);
+  color: var(--warn);
+}
+
+.error,
+.success {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-md);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.5;
+  max-width: 60ch;
+}
+
+.error {
+  background-color: var(--bad-soft);
+  color: var(--bad);
+}
+
+.success {
+  background-color: var(--ok-soft);
+  color: var(--ok);
+}
+
+@media (min-width: 480px) {
+  .panel {
+    padding: var(--space-6) var(--space-5);
+  }
+
+  .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 768px) {
+  .panel {
+    padding: var(--space-7) var(--space-6);
+  }
+}
+
+/* One column at a readable width; `main` is 1080px here for the pages that
+   use it, and a two-field form is not one of them. */
+@media (min-width: 1080px) {
+  .container {
+    max-width: 42rem;
+    margin-inline: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action:hover,
+  .action:active {
+    transform: none;
+  }
+}

@@ -7,22 +7,22 @@ export default function ShortcutPage() {
 
   const handleDownload = () => {
     // Usually this would be a direct link to the shortcut file
-    window.open('https://www.icloud.com/shortcuts/d1caee7798dc4de3bef4defa0085dd72', '_blank');
+    window.open('https://www.icloud.com/shortcuts/f4e386916d554300997c003c7ef69244', '_blank');
   };
 
   return (
     <div className={styles.container}>
       <div className={styles.header}>
         <h1 className={styles.title}>Apple Shortcut</h1>
-        <p className={styles.subtitle}>Flush faster or add an NFC sticker to your bathroom for automatic flushing</p>
+        <p className={styles.subtitle}>Post a flush without opening the site. Stick an NFC tag by the toilet and it fires on tap.</p>
         <button onClick={handleDownload} className={styles.downloadButton}>
             Download Shortcut
           </button>
           <div className={styles.helpSection}>
-        <h2>Need Help?</h2>
+        <h2>If it doesn&rsquo;t work</h2>
         <p>
-          Check out our <Link href="/about">About page</Link> for more information or 
-          reach out on <a href="https://bsky.app/profile/flushes.app" target="_blank" rel="noopener noreferrer">Bluesky</a>.
+          The <Link href="/about">About page</Link> covers what a flush is and where it
+          is stored. Anything else goes to <a href="https://bsky.app/profile/flushes.app" target="_blank" rel="noopener noreferrer">@flushes.app</a> on Bluesky.
         </p>
       </div>
       </div>

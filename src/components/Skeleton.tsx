@@ -28,10 +28,11 @@ export function Skeleton({
   );
 }
 
-/** Placeholder shaped like one row of the feed: emoji, handle, text, timestamp. */
+/** Placeholder shaped like one row of the feed: emoji, handle, text, timestamp.
+ *  `filling` puts the rising water on the card — see the module. */
 export function FeedRowSkeleton(): JSX.Element {
   return (
-    <div className={styles.feedRow} aria-hidden="true">
+    <div className={`${styles.feedRow} ${styles.filling}`} aria-hidden="true">
       <div className={styles.feedRowLeft}>
         <Skeleton width="1.75rem" height="1.75rem" radius="50%" />
         <Skeleton width="7rem" height="0.9rem" />
@@ -45,7 +46,7 @@ export function FeedRowSkeleton(): JSX.Element {
 /** Placeholder shaped like a stats tile: a big number over a label. */
 export function StatCardSkeleton(): JSX.Element {
   return (
-    <div className={styles.statCard} aria-hidden="true">
+    <div className={`${styles.statCard} ${styles.filling}`} aria-hidden="true">
       <Skeleton width="4.5rem" height="2.25rem" className={styles.statCardValue} />
       <Skeleton width="7rem" height="1rem" className={styles.statCardLabel} />
     </div>

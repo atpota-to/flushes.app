@@ -1,0 +1,882 @@
+/* ==========================================================================
+   Reply thread — Squish
+
+   A --panel card holding a stack of --panel-2 reply cards. Rule 2: nothing is
+   outlined. The hairline that used to run between top-level replies and the
+   rule that used to run down each indent are gone — the first is replaced by
+   space and a raised card, the second by a --sky spine, which is a structural
+   line rather than a box outline and is the one place a border still earns its
+   keep here. Neither was drawing anything anyway: the old
+   `1px solid var(--tile-border)` resolves to transparent in this system.
+
+   Corners step down with depth. This card opens inside EngagementDrawer's
+   --r-lg tray, so it is --r-md, and everything it holds — replies, the
+   composer's field, the notices — is --r-sm, which rule 3 makes the floor.
+   The card used to be --r-lg, the same as the tray around it, and its replies
+   --r-md; a corner that matches the box it sits inside reads as two curves
+   disagreeing rather than as one thing nested in another, because the gap
+   between the two edges opens up in the corner and nowhere else.
+
+   That leaves the delete confirmation, five boxes deep, at the same --r-sm as
+   the reply it appears inside: the scale bottoms out there and it is the one
+   pair in the file that cannot step. It is a transient --bad-soft strip that
+   only ever exists over one reply, which is the reason it is the pair that
+   gets to run out of scale.
+
+   Every colour is a globals.css token, so the module declares no custom
+   properties and carries no dark-mode block; the semantic tokens are
+   re-pointed centrally and this follows for free.
+   ========================================================================== */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: var(--r-md);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  color: var(--ink);
+  box-shadow: var(--sh-2);
+  /* The one entrance in the file. The panel arriving is the case the redesign
+     reserves an animation for; the replies inside do not each get one as well,
+     because twenty springs inside a spring is a pile of motion rather than an
+     arrival. */
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: var(--text-xl);
+  color: var(--ink);
+}
+
+/* The heading takes focus after a delete, because the row that had it is gone.
+   It is only ever focused programmatically, so this ring appears exactly once —
+   when a reply has just been removed and focus needs to be findable again. */
+.heading:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 4px;
+  border-radius: var(--r-md);
+}
+
+/* The card's mark, in the same round well every other emoji in the app sits in.
+   Quieter than the feed's discs on purpose: --sky-softer rather than a candy
+   fill, because it decorates a heading instead of being the content. */
+.headingEmoji {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  background-image: var(--cap-well);
+  box-shadow: var(--sh-1);
+  font-size: var(--text-lg);
+  line-height: 1;
+  /* Centres the glyph optically in the well; the pair is measured per device,
+     see --emoji-lift in globals.css. */
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
+}
+
+/* ==========================================================================
+   The thread
+   ========================================================================== */
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  /* The separator. Space and a raised card, per the note at the top of the
+     file — consecutive replies no longer need a rule between them. */
+  gap: var(--space-2);
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  /* Flex children default to min-width:auto, which would let one long word in a
+     reply widen the card instead of wrapping inside it. */
+  min-width: 0;
+  padding: var(--space-2) var(--space-4) var(--space-3);
+  border-radius: var(--r-sm);
+  background-color: var(--panel-2);
+  box-shadow: var(--sh-1);
+  transition: box-shadow var(--dur-2) var(--spring);
+}
+
+/* The reply the composer is currently aimed at. Three signals, none of them
+   only colour: the ring, the recessed fill, and the composer saying which reply
+   in words — plus aria-current for anyone reading with assistive tech. */
+.item[aria-current='true'] {
+  background-color: var(--sky-softer);
+  box-shadow: var(--sh-1), 0 0 0 3px var(--sky);
+}
+
+/* A top-level reply: no indent and no spine. Declared all the same, because the
+   component indexes into a list of these five class names and a name this file
+   does not define compiles to the string "undefined" in the class attribute. */
+.depth0 {
+  margin-inline-start: 0;
+}
+
+/* Indentation, capped at four steps by the component. The spine runs the full
+   height of the reply, and follows the card's own radius at both ends. */
+.depth1,
+.depth2,
+.depth3,
+.depth4 {
+  border-inline-start: 3px solid var(--sky);
+}
+
+.depth1 {
+  margin-inline-start: var(--space-4);
+}
+
+.depth2 {
+  margin-inline-start: calc(var(--space-4) * 2);
+}
+
+.depth3 {
+  margin-inline-start: calc(var(--space-4) * 3);
+}
+
+.depth4 {
+  margin-inline-start: calc(var(--space-4) * 4);
+}
+
+.itemHeader {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.author {
+  display: inline-flex;
+  align-items: center;
+  /* Shrinks and truncates; the timestamp beside it does not. */
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: var(--space-2);
+  /* Pulls the handle back to the card's text edge, which the padding would
+     otherwise push it 8px right of. */
+  margin-inline-start: calc(var(--space-2) * -1);
+  border-radius: var(--r-pill);
+  color: var(--sky-text);
+  font-weight: 700;
+  /* Underlined at rest, not only tinted: this column holds two kinds of
+     identity, a linked handle and an inert DID, and without the underline the
+     accent colour would be the only thing saying which of them opens. */
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 2px;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+/* No lift, unlike the pills below: only the handle opens anything, and moving
+   the card would advertise a target the rest of it does not have.
+
+   --sky-softer is the redesign's quiet-link well — it is what .timestampLink
+   wears on the feed and on the profile for this identical interaction. The
+   --hover-overlay alias that was here is a fixed rgba() declared once in
+   globals.css and never re-pointed for dark, so alone among the colours in this
+   file it would not have followed the theme. */
+.author:hover {
+  background-color: var(--sky-softer);
+  color: var(--sky-text-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Restated only to pull the radius back to a pill; the colour and weight are
+   globals.css's. */
+.author:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 2px;
+  border-radius: var(--r-pill);
+}
+
+.authorInert {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* text-overflow does nothing to a flex container's own text, so the ellipsis
+   lives on this inner span rather than on the link carrying the 44px target. */
+.authorText {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dot,
+.time {
+  flex-shrink: 0;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* --ink-2 on --sky-soft is 5.78:1 light and 9.50:1 dark. */
+.youBadge {
+  flex-shrink: 0;
+  padding-inline: var(--space-3);
+  border-radius: var(--r-pill);
+  background-color: var(--sky-soft);
+  color: var(--ink-2);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  box-shadow: var(--sh-1);
+}
+
+/* Only rendered past the indent cap, where the layout has stopped saying who
+   is being answered. */
+.replyingTo {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.replyingToName {
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.text {
+  margin: 0;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ink);
+  /* pre-wrap because a reply is 240 graphemes of free text and its line breaks
+     are the author's; anywhere because a 200-character unbroken URL would
+     otherwise push the card wider than the page. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The optional per-reply emoji, in the round well the rest of the app puts a
+   glyph in rather than as a bare character in the middle of a sentence. */
+.textEmoji {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-inline-end: var(--space-2);
+  vertical-align: middle;
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  background-image: var(--cap-well);
+  box-shadow: var(--sh-1);
+  font-size: var(--text-base);
+  line-height: 1;
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
+}
+
+/* ==========================================================================
+   Per-reply actions
+   ========================================================================== */
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+/* The quiet pill: a --sky-softer face on a hard offset, which is what this
+   system uses for a control that is not the primary one. The global `button`
+   rule fills every button with --sky, and a thread of twenty replies would then
+   be forty sky-filled buttons and no text — so the face, the cap and the
+   shadow are all restated. */
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding-inline: var(--space-4);
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  background-image: var(--cap);
+  color: var(--sky-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--sh-1);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring),
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+/* `:not(:disabled)` is what outranks the bare-button hover in globals.css, and
+   it matches the signed-out <a> in this row too. */
+.action:hover:not(:disabled) {
+  background-color: var(--sky-soft);
+  background-image: var(--cap);
+  color: var(--sky-text-hover);
+  text-decoration: none;
+  transform: translateY(-2px);
+  box-shadow: var(--sh-2);
+}
+
+.action:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
+}
+
+.action:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 3px;
+  border-radius: var(--r-pill);
+}
+
+/* aria-disabled, not :disabled — the component keeps these focusable on purpose
+   (a focused element that gains the disabled attribute is blurred to <body>),
+   so the attribute selector is the only thing that matches. After the hover, so
+   an inert pill neither lifts nor grows a shadow it is not moving off.
+   :hover and :active are spelled out and the face is restated rather than only
+   dimmed, because globals.css hovers and presses every <button> by element
+   selector: without a rule that outranks `button:hover:not(:disabled)` this pill
+   would repaint itself sky blue and squish under the pointer at exactly the
+   moment it is refusing to do anything. */
+.action[aria-disabled='true'],
+.action[aria-disabled='true']:hover,
+.action[aria-disabled='true']:active {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background-color: var(--sky-softer);
+  background-image: var(--cap);
+  color: var(--sky-text);
+  transform: none;
+  box-shadow: var(--sh-1);
+}
+
+/* The irreversible one is filled rather than tinted so it does not read as the
+   twin of the Cancel beside it. --panel as the label inverts per theme: 5.86:1
+   light, 6.01:1 dark. White would fail on the lighter red the dark palette
+   uses. No red offset token exists, so the hard offset is the system's own
+   blue-black tint, which reads as a darker red through the fill. */
+.destructive {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding-inline: var(--space-4);
+  border-radius: var(--r-pill);
+  background-color: var(--bad);
+  background-image: var(--cap);
+  color: var(--panel);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  box-shadow: var(--sh-2);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring);
+}
+
+/* The hover keeps the fill and rings it in the wordmark's halo instead of
+   shifting the red: every lighter red available as a token drops the label
+   below 4.5:1. */
+.destructive:hover:not([aria-disabled='true']) {
+  background-color: var(--bad);
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3), var(--halo);
+}
+
+.destructive:active:not([aria-disabled='true']) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press), var(--halo);
+}
+
+.destructive:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 3px;
+  border-radius: var(--r-pill);
+}
+
+/* Stays red while the delete is in flight — the label reads "Deleting…" and a
+   button greying out would look like the action had been cancelled. The hover
+   and press arms exist so globals.css's bare-<button> rules cannot repaint the
+   one irreversible control in the thread sky blue mid-delete. */
+.destructive[aria-disabled='true'],
+.destructive[aria-disabled='true']:hover,
+.destructive[aria-disabled='true']:active {
+  background-color: var(--bad);
+  background-image: var(--cap);
+  color: var(--panel);
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: var(--sh-2);
+}
+
+/* The confirmation step gets its own well so it does not read as a caption to
+   the row above it. --ink on --bad-soft is 7.14:1 light, 8.7:1 dark. */
+.confirm {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-sm);
+  background-color: var(--bad-soft);
+  animation: var(--kf-pop-soft) var(--dur-3) var(--spring) backwards;
+}
+
+/* Inside the tinted well the pale chip needs a lighter face to read as raised,
+   the same way an emoji chip sits on the composer's reel. Every state the two
+   rules above can reach is restated here, because each of those outranks a bare
+   `.confirm .action` and would drag this chip back to the well tone. */
+.confirm .action,
+.confirm .action:hover:not(:disabled),
+.confirm .action[aria-disabled='true'],
+.confirm .action[aria-disabled='true']:hover,
+.confirm .action[aria-disabled='true']:active {
+  background-color: var(--panel);
+  background-image: var(--sheen);
+}
+
+.confirmText {
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   Composer
+   ========================================================================== */
+
+/* The rule that used to sit above this drew nothing; the space does the job. */
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-1);
+}
+
+/* Marks which reply is being answered, wearing the same --sky spine the nested
+   replies wear — so "this is the one" is said in the thread's own vocabulary.
+   The words above it say it outright, so the state does not rest on the tint. */
+.target {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-inline-start: 3px solid var(--sky);
+  border-radius: var(--r-sm);
+  background-color: var(--sky-softer);
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
+  /* Arrives by dropping into place above the field it retargets, the same
+     entrance the edit dialog's confirmation step uses. */
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+}
+
+.targetText {
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.targetName {
+  font-weight: 700;
+}
+
+/* The quoted excerpt is already trimmed to 60 characters in the component;
+   this keeps a 60-character word from widening the composer anyway. */
+.targetQuote {
+  display: block;
+  color: var(--ink-3);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.composerLabel {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+/* Rule 2: the field is a recessed well, not an outlined box — the same
+   treatment the compose dialog gives its input, at --r-sm rather than a pill
+   because this one is several lines tall. globals.css supplies the fill and
+   the focus ring but sets fields to --r-md, which is this card's own corner,
+   so the radius is restated here to step in from it. The inset top shading is
+   what makes it read as sunk into the card. */
+.textarea {
+  width: 100%;
+  min-height: 6rem;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-sm);
+  background-color: var(--sky-softer);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1.5;
+  resize: vertical;
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
+  transition: box-shadow var(--dur-2) var(--ease-out);
+}
+
+.textarea:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--sky);
+}
+
+.textarea:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 3px;
+}
+
+.textarea:read-only {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Backed by the counter turning red *and* the alert underneath saying why, so
+   the ring is a third signal rather than the only one. Stated for the focused
+   state as well, or globals' --sky ring would take the red away exactly while
+   the writer is in the field. */
+.textareaOver,
+.textareaOver:focus {
+  box-shadow: inset 0 0 0 3px var(--bad);
+}
+
+.composerFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.counter {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  /* Digits share an advance width so the number does not jitter as it is
+     typed. */
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+
+/* --bad, not the raw red: 4.88:1 on the card. */
+.counterOver {
+  color: var(--bad);
+}
+
+/* The one filled --sky face in the card. --on-sky rather than white, which
+   would be 2.42:1 on this fill. */
+.submit {
+  min-height: 44px;
+  padding-inline: var(--space-6);
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+  background-image: var(--cap);
+  color: var(--on-sky);
+  font-size: var(--text-base);
+  font-weight: 700;
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+}
+
+.submit:hover:not([aria-disabled='true']) {
+  background-color: var(--sky);
+  transform: translateY(-2px);
+  box-shadow: 0 calc(var(--squish) * 2) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+}
+
+.submit:active:not([aria-disabled='true']) {
+  transform: translateY(var(--squish));
+  box-shadow: 0 0 0 var(--sky-shadow);
+}
+
+/* globals.css draws this ring already and its `outline` would follow the pill's
+   own radius unaided; restated so the set of focus styles in this file matches
+   the set of focusable things in it, and nobody has to check the global to know
+   the Reply button has one. */
+.submit:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 3px;
+  border-radius: var(--r-pill);
+}
+
+/* aria-disabled, not disabled: the button still takes the press that lands on
+   it, and the component answers it by moving focus to the field and letting the
+   counter explain. So the app-wide `button:disabled` fill never applies here
+   and the whole flat state is spelled out — including standing the cap down,
+   which a disabled face has no shine to catch. */
+.submit[aria-disabled='true'],
+.submit[aria-disabled='true']:hover,
+.submit[aria-disabled='true']:active {
+  background-color: var(--button-disabled);
+  background-image: none;
+  color: var(--button-disabled-text);
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* The reason the send is off, in the soft red well rather than as loose text. */
+.blocked {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-sm);
+  background-color: var(--bad-soft);
+  color: var(--bad);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.45;
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+}
+
+/* ==========================================================================
+   Empty, signed out, status
+   ========================================================================== */
+
+/* A nudge, not a failure. It was a dashed box, which this system has no room
+   for — rule 2, and the border token draws nothing anyway. A recessed well says
+   the same thing in the new language: a real slot with nothing in it yet. */
+.empty,
+.signedOut {
+  margin: 0;
+  padding: var(--space-4);
+  border-radius: var(--r-sm);
+  background-color: var(--sky-softer);
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
+  color: var(--ink);
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+/* Inline in a sentence, so it stays a text link with a pill-shaped hover rather
+   than becoming a button in the middle of a paragraph. */
+.signInLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: var(--space-2);
+  margin-inline-start: calc(var(--space-2) * -1);
+  border-radius: var(--r-pill);
+  color: var(--sky-text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 2px;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+/* The same quiet-link well as .author above, for the same reason. */
+.signInLink:hover {
+  background-color: var(--sky-softer);
+  color: var(--sky-text-hover);
+  text-decoration: underline;
+}
+
+.signInLink:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 2px;
+  border-radius: var(--r-pill);
+}
+
+/* Every existing user meets this on their first reply, so it is a friendly
+   notice rather than a failure: the --warn-soft well the rest of the app uses
+   for "something needs your attention", at --r-sm, lifted by --sh-1. The words
+   are the ordinary ink — 7.52:1 in light, 9.65:1 in dark — because --warn on
+   --warn-soft is a dull brown for a paragraph of copy. (The same block appears
+   in ReactionBar.module.css; the two components ship independently and neither
+   owns a module the pair could live in. Only the corner differs between the
+   two copies, and it has to: that one hangs off the bar rather than inside
+   this card, one box further out.) */
+.notice {
+  padding: var(--space-4);
+  border-radius: var(--r-sm);
+  background-color: var(--warn-soft);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  max-width: 52ch;
+  box-shadow: var(--sh-1);
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+}
+
+.noticeTitle {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-base);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.noticeBody {
+  margin: 0 0 var(--space-3);
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+/* The way out of the state, so it is a pill rather than an underlined word. A
+   --panel face inside the tinted well, the same way the edit dialog's Cancel
+   sits inside its confirmation well. */
+.noticeLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding-inline: var(--space-5);
+  border-radius: var(--r-pill);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  color: var(--sky-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--sh-2);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring),
+    color var(--dur-2) var(--ease-out);
+}
+
+.noticeLink:hover {
+  color: var(--sky-text-hover);
+  text-decoration: none;
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
+}
+
+.noticeLink:active {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
+}
+
+.noticeLink:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 3px;
+  border-radius: var(--r-pill);
+}
+
+/* --bad on --bad-soft is 4.88:1 light and 4.65:1 dark; the bright red on the
+   tint would be 2.9:1. */
+.error {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-sm);
+  background-color: var(--bad-soft);
+  color: var(--bad);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.45;
+  max-width: 52ch;
+  box-shadow: var(--sh-1);
+  /* An error string can come straight from an XRPC response, which is not
+     guaranteed to contain a space anywhere. */
+  overflow-wrap: anywhere;
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+}
+
+.skeletonHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+}
+
+/* Announces the loading state while the skeleton rows stay aria-hidden.
+   Duplicated per module, as the other modules in this codebase do. */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 600px) {
+  .card {
+    padding: var(--space-4);
+  }
+
+  .heading {
+    font-size: var(--text-lg);
+    gap: var(--space-2);
+  }
+
+  .headingEmoji {
+    width: 32px;
+    height: 32px;
+    font-size: var(--text-base);
+  }
+
+  /* A narrower step, because four of the desktop one plus the card's padding
+     leaves a reply at depth 4 with about 160px of line on a 320px screen. */
+  .depth1 {
+    margin-inline-start: var(--space-3);
+  }
+
+  .depth2 {
+    margin-inline-start: calc(var(--space-3) * 2);
+  }
+
+  .depth3 {
+    margin-inline-start: calc(var(--space-3) * 3);
+  }
+
+  .depth4 {
+    margin-inline-start: calc(var(--space-3) * 4);
+  }
+
+  .submit {
+    flex: 1 1 auto;
+  }
+}
+
+/* Rule: any module that moves a thing on :hover or :active stands its
+   transforms down here. globals.css only neutralises animation. */
+@media (prefers-reduced-motion: reduce) {
+  .action:hover:not(:disabled),
+  .action:active:not(:disabled),
+  .destructive:hover:not([aria-disabled='true']),
+  .destructive:active:not([aria-disabled='true']),
+  .submit:hover:not([aria-disabled='true']),
+  .submit:active:not([aria-disabled='true']),
+  .noticeLink:hover,
+  .noticeLink:active {
+    transform: none;
+  }
+}

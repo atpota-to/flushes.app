@@ -1,0 +1,261 @@
+/* ==========================================================================
+   Fundraiser bar — Squish
+
+   A white capsule on the ground with a recessed well running through it. It
+   stands in the home masthead where the odometer's tiles used to, so it has to
+   read as part of the mark rather than as a widget dropped into the header —
+   which is why the track is the same porcelain well the emoji reel and the
+   form fields are cut from, and the fill is the logo blue under the same glass
+   cap every pressable thing in the app wears.
+
+   Every colour is a globals.css token, so there is no dark block in this file:
+   --panel, --ink, --ink-2, --ink-3, --sky and --sky-softer all re-point
+   centrally and this follows for free.
+   ========================================================================== */
+
+.bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  /* The masthead centres its children, and a bar that shrink-wraps to its own
+     text would be a different width on every page. It is a measure, so it gets
+     one. */
+  max-width: 34rem;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--r-lg);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  box-shadow: var(--sh-2);
+  /* The masthead's other children arrive with the page; this one is the last
+     of them, so it comes in a beat behind the tagline above it. */
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) 80ms backwards;
+  text-align: left;
+}
+
+/* For a caller that has already put this inside a card — /stats does — where
+   the capsule above would be a white surface on a white surface, told apart
+   only by its own shadow. The measure goes too: the card around it is already
+   holding one. */
+.flat {
+  max-width: none;
+  padding: 0;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+/* ==========================================================================
+   The line above the track
+   ========================================================================== */
+
+.lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.3;
+}
+
+/* What the campaign is. Quieter than the number beside it on purpose: the
+   sentence is the same on every visit and the money is not.
+
+   Body weight, and it has to be the body's own 500 to get there. The kit ships
+   400, 700 and 900, so CSS font matching rounds 600 UP to the 700 face — which
+   is why this line and the goal beside it used to be visibly bold at two
+   different declared weights, and why "a bit lighter" is not a value in between
+   but the one the page's text already uses. */
+.leadText {
+  font-weight: 500;
+  color: var(--ink-2);
+  /* Takes the slack so the amounts hold the right edge, and wraps rather than
+     pushing them off it on a 320px phone. */
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.amounts {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.25em;
+  flex: none;
+  /* Tabular figures so a total that ticks up does not shuffle the goal beside
+     it sideways. */
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* The one loud number in the component. --sky-text rather than --sky: the logo
+   blue is a ground and a fill and cannot carry text at any size. */
+.raised {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--sky-text);
+}
+
+/* The half of the pair that is not the news. "of $5,000" is the same every
+   visit, so it takes the body weight the label does and leaves .raised as the
+   only bold thing in the line. */
+.goal,
+.goalOnly {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+/* ==========================================================================
+   The track
+   A recessed well, exactly as deep as it is round. The inset shadow is what
+   makes it read as cut into the panel rather than drawn on it — rule 2, no
+   outlines.
+   ========================================================================== */
+
+.track {
+  position: relative;
+  height: 14px;
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
+  /* Clips the fill's own cap to the well's radius at the leading edge, so a
+     bar at 3% is a rounded sliver rather than a square one. */
+  overflow: hidden;
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+  background-image: var(--cap);
+  /* Grows into place rather than appearing at its width. Not a spring: this
+     overshooting past the total raised and settling back would be a small lie
+     told with easing, so it eases out and stops. */
+  transition: width var(--dur-4) var(--ease-out);
+  /* A fill of 0 still has a radius and would paint a dot at the left end of an
+     empty well. `min-width: 0` is the browser default, so this is about the
+     border-radius: at zero width there is nothing to round, and Safari has
+     historically painted one anyway. */
+  min-width: 0;
+}
+
+/* ==========================================================================
+   The line below the track
+   ========================================================================== */
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  /* A shade more air than the gap above, because the pill below has its own
+     hard offset to clear. */
+  margin-top: var(--space-1);
+}
+
+/* The ask, as a pill. The squish recipe spelled out rather than inherited,
+   because this is an <a> and the recipe lives on <button>.
+
+   Full width, and that is the fix for the hole this row used to have. The
+   layout was a pair — button at one end, "Updated <date>" at the other — and
+   the live GoFundMe read stamps no date, so the right half went empty and
+   stayed empty: a shrink-wrapped pill against about 300px of blank panel, which
+   reads as a layout missing a piece rather than as space. Filling that half
+   with a line of small print was the other option and it was the wrong one; the
+   masthead has exactly one thing to click, and the honest use of the width is
+   to let the one thing take it.
+
+   It is also what makes the longer label fit. This button says who the money
+   goes to now, and "Donate to The Trevor Project" in a shrink-wrapped pill on a
+   360px phone is a two-line button. */
+.cta {
+  background-image: var(--cap);
+  display: flex;
+  flex: 1 1 100%;
+  /* The same measure .bar holds itself to, for the same reason. On the panel
+     surface the two are equal and this does nothing; on .flat the bar inherits
+     whatever the card around it is, and /stats' card is about 950px — a pill
+     that wide stops reading as a button and starts reading as a banner. Capped
+     and centred, it is the same object at both sizes. */
+  max-width: 34rem;
+  margin-inline: auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-3) var(--space-6);
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+  color: var(--on-sky);       /* 5.23:1 — white here would be 2.42:1 */
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring);
+}
+
+.cta:hover {
+  color: var(--on-sky);
+  text-decoration: none;
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 var(--sky-shadow);
+}
+
+/* Sink onto the shadow: travel and shadow height stay equal in both states. */
+.cta:active {
+  transform: translateY(var(--squish));
+  box-shadow: 0 0 0 var(--sky-shadow);
+}
+
+/* The smallest type in the component, and it should be: it is a caveat about
+   how the number above was collected, not part of the ask.
+
+   Its own line under the button rather than beside it, now that the button
+   takes the full width. Right-aligned, so on the surfaces that show both it
+   still lands under the goal figure it qualifies. */
+.asOf {
+  flex: 1 1 100%;
+  text-align: right;
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+/* ==========================================================================
+   Tablet up — the bar has room to breathe, and the number can take the size
+   the odometer used to hold in this slot.
+   ========================================================================== */
+@media (min-width: 768px) {
+  .bar {
+    padding: var(--space-5) var(--space-6);
+  }
+
+  .lead {
+    font-size: var(--text-base);
+  }
+
+  .raised {
+    font-size: var(--text-xl);
+  }
+
+  .track {
+    height: 16px;
+  }
+}
+
+/* ==========================================================================
+   Reduced motion — globals.css already flattens the animation and the
+   transition; this is the transform this module adds on top.
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .cta:hover,
+  .cta:active {
+    transform: none;
+  }
+}

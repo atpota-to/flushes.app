@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createJetstreamConnection } from './jetstream';
 import { FLUSHING_NSID } from './oauth/scopes';
-import { containsBannedWords } from './content-filter';
+import { moderateText } from './content-filter';
 import { isAllowedEmoji } from './flush-emoji';
 import type { FlushEntry } from './types/flush';
 
@@ -57,10 +57,37 @@ async function resolveHandle(did: string, signal: AbortSignal): Promise<string |
 }
 
 type Handlers = {
-  /** A flush that is new to this client. Already filtered and handle-resolved. */
-  onCreate: (entry: FlushEntry) => void;
-  onUpdate: (uri: string, text: string, emoji: string) => void;
-  onDelete: (uri: string) => void;
+  /**
+   * A flush that is new to this client. Already filtered and handle-resolved.
+   *
+   * Optional, and the mirror of the note on the count handlers below: a caller
+   * that only keeps a total does not need it. Leaving it off is not just tidy,
+   * it is the difference between one socket and a stream of outbound requests
+   * — `resolveHandle` below runs per new author, so a no-op passed here would
+   * POST /api/bluesky/profile for every new flusher on the firehose to build
+   * an entry nobody reads.
+   */
+  onCreate?: (entry: FlushEntry) => void;
+  onUpdate?: (uri: string, text: string, emoji: string) => void;
+  onDelete?: (uri: string) => void;
+  /**
+   * Every create and every delete in the collection, unfiltered — for a caller
+   * keeping a running total rather than a list of rows.
+   *
+   * These exist because the two are not the same question, and answering the
+   * counting one with the rendering handlers made the home page's odometer
+   * drift downwards over a session. `onCreate` fires only for a flush that
+   * survived `moderateText`, passed `isAllowedEmoji` *and* resolved a
+   * handle; `onDelete` fires for every delete there is. The seed those deltas
+   * are applied to counts index rows, which include the flushes those gates
+   * drop — so such a flush contributed 0 when created and -1 when deleted, and
+   * the number fell below the truth the longer the tab stayed open.
+   *
+   * Fired before any of the gates, so the two sides are symmetric. Optional:
+   * a caller that only renders rows does not need them.
+   */
+  onCountCreate?: (uri: string) => void;
+  onCountDelete?: (uri: string) => void;
 };
 
 export function useFlushStream({
@@ -68,6 +95,8 @@ export function useFlushStream({
   onCreate,
   onUpdate,
   onDelete,
+  onCountCreate,
+  onCountDelete,
 }: Handlers & { enabled?: boolean }): { status: FlushStreamStatus } {
   const [status, setStatus] = useState<FlushStreamStatus>('connecting');
 
@@ -75,8 +104,14 @@ export function useFlushStream({
   // them in a ref means the subscription is opened once, rather than being torn
   // down and rebuilt — which would drop events and hammer Jetstream — while the
   // callbacks stay current.
-  const handlers = useRef<Handlers>({ onCreate, onUpdate, onDelete });
-  handlers.current = { onCreate, onUpdate, onDelete };
+  const handlers = useRef<Handlers>({
+    onCreate,
+    onUpdate,
+    onDelete,
+    onCountCreate,
+    onCountDelete,
+  });
+  handlers.current = { onCreate, onUpdate, onDelete, onCountCreate, onCountDelete };
 
   // Hold the socket open only while the tab is actually being looked at.
   //
@@ -115,26 +150,49 @@ export function useFlushStream({
         const uri = `at://${did}/${commit.collection}/${commit.rkey}`;
 
         if (commit.operation === 'delete') {
-          handlers.current.onDelete(uri);
+          handlers.current.onCountDelete?.(uri);
+          handlers.current.onDelete?.(uri);
           return;
         }
 
         const record = commit.record;
         if (!record) return;
 
-        const text = typeof record.text === 'string' ? record.text : '';
+        // Counted here, above the gates below and above the async handle
+        // resolution, so that a create and its eventual delete are always the
+        // same ±1 to a caller keeping a total. An update is not a new flush and
+        // is deliberately not counted.
+        if (commit.operation === 'create') {
+          handlers.current.onCountCreate?.(uri);
+        }
+
+        // A counting-only caller is done: everything below builds a row, and
+        // the resolution at the foot of this function is a network request per
+        // author that has not been seen yet.
+        if (!handlers.current.onCreate && !handlers.current.onUpdate) return;
+
+        const raw = typeof record.text === 'string' ? record.text : '';
         const emoji = typeof record.emoji === 'string' ? record.emoji : '';
 
-        // The same two gates the feed API applies server-side. Without them a
-        // live flush could show something the HTTP feed would never return, and
-        // the row would then vanish on the next fetch.
-        if (containsBannedWords(text)) return;
+        // The same two gates the feed API applies server-side, and the same
+        // masking. Without them a live flush could show something the HTTP feed
+        // would never return, and the row would then change or vanish under the
+        // reader on the next fetch — which is why this uses `moderateText`
+        // rather than the hide check alone: the feed route asterisks profanity
+        // on the way out, so a live row that did not would be rewritten a few
+        // seconds later.
+        const text = moderateText(raw);
+        if (text === null) return;
         if (!isAllowedEmoji(emoji)) return;
 
         if (commit.operation === 'update') {
-          handlers.current.onUpdate(uri, text, emoji);
+          handlers.current.onUpdate?.(uri, text, emoji);
           return;
         }
+
+        // A caller that renders updates but not creates has nothing to do with
+        // what the resolution below produces.
+        if (!handlers.current.onCreate) return;
 
         // Creates need a handle before they can render, because the row links
         // to /profile/<handle>. Resolve first rather than showing a raw DID and
@@ -145,7 +203,7 @@ export function useFlushStream({
           const handle = await resolveHandle(did, abort.signal);
           if (abort.signal.aborted || !handle) return;
 
-          handlers.current.onCreate({
+          handlers.current.onCreate?.({
             // No database row exists yet, so the uri is the identity. FlushEntry
             // types id as string | number precisely because both occur.
             id: uri,

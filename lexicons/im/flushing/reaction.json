@@ -1,0 +1,29 @@
+{
+  "lexicon": 1,
+  "id": "im.flushing.reaction",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A reaction to a flush.",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": ["subject", "emoji", "createdAt"],
+        "properties": {
+          "subject": {
+            "type": "ref",
+            "ref": "com.atproto.repo.strongRef",
+            "description": "The flush being reacted to."
+          },
+          "emoji": {
+            "type": "string",
+            "maxGraphemes": 1,
+            "maxLength": 32,
+            "description": "A single emoji."
+          },
+          "createdAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    }
+  }
+}

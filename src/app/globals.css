@@ -1,24 +1,178 @@
 /* ==========================================================================
-   Design scales
-   Theme-independent, so they live on :root once and are never re-declared by
-   the dark palette below. Values are not invented: they are the sizes the CSS
-   modules already improvised (37 uses of 1rem, 20 of 0.9rem, 16 of 1.5rem,
-   36 of 4px radius, 21 of 8px...), collapsed into a scale so new code has
-   something to reach for instead of a 19th font-size.
+   SQUISH — the Flushes design system
+   ==========================================================================
+
+   Read off the logo rather than invented:
+
+     1. No black. The darkest value in the mark is a soft grey, so every ink
+        here is a deep blue. `#000` appears nowhere in this file.
+     2. Shading, not outlines. The roll illustration has no stroke. Borders are
+        replaced by coloured shadows; where an edge is genuinely needed it is
+        the wordmark's thick white halo (--halo).
+     3. Round everything. Nothing sharper than --r-sm (12px); most things are
+        --r-pill.
+     4. Coloured shadows. Hard offsets in a blue tint, never grey or black —
+        this is what makes a surface read as inflated rather than as a card.
+     5. Chunky over fine. Weights are 600/700, targets are >=44px, strokes are
+        thick. Weight is what reads as cute.
+     6. Sky blue is a ground, not an accent.
+     7. Faces are allowed. (Not used yet; the door is open.)
+
+   Contrast was computed, not eyeballed. Every pair below carries its ratio,
+   because the palette is pale and the app met WCAG AA before this redesign —
+   losing that to make it cuter would be a bad trade.
+   ========================================================================== */
+
+/* ==========================================================================
+   decoy, with its vertical metrics corrected
+
+   decoy ships two DISAGREEING sets of vertical metrics and sets the OS/2
+   USE_TYPO_METRICS flag, which asks a browser to prefer the second set:
+
+     hhea / usWin   ascent 1187, descent 296   (sum 1.483em)
+     OS/2 sTypo     ascent  750, descent 250   (sum 1.000em)
+     capHeight 735, unitsPerEm 1000
+
+   Honouring that flag is not a settled matter. It is decided by the platform
+   font backend as much as by the engine: Gecko takes the typo set everywhere,
+   CoreText hands Blink and WebKit the hhea set on Apple platforms, and Skia's
+   FreeType backend reads the flag and takes typo — measured here, not assumed:
+   headless Chromium on Linux set at 100px/2 put its baseline 125.000px down a
+   200px line box, which is the typo prediction to three decimal places (hhea
+   would have put it at 144.550).
+
+   Where the ink lands: centring a line box puts the baseline at
+   halfLeading + ascent from its top, so text sits BELOW the box's centre by
+   (ascent - descent - capHeight) / 2 — a quantity line-height cannot touch,
+   because half-leading is split evenly above and below it.
+
+     hhea set   (1187 - 296 - 735) / 2 = +0.078em  (ink sits low)
+     typo set    (750 - 250 - 735) / 2 = -0.118em  (ink sits high)
+
+   0.196em apart — 3px on a button label, 5.5px on the wordmark, in opposite
+   directions, on a split no CSS feature can query. That is the "reads too high
+   in Firefox" report, and it is why the wordmark's hand-tuned -0.12em could
+   never have been right: whichever rendering it was measured against, it
+   doubled the error on the other one.
+
+   The overrides below replace the font's own metrics in every engine, so all of
+   them agree, and choose values that make the expression zero:
+
+     descent 29.6%  the deepest thing decoy draws below the baseline (yMin -296)
+     ascent 103.1%  = capHeight + descent, which is what zeroes it
+     lineGap 0%
+
+   735 is worth trusting here: it is the declared sCapHeight AND where the flat
+   caps actually sit — F, A, B and E all land on 735 exactly, with round caps and
+   the lowercase ascenders overshooting only to 745-747. Decoy has no meaningful
+   ascender-above-cap, so there is no second candidate for "the top of a label".
+
+   Verified against painted pixels, not just the arithmetic: a 16px label in a
+   44px pill, rendered at 8x and scanned for ink, sat 2.75px high before and
+   0.75px high after. The 0.75px that is left is engine rounding, not a residual
+   metric error — it does not scale with the type. Measured across sizes it is
+   -0.047em at 16px, -0.002em at 64px, and +0.006em at 128px: a fixed sub-pixel
+   quantity of about a pixel that changes SIGN, which no ascent value can cancel
+   and which would visibly drag large text off centre if one tried.
+
+   Cap-height text is now centred by construction, and nothing needs a `top`.
+   This is what `text-box-edge: cap alphabetic` would do, once every engine has
+   it — Blink shipped it in 133 and Firefox is default-on in 154, so this block
+   can be retired when that floor is acceptable.
+
+   One knock-on: --emoji-lift is measured against a line box this font struts,
+   so the stored value from a visit before this change is stale by a pixel or
+   two. components/EmojiLift re-measures on every visit and overwrites it, so it
+   corrects itself on the first load and no action is needed here.
+
+   Loaded from Typekit's own URLs because the licence forbids self-hosting.
+   Those URLs move when the kit is republished, which is why this is a SEPARATE
+   family rather than a redeclaration of `decoy`: --font-round lists this first
+   and Typekit's `decoy` immediately after, so a stale URL costs the correction
+   and falls back to the same typeface, not to a system sans. All five faces the
+   kit ships are declared for the same reason — CSS picks a face within the
+   first family that has any, so a missing italic here would synthesise an
+   oblique rather than reach the real one.
+   ========================================================================== */
+
+@font-face {
+  font-family: 'decoy-centred';
+  src: url("https://use.typekit.net/af/5a6e14/00000000000000007735eba2/30/l?primer=7cdcb44be4a7db8877ffa5c0007b8dd865b3bbc383831fe2ea177f62257a9191&fvd=n4&v=3") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-stretch: normal;
+  font-display: auto;
+  ascent-override: 103.1%;
+  descent-override: 29.6%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'decoy-centred';
+  src: url("https://use.typekit.net/af/609ffe/00000000000000007735eb9c/30/l?primer=7cdcb44be4a7db8877ffa5c0007b8dd865b3bbc383831fe2ea177f62257a9191&fvd=i4&v=3") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-stretch: normal;
+  font-display: auto;
+  ascent-override: 103.1%;
+  descent-override: 29.6%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'decoy-centred';
+  src: url("https://use.typekit.net/af/977621/00000000000000007735eb9a/30/l?primer=7cdcb44be4a7db8877ffa5c0007b8dd865b3bbc383831fe2ea177f62257a9191&fvd=n7&v=3") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-stretch: normal;
+  font-display: auto;
+  ascent-override: 103.1%;
+  descent-override: 29.6%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'decoy-centred';
+  src: url("https://use.typekit.net/af/736454/00000000000000007735eb97/30/l?primer=7cdcb44be4a7db8877ffa5c0007b8dd865b3bbc383831fe2ea177f62257a9191&fvd=i7&v=3") format("woff2");
+  font-weight: 700;
+  font-style: italic;
+  font-stretch: normal;
+  font-display: auto;
+  ascent-override: 103.1%;
+  descent-override: 29.6%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'decoy-centred';
+  src: url("https://use.typekit.net/af/c8ac29/00000000000000007735eb9b/30/l?primer=7cdcb44be4a7db8877ffa5c0007b8dd865b3bbc383831fe2ea177f62257a9191&fvd=n9&v=3") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-stretch: normal;
+  font-display: auto;
+  ascent-override: 103.1%;
+  descent-override: 29.6%;
+  line-gap-override: 0%;
+}
+
+/* ==========================================================================
+   Scales — theme-independent, declared once
    ========================================================================== */
 :root {
-  /* Type scale */
-  --text-xs: 0.8rem;
-  --text-sm: 0.9rem;
+  /* Type. Squish runs heavier and slightly larger than the old scale: the
+     smallest step is 0.75rem rather than 0.8rem because nothing below 12px
+     survives on a pale ground. */
+  --text-2xs: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
   --text-base: 1rem;
-  --text-lg: 1.1rem;
-  --text-xl: 1.5rem;
-  --text-2xl: 2rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.25rem;
+  --text-4xl: 3rem;
 
-  /* Space scale. Every step is a multiple of 4px. Steps 1-6 are linear;
-     7 and 8 jump to 32px/48px because that is where the modules' real
-     section spacing already sits (2rem and 3rem), and a strictly linear
-     scale would have stopped short of both. */
+  /* Space */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -27,473 +181,1090 @@
   --space-6: 1.5rem;
   --space-7: 2rem;
   --space-8: 3rem;
+  --space-9: 4rem;
 
-  /* Radii. --radius-full is a pill: on a square box it renders as the circle
-     that the `border-radius: 50%` call sites want, and on a wide box it
-     rounds the caps instead of turning it into an ellipse. */
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-full: 9999px;
+  /* Shape. Rule 3: --r-sm is the sharpest corner in the app. */
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-xl: 28px;
+  --r-pill: 999px;
+
+  /* Back-compat aliases. Every module already asks for these three names, so
+     remapping them here converts most of the app's geometry for free. */
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-full: var(--r-pill);
+
+  /* Motion. --spring overshoots and is the signature: things arrive by
+     bouncing slightly past where they land. --ease-out is for anything that
+     must not draw attention (colour, opacity). */
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --spring-soft: cubic-bezier(0.22, 1.2, 0.36, 1);
+  --spring-big: cubic-bezier(0.3, 1.7, 0.5, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* The mirror of --ease-out, and it exists for exits only.
+     --ease-out is an expo curve: about 85% of the change is spent in the first
+     third of the time. That is what makes an arrival feel eager, and it is
+     exactly wrong on the way out — a sheet leaving on it is all but invisible
+     before it has travelled far enough for anyone to see which way it went, so
+     the dismissal reads as a blink rather than as the sheet going somewhere.
+     Slow, then away: the thing gathers speed as it leaves. */
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+
+  --dur-1: 120ms;  /* press */
+  --dur-2: 220ms;  /* hover, colour */
+  --dur-3: 340ms;  /* entrance */
+  --dur-4: 520ms;  /* modal, panel */
+
+  /* How far a pressable thing sinks. Used by the squish recipe below and by
+     every module that builds its own button. */
+  --squish: 3px;
+
+  /* decoy first, everywhere. It is the wordmark's typeface and therefore part
+     of the logo — the app must not render in a different face than its own
+     mark. The system chain after it is the pre-redesign one, unchanged.
+
+     Squish changes the WEIGHTS decoy is set at (600/700 rather than a flat
+     400), not the family.
+
+     'decoy-centred' is that same font with corrected vertical metrics — see the
+     @font-face block above. Typekit's own 'decoy' sits behind it as the safety
+     net for the day those URLs move. */
+  --font-round: 'decoy-centred', 'decoy', -apple-system, BlinkMacSystemFont,
+    'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans',
+    'Helvetica Neue', sans-serif;
+  --font-display: var(--font-round);
+
+  /* ------------------------------------------------------------------------
+     Keyframe names, as tokens.
+
+     A CSS Module MUST reference the shared keyframes below through these, not
+     by bare name:
+
+       animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+
+     Not a style preference — a correctness requirement. postcss-modules-
+     local-by-default rewrites ANY identifier in an `animation` /
+     `animation-name` value to a local name, whether or not the module declares
+     a matching @keyframes, and postcss-modules-scope then hashes it. So
+     `animation: squishIn ...` inside foo.module.css compiles to
+     `animation: foo_squishIn__abc123 ...`, which matches nothing and silently
+     applies no animation at all. (Verified against the exact plugin chain Next
+     14 vendors.) That plugin skips var() functions, so routing the name through
+     a custom property is what survives.
+
+     Declaring the keyframes inside each module instead would work but would
+     duplicate eleven animations across twelve files.
+     ------------------------------------------------------------------------ */
+  --kf-squish-in: squishIn;
+  --kf-drop-in: dropIn;
+  --kf-pop: pop;
+  --kf-pop-soft: popSoft;
+  --kf-spring-up: springUp;
+  --kf-slide-out: slideOut;
+  --kf-fade-in: fadeIn;
+  --kf-fade-out: fadeOut;
+  --kf-spin: spin;
+  --kf-live-pulse: livePulse;
+  --kf-skeleton-pulse: skeletonPulse;
+  --kf-wiggle: wiggle;
+  --kf-nudge: nudge;
 }
 
 /* ==========================================================================
-   Light palette (the default)
+   Light palette
    ========================================================================== */
 :root {
-  --primary-color: #5badf0;
-  --primary-hover: #4a97d8;
-  --secondary-color: #1968a8;
-  --secondary-hover: #155690;
-  --success-color: #4caf50;
-  --success-hover: #43a047;
-  --background-color: #eaf5ff;
-  --background-start-rgb: 249, 249, 249;
-  --background-end-rgb: 255, 255, 255;
-  --card-background: #ffffff;
+  /* --- Core ------------------------------------------------------------ */
+  /* The logo blue, untouched. It is a ground and a fill, never body text. */
+  --sky: #5badf0;
+  --sky-soft: #dceefb;      /* page ground */
+  --sky-softer: #eef7fe;    /* recessed wells, emoji reel */
+  --sky-shadow: #3b8ccb;    /* the hard offset under a sky-filled button */
+
+  /* Label on a --sky fill. White would be 2.42:1; this is 5.23:1, and
+     dark-on-bright reads more like a sticker anyway. */
+  --on-sky: #0e3555;
+  /* The logo blue used AS text, on white or --sky-soft: 5.39:1 / 4.53:1. */
+  --sky-text: #1f6fa8;
+  --sky-text-hover: #17567f;
+
+  /* --- Ink. Rule 1: these are blues, not greys, and none is black. ----- */
+  --ink: #1b4f7a;    /* 8.59:1 on white */
+  --ink-2: #2f5f7d;  /* 6.88:1 on white, 5.79:1 on --sky-soft */
+  --ink-3: #4b6e82;  /* 5.45:1 on white, 4.59:1 on --sky-soft */
+
+  --panel: #ffffff;
+  --panel-2: #f6fbff;
+
+  /* --- Emoji wells ----------------------------------------------------
+     Two complementary families rather than four unrelated candy colours: the
+     brand blue, and the warm coral opposite it on the wheel. Three shades
+     each, alternating family row by row, so the feed has rhythm without
+     looking like a bag of sweets.
+
+     These are fills only. They never carry text, so they are chosen for
+     cheer; the emoji glyph sits on them and reads on all six. */
+  --em-a-1: #7fc4f5; /* sky, light */
+  --em-a-2: #5badf0; /* sky, base — the logo blue */
+  --em-a-3: #3e90d2; /* sky, deep */
+  --em-b-1: #ffb99f; /* coral, light */
+  --em-b-2: #ff9877; /* coral, base */
+  --em-b-3: #e5714e; /* coral, deep */
+
+  /* Optical correction for emoji inside a circular well, in em. Positive means
+     the glyph sits too LOW and has to come up.
+
+     Flex centring centres the line box; where the picture lands inside that
+     line box is decided by the emoji font's ascent, descent and artwork. The
+     fonts that matter disagree — Apple Color Emoji, Noto Color Emoji and Segoe
+     UI Emoji each put the ink somewhere different — so this was a hand-tuned
+     constant that split the difference and was wrong everywhere by design: at
+     0.1em it minimised the worst case at about 4% of the well, in opposite
+     directions on the two platforms.
+
+     It is no longer a guess. components/EmojiLift measures the font actually
+     installed on the device and overwrites this on :root; lib/emoji-lift.ts
+     documents how. 0 is the value to sit at until that lands — it means "trust
+     the browser", which on Noto is right to within half a pixel — and the value
+     anything falls back to if the measurement cannot be taken at all. */
+  --emoji-lift: 0em;
+
+  /* The correction is signed and padding is not, so it is split across the two
+     sides here and every well uses the pair. A border-box element moves its
+     content by HALF the padding it takes, hence the doubling. */
+  --emoji-pad-top: max(0em, calc(var(--emoji-lift) * -2));
+  --emoji-pad-bottom: max(0em, calc(var(--emoji-lift) * 2));
+
+  /* --- Shadows. Rule 4: tinted, never grey. --------------------------- */
+  --shadow-tint: rgba(27, 79, 122, 0.15);
+  --shadow-tint-strong: rgba(27, 79, 122, 0.22);
+  /* Every raised surface carries --bevel as an inset top light — folded into
+     the tokens so the whole app picks it up in one place. --sh-press stays
+     clean on purpose: a pressed face has swallowed its light. */
+  --sh-1: 0 2px 0 var(--shadow-tint), inset 0 1px 0 var(--bevel);
+  --sh-2: 0 4px 0 var(--shadow-tint), inset 0 1px 0 var(--bevel);
+  --sh-3: 0 6px 0 var(--shadow-tint), inset 0 1px 0 var(--bevel);
+  --sh-press: 0 1px 0 var(--shadow-tint);
+  --sh-float: 0 10px 30px -8px var(--shadow-tint-strong), inset 0 1px 0 var(--bevel);
+  /* Rule 2: the wordmark's halo, as a system device. */
+  --halo: 0 0 0 3px var(--panel);
+
+  /* --- The wet finish. -------------------------------------------------
+     Chosen from the tile mockup: diamond wall at strength 0.12 / radius 4px,
+     "Wet" gloss. Four alpha dials drive the glossy layers ON SURFACES, where
+     the light always falls on a coloured or white fill and the only thing
+     that changes per theme is how loud it is allowed to be:
+       --cap-hi   the glass cap, ending in a hard shine line
+       --gloss-a  the soft sheen fading from the top edge of flat panels
+       --well-a   the porcelain highlight inside round wells
+       --bounce-a the light the room throws back at a well's underside
+     The two layers on the WALL are composed gradients rather than alphas —
+     see the block below for why they cannot share one. */
+  --cap-hi: 0.48;
+  --gloss-a: 0.15;
+  --well-a: 0.7;
+  --bounce-a: calc(var(--cap-hi) * 0.42);
+  --bevel: rgba(255, 255, 255, 0.9);
+
+  /* --- How much the cap bends. -----------------------------------------
+     The shine line used to be a straight chord at 45%, drawn identically on a
+     340px bar and a 44px circle. On a pill that is defensible — a horizontal
+     lozenge IS a cylinder, and a cylinder's terminator really is straight.
+     On a circle it reads as a chord across a disc rather than as light, and
+     it fought the off-centre highlight already inside every well.
+
+     Both dials below are the horizontal radius of an ellipse centred just
+     above the top edge, as a percentage of element WIDTH. Bigger is flatter:
+     a wide ellipse is a shallow curve. Past ~64% the wells go from glazed to
+     marble, and the biggest circle in the app (the 132px avatar fallback)
+     hits that before the 44px feed well does.
+
+     Width cancels out of the geometry — a percentage radius scales with the
+     box — so the vertical sag depends only on element HEIGHT. That is why two
+     numbers cover every button and every disc in the app: a 90px chip and a
+     340px bar bend the same, and the 60px login pill bends more than the 44px
+     one, which is what a thicker object should do.
+
+     --cap-curve is deliberately almost invisible. Its job is not depth; it is
+     to stop the eye finding a ruled 1px line at the same height on every
+     object on screen, which is what gave the flat finish away. */
+  --cap-curve: 112%;
+  --well-curve: 78%;
+  /* Vertical radius and centre, shared by both. They put the terminator at
+     45% of the height dead centre — where the old straight line was — so the
+     change is the bend and nothing else. */
+  --cap-ry: 59%;
+  --cap-cy: -14%;
+
+  /* --- The shine, per theme. --------------------------------------------
+     Light and dark are not the same problem. The dark ground is #0e1c28, so
+     white light on it has the whole range to work with. The light ground is
+     #dceefb — already at 83% luminance — and white over it can only lift
+     about 13% before it clips, which is why the first pass at both of these
+     was easy to see in dark and nearly invisible in light.
+
+     What reads as shine on a pale ground is CONTRAST, not brightness: the
+     band gets sky-tinted flanks so the bright core has something to be bright
+     against, and the sparkle is a deep blue star with a white core rather
+     than a white star nobody can see. */
+  --glint: #8fc4ea;
+  --glint-core: #ffffff;
+  /* Where the white core gives way to --glint. */
+  --glint-core-stop: 40%;
+  --glint-glow: rgba(91, 173, 240, 0.35);
+  /* Peak opacity of the twinkle. The star is decoration on a wall, so it is
+     capped well under 1 — at full strength it stops being a catch of light on
+     tile and starts being a graphic in front of the reader. */
+  --glint-peak: 0.5;
+
+  /* Flat panels: a weak cap plus the soft sheen. On white light-theme panels
+     this is a near no-op by construction (white over white) — the finish
+     shows on colour and in the dark theme, exactly as in the mockup.
+
+     Stays straight while --cap and --cap-well bend, and that is the point: a
+     card IS a flat plate. Curving this one would be the only dishonest cap in
+     the app. */
+  --sheen:
+    linear-gradient(180deg,
+      rgba(255, 255, 255, calc(var(--cap-hi) * 0.55)) 0%,
+      rgba(255, 255, 255, calc(var(--cap-hi) * 0.3)) 45%,
+      rgba(255, 255, 255, 0) 46%),
+    linear-gradient(180deg,
+      rgba(255, 255, 255, var(--gloss-a)),
+      rgba(255, 255, 255, 0) 52%);
+  /* Interactive pills: the full cap, bent by --cap-curve.
+
+     The stops are placed along the RADIUS, not down the box, so they read
+     oddly until you picture where the ellipse starts. Its centre sits at
+     --cap-cy, above the top edge, which means the top edge of the element is
+     already 24% of the way out — hence full --cap-hi held to 24% rather than
+     to 0%. The hard cut is 97%/98% of the radius, which is the same one
+     percent of nothing the flat version cut at 45%/46%.
+
+     That hold is spelled as two stops of the same colour rather than as the
+     `<colour> 0% 24%` double-position shorthand, and every position carries an
+     explicit %. Not a style choice: lib/og-data.ts hand-copies these gradients
+     for satori, which parses neither a bare `0` nor a double position. Keeping
+     the long form here is what lets that copy stay literal.
+
+     A radial also falls off toward the top CORNERS for free, which is what a
+     dome does and what the flat cap could never do. */
+  --cap:
+    radial-gradient(var(--cap-curve) var(--cap-ry) at 50% var(--cap-cy),
+      rgba(255, 255, 255, var(--cap-hi)) 0%,
+      rgba(255, 255, 255, var(--cap-hi)) 24%,
+      rgba(255, 255, 255, calc(var(--cap-hi) * 0.5)) 97%,
+      rgba(255, 255, 255, 0) 98%),
+    linear-gradient(180deg,
+      rgba(255, 255, 255, var(--gloss-a)),
+      rgba(255, 255, 255, 0) 52%);
+  /* Round wells: a real dome, the bounce, then the off-centre porcelain
+     highlight. The bounce is the layer that actually earns the word "wet" —
+     a soft return light hugging the underside, as if the tile wall were
+     throwing some back. It is safe here and NOT on --cap because a well
+     never carries text for it to wash out. */
+  --cap-well:
+    radial-gradient(var(--well-curve) var(--cap-ry) at 50% var(--cap-cy),
+      rgba(255, 255, 255, var(--cap-hi)) 0%,
+      rgba(255, 255, 255, var(--cap-hi)) 24%,
+      rgba(255, 255, 255, calc(var(--cap-hi) * 0.5)) 97%,
+      rgba(255, 255, 255, 0) 98%),
+    radial-gradient(115% 42% at 50% 116%,
+      rgba(255, 255, 255, var(--bounce-a)),
+      rgba(255, 255, 255, 0) 72%),
+    radial-gradient(130% 100% at 30% 20%,
+      rgba(255, 255, 255, var(--well-a)),
+      rgba(255, 255, 255, 0) 58%);
+
+  /* The tile wall. Two static SVG tiles (one per theme) generated from the
+     palette at the settings above — scripts/generate-wall.mjs rebuilds them
+     if the palette or the settings ever change. */
+  --wall: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'80'%20height%3D'80'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'f'%20x1%3D'0'%20y1%3D'0'%20x2%3D'0'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%23e4f2fc'%2F%3E%3Cstop%20offset%3D'0.62'%20stop-color%3D'%23dfeffb'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'80'%20height%3D'80'%20fill%3D'%23d6e9f7'%2F%3E%3Crect%20x%3D'14'%20y%3D'14'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'url(%23f)'%20transform%3D'rotate(45%2040%2040)'%2F%3E%3Crect%20x%3D'-26'%20y%3D'-26'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23ddeefb'%20transform%3D'rotate(45%200%200)'%2F%3E%3Crect%20x%3D'54'%20y%3D'-26'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23ddeefb'%20transform%3D'rotate(45%2080%200)'%2F%3E%3Crect%20x%3D'-26'%20y%3D'54'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23ddeefb'%20transform%3D'rotate(45%200%2080)'%2F%3E%3Crect%20x%3D'54'%20y%3D'54'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23ddeefb'%20transform%3D'rotate(45%2080%2080)'%2F%3E%3C%2Fsvg%3E");
+
+  /* --- Semantic. Kept separate from the accent, per the usual rule. ---- */
+  --ok: #1f7a5c;
+  --ok-soft: #d8f5ea;
+  --warn: #8a5a12;
+  --warn-soft: #ffeed0;
+  --bad: #b23b3b;
+  --bad-soft: #ffe4e4;
+
+  /* Back-compat aliases. These four names are still referenced by the avatar
+     placeholders, the callback loader dots and the stats bars; pointing
+     them at the two families keeps every accent in the app inside the same
+     palette. */
+  --gum: var(--em-b-2);
+  --mint: var(--em-a-1);
+  --lemon: var(--em-b-1);
+  --grape: var(--em-a-3);
+
+  /* The waterline the page floats on. Read by Waterline.tsx off the document
+     rather than declared in its module, because a canvas paints with strings
+     rather than with custom properties and this is where the palette lives.
+     FlushCascade borrows the same three.
+
+     Much fainter than they were while this was a strip in the footer, and the
+     reason is measured rather than aesthetic: the surface now passes behind
+     every heading and credit line that sits directly on the page ground. See
+     the note at the top of Waterline.tsx for the four colours that had to
+     survive it and what each one comes out at. The crest carries the effect;
+     the body only has to suggest depth under it. */
+  --waterline-top: rgba(91, 173, 240, 0.17);
+  --waterline-deep: rgba(62, 144, 210, 0.10);
+  --waterline-crest: rgba(255, 255, 255, 0.55);
+
+  --skeleton: #dceaf5;
+  --skeleton-highlight: #eef6fc;
+  --scrim: rgba(16, 48, 74, 0.5);
+
+  /* ======================================================================
+     Back-compat layer
+     Every name below is referenced by a CSS module. Mapping them here is what
+     lets the whole app change shape and colour without each module having to
+     be rewritten line by line.
+     ====================================================================== */
+  --primary-color: var(--sky);
+  --primary-hover: var(--sky-shadow);
+  --primary: var(--sky);
+  --primary-rgb: 91, 173, 240;
+  --secondary-color: var(--sky-text);
+  --secondary-hover: var(--sky-text-hover);
+  --accent-accessible: var(--sky-text);
+  --accent-accessible-hover: var(--sky-text-hover);
+  --on-accent: var(--panel);
+
+  --background-color: var(--sky-soft);
+  --background-start-rgb: 220, 238, 251;
+  --background-end-rgb: 238, 247, 254;
+  --card-background: var(--panel);
   --card-rgb: 255, 255, 255;
-  --foreground-rgb: #333333;
-  --secondary-foreground: #666666;
-  --link-color: #5badf0;
-  --text-color: #333;
-  --title-color: #272727;
-  --error-color: #ff5252;
-  --error-background: #ffebee;
-  --error-text: #b3261e;
-  --error-border: #ff5252;
-  --success-background: rgba(76, 175, 80, 0.1);
-  /* Was #4caf50, the same green as --success-color: 2.54:1 on the tinted
-     success background, so the "Flush updated successfully!" banner was the
-     least readable text on the page. --success-color keeps the bright green
-     for the borders and fills that only need 3:1; this is the text pair, the
-     same split --error-color/--error-text already uses. 4.68:1 on the banner,
-     5.13:1 on white. */
-  --success-text: #2e7d32;
-  --notice-background: #fff3e0;
-  --notice-text: #e65100;
-  --notice-border: #ff9800;
-  --input-background: #ffffff;
-  --input-border: #ddd;
-  --input-focus-border: #5badf0;
-  --input-prefix-background: #f8f8f8;
-  --button-background: #f1f1f1;
-  --button-text: #444;
-  --button-hover: #e5e5e5;
-  --button-disabled: #f5f5f5;
-  --button-disabled-text: #aaa;
-  --chart-bar: #5badf0;
-  --chart-background: #f8f9fa;
-  /* Was #888, which is 3.54:1 on a card and 3.21:1 on the page background.
-     Every feed row's relative timestamp is normal-size text in this colour,
-     so it needed 4.5:1: this is 5.41:1 and 4.89:1. Dark mode's #aaa was
-     already 7.18:1 and is unchanged. */
-  --timestamp-color: #6a6a6a;
-  --shadow-color: rgba(0, 0, 0, 0.1);
-  --emoji-button-bg: #f5f5f5;
-  --emoji-button-border: #ddd;
-  --emoji-grid-bg: #fcfcfc;
-  --tile-border: rgba(0, 0, 0, 0.1);
-  --hover-overlay: rgba(0, 0, 0, 0.05);
 
-  /* Text-safe accent.
-     --primary-color (#5badf0) is the brand colour and stays exactly as it is
-     for large text, borders, fills and chart bars, but it fails WCAG AA
-     wherever normal-size text meets it: 2.42:1 against white, both as a link
-     colour and under white button text. These three tokens are the accent to
-     use whenever text sits ON the accent or reads AGAINST the page.
-     Light: #1968a8 vs #ffffff = 5.85:1, vs --background-color = 5.30:1;
-            hover #155690 vs #ffffff = 7.59:1; white on #1968a8 = 5.85:1. */
-  --accent-accessible: #1968a8;
-  --accent-accessible-hover: #155690;
-  --on-accent: #ffffff;
+  --text-color: var(--ink);
+  --foreground: var(--ink);
+  --foreground-rgb: var(--ink);
+  --title-color: var(--ink);
+  --secondary-foreground: var(--ink-2);
+  --timestamp-color: var(--ink-3);
+  --link-color: var(--sky-text);
 
-  /* Placeholder fill for loading skeletons. */
-  --skeleton: #e6ebf0;
-  /* Shimmer sweep for Skeleton.module.css, which reads it with a fallback. */
-  --skeleton-highlight: #f4f7fa;
+  /* Rule 2: no outlines. The border tokens resolve to transparent so any
+     module still asking for `1px solid var(--tile-border)` renders no line —
+     shape now comes from --sh-* instead. */
+  --tile-border: transparent;
+  --border: transparent;
+  --input-border: transparent;
+  --input-focus-border: var(--sky);
+  --input-background: var(--sky-softer);
+  --input-prefix-background: var(--sky-soft);
 
-  /* Neutral modal backdrop. Replaces the 74%-opaque sky blue wash the modal
-     was painting, which tinted every dialog and read as a brand surface
-     rather than as "the page behind is out of reach". */
-  --scrim: rgba(17, 17, 17, 0.55);
+  --button-background: var(--sky-softer);
+  --button-text: var(--ink);
+  --button-hover: var(--sky-soft);
+  --button-disabled: #e8eef3;
+  --button-disabled-text: #8ea6b6;
+
+  --emoji-button-bg: var(--sky-softer);
+  --emoji-button-border: transparent;
+  --emoji-grid-bg: var(--panel-2);
+
+  --hover-overlay: rgba(91, 173, 240, 0.09);
+  --shadow-color: var(--shadow-tint);
+
+  --success-color: var(--ok);
+  --success-hover: #19664c;
+  --success-background: var(--ok-soft);
+  --success-text: var(--ok);
+  --error-color: var(--bad);
+  --error-background: var(--bad-soft);
+  --error-text: var(--bad);
+  --error-border: transparent;
+  --notice-background: var(--warn-soft);
+  --notice-text: var(--warn);
+  --notice-border: transparent;
+
+  --chart-bar: var(--sky);
+  --chart-background: var(--sky-softer);
 }
 
 /* ==========================================================================
    Dark palette
-   Written once, here, as --dark-* values. The two blocks that switch the app
-   into dark mode below contain no colour literals at all, so the two arms
-   cannot drift apart in value the way the previous pair of byte-identical
-   42-line declaration lists could.
-
-   (Plain CSS cannot share one declaration list across a rule and a media
-   query, so the *mapping* is still stated twice; a single selector list would
-   need both selectors in the same @media context, which the data-theme arm
-   must not be in. `light-dark()` would collapse it further but flips
-   `color-scheme`, which would change UA form controls and scrollbars for the
-   data-theme="dark"-on-a-light-OS case — a behaviour change this refactor
-   does not want.)
+   Same room with the lights off, not an inversion: the ground goes to a deep
+   navy rather than neutral black (rule 1 holds in both themes), the sky blue
+   brightens slightly, and the hard offsets become darker rather than lighter
+   so surfaces still read as sitting above the page.
    ========================================================================== */
 :root {
-  --dark-primary-color: #5badf0;
-  --dark-primary-hover: #4a97d8;
-  --dark-secondary-color: #69c0ff;
-  --dark-secondary-hover: #5aafeb;
-  --dark-success-color: #4caf50;
-  --dark-success-hover: #43a047;
-  --dark-background-color: #121212;
-  --dark-background-start-rgb: 18, 18, 18;
-  --dark-background-end-rgb: 30, 30, 30;
-  --dark-card-background: #1e1e1e;
-  --dark-card-rgb: 30, 30, 30;
-  --dark-foreground-rgb: #dddddd;
-  --dark-secondary-foreground: #aaaaaa;
-  --dark-link-color: #5badf0;
-  --dark-text-color: #dddddd;
-  --dark-title-color: #e0e0e0;
-  --dark-error-color: #ff7070;
-  --dark-error-background: #4a161a;
-  --dark-error-text: #ff7070;
-  --dark-error-border: #ff7070;
-  --dark-success-background: rgba(76, 175, 80, 0.2);
-  --dark-success-text: #7dff83;
-  --dark-notice-background: #3d2e15;
-  --dark-notice-text: #ffae5e;
-  --dark-notice-border: #ff9800;
-  --dark-input-background: #2d2d2d;
-  --dark-input-border: #444;
-  --dark-input-focus-border: #5badf0;
-  --dark-input-prefix-background: #252525;
-  --dark-button-background: #2d2d2d;
-  --dark-button-text: #e0e0e0;
-  --dark-button-hover: #3a3a3a;
-  --dark-button-disabled: #252525;
-  --dark-button-disabled-text: #666;
-  --dark-chart-bar: #5badf0;
-  --dark-chart-background: #252525;
-  --dark-timestamp-color: #aaa;
-  --dark-shadow-color: rgba(0, 0, 0, 0.3);
-  --dark-emoji-button-bg: #2d2d2d;
-  --dark-emoji-button-border: #444;
-  --dark-emoji-grid-bg: #252525;
-  --dark-tile-border: rgba(255, 255, 255, 0.1);
-  --dark-hover-overlay: rgba(255, 255, 255, 0.05);
+  --dark-sky: #5badf0;
+  --dark-sky-soft: #0e1c28;
+  --dark-sky-softer: #1a2c3d;
+  --dark-sky-shadow: #0a1620;
+  --dark-on-sky: #0a2437;
+  --dark-sky-text: #7cc3f5;
+  --dark-sky-text-hover: #a3d6f9;
 
-  /* On a dark surface the brand blue is already text-safe, so the accent
-     stays bright rather than dropping to the light theme's navy:
-     #5badf0 vs --dark-card-background = 6.89:1, vs --dark-background-color
-     = 7.74:1; hover #8ecdf5 vs the card = 9.69:1. White button text on
-     #5badf0 would still be 2.42:1, so --on-accent inverts to near-black
-     instead: #06263f on #5badf0 = 6.40:1, on #8ecdf5 = 8.99:1. */
-  --dark-accent-accessible: #5badf0;
-  --dark-accent-accessible-hover: #8ecdf5;
-  --dark-on-accent: #06263f;
+  --dark-ink: #e4f1fb;
+  --dark-ink-2: #a8c4d8;
+  --dark-ink-3: #8aa8be;   /* 5.96:1 on --dark-panel */
 
-  --dark-skeleton: #2c2c2c;
-  --dark-skeleton-highlight: #3a3a3a;
-  --dark-scrim: rgba(0, 0, 0, 0.7);
+  --dark-panel: #17293a;
+  --dark-panel-2: #1d3346;
+
+
+  /* Darker and more opaque than the light theme's tint, because it has far
+     less to work with: at 0.55 over --dark-panel the offset resolved to
+     #0C1925, which is 1.35:1 against the surface it is meant to lift off —
+     visible in theory, muddy in practice. 0.82 lands near #060E16 for ~1.8:1,
+     which reads as an edge rather than a smudge. */
+  --dark-shadow-tint: rgba(2, 8, 16, 0.82);
+  --dark-shadow-tint-strong: rgba(1, 5, 10, 0.92);
+
+  --dark-ok: #57c39b;
+  --dark-ok-soft: rgba(87, 195, 155, 0.16);
+  --dark-warn: #e0a83e;
+  --dark-warn-soft: rgba(224, 168, 62, 0.16);
+  --dark-bad: #f08878;
+  --dark-bad-soft: rgba(240, 136, 120, 0.16);
+
+  /* Lighter than the ground rather than darker, which is the opposite of the
+     light theme's arm: water reads as water by being brighter than what it
+     sits on, and the dark ground is already near-black. */
+  --dark-waterline-top: rgba(124, 195, 245, 0.16);
+  --dark-waterline-deep: rgba(91, 173, 240, 0.08);
+  --dark-waterline-crest: rgba(200, 230, 252, 0.42);
+
+  --dark-skeleton: #21374b;
+  --dark-skeleton-highlight: #2b465e;
+  --dark-scrim: rgba(4, 12, 19, 0.72);
+
+  --dark-button-disabled: #1e3145;
+  --dark-button-disabled-text: #6d8698;
+
+  /* The wet finish's dials, dark-tuned — see the light block for what each
+     drives. The gradient definitions themselves are shared; only these move. */
+  --dark-cap-hi: 0.12;
+  --dark-gloss-a: 0.045;
+  --dark-well-a: 0.24;
+  --dark-bevel: rgba(255, 255, 255, 0.16);
+  --dark-glint: #a8cfec;
+  --dark-glint-core: #eaf5fe;
+  --dark-glint-core-stop: 45%;
+  --dark-glint-glow: rgba(124, 195, 245, 0.5);
+  --dark-glint-peak: 0.42;
+  --dark-wall: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'80'%20height%3D'80'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'f'%20x1%3D'0'%20y1%3D'0'%20x2%3D'0'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%231c2a35'%2F%3E%3Cstop%20offset%3D'0.62'%20stop-color%3D'%2312202c'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'80'%20height%3D'80'%20fill%3D'%230d1924'%2F%3E%3Crect%20x%3D'14'%20y%3D'14'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'url(%23f)'%20transform%3D'rotate(45%2040%2040)'%2F%3E%3Crect%20x%3D'-26'%20y%3D'-26'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%200%200)'%2F%3E%3Crect%20x%3D'54'%20y%3D'-26'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%2080%200)'%2F%3E%3Crect%20x%3D'-26'%20y%3D'54'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%200%2080)'%2F%3E%3Crect%20x%3D'54'%20y%3D'54'%20width%3D'52'%20height%3D'52'%20rx%3D'9'%20fill%3D'%23101d29'%20transform%3D'rotate(45%2080%2080)'%2F%3E%3C%2Fsvg%3E");
 }
 
-/* Applying the dark palette.
-   Four states, all still resolving as they did before this was deduplicated:
-     1. no data-theme + OS light -> neither rule below matches, the light
-        values on :root stand.
-     2. no data-theme + OS dark  -> the media rule matches.
-     3. data-theme="light"       -> :not([data-theme="light"]) excludes the
-        media rule and the attribute rule needs "dark", so light wins even on
-        a dark OS.
-     4. data-theme="dark"        -> the attribute rule matches on any OS. It
-        has the same specificity as :root (0,1,0) and must therefore stay
-        *after* the light block in source order, which it does. */
-[data-theme="dark"] {
-  --primary-color: var(--dark-primary-color);
-  --primary-hover: var(--dark-primary-hover);
-  --secondary-color: var(--dark-secondary-color);
-  --secondary-hover: var(--dark-secondary-hover);
-  --success-color: var(--dark-success-color);
-  --success-hover: var(--dark-success-hover);
-  --background-color: var(--dark-background-color);
-  --background-start-rgb: var(--dark-background-start-rgb);
-  --background-end-rgb: var(--dark-background-end-rgb);
-  --card-background: var(--dark-card-background);
-  --card-rgb: var(--dark-card-rgb);
-  --foreground-rgb: var(--dark-foreground-rgb);
-  --secondary-foreground: var(--dark-secondary-foreground);
-  --link-color: var(--dark-link-color);
-  --text-color: var(--dark-text-color);
-  --title-color: var(--dark-title-color);
-  --error-color: var(--dark-error-color);
-  --error-background: var(--dark-error-background);
-  --error-text: var(--dark-error-text);
-  --error-border: var(--dark-error-border);
-  --success-background: var(--dark-success-background);
-  --success-text: var(--dark-success-text);
-  --notice-background: var(--dark-notice-background);
-  --notice-text: var(--dark-notice-text);
-  --notice-border: var(--dark-notice-border);
-  --input-background: var(--dark-input-background);
-  --input-border: var(--dark-input-border);
-  --input-focus-border: var(--dark-input-focus-border);
-  --input-prefix-background: var(--dark-input-prefix-background);
-  --button-background: var(--dark-button-background);
-  --button-text: var(--dark-button-text);
-  --button-hover: var(--dark-button-hover);
-  --button-disabled: var(--dark-button-disabled);
-  --button-disabled-text: var(--dark-button-disabled-text);
-  --chart-bar: var(--dark-chart-bar);
-  --chart-background: var(--dark-chart-background);
-  --timestamp-color: var(--dark-timestamp-color);
-  --shadow-color: var(--dark-shadow-color);
-  --emoji-button-bg: var(--dark-emoji-button-bg);
-  --emoji-button-border: var(--dark-emoji-button-border);
-  --emoji-grid-bg: var(--dark-emoji-grid-bg);
-  --tile-border: var(--dark-tile-border);
-  --hover-overlay: var(--dark-hover-overlay);
-  --accent-accessible: var(--dark-accent-accessible);
-  --accent-accessible-hover: var(--dark-accent-accessible-hover);
-  --on-accent: var(--dark-on-accent);
+/* The mapping is stated twice because plain CSS cannot share one declaration
+   list between a rule and a media query, and the data-theme arm must not be
+   inside the media query. Values live only in the --dark-* block above, so the
+   two arms cannot drift. */
+[data-theme='dark'] {
+  --sky: var(--dark-sky);
+  --sky-soft: var(--dark-sky-soft);
+  --sky-softer: var(--dark-sky-softer);
+  --sky-shadow: var(--dark-sky-shadow);
+  --on-sky: var(--dark-on-sky);
+  --sky-text: var(--dark-sky-text);
+  --sky-text-hover: var(--dark-sky-text-hover);
+
+  --ink: var(--dark-ink);
+  --ink-2: var(--dark-ink-2);
+  --ink-3: var(--dark-ink-3);
+  --panel: var(--dark-panel);
+  --panel-2: var(--dark-panel-2);
+
+
+  --shadow-tint: var(--dark-shadow-tint);
+  --shadow-tint-strong: var(--dark-shadow-tint-strong);
+
+  --ok: var(--dark-ok);
+  --ok-soft: var(--dark-ok-soft);
+  --warn: var(--dark-warn);
+  --warn-soft: var(--dark-warn-soft);
+  --bad: var(--dark-bad);
+  --bad-soft: var(--dark-bad-soft);
+
+  --waterline-top: var(--dark-waterline-top);
+  --waterline-deep: var(--dark-waterline-deep);
+  --waterline-crest: var(--dark-waterline-crest);
   --skeleton: var(--dark-skeleton);
   --skeleton-highlight: var(--dark-skeleton-highlight);
   --scrim: var(--dark-scrim);
+
+  --background-start-rgb: 14, 28, 40;
+  --background-end-rgb: 26, 44, 61;
+  --card-rgb: 23, 41, 58;
+  --button-disabled: var(--dark-button-disabled);
+  --button-disabled-text: var(--dark-button-disabled-text);
+
+  --cap-hi: var(--dark-cap-hi);
+  --gloss-a: var(--dark-gloss-a);
+  --well-a: var(--dark-well-a);
+  --bevel: var(--dark-bevel);
+  --wall: var(--dark-wall);
+  --glint: var(--dark-glint);
+  --glint-core: var(--dark-glint-core);
+  --glint-core-stop: var(--dark-glint-core-stop);
+  --glint-glow: var(--dark-glint-glow);
+  --glint-peak: var(--dark-glint-peak);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --primary-color: var(--dark-primary-color);
-    --primary-hover: var(--dark-primary-hover);
-    --secondary-color: var(--dark-secondary-color);
-    --secondary-hover: var(--dark-secondary-hover);
-    --success-color: var(--dark-success-color);
-    --success-hover: var(--dark-success-hover);
-    --background-color: var(--dark-background-color);
-    --background-start-rgb: var(--dark-background-start-rgb);
-    --background-end-rgb: var(--dark-background-end-rgb);
-    --card-background: var(--dark-card-background);
-    --card-rgb: var(--dark-card-rgb);
-    --foreground-rgb: var(--dark-foreground-rgb);
-    --secondary-foreground: var(--dark-secondary-foreground);
-    --link-color: var(--dark-link-color);
-    --text-color: var(--dark-text-color);
-    --title-color: var(--dark-title-color);
-    --error-color: var(--dark-error-color);
-    --error-background: var(--dark-error-background);
-    --error-text: var(--dark-error-text);
-    --error-border: var(--dark-error-border);
-    --success-background: var(--dark-success-background);
-    --success-text: var(--dark-success-text);
-    --notice-background: var(--dark-notice-background);
-    --notice-text: var(--dark-notice-text);
-    --notice-border: var(--dark-notice-border);
-    --input-background: var(--dark-input-background);
-    --input-border: var(--dark-input-border);
-    --input-focus-border: var(--dark-input-focus-border);
-    --input-prefix-background: var(--dark-input-prefix-background);
-    --button-background: var(--dark-button-background);
-    --button-text: var(--dark-button-text);
-    --button-hover: var(--dark-button-hover);
-    --button-disabled: var(--dark-button-disabled);
-    --button-disabled-text: var(--dark-button-disabled-text);
-    --chart-bar: var(--dark-chart-bar);
-    --chart-background: var(--dark-chart-background);
-    --timestamp-color: var(--dark-timestamp-color);
-    --shadow-color: var(--dark-shadow-color);
-    --emoji-button-bg: var(--dark-emoji-button-bg);
-    --emoji-button-border: var(--dark-emoji-button-border);
-    --emoji-grid-bg: var(--dark-emoji-grid-bg);
-    --tile-border: var(--dark-tile-border);
-    --hover-overlay: var(--dark-hover-overlay);
-    --accent-accessible: var(--dark-accent-accessible);
-    --accent-accessible-hover: var(--dark-accent-accessible-hover);
-    --on-accent: var(--dark-on-accent);
-    --skeleton: var(--dark-skeleton);
-    --skeleton-highlight: var(--dark-skeleton-highlight);
-    --scrim: var(--dark-scrim);
-  }
+/* The UA's own furniture — scrollbars, autofill, form widgets, the overscroll
+   gutter — follows color-scheme, not the palette. Stated per theme so it can
+   never disagree with the tokens above.
 
-  /* Same guard as the palette rule above. Without it, forcing light on a dark
-     OS (state 3) kept the palette light but left the UA rendering scrollbars,
-     autofill and the form widgets in the modal and composer dark — the one
-     part of state 3 that did not follow the theme. */
-  :root:not([data-theme="light"]) body {
-    color-scheme: dark;
-  }
+   The whole prefers-color-scheme arm that used to live here is gone with the
+   "system" option: the data-theme attribute is always set now (layout.tsx
+   stamps it before first paint), so one arm per theme is the complete
+   mapping and the OS preference no longer competes with the stored choice. */
+[data-theme='light'] body {
+  color-scheme: light;
+}
+
+[data-theme='dark'] body {
+  color-scheme: dark;
 }
 
 /* ==========================================================================
-   Derived tokens
-   These resolve at the point of use, so they follow whichever palette is
-   active and deliberately do NOT get restated in the dark blocks above.
-
-   The four names here were all referenced by CSS modules but defined nowhere,
-   which made those declarations invalid at computed-value time and silently
-   dropped them (profile.module.css asked for rgba(var(--primary-rgb), 0.05)
-   and got no background at all).
+   Shared keyframes
+   Defined here rather than in a module because CSS Modules scopes @keyframes
+   to the file that declares them; these need to be reachable by name from
+   every module.
    ========================================================================== */
-:root {
-  --primary: var(--primary-color);
-  --foreground: var(--text-color);
-  --border: var(--tile-border);
-  /* Channels of the brand blue, for call sites that need it at an opacity. */
-  --primary-rgb: 91, 173, 240;
+
+/* The signature entrance: up, past, and settle. */
+@keyframes squishIn {
+  0%   { opacity: 0; transform: translateY(14px) scale(0.94); }
+  60%  { opacity: 1; transform: translateY(-3px) scale(1.02); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-* {
+/* For a row arriving at the top of the feed while you are looking at it. */
+@keyframes dropIn {
+  0%   { opacity: 0; transform: translateY(-18px) scale(0.96); }
+  55%  { opacity: 1; transform: translateY(4px) scale(1.02); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Attention without movement, for a value that just changed. */
+@keyframes pop {
+  0%   { transform: scale(1); }
+  45%  { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+
+@keyframes popSoft {
+  0%   { transform: scale(1); }
+  45%  { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+/* Modal and panel arrival. */
+@keyframes springUp {
+  0%   { opacity: 0; transform: translateY(24px) scale(0.92); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Leaving, and deliberately not springUp reversed.
+
+   An entrance overshoots because arriving past the mark and settling is what
+   makes a thing feel physical. A dismissal that did the same would rear up
+   before dropping, which reads as the sheet flinching rather than as the reader
+   putting it away. So: straight down, and all the way out.
+
+   No opacity, and that is the point. The first version of this dropped 24px
+   while fading to nothing, which meant the sheet dissolved where it stood
+   instead of going anywhere — the eye reads a fade as the thing ceasing to
+   exist, and a sheet has somewhere to be. Solid the whole way, off the bottom
+   edge, gone.
+
+   100vh rather than 100%. A percentage resolves against the panel's own height,
+   which clears the screen when the sheet is anchored to the bottom edge and
+   does not when it is centred — a short dialog in a tall window would stop
+   half-visible and then blink out when the dialog actually closed. The viewport
+   clears both. */
+@keyframes slideOut {
+  from { transform: translateY(0); }
+  to   { transform: translateY(100vh); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes fadeOut {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Live dot. Scale as well as opacity so it reads at a glance. */
+@keyframes livePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.45; transform: scale(0.82); }
+}
+
+@keyframes skeletonPulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.55; }
+}
+
+/* For the composer toggle chevron and anything else that should feel loose. */
+@keyframes wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25%      { transform: rotate(-7deg); }
+  75%      { transform: rotate(7deg); }
+}
+
+/* The nav roll's idle nudge. Almost all of the cycle is rest, so at a 9s
+   duration this is one small shake every nine seconds — long enough that it
+   never reads as a loop, short enough to be seen before anyone leaves.
+
+   Two bursts of unequal size and spacing rather than an even wobble: an
+   evenly-spaced shake reads as a mechanism, an uneven one as a thing that
+   moved. It settles at 0deg well before the cycle ends, so nothing is
+   mid-rotation when the panel opens and the flip takes over. */
+@keyframes nudge {
+  0%, 88%, 100% { transform: rotate(0deg); }
+  90%           { transform: rotate(-9deg); }
+  93%           { transform: rotate(6deg); }
+  96%           { transform: rotate(-3deg); }
+}
+
+/* ==========================================================================
+   Base
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
-  font-family: 'decoy', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
-    Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
 }
 
-/* Font definitions */
-.font-regular {
-  font-family: 'decoy', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
-    Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-  font-weight: 400;
-  font-style: normal;
+html {
+  /* Stops iOS inflating type in landscape, which breaks the chunky scale. */
+  -webkit-text-size-adjust: 100%;
 }
 
-.font-medium {
-  font-family: 'decoy', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
-    Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-  font-weight: 500;
-  font-style: normal;
+/* ==========================================================================
+   The bathroom wall
+   Two fixed layers behind everything, at z-index -1 so in-flow content paints
+   over them without any module knowing they exist: the tile (body::before),
+   then the sparkles (a div in the layout) above it.
+
+   There was a third — a light band drifting across the wall on a loop. It is
+   gone: a straight-edged gradient sliding over a flat tile has nothing in the
+   scene to justify it, so it read as a pass of the mouse rather than as light,
+   and it never stopped moving. The sparkles say the same thing in flashes, and
+   a flash can be missed. Ambient decoration has to be ignorable.
+   ========================================================================== */
+
+/* The tile itself: a 40px diamond checker, drawn as an SVG cell per theme.
+   position: fixed rather than a background-attachment on body, which iOS
+   Safari repaints badly. */
+body::before {
+  content: '';
+  position: fixed;
+  /* Overscan. The layer is bled 12px past every edge so the parallax below —
+     clamped to 8px — can never drag a bare corner into view. */
+  inset: -12px;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--wall);
+  background-size: 40px 40px;
+  /* A tile that isn't flat.
+   *
+   * components/TileParallax writes these two on <body> as the pointer moves.
+   * A transform rather than a background-position, and the difference is not
+   * academic: a background-position change repaints a viewport-sized layer
+   * every frame, where a translate on an already-fixed layer is handed to the
+   * compositor and costs nothing per frame. No will-change — the layer is
+   * position: fixed and gets promoted anyway, and pinning a full-screen
+   * texture in memory for a movement this small is the wrong trade on a
+   * phone. */
+  transform: translate3d(var(--wall-x, 0px), var(--wall-y, 0px), 0);
 }
 
-.font-bold {
-  font-family: 'decoy', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
-    Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-  font-weight: 700;
-  font-style: normal;
+/* Sparkle glints on the wall — rendered by layout.tsx, aria-hidden.
+
+   Drawn rather than typed. These were the ✦ character, which is small, sits
+   wherever the font's metrics put it, and cannot glow. A clip-path star with
+   concave sides is the shape people actually read as a sparkle — crossed
+   gradient bars, which was the first attempt, taper evenly and come out as a
+   plus sign. The fill runs from a white-hot core to the theme's colour, and
+   drop-shadow follows the clipped path, so the bloom is star-shaped too. */
+/* The sparkles travel with the wall they are on. Same offset rather than a
+   fainter one: they are catches of light on the tile, not something floating
+   in front of it, and moving them at a different rate would separate them
+   from it. */
+.glints {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  transform: translate3d(var(--wall-x, 0px), var(--wall-y, 0px), 0);
 }
 
-.font-black {
-  font-family: 'decoy', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
-    Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-  font-weight: 900;
-  font-style: normal;
+.glints span {
+  position: absolute;
+  width: var(--glint-size, 26px);
+  height: var(--glint-size, 26px);
+  background: radial-gradient(circle at 50% 50%, var(--glint-core) 0%, var(--glint) var(--glint-core-stop));
+  clip-path: polygon(
+    50% 0%, 59% 41%, 100% 50%, 59% 59%,
+    50% 100%, 41% 59%, 0% 50%, 41% 41%
+  );
+  filter: drop-shadow(0 0 6px var(--glint-glow));
+  opacity: 0;
+  animation: glintTwinkle 3.4s ease-in-out infinite;
+}
+
+/* Snaps open and eases shut, rotating a little as it goes — a symmetric fade
+   in and out reads as a pulsing dot rather than as a catch of light. */
+@keyframes glintTwinkle {
+  0%, 58%, 100% { opacity: 0; transform: scale(0.2) rotate(-35deg); }
+  70% { opacity: var(--glint-peak); transform: scale(1.02) rotate(0deg); }
+  80% { opacity: calc(var(--glint-peak) * 0.85); transform: scale(0.88) rotate(6deg); }
+  90% { opacity: 0; transform: scale(0.6) rotate(14deg); }
 }
 
 html,
 body {
-  font-family: 'decoy', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
-    Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-  font-weight: 400;
+  font-family: var(--font-round);
+  font-weight: 500;
   line-height: 1.6;
-  color: var(--text-color);
-  background-color: var(--background-color);
+  color: var(--ink);
+  background-color: var(--sky-soft);
   min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-h1 {
-  line-height: 2.5rem;
+/* With a colour on <html>, body's own background no longer propagates to the
+   canvas — it would paint as an ordinary block background, over the negative
+   z-index wall. Standing body's down lets the wall show through; the html
+   colour above still backstops overscroll.
+
+   The horizontal insets are here rather than on `main` because main's padding
+   is restated at two breakpoints and the header and footer have their own; one
+   declaration on the container covers all of them. They resolve to 0 unless the
+   phone is in landscape with a notch, which is the one case viewport-fit=cover
+   creates and nothing else was handling — the page owns the full width there,
+   including the strip the camera housing is sitting in. The wall is fixed and
+   is not inset by this, so it still runs under the notch; only the text moves
+   out from under it. */
+body {
+  background-color: transparent;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
 }
 
-h2 {
-  line-height: 2rem;
+/* Installed, there is no pull-to-refresh to lose and no browser chrome for the
+   rubber band to reveal — just the canvas colour, which is a flat band of
+   exactly the sort the tile wall exists to avoid, flashing in from behind the
+   status bar on every overscroll. In a tab this stays on: pull-to-refresh is
+   the browser's, not ours to disable. */
+[data-display='standalone'],
+[data-display='standalone'] body {
+  overscroll-behavior-y: none;
 }
 
-h3 {
-  line-height: 2rem;
+/* Rule 5: chunky. Headings are 700 and tight; the old file left everything at
+   the browser default and let Decoy do body-text duty at weight 400. */
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  text-wrap: balance;
 }
 
+h1 { font-size: var(--text-2xl); }
+h2 { font-size: var(--text-xl); }
+h3 { font-size: var(--text-lg); }
+
+p { text-wrap: pretty; }
+
+/* Mobile first: the column is the viewport minus a comfortable gutter, and
+   only widens at the breakpoints below. */
 main {
   width: 100%;
-  padding-bottom: 2rem;
-  max-width: 800px;
+  max-width: 640px;
   margin: 0 auto;
-  padding: var(--space-7) var(--space-6);
+  padding: var(--space-5) var(--space-4) var(--space-9);
 }
 
-/* Was var(--primary-color), which is 2.42:1 on white — link text is normal
-   size, so it needs the text-safe accent. */
+@media (min-width: 768px) {
+  main {
+    max-width: 720px;
+    padding: var(--space-7) var(--space-6) var(--space-9);
+  }
+}
+
+/* Wide screens get a genuinely different layout rather than the same column
+   floating in space; pages opt in by setting their own grid. */
+@media (min-width: 1080px) {
+  main {
+    max-width: 1080px;
+    padding: var(--space-8) var(--space-7) var(--space-9);
+  }
+}
+
+/* The navigation bar floats over the page as it scrolls.
+
+   Sticky lives here rather than on .navbar because a sticky box can only
+   travel inside its containing block, and the wrapper is exactly the bar's own
+   height — so the bar had nowhere to go and scrolled away with the page.
+
+   The gutter above the bar is padding here, not margin on .navbar. A margin
+   there collapses straight out through this box, which put the gap *above* the
+   sticky element: it looked right at rest and vanished the instant the bar
+   pinned, leaving the pill jammed against the top of the screen. Padding is
+   inside the box and travels with it. The safe-area inset resolves to 0
+   anywhere that is not an iOS notch.
+
+   No background. The bar draws its own rounded surface and the gutter stays
+   transparent — the feed passing through it is what makes the bar read as
+   floating over the page rather than sitting in a band cut out of it. That
+   leaves this box invisible but still present, which is what pointer-events is
+   for: without the opt-out, an invisible full-width strip would swallow taps
+   on whatever is scrolling past underneath it.
+
+   The class matters. As a bare `header` selector this also matched the
+   masthead <header> inside the home page, handing it the same sticky and the
+   same z-index — and being later in the DOM it then painted ON TOP of the
+   open nav panel. z-index sits under the dialogs, which are in the top layer
+   regardless. */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  padding-top: calc(var(--space-3) + env(safe-area-inset-top, 0px));
+  pointer-events: none;
+}
+
+.site-header > * {
+  pointer-events: auto;
+}
+
 a {
-  color: var(--accent-accessible);
+  color: var(--sky-text);
   text-decoration: none;
+  font-weight: 600;
+  transition: color var(--dur-2) var(--ease-out);
 }
 
 a:hover {
+  color: var(--sky-text-hover);
   text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 2px;
 }
 
-button, input, select, textarea {
-  font-family: 'decoy', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
-    Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-}
+/* ==========================================================================
+   The squish recipe
+   A pressable thing sits on a hard coloured offset, sinks onto it when
+   pressed, and springs back. This is the whole personality of the system, so
+   it lives on the bare <button> element and every module inherits it.
+   ========================================================================== */
 
-/* Was background var(--primary-color) with hardcoded white text, i.e. 2.42:1
-   label-on-fill in both themes. */
 button {
-  cursor: pointer;
-  background-color: var(--accent-accessible);
-  color: var(--on-accent);
-  border: none;
-  border-radius: var(--radius-sm);
-  padding: var(--space-2) var(--space-4);
+  font-family: var(--font-round);
   font-size: var(--text-base);
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  border-radius: var(--r-pill);
+  padding: var(--space-3) var(--space-5);
+  min-height: 44px;              /* rule 5: never a small target */
+  background-color: var(--sky);
+  /* The glass cap. Modules that repaint background-color keep it for free;
+     background-image survives every colour swap. */
+  background-image: var(--cap);
+  color: var(--on-sky);          /* 5.23:1 — white here would be 2.42:1 */
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring),
+    background-color var(--dur-2) var(--ease-out);
+}
+
+button:hover:not(:disabled) {
+  background-color: #6fb8f2;
+}
+
+/* Sink onto the shadow. translateY and the shadow shrink by the same amount,
+   so the bottom edge stays put and only the face moves — which is what makes
+   it read as squashing rather than sliding. */
+button:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: 0 0 0 var(--sky-shadow);
+}
+
+button:disabled {
+  background-color: var(--button-disabled);
+  /* A disabled control has no shine to catch. */
+  background-image: none;
+  color: var(--button-disabled-text);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+input,
+select,
+textarea {
+  font-family: var(--font-round);
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Rule 2: fields are recessed wells, not outlined boxes. */
+input,
+textarea,
+select {
+  background-color: var(--sky-softer);
+  border: none;
+  border-radius: var(--r-md);
+  padding: var(--space-3) var(--space-4);
+  min-height: 44px;
+  width: 100%;
+  transition: box-shadow var(--dur-2) var(--ease-out);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-3);
   font-weight: 500;
-  transition: background-color 0.2s;
 }
 
-/* Was var(--secondary-color), which is the same navy as the new resting fill
-   in light mode and so would have made the hover a no-op. */
-button:hover {
-  background-color: var(--accent-accessible-hover);
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--sky);
 }
 
-.container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 80vh;
+/* Keyboard focus has to be unmistakable on a pale ground, and it must not be
+   the same treatment as :focus (which would ring on every mouse click). */
+/* No border-radius here. Setting it would reshape the element on focus — a
+   pill would square off to 12px the moment a keyboard user tabbed onto it —
+   and `outline` already follows the element's own radius, so the ring is
+   correctly round on pills and correctly soft on cards without being told. */
+:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 3px;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* ==========================================================================
+   Shared utilities
+   ========================================================================== */
+
+/* Present in the DOM from first render so live regions exist before they have
+   anything to announce. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .card {
-  background-color: var(--card-background);
-  border: 1px solid var(--tile-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-6);
-  margin: var(--space-4) 0;
-  width: 100%;
-  /* Removed transitions */
-  background-image: repeating-linear-gradient(0deg, var(--tile-border), var(--tile-border) 1px, transparent 1px, transparent 20px);
+  background-color: var(--panel);
+  border-radius: var(--r-lg);
+  padding: var(--space-5);
+  box-shadow: var(--sh-2);
 }
 
-.card:hover {
-  /* Removed transform and increased box-shadow to prevent movement */
-  border-color: var(--primary-color);
+/* Legacy weight classes. Decoy is no longer set on every element at 400 — it
+   is a display face now — so these map onto the rounded UI stack. */
+.font-regular { font-weight: 500; }
+.font-medium  { font-weight: 600; }
+.font-bold    { font-weight: 700; }
+.font-black   { font-weight: 800; }
+
+/* ==========================================================================
+   Soap
+   Bubbles rising off something that was tapped, spawned by lib/soap.ts.
+
+   Global rather than a module because the helper writes class names onto nodes
+   it creates itself, with no component in between to hash them.
+
+   The layer is fixed and covers the viewport, so the caller needs no
+   positioned ancestor and nothing gets clipped by a card's overflow. It sits
+   under .site-header (z-index 100) — bubbles crossing over the navigation bar
+   would read as a rendering fault rather than as soap.
+   ========================================================================== */
+.soap-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  pointer-events: none;
 }
 
-.form-group {
-  margin-bottom: var(--space-4);
+/* The riser. Two elements per bubble: this one carries the vertical path, the
+   one inside it wobbles. See lib/soap.ts for why they are split. */
+.soap-track {
+  position: absolute;
+  animation: soapRise var(--soap-dur, 1800ms) var(--ease-out) var(--soap-delay, 0ms) forwards;
+  will-change: transform, opacity;
 }
 
-.form-group label {
+/* Soap film: a hard specular dot up and left, a soft bounce down and right,
+   and a rim that picks up both brand families. No border — an outlined circle
+   reads as a bullet, and rule 2 of the system says shading rather than
+   outlines anyway. */
+.soap-bubble {
   display: block;
-  margin-bottom: var(--space-2);
-  font-weight: bold;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.95) 0 7%, rgba(255, 255, 255, 0.4) 13%, transparent 36%),
+    radial-gradient(circle at 72% 74%, rgba(255, 255, 255, 0.4) 0 9%, transparent 30%),
+    radial-gradient(circle at 50% 50%, rgba(91, 173, 240, 0.12), rgba(255, 152, 119, 0.2) 58%, rgba(91, 173, 240, 0.34) 100%);
+  box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.55);
+  animation: soapWobble var(--soap-wobble, 1000ms) ease-in-out infinite;
+  will-change: transform;
 }
 
-.form-group input,
-.form-group textarea,
-.form-group select {
-  width: 100%;
-  padding: var(--space-2);
-  border: 1px solid var(--input-border);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-base);
-  background-color: var(--input-background);
-  color: var(--text-color);
+/* Swells a little at the top before it goes, which is what a bubble does when
+   the film thins — a bubble that simply faded would read as a fading circle. */
+@keyframes soapRise {
+  0%   { transform: translateY(0) scale(0.4); opacity: 0; }
+  14%  { transform: translateY(-10px) scale(1); opacity: 1; }
+  86%  { opacity: 1; }
+  100% { transform: translateY(var(--soap-rise, -120px)) scale(1.35); opacity: 0; }
 }
 
-.error {
-  color: var(--error-color);
-  font-size: var(--text-sm);
-  margin-top: var(--space-2);
+@keyframes soapWobble {
+  0%, 100% { transform: translateX(0); }
+  50%      { transform: translateX(var(--soap-drift, 14px)); }
 }
 
-/* Honour an OS-level request for less motion. Near-zero rather than `none` so
-   that transitionend/animationend listeners still fire and nothing waits
-   forever on a callback that never arrives. */
+/* ==========================================================================
+   Reduced motion
+   Near-zero rather than `none`, so transitionend/animationend listeners still
+   fire and nothing waits forever on a callback that never arrives. Transforms
+   are additionally neutralised, because a spring that completes in 0.01ms
+   still lands wherever its final keyframe says.
+   ========================================================================== */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -503,9 +1274,27 @@ button:hover {
     transition-duration: 0.01ms !important;
     transition-delay: 0ms !important;
     animation-delay: 0ms !important;
+    scroll-behavior: auto !important;
   }
 
-  html {
-    scroll-behavior: auto !important;
+  button:active:not(:disabled) {
+    transform: none;
+  }
+
+  /* Gone entirely, not just still: the 0.01ms rule above would leave every
+     sparkle frozen at whatever opacity it happened to be holding. The soap
+     layer is the same case — lib/soap.ts declines to spawn anything under this
+     setting, so this only catches bubbles already in flight when it changes. */
+  .glints,
+  .soap-layer {
+    display: none;
+  }
+
+  /* Parallax is the classic vestibular trigger, so the wall is pinned. The
+     component declines to run under this setting; this is what covers a
+     preference that changes while a page is open, with an offset already
+     written. */
+  body::before {
+    transform: none;
   }
 }

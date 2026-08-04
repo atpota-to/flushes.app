@@ -1,0 +1,149 @@
+/* ==========================================================================
+   Site footer — Squish
+
+   The site had no footer at all before this. It gets the minimum one: a credit
+   and a link, on the tile wall rather than in a card, because a panel down here
+   would read as one more thing to do at the end of a page whose actual ending
+   is the feed above it.
+
+   It sits OUTSIDE <main>, so it is not held to main's 640/720/1080 measure and
+   sets its own — the same numbers, restated here, so the credit line still
+   lands under the column it belongs to at every width.
+   ========================================================================== */
+
+/* The reserved waterline band that used to be here is gone with the strip it
+   was reserved for. The waterline is a fixed background layer now — see
+   components/Waterline.tsx — so the footer is back to the padding it had
+   before it ever had water in it. What it did NOT get back is its two text
+   colours; see below. */
+.footer {
+  width: 100%;
+  /* main's bottom padding is --space-9; this keeps its own air off that rather
+     than doubling it, so the footer sits close to the end of the content
+     without touching it. */
+  padding: var(--space-6) var(--space-4) calc(var(--space-7) + env(safe-area-inset-bottom, 0px));
+}
+
+.inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+/* One step up from --ink-3, and the reason is the waterline behind it.
+ *
+ * These two lines are the only 12px text in the app that sits directly on the
+ * page ground rather than on a card, so they are the only text the water can
+ * reach — everything else in the app is painted on a panel above it. Both were
+ * chosen against a dry ground and both were at the floor: --ink-3 at 4.59:1
+ * and the link's --sky-text at 4.51:1, against a 4.5:1 requirement. There is no
+ * strength of water that survives that. Even a 3% wash takes --ink-3 to 4.47:1,
+ * and nothing visible is anywhere near 3%.
+ *
+ * So the pair steps up one notch each rather than the water being made
+ * invisible. Against the tinted ground the tokens in globals.css produce,
+ * --ink-2 is 5.3:1 here and --sky-text-hover is 6.0:1 — both comfortably clear,
+ * and both existing tokens rather than new colours.
+ *
+ * Quiet is still the intent. --ink-2 is one step, not a jump to --ink, and the
+ * line reads exactly as subordinate as it did; it is simply subordinate on a
+ * ground that is no longer plain. */
+.credit {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink-2);
+  overflow-wrap: break-word;
+}
+
+/* The two handles. Underlined at rest, unlike links in the body copy: down
+   here there is no surrounding paragraph to make it obvious that a word is a
+   link, and a credit nobody can tell is clickable is not a credit.
+
+   --sky-text-hover at rest, for the reason above: --sky-text was 4.51:1 on the
+   dry ground, which is the tightest pair in the app, and the waterline passes
+   behind it. */
+.credit a {
+  color: var(--sky-text-hover);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 2px;
+}
+
+.credit a:hover {
+  /* The resting colour has taken the hover's place, so hover goes one further
+     into --ink. Still a change of state, still legible, and it keeps the link
+     from having a hover that does nothing. */
+  color: var(--ink);
+}
+
+/* A pill, not a link, so it holds a 44px target at the bottom of a long feed
+   where a text link would be a thumb-sized guess. --panel rather than --sky:
+   this is persistent on every page in the app, and an accent-filled button in
+   the footer of every page is the thing that turns a fundraiser into a banner
+   ad. It is quiet, and it is always there. */
+.donate {
+  background-image: var(--cap);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--r-pill);
+  background-color: var(--panel);
+  color: var(--sky-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--sh-1);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring),
+    color var(--dur-2) var(--ease-out);
+}
+
+.donate:hover {
+  color: var(--sky-text-hover);
+  text-decoration: none;
+  transform: translateY(-2px);
+  box-shadow: var(--sh-2);
+}
+
+.donate:active {
+  transform: translateY(1px);
+  box-shadow: var(--sh-press);
+}
+
+@media (min-width: 768px) {
+  .footer {
+    padding-inline: var(--space-6);
+  }
+
+  .inner {
+    max-width: 720px;
+  }
+}
+
+@media (min-width: 1080px) {
+  .footer {
+    padding-inline: var(--space-7);
+  }
+
+  .inner {
+    max-width: 1080px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .donate:hover,
+  .donate:active {
+    transform: none;
+  }
+}

@@ -1,0 +1,1935 @@
+'use client';
+
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
+import Link from 'next/link';
+import { AtSign, LogIn } from 'lucide-react';
+import styles from './page.module.css';
+import { useAuth } from '@/lib/auth-context';
+import { sanitizeText, violatesPostingRules } from '@/lib/content-filter';
+import { formatRelativeTime } from '@/lib/time-utils';
+import DonationRow from '@/components/DonationRow';
+import EditFlushModal from '@/components/EditFlushModal';
+import ComposeFlushModal from '@/components/ComposeFlushModal';
+import EngagementDrawer from '@/components/EngagementDrawer';
+import FlushSheet from '@/components/FlushSheet';
+import FirstFlushNote from '@/components/FirstFlushNote';
+import SwipeToReact from '@/components/SwipeToReact';
+import FundraiserBar from '@/components/FundraiserBar';
+import { FeedRowSkeleton } from '@/components/Skeleton';
+import { DONATIONS_ENABLED, parseDonations, type Donation } from '@/lib/donations';
+import { ALL_GENDER_LINE } from '@/lib/fundraiser';
+import { isAllowedEmoji, type FlushEmoji } from '@/lib/flush-emoji';
+import { toneFor } from '@/lib/emoji-tone';
+import { milestoneFor } from '@/lib/milestones';
+import { FLUSHING_NSID } from '@/lib/oauth/scopes';
+import { stickerPlacementFor } from '@/lib/sticker-placement';
+import { toReactionEmoji, type ReactionEmoji } from '@/lib/reaction-emoji';
+import { parseAtUri, type FlushEntry } from '@/lib/types/flush';
+import { insertByRecency } from '@/lib/flush-order';
+import type { HydratedReply, InteractionCounts, StrongRef } from '@/lib/types/interactions';
+import { fetchJson, isAbortError, errorMessage, useJsonQuery } from '@/lib/fetch-json';
+import { useFlushActions } from '@/lib/useFlushActions';
+import { useFlushStream } from '@/lib/useFlushStream';
+import { useSound } from '@/lib/sound-context';
+
+/** Rate limit: this many flushes inside RATE_LIMIT_WINDOW_MS. */
+const RATE_LIMIT_MAX = 2;
+const RATE_LIMIT_WINDOW_MS = 30 * 60 * 1000;
+/** How many placeholder rows to show before the first feed response lands. */
+const SKELETON_ROWS = 6;
+
+/** How long the droplet class stays on a live arrival. A hair past the
+ *  animation's own 620ms, so the row is never stripped mid-landing. */
+const DROPLET_MS = 800;
+
+/** The floor between two drips. See the note where it is used. */
+const DRIP_THROTTLE_MS = 700;
+
+/**
+ * How many flush URIs one interaction/ordinal request may carry.
+ *
+ * Both batch routes cap at 25. They do NOT take the same parameter, and there
+ * is no wrapper hiding that: `/api/flush/interactions` wants `uri` REPEATED,
+ * `/api/flushes/ordinals` wants a single comma-separated `uris`. See
+ * `loadBatch` below, where the two URLSearchParams are built side by side.
+ */
+const BATCH_URIS = 25;
+
+/**
+ * How long the queue of unasked URIs is allowed to fill before it is drained.
+ *
+ * The first page arrives in one setState, so it drains as a single batch. Live
+ * Jetstream rows arrive one at a time, and asking per arrival would be exactly
+ * the request-per-row shape the batch routes exist to prevent — under a busy
+ * firehose that is several requests a second. A third of a second of coalescing
+ * turns a burst into one call and is imperceptible for a count that is
+ * ornamental until it lands.
+ */
+const BATCH_DELAY_MS = 300;
+
+/**
+ * How long a closing drawer stays mounted, so it can animate shut.
+ *
+ * It matches --dur-4, the duration the grid-template-rows transition runs for.
+ * The row that is closing has to keep its content for exactly that long — an
+ * empty wrapper has nothing to collapse and the panel would simply vanish —
+ * and then let go of it, because React 18 has no `inert` prop and a mounted
+ * panel at zero height still puts its buttons in the tab order.
+ */
+const DRAWER_CLOSE_MS = 520;
+
+/** Anything off the wire can be absent, negative or NaN; a count cannot. */
+function safeCount(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? Math.floor(value)
+    : 0;
+}
+
+/** Anything off the wire can be absent, negative or NaN; a depth cannot. */
+function depthOf(reply: HydratedReply): number {
+  const raw = reply.depth;
+  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+}
+
+/**
+ * Put a reply written this session where the server would eventually put it.
+ *
+ * `/api/flush/replies` returns the thread in pre-order — every reply
+ * immediately followed by its own subtree — and `ReplyThread` renders that
+ * order as it stands. Appending a locally-written reply to the end of the array
+ * would be right for a top-level reply and wrong for a nested one, which would
+ * land at the bottom of the thread indented under a stranger. So it goes in
+ * directly after its parent's subtree: walk forward from the parent while the
+ * rows are deeper than it, and insert at the first row that is not.
+ *
+ * The same function exists in FlushPageClient, which is where the reasoning is
+ * written out at length. It is duplicated rather than shared because the two
+ * pages hold their threads differently — that page merges an index fetch
+ * against locally-held writes in both directions, this one reads a thread once
+ * when the drawer opens and never re-reads it, so there is nothing here for a
+ * shared module to abstract over yet.
+ */
+function insertReply(list: readonly HydratedReply[], reply: HydratedReply): HydratedReply[] {
+  const parentIndex = list.findIndex((row) => row.uri === reply.parentUri);
+  if (parentIndex === -1) return [...list, reply];
+
+  const parentDepth = depthOf(list[parentIndex]);
+  let at = parentIndex + 1;
+  while (at < list.length && depthOf(list[at]) > parentDepth) at += 1;
+
+  return [...list.slice(0, at), reply, ...list.slice(at)];
+}
+
+/**
+ * The drawer trigger's accessible name.
+ *
+ * The trigger is the whole row and carries no visible text of its own, so it
+ * needs one — and it has to say which flush it belongs to, or a screen reader's
+ * list of buttons is twenty identical "Reactions and replies". The counts go in
+ * here rather than being read off the visible "🚽 3 · 💬 1", which is marked
+ * aria-hidden precisely so it is not announced twice.
+ *
+ * Deliberately not "Show"/"Hide": aria-expanded already carries the state, and
+ * a name that changes with it is announced as a second, contradictory answer.
+ */
+function engagementLabel(entry: FlushEntry, reactions: number, replies: number): string {
+  const whose =
+    entry.authorHandle && entry.authorHandle !== 'unknown'
+      ? `@${entry.authorHandle}’s flush`
+      : 'this flush';
+
+  const parts: string[] = [];
+  if (reactions > 0) {
+    parts.push(`${reactions.toLocaleString('en-US')} ${reactions === 1 ? 'reaction' : 'reactions'}`);
+  }
+  if (replies > 0) {
+    parts.push(`${replies.toLocaleString('en-US')} ${replies === 1 ? 'reply' : 'replies'}`);
+  }
+
+  const tail = parts.length > 0 ? parts.join(', ') : 'none yet';
+  return `Reactions and replies on ${whose}: ${tail}`;
+}
+
+/**
+ * Where a flush lives, or null when it cannot be linked to.
+ *
+ * The permalink is `/flush/<handle>/<rkey>`, so it needs both a parseable
+ * at:// URI and a handle. The feed's own rows can be missing the second: the
+ * firehose worker denormalises `handle` onto the row and writes 'unknown' when
+ * it could not resolve one, and `toFlushEntry` passes that through. Linking to
+ * `/flush/unknown/<rkey>` would be a guaranteed 404, so those rows keep a plain
+ * timestamp.
+ */
+function permalinkFor(entry: FlushEntry): string | null {
+  const parsed = parseAtUri(entry.uri);
+  if (!parsed || parsed.collection !== FLUSHING_NSID) return null;
+  if (!entry.authorHandle || entry.authorHandle === 'unknown') return null;
+  return `/flush/${encodeURIComponent(entry.authorHandle)}/${encodeURIComponent(parsed.rkey)}`;
+}
+
+/**
+ * What a feed row actually prints for a flush.
+ *
+ * Lifted verbatim out of the JSX, where it was a four-deep nested ternary. The
+ * ".is" branch exists because "@dame.is is flushing" reads as a stutter, so the
+ * leading "is " is dropped for handles that already end in it.
+ */
+function displayText(entry: FlushEntry): string {
+  const handleEndsWithIs = Boolean(
+    entry.authorHandle && entry.authorHandle.endsWith('.is'),
+  );
+
+  if (!entry.text) {
+    return handleEndsWithIs ? 'flushing' : 'is flushing';
+  }
+
+  if (handleEndsWithIs && sanitizeText(entry.text).toLowerCase().startsWith('is ')) {
+    return entry.text.length > 63
+      ? `${sanitizeText(entry.text.substring(3, 63))}...`
+      : sanitizeText(entry.text.substring(3));
+  }
+
+  return entry.text.length > 60
+    ? `${sanitizeText(entry.text.substring(0, 60))}...`
+    : sanitizeText(entry.text);
+}
+
+/** "4 minutes" / "1 minute" / "less than a minute", for the rate-limit copy. */
+function formatWait(ms: number): string {
+  const minutes = Math.ceil(ms / 60_000);
+  if (minutes < 1) return 'less than a minute';
+  return `${minutes} minute${minutes === 1 ? '' : 's'}`;
+}
+
+/**
+ * One row in the rendered list.
+ *
+ * The feed carries two kinds of thing now. A discriminated union rather than a
+ * nullable donation field on FlushEntry: a donation has no author, no emoji, no
+ * at:// URI and nothing to react to, so a single shape holding both would be a
+ * dozen fields that are only ever set for one of them.
+ */
+type FeedRow =
+  | { kind: 'flush'; entry: FlushEntry; pending: boolean }
+  | { kind: 'donation'; donation: Donation };
+
+/**
+ * A timestamp as a number, with an unreadable one treated as very old.
+ *
+ * Flush timestamps come out of record bodies, which is whatever the author's
+ * client wrote — the index holds a row claiming the year 1 AD. So this is
+ * comparison-safe rather than correct: `NaN` would make every comparison below
+ * false, which silently changes where a donation lands, and -Infinity at least
+ * fails in a direction the merge handles (the donation goes above it, which is
+ * true).
+ */
+function timeOf(iso: string): number {
+  const parsed = new Date(iso).getTime();
+  return Number.isNaN(parsed) ? -Infinity : parsed;
+}
+
+/**
+ * Slot the donations into the flush list by time, without reordering a single
+ * flush.
+ *
+ * That constraint is the whole of this function. The feed is ordered by database
+ * id, not by `created_at`, precisely *because* the claimed timestamps are not
+ * trustworthy — so sorting the merged list by date would re-order the flushes as
+ * a side effect of adding a donation row, and one row in the index would jump
+ * two thousand years. Instead the flush order is taken as given and each
+ * donation is inserted at the first point where it is newer than the flush below
+ * it.
+ *
+ * Optimistic rows are held at the head untouched. They are pinned to the top of
+ * the feed by `visibleEntries` regardless of their timestamps — a flush you just
+ * wrote belongs at the top while it is still "Posting…" — and merging by time
+ * would drop a donation above one.
+ *
+ * Donations older than the oldest loaded flush are dropped rather than parked at
+ * the bottom. The list only holds the newest handful of donations, so an old one
+ * would sit under the last flush on screen and then jump up the page when "load
+ * older flushes" extended the window past it.
+ */
+function mergeFeedRows(
+  entries: readonly { entry: FlushEntry; pending: boolean }[],
+  donations: readonly Donation[],
+): FeedRow[] {
+  const rows: FeedRow[] = entries.map(({ entry, pending }) => ({
+    kind: 'flush',
+    entry,
+    pending,
+  }));
+  if (donations.length === 0) return rows;
+
+  // The optimistic rows, which stay where they are, and the rest, which the
+  // donations are merged into.
+  const firstConfirmed = rows.findIndex((row) => row.kind === 'flush' && !row.pending);
+  const head = firstConfirmed === -1 ? rows : rows.slice(0, firstConfirmed);
+  const body = firstConfirmed === -1 ? [] : rows.slice(firstConfirmed);
+
+  // Sorted here rather than trusted from the route. The upstream is asked for
+  // newest-first and answers that way, but the merge below is only correct on a
+  // descending list, and that is cheap enough to guarantee locally.
+  const ordered = [...donations].sort((a, b) => timeOf(b.createdAt) - timeOf(a.createdAt));
+
+  // With no flushes loaded there is no window to be inside, so every donation
+  // is shown and the empty feed reads as the fundraiser rather than as nothing.
+  if (body.length === 0) {
+    return [...head, ...ordered.map((donation): FeedRow => ({ kind: 'donation', donation }))];
+  }
+
+  const last = body[body.length - 1];
+  const cutoff = last.kind === 'flush' ? timeOf(last.entry.createdAt) : -Infinity;
+  const eligible = ordered.filter((donation) => timeOf(donation.createdAt) >= cutoff);
+
+  const merged: FeedRow[] = [...head];
+  let next = 0;
+  for (const row of body) {
+    const rowTime = row.kind === 'flush' ? timeOf(row.entry.createdAt) : -Infinity;
+    while (next < eligible.length && timeOf(eligible[next].createdAt) >= rowTime) {
+      merged.push({ kind: 'donation', donation: eligible[next] });
+      next += 1;
+    }
+    merged.push(row);
+  }
+  // Only reachable for a donation that ties the oldest flush's timestamp, which
+  // the filter above admits and the loop then never places.
+  for (; next < eligible.length; next += 1) {
+    merged.push({ kind: 'donation', donation: eligible[next] });
+  }
+
+  return merged;
+}
+
+export default function Home() {
+  const { isAuthenticated, isLoading: authLoading, session } = useAuth();
+  const did = session?.sub;
+
+  // The composer is a dialog, so all it needs from the page is whether it is
+  // open; its own text, emoji, error and submitting state live inside it.
+  const [composerOpen, setComposerOpen] = useState(false);
+
+  /**
+   * `/?compose=1` opens the composer on arrival.
+   *
+   * This is the target of the "New flush" shortcut in the web app manifest —
+   * long-press the installed icon and the app launches straight into the thing
+   * it is for, rather than at the feed with a tap still to go.
+   *
+   * Read off `window.location` rather than `useSearchParams()` on purpose: that
+   * hook opts the whole route out of static rendering unless it is wrapped in
+   * its own Suspense boundary, and this is a one-shot read of a parameter that
+   * never changes while the page is mounted.
+   *
+   * Waits for `authLoading` because opening a composer at somebody whose
+   * session is still being restored would show them the signed-out state of it.
+   * Signed out, the parameter is simply consumed — the Sign In button is
+   * already where the composer would have been.
+   *
+   * The parameter is stripped either way, so a refresh, a share, or a back
+   * navigation does not reopen it.
+   */
+  const composeParamHandled = useRef(false);
+  useEffect(() => {
+    if (authLoading || composeParamHandled.current) return;
+
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('compose')) return;
+    composeParamHandled.current = true;
+
+    if (isAuthenticated) setComposerOpen(true);
+
+    url.searchParams.delete('compose');
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+  }, [authLoading, isAuthenticated]);
+
+  // Feed state.
+  //
+  // Three separate flags, because they mean three different things to the
+  // reader. There used to be one `loading`, and the feed rendered
+  // `{loading ? <spinner/> : <list/>}`, so refreshing or paginating unmounted
+  // every row, collapsed the page to viewport height, and needed a manual
+  // scroll save/restore to hide the damage.
+  //   loading     - nothing on screen yet; show placeholder rows
+  //   refreshing  - the list stays mounted; the Refresh button says so
+  //   loadingMore - the list stays mounted; the Load-older button says so
+  const [entries, setEntries] = useState<FlushEntry[]>([]);
+  // Opaque keyset cursor from the API — `(sort_at, id)` of the last row the
+  // database returned. The client used to derive this itself by digging the
+  // oldest numeric id out of the list, which meant it had to know the feed's
+  // ordering and special-case live rows that have no id yet. Null means the
+  // bottom of the feed, so the Load-older button has something to hide on.
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Flushes this tab has written but the feed API has not returned yet. They
+  // render immediately at reduced opacity and are reconciled by uri on the next
+  // fetch, which is why rows are keyed by uri: the optimistic row and the
+  // confirmed row share one, so React updates in place instead of unmounting
+  // one row and mounting another that looks identical.
+  const [pendingEntries, setPendingEntries] = useState<FlushEntry[]>([]);
+  const [newEntryUris, setNewEntryUris] = useState<Set<string>>(new Set());
+  /**
+   * Rows that arrived down the wire while somebody was looking, and should fall
+   * in as a drop.
+   *
+   * Deliberately NOT `newEntryUris`, which the refresh path also fills: a
+   * refresh can bring twenty rows at once and twenty droplets landing together
+   * is weather, not an arrival. This set only ever has what Jetstream pushed,
+   * it is cleared as soon as the animation is over, and the halo those rows
+   * also wear is left to run on its own four-second clock.
+   */
+  const [dropletUris, setDropletUris] = useState<Set<string>>(new Set());
+
+  /**
+   * Whether this visitor has flushed since the page loaded.
+   *
+   * The only thing it drives is the one-time line under the composer; see
+   * FirstFlushNote, which owns whether that line has already been shown on this
+   * device and is what makes "once, ever" true rather than "once per load".
+   */
+  const [hasFlushed, setHasFlushed] = useState(false);
+
+  // Tracks socket transitions so a *re*connect can trigger a catch-up fetch
+  // while the first connect does not (the mount effect has already fetched).
+  const hasConnected = useRef(false);
+  const wasLive = useRef(false);
+
+  // Whether the placeholder rows have already been handed over to real ones.
+  const revealedRef = useRef(false);
+
+  // Live flushes. The feed used to be a Refresh button and a cachebuster; this
+  // is the same stream the firehose worker consumes, opened in the visitor's
+  // own browser so it costs the deployment nothing. The HTTP fetch below still
+  // loads the first page — Jetstream only carries what happens from now on.
+  //
+  // `onCountCreate` and `onCountDelete` are deliberately not passed. They exist
+  // for a caller keeping a running total, and the masthead's total is gone —
+  // the fundraiser bar stands in its slot now. /stats still reports the count,
+  // from the index rather than from the stream.
+  const { play: playSound } = useSound();
+  // A busy minute on the firehose can land several flushes a second, and one
+  // drip per row would be a tap running. The droplet itself is fine at that
+  // rate — the rows are in different places — but the sound stacks.
+  const lastDripAt = useRef(0);
+
+  const { status: streamStatus } = useFlushStream({
+    onCreate: (entry) => {
+      setEntries((current) =>
+        // A create can arrive twice (reconnect replay), and our own flush
+        // arrives here as well as via the optimistic path, so uri is the guard.
+        //
+        // Placed by timestamp rather than prepended. Almost every live arrival
+        // is genuinely the newest and lands at the front either way, but a
+        // record written with a backdated createdAt is exactly what put
+        // yesterday evening's flushes above this morning's in the old feed —
+        // and an unconditional prepend would reintroduce that on the client
+        // after the server stopped doing it.
+        current.some((e) => e.uri === entry.uri) ? current : insertByRecency(current, entry),
+      );
+      setNewEntryUris((current) => {
+        const next = new Set(current);
+        next.add(entry.uri);
+        return next;
+      });
+      // Falls in as a drop. Cleared once the animation is over rather than
+      // left on the row: the class is what starts it, so a row still wearing
+      // it would replay the landing on the next render that touched the list.
+      setDropletUris((current) => {
+        const next = new Set(current);
+        next.add(entry.uri);
+        return next;
+      });
+      setTimeout(() => {
+        setDropletUris((current) => {
+          if (!current.has(entry.uri)) return current;
+          const next = new Set(current);
+          next.delete(entry.uri);
+          return next;
+        });
+      }, DROPLET_MS);
+
+      const now = Date.now();
+      if (now - lastDripAt.current > DRIP_THROTTLE_MS) {
+        lastDripAt.current = now;
+        playSound('drop');
+      }
+
+      // Let the highlight fade rather than pinning it forever.
+      setTimeout(() => {
+        setNewEntryUris((current) => {
+          if (!current.has(entry.uri)) return current;
+          const next = new Set(current);
+          next.delete(entry.uri);
+          return next;
+        });
+      }, 4000);
+    },
+    onUpdate: (uri, text, emoji) => {
+      setEntries((current) =>
+        current.map((e) => (e.uri === uri ? { ...e, text, emoji } : e)),
+      );
+    },
+    onDelete: (uri) => {
+      setEntries((current) => current.filter((e) => e.uri !== uri));
+      setPendingEntries((current) => current.filter((e) => e.uri !== uri));
+    },
+  });
+
+  const {
+    editingFlush,
+    setEditingFlush,
+    actionError,
+    actionSuccess,
+    handleUpdate: handleUpdateFlush,
+    handleDelete: handleDeleteFlush,
+  } = useFlushActions({ session, setEntries });
+
+  // The /api/bluesky/stats seed that used to run here is gone with the
+  // masthead counter it fed: one fetch on every home page view, for a number
+  // nothing on this page prints any more.
+
+  // The socket is opened without a cursor, so it carries nothing from while we
+  // were disconnected — a tab that was backgrounded, or a network blip, leaves
+  // a hole only HTTP can fill. Refetch on every reconnect, but not on the first
+  // connect, where the mount effect has already done it.
+  useEffect(() => {
+    if (streamStatus === 'live') {
+      if (wasLive.current) return;
+      if (hasConnected.current) fetchLatestEntries(true);
+      hasConnected.current = true;
+      wasLive.current = true;
+    } else {
+      wasLive.current = false;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [streamStatus]);
+
+  // One in-flight feed request at a time. Without this, double-clicking
+  // Refresh (or refreshing while "load older" was still running) interleaved
+  // two responses and whichever landed last won.
+  const feedRequest = useRef<AbortController | null>(null);
+  // ...but "the newest request overall" is not the same question as "am I still
+  // the newest request of my kind". A load-older aborts an in-flight refresh, so
+  // if the refresh skipped its cleanup on abort the Refresh button would spin
+  // forever. Each kind therefore tracks its own latest controller and only
+  // clears the flag it owns.
+  const latestFeedFetch = useRef<AbortController | null>(null);
+  const latestOlderFetch = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    // Fetch the latest entries when the component mounts
+    fetchLatestEntries(true); // Force refresh on initial load
+    return () => feedRequest.current?.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The list as rendered: optimistic rows first, then the server's, minus any
+  // optimistic row the server has since confirmed, minus anything wearing an
+  // emoji that is no longer in the approved set.
+  const visibleEntries = useMemo(() => {
+    const knownUris = new Set(entries.map((entry) => entry.uri));
+    return [
+      ...pendingEntries
+        .filter((entry) => !knownUris.has(entry.uri))
+        .map((entry) => ({ entry, pending: true })),
+      ...entries.map((entry) => ({ entry, pending: false })),
+    ].filter(({ entry }) => isAllowedEmoji(entry.emoji));
+  }, [entries, pendingEntries]);
+
+  /* ---------------------------------------------------------------------
+   * Donations — off. See the note at the top of lib/donations for why.
+   *
+   * `DONATIONS_ENABLED` is false, so the URL passed to `useJsonQuery` is null
+   * and no request is made: that is the hook's own documented way to hold off,
+   * the same mechanism the profile search uses while a debounce settles. There
+   * is no route behind that path any more either, so this is belt and braces —
+   * the flag is what stops the request, and the deleted route is what makes it
+   * impossible.
+   *
+   * The rest of the pipeline stays wired on purpose. `parseDonations` gets
+   * undefined and answers with an empty array, `mergeFeedRows` returns the flush
+   * list untouched, and the feed is exactly what it was before donations
+   * existed. Flipping the flag alone will not bring them back; it needs a source
+   * to read, which is the whole discussion in lib/donations.
+   *
+   * When it was on: one request per page load to an edge-cached route, no
+   * refetch and no stream, because a donation happens on another website and a
+   * timer in every open tab is what the Jetstream socket exists to avoid.
+   * ------------------------------------------------------------------ */
+  const { data: donationData } = useJsonQuery<{ donations?: unknown }>(
+    DONATIONS_ENABLED ? '/api/fundraiser/donations' : null,
+  );
+  // Re-checked on this side rather than trusted from the response, for the
+  // reason `parseFundraiserTotal` is: the payload would be CDN-cached, so a copy
+  // minted by an older deployment can outlive the code that made it.
+  const donations = useMemo(
+    () => parseDonations(donationData?.donations),
+    [donationData],
+  );
+
+  /** The two kinds of row, interleaved. See `mergeFeedRows`. */
+  const feedRows = useMemo(
+    () => mergeFeedRows(visibleEntries, donations),
+    [visibleEntries, donations],
+  );
+
+  /**
+   * The row allowed to show what a swipe is.
+   *
+   * The first confirmed flush in the list, by uri rather than by index, so a
+   * live arrival prepending itself does not hand the demonstration to a
+   * different row halfway through it. Donations are not swipeable and
+   * optimistic rows have no record to react to, so neither can be it.
+   */
+  const hintUri = useMemo(() => {
+    for (const row of feedRows) {
+      if (row.kind === 'flush' && !row.pending) return row.entry.uri;
+    }
+    return null;
+  }, [feedRows]);
+
+
+  /* ---------------------------------------------------------------------
+   * Interactions: reaction/reply counts, ordinals, and the viewer's own
+   * reactions.
+   *
+   * All three are batched or fetched once. Nothing in this section may be
+   * moved into the row map below — a request per row is the shape that took
+   * /api/bluesky/stats to ~1,500 outbound calls per page view before the
+   * audit, and it is exactly what the two batch routes exist to prevent.
+   * ------------------------------------------------------------------ */
+
+  // Both accumulate rather than replace: a second page of older flushes must
+  // not blank the counts already on screen for the first.
+  const [counts, setCounts] = useState<Record<string, InteractionCounts>>({});
+  const [ordinals, setOrdinals] = useState<Record<string, number>>({});
+  // Flush uri -> the viewer's own reaction on it.
+  const [myReactions, setMyReactions] = useState<
+    Record<string, { uri: string; emoji: string }>
+  >({});
+  // Flush uri -> why the last reaction attempt on that row failed. Per row, so
+  // one refusal does not put an error under every flush on the page.
+  const [reactionErrors, setReactionErrors] = useState<Record<string, string>>({});
+  /**
+   * Flush uri -> what the viewer's own writes have added to it since the index
+   * was asked, held apart from `counts` rather than folded into it.
+   *
+   * `counts` is Constellation's answer and has to stay Constellation's answer
+   * while a drawer is open on the row. `ReactionBar` applies the viewer's own
+   * reaction as a signed delta on top of whatever total it is handed, and stands
+   * that delta down only once the total it was given moves past the one it
+   * recorded — so a +1 written into `counts` in the same commit that tells the
+   * bar the viewer has reacted is counted twice, once by each of them, and the
+   * drawer reads 5 where the truth is 4.
+   *
+   * The at-rest line beside the timestamp has no such component behind it, which
+   * is what this exists for: it is the row's own copy of the delta the open
+   * drawer is already showing. `settleReactionDelta` folds it into `counts` when
+   * the row closes and the bar holding the other copy goes away — safe at that
+   * moment precisely because the bar reads the increase as the server catching
+   * up and drops its own.
+   */
+  const [reactionDelta, setReactionDelta] = useState<Record<string, number>>({});
+
+  // URIs already sent to the batch routes, so a re-render never re-asks.
+  const askedFor = useRef<Set<string>>(new Set());
+  const askQueue = useRef<string[]>([]);
+  const askTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // One controller for every batch request this mount makes, so leaving the
+  // page cancels whatever is still in flight.
+  const batchAbort = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    batchAbort.current = controller;
+    return () => {
+      controller.abort();
+      if (askTimer.current !== null) {
+        clearTimeout(askTimer.current);
+        askTimer.current = null;
+      }
+    };
+  }, []);
+
+  /**
+   * One page of rows, two requests.
+   *
+   * The query strings are different shapes and there is no wrapper hiding it:
+   * `/api/flush/interactions` takes `uri` repeated, `/api/flushes/ordinals`
+   * takes one comma-separated `uris`. Getting it the wrong way round is a 400,
+   * so they are built next to each other here.
+   *
+   * They also fail differently. The interactions route is contracted never to
+   * 5xx — an unreadable index still answers 200 with `indexAvailable: false` —
+   * whereas ordinals talks to our own database and a failure there really is a
+   * 500. `fetchJson` throws on any non-2xx, so both land in the same catch;
+   * neither is worth a banner, because a missing badge or a missing count is a
+   * row that simply says less.
+   */
+  const loadBatch = useCallback(async (uris: string[]) => {
+    const signal = batchAbort.current?.signal;
+
+    const countParams = new URLSearchParams();
+    for (const uri of uris) countParams.append('uri', uri);
+
+    const ordinalParams = new URLSearchParams();
+    ordinalParams.set('uris', uris.join(','));
+
+    await Promise.all([
+      fetchJson<{ interactions?: Record<string, InteractionCounts> }>(
+        `/api/flush/interactions?${countParams.toString()}`,
+        { signal },
+      )
+        .then((data) => {
+          // A URI absent from the map is "we could not ask about that one",
+          // not zero, so absent keys are left absent and the row renders no
+          // number rather than a confident nought.
+          if (!data.interactions) return;
+          setCounts((current) => ({ ...current, ...data.interactions }));
+        })
+        .catch((err) => {
+          if (isAbortError(err)) return;
+          console.error('Failed to load interaction counts:', err);
+        }),
+
+      fetchJson<{ ordinals?: Record<string, number> }>(
+        `/api/flushes/ordinals?${ordinalParams.toString()}`,
+        { signal },
+      )
+        .then((data) => {
+          if (!data.ordinals) return;
+          setOrdinals((current) => ({ ...current, ...data.ordinals }));
+        })
+        .catch((err) => {
+          if (isAbortError(err)) return;
+          console.error('Failed to load flush ordinals:', err);
+        }),
+    ]);
+  }, []);
+
+  const drainAskQueue = useCallback(() => {
+    askTimer.current = null;
+    const queued = askQueue.current;
+    askQueue.current = [];
+    for (let start = 0; start < queued.length; start += BATCH_URIS) {
+      void loadBatch(queued.slice(start, start + BATCH_URIS));
+    }
+  }, [loadBatch]);
+
+  // Queue anything on screen we have not asked about yet. Pending rows are
+  // skipped: this tab wrote them a moment ago, so the index has nothing for
+  // them, and the confirmed row that replaces one carries the same uri and is
+  // queued then.
+  useEffect(() => {
+    const fresh: string[] = [];
+    for (const { entry, pending } of visibleEntries) {
+      if (pending) continue;
+      if (askedFor.current.has(entry.uri)) continue;
+      const parsed = parseAtUri(entry.uri);
+      if (!parsed || parsed.collection !== FLUSHING_NSID) continue;
+      askedFor.current.add(entry.uri);
+      fresh.push(entry.uri);
+    }
+    askQueue.current.push(...fresh);
+
+    // Armed from the queue's length rather than from `fresh`, so a run that
+    // adds nothing new still re-arms a timer that was cancelled out from under
+    // it. Strict Mode does exactly that on mount — it tears the effect above
+    // down and builds it again, and its cleanup clears this timer — and
+    // without the re-arm the first page's counts would never be asked for in
+    // development.
+    if (askQueue.current.length > 0 && askTimer.current === null) {
+      askTimer.current = setTimeout(drainAskQueue, BATCH_DELAY_MS);
+    }
+  }, [visibleEntries, drainAskQueue]);
+
+  /**
+   * What the viewer has already reacted to, read from their own PDS.
+   *
+   * Not from Constellation: the backlink index lags the firehose by seconds,
+   * so straight after reacting it still reports nothing and the button would
+   * flicker back to unpressed. The user's own repo is authoritative and
+   * immediate. One call per session, not one per row.
+   */
+  useEffect(() => {
+    if (!session) {
+      // Functional form so React can bail out: signing out has to clear both,
+      // but a signed-out first render must not schedule a second one to
+      // replace an empty object with another empty object.
+      setMyReactions((current) => (Object.keys(current).length === 0 ? current : {}));
+      setReactionErrors((current) => (Object.keys(current).length === 0 ? current : {}));
+      return;
+    }
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { listMyReactions } = await import('@/lib/api-client');
+        const mine = await listMyReactions(session);
+        if (cancelled) return;
+
+        const newest = new Map<string, { uri: string; emoji: string; createdAt: string }>();
+        for (const reaction of mine) {
+          // Nothing stops a repo holding two reactions to the same flush, and
+          // listRecords is not ordered by anything useful here, so the most
+          // recent wins rather than whichever page it arrived on.
+          const held = newest.get(reaction.subjectUri);
+          if (held && held.createdAt >= reaction.createdAt) continue;
+          newest.set(reaction.subjectUri, {
+            uri: reaction.uri,
+            emoji: reaction.emoji,
+            createdAt: reaction.createdAt,
+          });
+        }
+
+        const next: Record<string, { uri: string; emoji: string }> = {};
+        for (const [subjectUri, reaction] of newest) {
+          next[subjectUri] = { uri: reaction.uri, emoji: reaction.emoji };
+        }
+        setMyReactions(next);
+      } catch (err) {
+        // Signed in but unreadable: the bars render as "not reacted", which is
+        // recoverable — reacting again just writes another record — where a
+        // blocked feed would not be.
+        console.error('Failed to read your existing reactions:', err);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
+
+  const setReactionError = (uri: string, message: string | null) => {
+    setReactionErrors((current) => {
+      if (message === null) {
+        if (!(uri in current)) return current;
+        const next = { ...current };
+        delete next[uri];
+        return next;
+      }
+      return { ...current, [uri]: message };
+    });
+  };
+
+  /**
+   * Record one of the viewer's own reactions against a row.
+   *
+   * +1 for a reaction on a row that had none of theirs, -1 for taking one back,
+   * and nothing at all for a swap — the record is replaced, so the total does
+   * not move. See `reactionDelta` for why this is not written straight into
+   * `counts`.
+   */
+  const nudgeReactionCount = (uri: string, delta: number) => {
+    if (delta === 0) return;
+    setReactionDelta((current) => ({ ...current, [uri]: (current[uri] ?? 0) + delta }));
+  };
+
+  /**
+   * Fold a row's pending delta into its count, once the drawer that was also
+   * showing it has been closed.
+   *
+   * Only where a count already exists. An absent key means the batch route could
+   * not answer for that flush, and writing one now would turn "we do not know"
+   * into a confident number that happens to be 1 — the at-rest line stays silent
+   * on those rows for the same reason, so the delta is simply dropped.
+   */
+  const settleReactionDelta = (uri: string) => {
+    const delta = reactionDelta[uri];
+    if (!delta) return;
+
+    setCounts((current) => {
+      const row = current[uri];
+      if (!row) return current;
+      return {
+        ...current,
+        [uri]: { ...row, reactions: Math.max(0, safeCount(row.reactions) + delta) },
+      };
+    });
+    setReactionDelta((current) => {
+      if (!(uri in current)) return current;
+      const next = { ...current };
+      delete next[uri];
+      return next;
+    });
+  };
+
+  /**
+   * React to a flush, or swap the reaction already on it.
+   *
+   * Committed after the write rather than before it. The bar holds the button
+   * inert and shows its own busy state for the round trip, so the feedback is
+   * immediate either way — and an optimistic flip that has to be reverted
+   * would tell `ReactionBar` the count moved twice, once in each direction,
+   * leaving it showing one fewer reaction than the index reported. The
+   * permalink page is where fuller optimism belongs; a feed row is a glance.
+   */
+  const handleReact = async (entry: FlushEntry, emoji: ReactionEmoji) => {
+    if (!session) return;
+    const previous = myReactions[entry.uri] ?? null;
+    setReactionError(entry.uri, null);
+
+    try {
+      const { createReaction, deleteReaction } = await import('@/lib/api-client');
+      // The cid may be empty — Jetstream does not always carry one, so the
+      // newest row on screen is exactly the one that reaches here without it.
+      // createReaction resolves it against the flush's own repo; inventing one
+      // here would write a strongRef that points at nothing.
+      const created = await createReaction(session, {
+        subject: { uri: entry.uri, cid: entry.cid },
+        emoji,
+      });
+      setMyReactions((current) => ({
+        ...current,
+        [entry.uri]: { uri: created.uri, emoji },
+      }));
+      // Only a first reaction moves the total; swapping one glyph for another
+      // replaces the record.
+      if (!previous) nudgeReactionCount(entry.uri, 1);
+
+      // Changing your mind: the new record is already the one on screen, so
+      // the old one is cleaned up afterwards and a failure to remove it costs
+      // an extra count rather than the reaction the user just asked for.
+      if (previous && previous.uri !== created.uri) {
+        try {
+          await deleteReaction(session, previous.uri);
+        } catch (err) {
+          console.error('Failed to remove the reaction being replaced:', err);
+        }
+      }
+    } catch (err) {
+      console.error('Failed to react:', err);
+      // The message may be SCOPE_UPGRADE_REQUIRED, which ReactionBar turns
+      // into the sign-out-and-back-in notice. It is compared there against the
+      // constant it is exported as, so it is passed straight through.
+      setReactionError(entry.uri, errorMessage(err));
+    }
+  };
+
+  const handleUnreact = async (entry: FlushEntry) => {
+    if (!session) return;
+    const existing = myReactions[entry.uri];
+    if (!existing) return;
+    setReactionError(entry.uri, null);
+
+    try {
+      const { deleteReaction } = await import('@/lib/api-client');
+      await deleteReaction(session, existing.uri);
+      setMyReactions((current) => {
+        const next = { ...current };
+        delete next[entry.uri];
+        return next;
+      });
+      nudgeReactionCount(entry.uri, -1);
+    } catch (err) {
+      console.error('Failed to remove reaction:', err);
+      setReactionError(entry.uri, errorMessage(err));
+    }
+  };
+
+  /* ---------------------------------------------------------------------
+   * The engagement drawer
+   *
+   * At rest a row shows a count beside its timestamp and nothing else. The
+   * wells, the reactor line, the thread and the composer live in a panel that
+   * expands inside the card when the row is tapped.
+   *
+   * One row at a time, which is what keeps this affordable: the counts above
+   * are still batched for the whole page in one request, and the only thing
+   * fetched per row is that row's replies — once, when it is first opened.
+   * ------------------------------------------------------------------ */
+
+  /** The one flush the sheet is showing, or null. */
+  const [openUri, setOpenUri] = useState<string | null>(null);
+  /**
+   * The row that is on its way shut.
+   *
+   * The collapse is a transition on grid-template-rows, and a transition needs
+   * something to collapse — unmounting the panel in the same commit that starts
+   * it leaves an empty wrapper and the drawer disappears instead of closing. So
+   * the row that is leaving keeps its content for DRAWER_CLOSE_MS and then
+   * loses it, which is also what keeps a zero-height panel's buttons out of the
+   * tab order for the rest of the session.
+   */
+  const [closingUri, setClosingUri] = useState<string | null>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (closeTimer.current !== null) clearTimeout(closeTimer.current);
+    },
+    [],
+  );
+
+  /** Flush uri -> its thread, as this tab knows it. */
+  const [replyThreads, setReplyThreads] = useState<Record<string, HydratedReply[]>>({});
+  const [repliesLoading, setRepliesLoading] = useState<Record<string, boolean>>({});
+  /** Rows whose replies have been asked for, so reopening one does not re-ask. */
+  const repliesAsked = useRef<Set<string>>(new Set());
+
+  /**
+   * One row's thread. The only per-row request on this page, and it is made
+   * when a drawer is opened rather than when a row is rendered — the whole
+   * point of the at-rest counts is that a feed of 25 rows costs the two batch
+   * calls above and nothing else.
+   *
+   * Shares the page's batch controller, so navigating away cancels it too.
+   */
+  const loadReplies = useCallback(async (uri: string) => {
+    const signal = batchAbort.current?.signal;
+    setRepliesLoading((current) => ({ ...current, [uri]: true }));
+
+    try {
+      const data = await fetchJson<{ replies?: HydratedReply[] }>(
+        `/api/flush/replies?uri=${encodeURIComponent(uri)}`,
+        { signal },
+      );
+      if (signal?.aborted) return;
+      // Stored exactly as the route ordered it — pre-order depth-first, siblings
+      // oldest first, orphans last. Sorting it here by createdAt or by depth
+      // would flatten the thread and detach every nested reply from its parent.
+      setReplyThreads((current) => ({
+        ...current,
+        [uri]: Array.isArray(data.replies) ? data.replies : [],
+      }));
+    } catch (err) {
+      if (isAbortError(err)) return;
+      // Not worth a banner over the whole feed — ReplyThread shows its empty
+      // state and the row still works. But the row is un-asked, so closing the
+      // drawer and opening it again tries once more rather than showing that
+      // empty state for the rest of the session.
+      console.error('Failed to load replies:', err);
+      repliesAsked.current.delete(uri);
+    } finally {
+      if (!signal?.aborted) {
+        setRepliesLoading((current) => ({ ...current, [uri]: false }));
+      }
+    }
+  }, []);
+
+  /**
+   * The flush the sheet is showing.
+   *
+   * `closingUri` is the fallback rather than a second state: the sheet animates
+   * out over a couple of hundred milliseconds and a panel that emptied the frame
+   * the reader tapped Close would flash blank on the way down.
+   */
+  const sheetUri = openUri ?? closingUri;
+  const sheetEntry = sheetUri ? entries.find((entry) => entry.uri === sheetUri) ?? null : null;
+
+  const toggleDrawer = (uri: string) => {
+    const opening = openUri !== uri;
+    const leaving = openUri;
+
+    setOpenUri(opening ? uri : null);
+
+    // Whichever row is being left — the one just closed, or the one bumped by
+    // this one opening — is held mounted for the length of its collapse.
+    if (leaving !== null) {
+      // Its `ReactionBar` is about to be unmounted, and the viewer's own delta
+      // would go with it, so the count takes ownership of it here. Done on the
+      // way out rather than at the write: while that bar is still mounted the
+      // two would add up to one reaction too many.
+      settleReactionDelta(leaving);
+      setClosingUri(leaving);
+      if (closeTimer.current !== null) clearTimeout(closeTimer.current);
+      closeTimer.current = setTimeout(() => {
+        closeTimer.current = null;
+        setClosingUri(null);
+      }, DRAWER_CLOSE_MS);
+    }
+
+    if (!opening) return;
+    if (repliesAsked.current.has(uri)) return;
+    repliesAsked.current.add(uri);
+    void loadReplies(uri);
+  };
+
+  /**
+   * Keep the at-rest count honest about a reply this tab just wrote.
+   *
+   * Only where a count already exists. An absent key means the batch route
+   * could not answer for that flush, and writing one now would turn "we do not
+   * know" into a confident number that happens to be 1.
+   */
+  const nudgeReplyCount = (uri: string, delta: number) => {
+    setCounts((current) => {
+      const row = current[uri];
+      if (!row) return current;
+      return {
+        ...current,
+        [uri]: { ...row, replies: Math.max(0, safeCount(row.replies) + delta) },
+      };
+    });
+  };
+
+  /**
+   * Post a reply from inside the drawer, and show it immediately.
+   *
+   * Genuinely optimistic, unlike the reaction path above, because nothing here
+   * derives a number from the index: the row is additive and a reply that
+   * failed to send is simply never added. It rejects on failure so
+   * `ReplyThread` can keep the draft in the box and explain — which is what it
+   * does with SCOPE_UPGRADE_REQUIRED.
+   *
+   * There is no refetch afterwards. Constellation lags the firehose by seconds,
+   * so a fetch fired now would answer without this reply in it and take the row
+   * back off screen; the thread this tab holds is already correct, and it is
+   * only re-read if the page is reloaded.
+   */
+  const handleReply = async (
+    entry: FlushEntry,
+    text: string,
+    emoji: string | undefined,
+    parent: StrongRef,
+  ): Promise<void> => {
+    if (!session) throw new Error('Please sign in to reply.');
+
+    const { createReply } = await import('@/lib/api-client');
+    const created = await createReply(session, {
+      text,
+      emoji,
+      root: { uri: entry.uri, cid: entry.cid },
+      parent,
+    });
+
+    // Pinned outside the updater: React may run an updater more than once per
+    // dispatch (Strict Mode does exactly that), and a clock read in there would
+    // be a different timestamp each time.
+    const createdAt = new Date().toISOString();
+    const authorDid = session.sub;
+
+    setReplyThreads((current) => {
+      const thread = current[entry.uri] ?? [];
+      const parentRow = thread.find((reply) => reply.uri === parent.uri) ?? null;
+
+      const optimistic: HydratedReply = {
+        uri: created.uri,
+        cid: created.cid,
+        authorDid,
+        // Left null rather than resolved: this page knows the viewer's DID and
+        // not always their handle, and the "You" badge beside the row already
+        // covers it. The fetched copy carries the verified handle.
+        authorHandle: null,
+        // Trimmed and sanitised, which is what `createReply` wrote and what the
+        // replies route hands back — so the text does not change under the
+        // reader if the thread is ever re-read.
+        text: sanitizeText(text.trim()),
+        // Through the same narrowing `createReply` applied on the way out.
+        // ReplyThread offers no picker, so this is absent in practice; it is
+        // here so the two cannot disagree if one ever appears.
+        ...(emoji ? { emoji: toReactionEmoji(emoji) } : {}),
+        rootUri: entry.uri,
+        parentUri: parent.uri,
+        createdAt,
+        depth: parent.uri === entry.uri ? 0 : parentRow ? depthOf(parentRow) + 1 : 0,
+      };
+
+      return { ...current, [entry.uri]: insertReply(thread, optimistic) };
+    });
+
+    // The route counts direct replies to the flush, so only those move it.
+    if (parent.uri === entry.uri) nudgeReplyCount(entry.uri, 1);
+  };
+
+  const handleDeleteReply = async (entry: FlushEntry, replyUri: string): Promise<void> => {
+    if (!session) throw new Error('Please sign in to delete your reply.');
+
+    const { deleteReply } = await import('@/lib/api-client');
+    await deleteReply(session, replyUri);
+
+    // Read before the updater rather than inside it: a functional updater does
+    // not run during the dispatch — React defers it to the next render — so a
+    // flag written in there would still be false on the line below.
+    const removed = (replyThreads[entry.uri] ?? []).find((reply) => reply.uri === replyUri) ?? null;
+
+    setReplyThreads((current) => {
+      const thread = current[entry.uri];
+      if (!thread) return current;
+      const next = thread.filter((reply) => reply.uri !== replyUri);
+      return next.length === thread.length ? current : { ...current, [entry.uri]: next };
+    });
+
+    // The route counts direct replies to the flush, so only those move it.
+    if (removed && removed.parentUri === entry.uri) nudgeReplyCount(entry.uri, -1);
+  };
+
+  /**
+   * How long until this account may flush again, in ms. 0 means "go ahead".
+   *
+   * Previously this returned a bare boolean and the caller printed the rule
+   * back at the user twice; the timestamps needed to say "try again in N
+   * minutes" were right here all along.
+   */
+  const rateLimitWaitMs = (): number => {
+    const now = Date.now();
+    const recent = [...pendingEntries, ...entries]
+      .filter((entry) => entry.authorDid === did)
+      .map((entry) => new Date(entry.createdAt).getTime())
+      .filter((time) => time > now - RATE_LIMIT_WINDOW_MS)
+      .sort((a, b) => a - b);
+
+    if (recent.length < RATE_LIMIT_MAX) return 0;
+
+    // The oldest flush still inside the window is the one that has to age out
+    // before a slot frees up.
+    const blocking = recent[recent.length - RATE_LIMIT_MAX];
+    return Math.max(0, blocking + RATE_LIMIT_WINDOW_MS - now);
+  };
+
+  /**
+   * Everything that must be true before a flush is written, as one check the
+   * dialog can call. It lives here rather than in the composer because the
+   * rate limit is derived from the feed, which the page holds.
+   *
+   * Returns the message to show, or null to go ahead.
+   */
+  const checkBeforePost = (text: string): string | null => {
+    if (!session || !isAuthenticated) {
+      return 'Please sign in to post a flush.';
+    }
+
+    // `violatesPostingRules`, not `containsBannedWords`: the write path is the
+    // strict one. There is a person here who can rewrite the sentence, so it is
+    // worth flagging profanity that the read path would only mask.
+    if (text && violatesPostingRules(text)) {
+      return 'Uh oh, looks like you have a potty mouth. Try flushing again, but go a bit easier on the language please... this is a semi-family-friendly restroom';
+    }
+
+    const wait = rateLimitWaitMs();
+    if (wait > 0) {
+      return `${RATE_LIMIT_MAX} flushes in half an hour is plenty. Any more and it\u2019s plunger territory. 🪠 Try again in ${formatWait(wait)}.`;
+    }
+
+    return null;
+  };
+
+  /**
+   * Writes the flush and puts it on screen immediately.
+   *
+   * Throws on failure so the dialog can show the message and stay open with
+   * what was typed intact; resolving is what tells it to close.
+   */
+  const handlePost = async (text: string, emoji: FlushEmoji): Promise<void> => {
+    if (!session) throw new Error('Please sign in to post a flush.');
+
+    const { createPost } = await import('@/lib/api-client');
+
+    // Format status text to ensure it begins with "is"
+    let formattedText = text.trim();
+    if (!formattedText || formattedText === 'is') {
+      formattedText = 'is flushing';
+    } else if (!formattedText.toLowerCase().startsWith('is ')) {
+      formattedText = `is ${formattedText}`;
+    }
+
+    // Pinned rather than left to the server so the optimistic row carries the
+    // same timestamp the stored record will.
+    const createdAt = new Date().toISOString();
+
+    let result;
+    try {
+      result = await createPost(session, {
+        text: formattedText,
+        emoji,
+        langs: ['en'],
+        createdAt,
+      });
+    } catch (err) {
+      console.error('Failed to post flush:', err);
+      throw new Error(`Couldn\u2019t post that flush: ${errorMessage(err)}`);
+    }
+
+    // createPost hands back the created record's uri and cid, which is
+    // everything a feed row needs except the handle — and pending rows are
+    // labelled "You" rather than linking to a profile, so the handle here is
+    // only a placeholder until the real row arrives.
+    const optimistic: FlushEntry = {
+      id: result.data.uri,
+      uri: result.data.uri,
+      cid: result.data.cid,
+      authorDid: session.sub,
+      authorHandle:
+        entries.find((entry) => entry.authorDid === session.sub)?.authorHandle ??
+        session.sub,
+      text: formattedText,
+      emoji,
+      createdAt,
+    };
+
+    // No success banner and no timers. The row is the confirmation: the dialog
+    // closes as soon as this resolves and the flush is already on screen behind
+    // it, where the old flow showed a banner, waited 2s, then waited another
+    // 500ms and replaced the whole feed with a spinner.
+    setPendingEntries((current) => [optimistic, ...current]);
+
+    // Post-action, and only ever here: this is the moment somebody has just
+    // done the thing the site is for, which is the one place an ask is worth
+    // making twice. Whether it is actually shown is FirstFlushNote's business.
+    setHasFlushed(true);
+  };
+
+  // Fetch the newest page of the feed.
+  const fetchLatestEntries = async (forceRefresh = false) => {
+    // First paint is the only time the list is allowed to disappear, because
+    // there is nothing there to disappear.
+    const isFirstLoad = entries.length === 0;
+    if (isFirstLoad) {
+      setLoading(true);
+    } else {
+      setRefreshing(true);
+    }
+    setError(null);
+
+    feedRequest.current?.abort();
+    const controller = new AbortController();
+    feedRequest.current = controller;
+    latestFeedFetch.current = controller;
+
+    try {
+      // Timestamp bypasses the browser cache; refresh=true asks the API to skip
+      // its own.
+      const timestamp = Date.now();
+      const url = forceRefresh
+        ? `/api/bluesky/feed-simple?refresh=true&_t=${timestamp}`
+        : `/api/bluesky/feed-simple?_t=${timestamp}`;
+
+      const data = await fetchJson<{ entries?: FlushEntry[]; nextCursor?: string | null }>(url, {
+        signal: controller.signal,
+        noStore: true,
+      });
+      const received = data.entries ?? [];
+      const receivedUris = new Set(received.map((entry) => entry.uri));
+      // A fresh first page resets the walk; anything already loaded below it is
+      // replaced by `setEntries(received)` a few lines down.
+      setNextCursor(data.nextCursor ?? null);
+
+      // Highlight rows that are new to this tab, but never one of our own
+      // optimistic rows: it is already on screen and animating it in again
+      // would read as posting twice.
+      if (entries.length > 0) {
+        const currentUris = new Set(entries.map((entry) => entry.uri));
+        const pendingUris = new Set(pendingEntries.map((entry) => entry.uri));
+        const arrivals = received.filter(
+          (entry) => !currentUris.has(entry.uri) && !pendingUris.has(entry.uri),
+        );
+
+        if (arrivals.length > 0) {
+          setNewEntryUris(new Set(arrivals.map((entry) => entry.uri)));
+          setTimeout(() => setNewEntryUris(new Set()), 2000);
+        }
+      }
+
+      setEntries(received);
+      // Anything the server now knows about is no longer pending.
+      setPendingEntries((current) =>
+        current.filter((entry) => !receivedUris.has(entry.uri)),
+      );
+    } catch (err) {
+      if (isAbortError(err)) return;
+      console.error('Error fetching feed:', err);
+      setError(errorMessage(err));
+    } finally {
+      // A refresh superseded by a newer refresh must not clear the flag that
+      // newer one is still using.
+      if (latestFeedFetch.current === controller) {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    }
+  };
+
+  // Append the next page of older entries.
+  const loadOlderEntries = async () => {
+    // The API hands out the cursor, so there is nothing to derive from the list
+    // — which is what the old code did, and it had to skip live rows that have
+    // no database id yet to do it. Null is the bottom of the feed.
+    if (!nextCursor) return;
+
+    setLoadingMore(true);
+    setError(null);
+
+    feedRequest.current?.abort();
+    const controller = new AbortController();
+    feedRequest.current = controller;
+    latestOlderFetch.current = controller;
+
+    try {
+      const url = `/api/bluesky/feed-simple?before=${encodeURIComponent(nextCursor)}&_t=${Date.now()}`;
+      const data = await fetchJson<{ entries?: FlushEntry[]; nextCursor?: string | null }>(url, {
+        signal: controller.signal,
+        noStore: true,
+      });
+
+      const older = data.entries ?? [];
+      setNextCursor(data.nextCursor ?? null);
+      if (older.length > 0) {
+        // The list is never unmounted now, so the scroll position never moves
+        // and the old save/restore around this append is gone.
+        // De-duped by uri: a live arrival can already be holding a row this
+        // page also returns, and keyset paging means that row is not skipped.
+        setEntries((current) => {
+          const held = new Set(current.map((entry) => entry.uri));
+          return [...current, ...older.filter((entry) => !held.has(entry.uri))];
+        });
+      }
+    } catch (err) {
+      // This branch used to report an aborted request as a failure.
+      if (isAbortError(err)) return;
+      console.error('Error fetching older entries:', err);
+      setError(errorMessage(err));
+    } finally {
+      if (latestOlderFetch.current === controller) {
+        setLoadingMore(false);
+      }
+    }
+  };
+
+  const isOwnFlush = (authorDid: string) => {
+    if (!session) return false;
+    return session.sub === authorDid;
+  };
+
+  // True for the render in which the placeholder rows are replaced by real
+  // ones. Read during render and written from an effect on purpose: an effect
+  // runs after the paint, and by then the rows would already have started the
+  // entrance this exists to swap out. Rows on screen during that render go
+  // into settledUris and KEEP their marker on every later render — see the
+  // note on .settleItem for why the class must never come back off.
+  const settleFromSkeleton = !loading && !revealedRef.current;
+  useEffect(() => {
+    if (!loading) revealedRef.current = true;
+  }, [loading]);
+  const settledUris = useRef<Set<string>>(new Set());
+  const isSettled = (uri: string) => {
+    // A render-time ref write, safe because it is idempotent: re-rendering
+    // (Strict Mode included) re-adds the same uris to the same Set.
+    if (settleFromSkeleton) settledUris.current.add(uri);
+    return settledUris.current.has(uri);
+  };
+
+  const feedStatus = loading
+    ? 'Loading flushes'
+    : refreshing
+      ? 'Refreshing flushes'
+      : loadingMore
+        ? 'Loading older flushes'
+        : '';
+
+  return (
+    <div className={styles.container}>
+      {/* Live regions are rendered unconditionally: a region created at the same
+          moment as its first message is usually not announced. */}
+      <div role="alert">
+        {actionError && <div className={styles.error}>{actionError}</div>}
+      </div>
+      <div aria-live="polite">
+        {actionSuccess && <div className={styles.success}>{actionSuccess}</div>}
+      </div>
+
+      <EditFlushModal
+        isOpen={editingFlush !== null}
+        flushData={editingFlush ? {
+          uri: editingFlush.uri,
+          text: editingFlush.text,
+          emoji: editingFlush.emoji,
+          created_at: editingFlush.createdAt
+        } : null}
+        onSave={handleUpdateFlush}
+        onDelete={handleDeleteFlush}
+        onClose={() => setEditingFlush(null)}
+      />
+
+      <ComposeFlushModal
+        isOpen={composerOpen}
+        onClose={() => setComposerOpen(false)}
+        onPost={handlePost}
+        checkBeforePost={checkBeforePost}
+      />
+
+      <header className={styles.header}>
+        <div className={styles.headerContent}>
+          <h1 className={styles.tagline}>
+            The Internet&rsquo;s Bathroom
+          </h1>
+          <p className={styles.description}>
+            Currently flushing? Tell the world.
+          </p>
+          {/* Two chips on one row: what the place is for, and what it is built
+              on. They stack on a narrow phone and sit side by side from 768px.
+
+              The stance line is the site's position in three words, and the
+              only thing in the masthead that is neither a joke nor an ask. It
+              is what makes the bar below it make sense to somebody who never
+              clicks it. Still deliberately not a link: one of these two pills
+              gets to be a target, and it is the one whose subject is a word
+              nobody arrives already knowing.
+
+              The flag is not decoration and is not hidden from assistive tech:
+              it says who the line is about, which is the one thing three words
+              of tracking-letterspaced copy leave to inference. Screen readers
+              announce it as "transgender flag" ahead of the words, which is
+              the sentence this pill has always meant. */}
+          <div className={styles.stanceRow}>
+            <p className={styles.allGender}>
+              <span className={styles.allGenderFlag}>🏳️‍⚧️</span>
+              <span>{ALL_GENDER_LINE}</span>
+            </p>
+            {/* Signing in asks for a Bluesky handle, which is a strange thing
+                for a toilet website to want, and this is the shortest honest
+                answer to why. It goes to /about, whose first section explains
+                the protocol in three paragraphs of plain English, rather than
+                out to atproto.com, which is documentation for people building
+                on it and not for the person who just got here. */}
+            <Link href="/about" className={styles.protocolChip}>
+              <AtSign size={14} aria-hidden="true" className={styles.protocolMark} />
+              <span>Built on the AT Protocol</span>
+            </Link>
+          </div>
+          {/* The credit chip that sat here is on the About page now: it is a
+              colophon, and a colophon between the tagline and the feed is one
+              more thing to read past before anything happens. */}
+        </div>
+
+        {/* Where the global flush counter used to sit. The counter was a fact
+            about the site; this is why the site is asking for anything, which
+            is worth more of the one slot the masthead has. /stats still
+            carries the total.
+
+            Outside .headerContent, which is held to a 34ch measure sized for
+            the tagline — about 270px on a phone, which is a fine width for
+            three words and a cramped one for a bar with a number at each end.
+            It is a sibling instead, so it takes its own measure. */}
+        <FundraiserBar href="/donate" />
+      </header>
+
+      {/* One column on phones and tablets; a sticky composer rail beside the
+          feed from 1080px up. */}
+      <div className={styles.columns}>
+
+        {/* Composer. It used to be an accordion behind a toggle, which cost a tap
+            before anyone could see the emoji reel and left ~30 controls in the
+            tab order while collapsed; it is a permanent card now. Signed out gets
+            a prompt rather than nothing, so signing in does not shove the feed
+            down the page. Nothing renders while the OAuth session is still being
+            restored, which would otherwise flash "log in" at someone who is
+            already logged in. */}
+        {/* The composer is a dialog, opened from here. It used to be a card in
+            the flow, which meant the page's height moved with it — a validation
+            message or a restoring session pushed the feed down under the
+            reader's thumb. Nothing renders while the OAuth session is still
+            being restored, which would otherwise flash "log in" at someone who
+            is already signed in. */}
+        <div className={styles.composerSlot}>
+          {authLoading ? null : isAuthenticated ? (
+            <button
+              type="button"
+              className={styles.composeTrigger}
+              onClick={() => setComposerOpen(true)}
+            >
+              <span className={styles.composeTriggerEmoji} aria-hidden="true">
+                🚽
+              </span>
+              Post a flush
+            </button>
+          ) : (
+            // The same shape as the compose trigger it stands in for — one
+            // full-width pill, same height, same slot — so signing in swaps the
+            // label rather than rearranging the top of the page. It used to be
+            // a prompt reading "Got something to flush?" beside a small Log in
+            // pill, which asked a question nobody needed answering to find the
+            // button.
+            <Link href="/login" className={styles.signedOutButton}>
+              <LogIn size={20} aria-hidden="true" />
+              Sign In
+            </Link>
+          )}
+        </div>
+
+        {/* The one-time line, between the composer and the feed. It renders
+            nothing at all unless a flush has just been posted and this device
+            has never been shown it — so on nearly every visit this is an empty
+            fragment and the feed sits exactly where it always does. */}
+        <FirstFlushNote show={hasFlushed} />
+
+        {/* Feed Section */}
+        <div className={styles.feedSection}>
+
+          <div className={styles.feedHeader}>
+            <div className={styles.feedHeaderLeft}>
+              <h2>Recent Flushes</h2>
+            </div>
+            {/* The Refresh button is gone: flushes arrive on their own now. It
+                stays available as a fallback while the socket is down, because a
+                feed with no way to update is worse than a button. */}
+            {streamStatus === 'live' ? (
+              <p className={styles.liveIndicator}>
+                <span className={styles.liveDot} aria-hidden="true" />
+                Live
+              </p>
+            ) : (
+              <button
+                onClick={() => fetchLatestEntries(true)}
+                className={styles.refreshButton}
+                disabled={loading || refreshing}
+              >
+                {refreshing && <span className={styles.buttonSpinner} aria-hidden="true" />}
+                {refreshing ? 'Refreshing...' : 'Refresh'}
+              </button>
+            )}
+          </div>
+
+          <div role="alert">
+            {error && <div className={styles.error}>{error}</div>}
+          </div>
+          <div className={styles.visuallyHidden} aria-live="polite">
+            {feedStatus}
+          </div>
+
+          {loading ? (
+            <div className={styles.feedList}>
+              {Array.from({ length: SKELETON_ROWS }, (_, i) => (
+                <FeedRowSkeleton key={i} />
+              ))}
+            </div>
+          ) : (
+            <div className={styles.feedList}>
+              {feedRows.length > 0 ? (
+                <>
+                  {feedRows.map((row) => {
+                    // A donation carries none of what follows — no author, no
+                    // emoji, no at:// URI, nothing to count or open — so it
+                    // returns before any of it. Keyed by the upstream donation
+                    // id, which is stable across polls.
+                    if (row.kind === 'donation') {
+                      return (
+                        <DonationRow
+                          key={`donation-${row.donation.id}`}
+                          donation={row.donation}
+                        />
+                      );
+                    }
+
+                    const { entry, pending } = row;
+
+                    // All of this is a lookup in a map the batch effects above
+                    // filled. Nothing here fetches.
+                    const relative = formatRelativeTime(entry.createdAt);
+                    const permalink = pending ? null : permalinkFor(entry);
+                    // null is "not counted yet", which is what the drawer's
+                    // ReactionBar renders a placeholder for, and what keeps the
+                    // at-rest line below silent rather than printing a nought
+                    // we were never told. An absent key stays absent.
+                    const rowCounts = counts[entry.uri] ?? null;
+                    // The index's number plus whatever the viewer has done to
+                    // this row since, which is how the line stays level with the
+                    // drawer's own total instead of sitting one behind it. Only
+                    // where there is a number to add to: on a row the batch
+                    // route could not answer for, a lone reaction of the
+                    // viewer's own would print as the whole truth.
+                    const reactions = rowCounts
+                      ? Math.max(
+                          0,
+                          safeCount(rowCounts.reactions) + (reactionDelta[entry.uri] ?? 0),
+                        )
+                      : 0;
+                    const replies = safeCount(rowCounts?.replies);
+                    // One number for the at-rest line. From outside the row the
+                    // two are the same fact — somebody answered — and the drawer
+                    // is where they come apart again. The trigger's accessible
+                    // name still names them separately, because a reader who
+                    // cannot see the drawer is the one who most needs to know
+                    // what is in it before opening it.
+                    const engagement = reactions + replies;
+                    const ordinal = ordinals[entry.uri];
+                    const milestone =
+                      typeof ordinal === 'number' ? milestoneFor(ordinal) : null;
+
+                    // Where the sticker lands and how far it leans, hashed from
+                    // the flush's own URI by the same FNV-1a the emoji wells
+                    // use. Not the row's index: the feed prepends live
+                    // arrivals, and a placement keyed to position would slide
+                    // every sticker on screen into a new corner each time
+                    // somebody flushed.
+                    const sticker = milestone ? stickerPlacementFor(entry.uri) : null;
+
+                    const isOpen = openUri === entry.uri;
+
+                    // The card, and the horizontal gesture on it: left hands
+                    // them a square, right hands them a plunger. A shortcut to
+                    // the reaction bar in the sheet rather than a replacement —
+                    // the bar is still the only route a keyboard can take, and
+                    // nothing this adds is in the accessibility tree. Inert
+                    // while signed out or while the record is still being
+                    // written, because there is nothing to react to yet.
+                    return (
+                      <SwipeToReact
+                        key={entry.uri}
+                        busy={pending}
+                        disabled={!isAuthenticated || pending}
+                        currentEmoji={myReactions[entry.uri]?.emoji ?? null}
+                        // Only the topmost real flush ever demonstrates the
+                        // gesture, and only once per device — SwipeToReact owns
+                        // the "once" and every other condition. A donation row
+                        // is not swipeable and an optimistic one has no record
+                        // to react to, so neither is eligible.
+                        hint={entry.uri === hintUri}
+                        onReact={(emoji) => handleReact(entry, emoji)}
+                        onUnreact={() => handleUnreact(entry)}
+                        className={`${styles.feedItem} ${
+                          isSettled(entry.uri) ? styles.settleItem : ''
+                        } ${milestone ? styles.milestoneItem : ''} ${
+                          newEntryUris.has(entry.uri) ? styles.newFeedItem : ''
+                        } ${dropletUris.has(entry.uri) ? styles.dropletItem : ''} ${
+                          pending ? styles.pendingItem : ''
+                        } ${
+                          isOpen ? styles.openItem : ''
+                        }`}
+                      >
+                        <div className={styles.rowHead}>
+                          {/* The milestone, stuck on the card rather than lined
+                              up inside it: a sticker overhanging the edge at a
+                              few degrees off square. Inert — the label is
+                              already legible, so there is no tooltip to reach
+                              and nothing here should intercept the row's own
+                              tap.
+
+                              Inside the head, and that is load-bearing: the head
+                              is the flush, whereas the card is the flush plus
+                              whatever the drawer is showing. Positioned against
+                              the card, three of the five slots would drift off
+                              the thing they label the moment the row was opened.
+                              The stylesheet adds the row's padding back on so
+                              the overhang still clears the card's edge. */}
+                          {sticker && milestone && (
+                            <span
+                              className={styles.sticker}
+                              data-slot={sticker.slot}
+                              style={
+                                { '--sticker-tilt': `${sticker.rotation}deg` } as CSSProperties
+                              }
+                            >
+                              <span aria-hidden="true" className={styles.stickerEmoji}>
+                                {milestone.emoji}
+                              </span>
+                              <span className={styles.visuallyHidden}>This was their </span>
+                              {milestone.label}
+                            </span>
+                          )}
+
+                          {/* The row's tap target, and a real button rather than
+                              a handler on the card: it needs a name, a state and
+                              Enter/Space, all of which a <button> has already.
+                              It is stretched over the head of the card by a
+                              pseudo-element's worth of absolute positioning, so
+                              the handle, the timestamp and the edit control can
+                              sit on top of it and keep their own targets.
+                              Optimistic rows get none of it — there is nothing
+                              to react to until the record exists. */}
+                          {!pending && (
+                            <button
+                              type="button"
+                              className={styles.rowToggle}
+                              // aria-haspopup rather than aria-controls: what
+                              // this opens is a modal sheet in the top layer,
+                              // not a region inside the row, and there is no id
+                              // in this subtree for aria-controls to point at.
+                              // aria-expanded still carries whether it is up.
+                              aria-haspopup="dialog"
+                              aria-expanded={isOpen}
+                              onClick={() => toggleDrawer(entry.uri)}
+                            >
+                              <span className={styles.visuallyHidden}>
+                                {engagementLabel(entry, reactions, replies)}
+                              </span>
+                            </button>
+                          )}
+
+                          <div className={styles.content}>
+                            <div className={styles.contentLeft}>
+                              <span className={styles.emoji} data-tone={toneFor(entry.uri)}>
+                                {entry.emoji}
+                              </span>
+                              {pending ? (
+                                // No handle is available for a record this tab just
+                                // wrote, and linking to a profile that does not list
+                                // it yet would be a dead end.
+                                <span className={styles.authorSelf}>You</span>
+                              ) : (
+                                <Link
+                                  href={`/profile/${entry.authorHandle}`}
+                                  className={styles.authorLink}
+                                >
+                                  @{entry.authorHandle}
+                                </Link>
+                              )}
+                              <span className={styles.text}>{displayText(entry)}</span>
+                            </div>
+                            <div className={styles.contentRight}>
+                              {/* Time on top, engagement under it — a column,
+                                  not a strip. Horizontally these three sat in
+                                  the way of the flush text, which is the thing
+                                  that ellipses on a phone, and the timestamp
+                                  moved left and right down the feed depending on
+                                  whether the row above had been reacted to.
+                                  Stacked, they pair with the two lines on the
+                                  left: handle beside time, flush beside counts,
+                                  in height the row was already spending. */}
+                              <div className={styles.meta}>
+                                {pending ? (
+                                  <span className={styles.pendingLabel}>Posting...</span>
+                                ) : permalink ? (
+                                  // The timestamp is the way in to the flush's own
+                                  // page. Its own label rather than the bare "4m
+                                  // ago" the eye reads: a link announced as a
+                                  // duration says nothing about where it goes.
+                                  <Link
+                                    href={permalink}
+                                    className={styles.timestampLink}
+                                    aria-label={`Open this flush, posted ${relative}`}
+                                  >
+                                    <time dateTime={entry.createdAt}>{relative}</time>
+                                  </Link>
+                                ) : (
+                                  <span className={styles.timestamp}>{relative}</span>
+                                )}
+                                {/* What the row says about itself at rest, and
+                                    nothing at all when there is nothing to say.
+                                    Words rather than glyphs: 🚽 and 💬 were two
+                                    more emoji on a row that already leads with
+                                    one 44px emoji, and they were the loudest
+                                    quiet thing in the card. aria-hidden because
+                                    the drawer trigger's name already carries the
+                                    numbers, in more detail than this line. */}
+                                {!pending && engagement > 0 && (
+                                  <span className={styles.counts} aria-hidden="true">
+                                    {engagement.toLocaleString('en-US')}{' '}
+                                    {engagement === 1 ? 'reaction' : 'reactions'}
+                                  </span>
+                                )}
+                              </div>
+                              {!pending && isOwnFlush(entry.authorDid) && isAuthenticated && (
+                                <button
+                                  className={styles.editButton}
+                                  onClick={() => setEditingFlush(entry)}
+                                  aria-label="Edit flush"
+                                  title="Edit or delete this flush"
+                                >
+                                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                                  </svg>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                      </SwipeToReact>
+                    );
+                  })}
+
+                  {/* Two conditions, answering two different questions.
+                      `entries.length` because `feedRows` can be non-empty on
+                      donations alone — the index being unreachable is exactly
+                      when that happens — and there is nothing to page back
+                      from. `nextCursor` because the API hands one out until
+                      the bottom of the feed, and null means there is nothing
+                      further to walk to. */}
+                  {entries.length > 0 && (
+                  <button
+                    className={styles.loadMoreButton}
+                    onClick={loadOlderEntries}
+                    disabled={loadingMore || refreshing || !nextCursor}
+                    hidden={!nextCursor}
+                  >
+                    {loadingMore && (
+                      <span className={styles.buttonSpinner} aria-hidden="true" />
+                    )}
+                    {loadingMore ? 'Loading older flushes...' : 'Load older flushes'}
+                    {!loadingMore && (
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <polyline points="7 13 12 18 17 13"></polyline>
+                        <polyline points="7 6 12 11 17 6"></polyline>
+                      </svg>
+                    )}
+                  </button>
+                  )}
+                </>
+              ) : (
+                <div className={styles.emptyState}>
+                  <p>The bowl is empty. Nobody has flushed recently.</p>
+                  {/* No "above" in the copy below: from 1080px the composer is
+                      a rail to the left of this feed, not a card over it. */}
+                  {isAuthenticated ? (
+                    <p>Be the first. Post a flush.</p>
+                  ) : (
+                    <p>
+                      <Link href="/login">Log in</Link> and be the first to flush.
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+      </div>
+
+      {/* One sheet for the whole feed rather than a panel per row.
+          `sheetEntry` follows `closingUri` past the close so the panel still
+          has a flush in it while it animates out — the same reason the drawer
+          used to stay mounted through its collapse. */}
+      <FlushSheet
+        isOpen={openUri !== null}
+        onClose={() => {
+          if (openUri !== null) toggleDrawer(openUri);
+        }}
+        flush={
+          sheetEntry
+            ? {
+                emoji: sheetEntry.emoji,
+                author: isOwnFlush(sheetEntry.authorDid) ? 'You' : sheetEntry.authorHandle,
+                text: displayText(sheetEntry),
+                timestamp: (
+                  <time dateTime={sheetEntry.createdAt}>
+                    {formatRelativeTime(sheetEntry.createdAt)}
+                  </time>
+                ),
+              }
+            : null
+        }
+      >
+        {sheetEntry && (
+          <EngagementDrawer
+            subject={{ uri: sheetEntry.uri, cid: sheetEntry.cid }}
+            counts={counts[sheetEntry.uri] ?? null}
+            replies={replyThreads[sheetEntry.uri] ?? []}
+            loading={repliesLoading[sheetEntry.uri] ?? false}
+            signedIn={isAuthenticated}
+            viewerDid={did ?? null}
+            myReactionUri={myReactions[sheetEntry.uri]?.uri ?? null}
+            myEmoji={myReactions[sheetEntry.uri]?.emoji ?? null}
+            onReact={(emoji) => handleReact(sheetEntry, emoji)}
+            onUnreact={() => handleUnreact(sheetEntry)}
+            onReply={(text, emoji, parent) => handleReply(sheetEntry, text, emoji, parent)}
+            onDeleteReply={(replyUri) => handleDeleteReply(sheetEntry, replyUri)}
+            error={reactionErrors[sheetEntry.uri] ?? null}
+            // The sheet is already the tray. See the prop.
+            flat
+          />
+        )}
+      </FlushSheet>
+    </div>
+  );
+}

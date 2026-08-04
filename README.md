@@ -1,8 +1,12 @@
 # Flushes
 
-The decentralized toilet. Post what you're doing in the bathroom; it gets
+The Internet's Bathroom. Post what you're doing in the bathroom; it gets
 written to your own AT Protocol repository as an `im.flushing.right.now`
 record, not to a database this app owns.
+
+It also raises money for The Trevor Project, a suicide prevention and crisis
+intervention nonprofit for LGBTQ+ young people; see
+[The fundraiser](#the-fundraiser).
 
 Live at [flushes.app](https://flushes.app).
 
@@ -48,8 +52,124 @@ configuration anywhere and never ran. It was deleted rather than left to
 mislead the next reader.
 
 Anything the app needs to be true of a row, it has to enforce on read. The
-banned-word filter, the emoji allowlist and the timestamp sanity check all
+content filter, the emoji allowlist and the timestamp sanity check all
 run on the way out, not the way in.
+
+The content filter is `obscenity` plus a local policy layer in
+`src/lib/content-filter.ts`. It has two tiers: hate speech and spam are hidden
+from every surface, ordinary profanity renders with the word asterisked. The
+write path is stricter than the read path and rejects both — a person at a
+compose box can rewrite a sentence, where deleting a stranger's already-public
+record after the fact only makes it vanish with no explanation.
+
+## The fundraiser
+
+Flushes raises money for The Trevor Project at
+[give.thetrevorproject.org/flushes](https://give.thetrevorproject.org/flushes).
+
+The subject of the appeal is bathroom bills: laws dictating which public
+restroom a person is allowed to use, typically the one matching the sex on their
+birth certificate rather than the one matching who they are. `/donate` makes the
+argument and carries the counted figures behind it, each cited to the study it
+came from and annotated with what that study did and did not measure. `/about`
+gives it two sentences and a link here. The argument itself is four short
+sentences, and they live in `STATEMENT_LEAD`, `STATEMENT_WHY` and `ASK` rather
+than on any page, so no surface can restate it slightly differently.
+
+No money passes through this app. `/donate` is the only page that links out to
+the charity's platform and the giving happens there, so there is no payment
+handling here, no charitable-solicitation registration, and no question about
+where the money went, because it never touched this deployment.
+
+`src/lib/fundraiser.ts` holds the campaign's facts and every line of its copy,
+read by the home masthead, `/donate`, `/about`, `/stats`, the line that appears
+after your first flush, the bar and buttons that carry the ask, and the site's
+own share card. Four rules hold across all of them, and the reasoning for each
+sits on the constant it belongs to: the register stays plain, because Flushes is
+silly and the ask is not; no puns and no bathroom humour; no guilt; and one ask
+per surface. The
+buttons name the charity instead of reading a bare "Donate", which on a site's
+own page means "give money to this site" to everybody who has ever seen one. The
+footer is the one deliberate exception, where the label is a signpost rather
+than a pitch.
+
+The masthead's stance line, `ALL_GENDER_LINE`, is the one piece of this that is
+neither an ask nor a link. It sits under the tagline and on the share card, and
+it is what makes the bar beneath it make sense to somebody who never clicks
+anything.
+
+### The running total, and its two sources
+
+The total was a constant in that file once, which meant that every gift that
+landed took a commit and a deploy before the site would say so. Two sources
+answer it now, tried in this order:
+
+1. **Live.** `FUNDRAISER_API_URL` is the same unauthenticated endpoint the
+   public fundraiser page calls to draw its own progress bar, served from the
+   charity's own white-labelled domain. It returns `total_raised`, `goal` and
+   `currency_code`, which is exactly what this app prints. It is undocumented
+   and unpromised, so every read is behind a timeout, every field is checked,
+   and a page reporting anything other than USD is refused rather than rendered
+   with a dollar sign in front of it.
+2. **The record.** `im.flushing.fundraiser`, rkey `self`, in the repo of the
+   account that runs the site (`did:plc:omyqslmybfah7a5shue7hnqz`, published by
+   hand through `/admin`). It is the floor under the live read, so the endpoint
+   above changing shape costs a figure a few days old rather than the bar
+   disappearing. It is also the override: turning the live read off is one line
+   in `FUNDRAISER_API_URL`, and the record takes over immediately.
+
+Both are transcriptions of a total the charity holds. Neither is a ledger.
+
+That record is why the OAuth scope names four collections rather than three.
+Every session carries the grant because a scope is fixed at authorization time
+and cannot be asked for per account; what keeps anyone else's total out of the
+site is that the reader only ever looks in one DID. Anybody can write an
+`im.flushing.fundraiser` record into their own repo, and nothing here would ever
+read it.
+
+`/admin` is the entire admin surface, one form with two number fields, and its
+gate is a UI gate and nothing else. The write is a `putRecord` against the
+signer's own repo, so a person who edited the check out of the console would
+gain a record that nothing reads. There is no admin password on this site to
+leak, because there is no admin account, only an atproto account the site
+happens to read from.
+
+`/api/fundraiser/total` serves both sources. Absent, unreachable and malformed
+all answer `200` with `total: null`, because to a caller they mean the same
+thing, and a 5xx would be a broken masthead over a decoration. The route is
+`force-dynamic` rather than `revalidate = 300`, and the difference is
+load-bearing: the live read is a `no-store` fetch, which a prerender is not
+allowed to make, so the build-time attempt threw, the catch swallowed it, and
+the answer baked into the build was the fallback record. It looked like it
+worked, which is the bad kind of wrong.
+
+### Donation rows, and why they are switched off
+
+The feed used to carry a row per donation among the flushes, read from a donor
+list on the fundraiser's platform. `DONATIONS_ENABLED` in
+`src/lib/donations.ts` is `false`, and the route that made the request is
+deleted rather than disabled.
+
+That is not a change of mind about the feature. The endpoint behind those rows
+is documented at developers.gofundme.com/pro/docs as requiring OAuth2 and as
+accessible to admins only. It answers without credentials because the
+white-label donation domain proxies it that way, and in that state it hands out
+donor names and email addresses to anyone who asks. So it was never a public
+endpoint being read politely; it was an access-control failure on somebody
+else's server, and this app discarding the personal fields on arrival does not
+change what the request itself was. It has been reported to GoFundMe and to The
+Trevor Project.
+
+Everything except the request survives, and `donations.test.ts` still exercises
+it: the parsing, the handle extraction, the comment tidying, the row component,
+the feed merge, and `projectDonation()`, which names the five fields this app is
+willing to hold and builds a fresh object out of them rather than spreading the
+upstream row. Setting the flag to `true` on its own does nothing useful, because
+the fetch target went with the route. Turning the feature back on takes three
+things: a source that is meant to be read by us, a server-side route to hold the
+credential if it is the OAuth path, and the `/donate` copy that asked donors to
+put their handle in the donation comment, which was removed along with the
+feature.
 
 ## Running it locally
 
@@ -62,12 +182,13 @@ npm install
 npm run dev
 ```
 
-Two environment variables, both read only by server-side route handlers:
+Three environment variables, all read only by server-side route handlers:
 
 | Variable | Used for |
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | Reading `flushing_records`; RLS is on and the anon key returns nothing |
+| `SITE_ORIGIN` | Which origin this deployment is. Optional; see [Domains](#domains) |
 
 The `NEXT_PUBLIC_` prefix on the first is a misnomer worth fixing: nothing in
 the browser bundle reads it. Renaming it means updating the Vercel project
@@ -84,6 +205,7 @@ Checks, all of which run in CI on pushes to `main` and on every pull request:
 ```bash
 npm run typecheck   # tsc --noEmit
 npm run lint        # next lint
+npm test            # vitest run
 npm run build
 ```
 
@@ -102,32 +224,288 @@ required fields, keyed by TID so the PDS assigns the record key:
 ```
 
 `text` is capped at 236 bytes and 59 graphemes. `emoji` is one grapheme, and
-the app additionally restricts it to a 28-emoji allowlist in
+the app additionally restricts it to a 30-emoji allowlist in
 `src/lib/flush-emoji.ts`. Nothing validates records against this file at
 runtime yet; the writers in `api-client.ts` build the object by hand.
 
 Because the collection is public, anything can read these records without
 asking this app. That is the point.
 
+## Reactions and replies
+
+Three further collections live in `lexicons/im/flushing/`. Two of them carry
+interactions, and both are deliberate copies of a Bluesky shape rather than new
+inventions:
+
+- `im.flushing.reaction` is `app.bsky.feed.like` with an emoji added: a
+  `com.atproto.repo.strongRef` subject, a single grapheme, a `createdAt`. One
+  record per reaction, deleted to take it back.
+- `im.flushing.reply` is `app.bsky.feed.post`'s reply shape unchanged —
+  `reply.root` and `reply.parent`, both strongRefs, where `root` is always the
+  original flush and `parent` is either that flush or another reply.
+
+The point of copying is that the threading rules are then already specified and
+already understood by everything that walks an atproto thread — including the
+backlink index below, which is queried by JSON path (`.subject.uri`,
+`.reply.parent.uri`, `.reply.root.uri`) and so needs the field layout to be the
+familiar one.
+
+Reusing `app.bsky.feed.like` itself was the obvious alternative and it does not
+work. It is schema-legal to like anything, but the Bluesky AppView only hydrates
+likes whose subject is a post, so the counts come back zero — and the reaction
+shows up in the user's Likes tab, which is not where a toilet emoji belongs.
+
+The third, `im.flushing.fundraiser`, is not an interaction and is written by one
+account rather than by everybody. It is covered under
+[The fundraiser](#the-fundraiser).
+
+Nothing validates a written record against these files at runtime; the lexicons
+document the shape, the writers in `src/lib/api-client.ts` construct it by hand.
+That gap predates this work and is still open in `TODO.md`.
+
+### Why these are read through Constellation
+
+Flushes themselves are read from the Supabase `flushing_records` table, which is
+filled by a firehose consumer maintained *outside this repo*. That is the
+constraint everything else follows from: a collection nobody has taught the
+consumer about will never appear in that table, and we cannot change ingest to
+teach it.
+
+So reactions and replies are read from
+[Constellation](https://constellation.microcosm.blue), a network-wide AT Protocol
+backlink index, which answers the inverse question we actually have — *given this
+at-uri, which records point at it?* — plus a direct `getRecord` against each
+author's own PDS to hydrate the record. See `src/lib/constellation.ts` and
+`src/lib/pds.ts`; both are server-only and say so at runtime.
+
+The cost is freshness. Constellation lags the firehose by seconds, so the count
+immediately after a write is genuinely zero, and a UI that trusted it would show
+your own reaction vanishing and reappearing. Every interaction surface therefore
+holds optimistic state and does not let a later read overwrite something it just
+wrote. For the same reason the client library keeps "zero" and "we could not ask"
+strictly apart: a real zero is `0`, every failure is `null`, and the routes
+below carry that distinction into their responses.
+
 ## OAuth
 
-Flushes asks for `atproto repo:im.flushing.right.now`, which grants create,
-update and delete on that one collection and nothing else. It cannot read or
-write `app.bsky.feed.post`, `app.bsky.graph.block`, or any other part of the
-repo. The consent screen at the user's own server shows exactly that.
+Flushes asks for `atproto repo:im.flushing.right.now`,
+`repo:im.flushing.reaction`, `repo:im.flushing.reply` and
+`repo:im.flushing.fundraiser`: create, update and delete on those four
+collections and nothing else. It cannot read or write `app.bsky.feed.post`,
+`app.bsky.graph.block`, or any other part of the repo.
+Each collection is its own grant: `RepoPermission.matches()` requires the
+collection to be named literally, and this app never asks for `*`. The consent
+screen at the user's own server shows exactly that.
 
 Client metadata is generated per request from the Host header by
-`src/app/oauth-client-metadata.json/route.ts`, so preview deployments get a
-`client_id` matching the origin they're actually served from. Allowed hosts
-are `flushes.app`, `www.flushes.app`, and any `*.vercel.app` subdomain.
+`src/app/oauth-client-metadata.json/route.ts`, so staging and preview
+deployments get a `client_id` matching the origin they're actually served from.
+The allowlist that bounds what a Host header may claim is `isAllowedHost` in
+`src/lib/site-url.ts` — see [Domains](#domains) below.
+
+### Signing in versus getting an account
+
+`/login` has two faces and one code path. Signing in resolves a handle or a DID
+to its PDS; getting an account skips resolution and hands `signIn()` a server's
+base URL instead — a PDS or entryway URL is the third identifier the OAuth
+client accepts, and `OAuthResolver.resolve` routes anything matching
+`^https?://` to the service directly. There is no account yet, so no
+`login_hint` goes out and the server shows its own sign-in-or-register page.
+Whoever comes back is authorized like anybody who typed a handle: same
+`/auth/callback`, same scope, same session.
+
+Flushes therefore never creates an account, and could not: registration belongs
+to the PDS, behind its own terms and anti-abuse checks. All this app contributes
+is the list of servers to choose between, in `src/lib/pds-hosts.ts`. Adding one
+is a single entry and needs no other change — it only has to be a real PDS or
+entryway with open registration that speaks OAuth. Anyone running their own can
+skip the list entirely and sign in with its address in the handle field, which
+is the same call with the same result.
+
+### The wider OAuth scope, and what it breaks
+
+`SCOPE` in `src/lib/oauth/scopes.ts` now names four collections instead of one:
+`repo:im.flushing.right.now`, `repo:im.flushing.reaction`,
+`repo:im.flushing.reply` and `repo:im.flushing.fundraiser`. There is no
+`repo:im.flushing.*` wildcard, because the scope grammar matches collections
+literally and the consent screen should enumerate exactly what it grants.
+
+A grant is fixed at authorization time. **Sessions created before this change
+carry the old flush-only scope, and refreshing them does not widen it** — those
+users look signed in and stay signed in right up until their first reaction,
+which their PDS refuses. `api-client.ts` detects that refusal and throws
+`SCOPE_UPGRADE_REQUIRED` (defined in `src/lib/scope-error.ts`, kept out of
+`api-client.ts` so importing the constant does not drag the AT Protocol SDK into
+a page bundle), and the UI turns it into a prompt to sign out and back in.
+
+The fourth collection was the cheap one to add, and it is worth writing down
+why. Widening the string does not take anything away from a grant already
+issued: the three collections above are still in every old one, so everybody
+keeps flushing, reacting and replying without noticing. The only write an old
+session cannot make is to `im.flushing.fundraiser`, and exactly one account ever
+makes it. That account signed out and back in once. The consent screen has
+enumerated four collections since.
+
+## New routes
+
+The families fail differently, on purpose.
+
+`/api/flush/interactions`, `/api/flush/reactions` and `/api/flush/replies` read
+Constellation. They **always answer 200 with the contracted shape** plus an
+`indexAvailable` boolean, so a client parses one body instead of branching on
+status codes, and an empty list accompanied by `indexAvailable: false` reads as
+"we failed to ask" rather than "nothing is there". A third party having a bad
+minute is not our server error, and a client holding optimistic state must not
+discard it over one unanswered request. Those responses are sent `no-store` so a
+momentary outage is not cached at the CDN for the route's `s-maxage`. A malformed
+request is still a 400 with `{ error }` — that is the caller's bug, not an
+outage.
+
+`/api/flushes/profile-stats` and `/api/flushes/ordinals` read our own database.
+An RPC failure there is a real server error and surfaces as `500 { error }`, with
+no `indexAvailable` field to consult, so callers must check `res.ok` before
+parsing. `profile-stats` returns `ProfileStats` unwrapped at the top level; the
+other four routes all wrap their payload in a key.
+
+`/api/fundraiser/total` is its own case and reads a third party plus a PDS. It
+answers `200` whatever happens, with `total: null` when there is nothing to
+show; see [The fundraiser](#the-fundraiser).
+
+One trap worth naming, because the home page calls both from the same loop:
+`/api/flush/interactions` takes a **repeated** `uri` parameter, while
+`/api/flushes/ordinals` takes a **single comma-separated** `uris`. Both cap at 25.
+
+Also new: `/flush/[handle]/[rkey]`, a server-rendered permalink for a single
+flush carrying its reactions and reply thread, with `opengraph-image.tsx` routes
+for both it and `/profile/[handle]` so a shared link unfurls with the flush or
+the flusher's totals rather than the generic card.
+
+## New aggregates in Postgres
+
+Three functions, all reusing the `base` CTE that `get_flushing_stats()` already
+used to sanitise `created_at` against `indexed_at` — one live row claims the year
+1 AD, and untreated it stretches every date span in the app.
+
+- `get_flusher_profile_stats(p_did)` returns everything the profile page needs in
+  one round trip: per-day counts for the last 371 days, current and longest
+  streak (gaps-and-islands over the distinct flush dates), 24-bucket hour and
+  7-bucket weekday histograms in UTC, an emoji tally, and "flush buddies" — a
+  self-join finding other DIDs who flushed within five minutes of this one at
+  least twice.
+- `get_flush_ordinals(p_uris)` returns each flush's 1-based position among its
+  own author's flushes, in a single windowed scan. That number is what the
+  milestone badges on the feed and the permalink are computed from.
+- `get_flushing_stats()` gained one key, `emojiTrends`: each emoji's use in the
+  last 30 days against the 30 before, with a null percentage where there is no
+  baseline to divide by.
+
+## Domains
+
+The same build serves production at `flushes.app`, a staging copy at
+`testing.flushes.app`, and Vercel's per-branch preview deploys. Two mechanisms
+keep them straight, and they deliberately answer the "what origin is this?"
+question differently.
+
+**OAuth reads the Host header.** The client metadata document describes the
+client asking for authorization *right now*, and that client is whichever
+origin the browser is on: `client_id`, `client_uri`, `logo_uri` and
+`redirect_uris` are all built from it. A configured origin would hand a staging
+visitor production's `client_id` and the authorization server would refuse the
+mismatched `redirect_uri`. `isAllowedHost` in `src/lib/site-url.ts` bounds what
+a Host header may claim — `flushes.app`, `www.flushes.app`,
+`testing.flushes.app`, and any `*.vercel.app` subdomain. Anything else gets a
+400 from `/oauth-client-metadata.json`, and the browser client refuses to start
+the flow at all with a message naming the host. Subdomains are listed
+literally rather than matched as `*.flushes.app`: a wildcard would let any
+subdomain that ends up pointing elsewhere mint a `client_id` under our name.
+
+Sessions are per-origin, because the OAuth store is IndexedDB. Signing in on
+staging does not sign you in on production, which is correct — they are
+different OAuth clients holding separately-granted tokens.
+
+**Everything else reads `SITE_ORIGIN`.** `metadataBase`, the canonical
+`og:url`, and `robots.txt` come from `siteOrigin()`, not from the request,
+because calling `headers()` inside `generateMetadata` opts a route out of static
+rendering and `/flush/[handle]/[rkey]` is the page that gets shared once and
+then opened by everybody at the same time.
+
+Set `SITE_ORIGIN=https://testing.flushes.app` on the staging deployment and
+leave it unset in production. It is needed at build time as well as at request
+time, since statically prerendered metadata is evaluated during the build;
+Vercel exposes project environment variables to both. Anything unset,
+unparseable, non-https or off the allowlist falls back to production, which is
+the safe direction: a staging deploy that forgot the variable renders
+production URLs, where a typo'd one would render URLs pointing at nothing.
+
+That fallback is also why `robots.txt` is generated rather than a static file.
+Staging serves production's content from a custom domain, and Vercel only adds
+`X-Robots-Tag: noindex` to its own `*.vercel.app` preview URLs — not to a custom
+domain pointed at a preview branch. So production says `Allow: /` and every
+other origin says `Disallow: /`.
+
+Share links composed in the UI (the "Share My Stats" and Roll Up buttons) stay
+pinned to `https://flushes.app` on purpose. Those post to Bluesky, and a public
+post should never carry a staging URL.
+
+## Installing it
+
+Flushes is installable: Add to Home Screen on iOS, Install on Chrome and Edge.
+`src/app/manifest.ts` is the manifest, `public/sw.js` the service worker,
+`public/icons/` the icon set.
+
+Two things about the iOS build are worth knowing before changing them.
+
+**The wall runs behind the status bar, and that is a choice with a cost.** The
+meta tag that decides it is `apple-mobile-web-app-status-bar-style`. Only its
+`black-translucent` value gives the web view the whole screen; every other value
+(including no value) starts the view below the status bar and lets iOS fill the
+strip itself, which is the flat band across the top of the tiles.
+`viewport-fit=cover` is necessary for this and is not sufficient — it only says
+where the layout viewport ends. The cost of `black-translucent` is that the
+clock and the battery are drawn in white and stay white, whatever is underneath.
+That is 18:1 on the dark wall and about 1.1:1 on the light one, where the status
+bar is effectively blank. That is a deliberate trade — the wall reaching the top
+edge is worth more here than the clock — and not something to "fix" by accident.
+The way back, if it is ever wanted, is a fixed strip of
+`height: calc(env(safe-area-inset-top) * 1.5)` painting `--dark-wall` and masked
+to fade out over its bottom third; it was built, and removed for reading as
+chrome rather than as wall. None of this applies in a Safari tab, where the strip
+above the page is Safari's chrome and takes its colour from `theme-color`.
+
+**The service worker is deliberately small.** It handles same-origin GETs only,
+network-first for navigations and cache-first for hashed build output, and it
+never sees `/api`, `/auth`, `/oauth-client-metadata.json`, `/admin` or App
+Router flight requests. There is no precache manifest and no build step: every
+page here fetches its own data on mount, so a precached shell offline is a
+spinner that never resolves. What it buys is installability, a second visit that
+paints from disk, and `public/offline.html` instead of the browser's error page.
+Bump `VERSION` in `sw.js` on any change to it — the cache names are keyed off it.
+
+Icons are generated, not drawn:
+
+```
+npm i --no-save sharp && node scripts/generate-icons.mjs
+```
+
+Three shapes come out, because the platforms want different ones — the disc for
+`purpose: any`, full-bleed art inside the 80% safe circle for `purpose:
+maskable`, and a flattened opaque square for iOS, which composites transparency
+onto black. The script explains each.
 
 ## Deployment
 
-Vercel, at `flushes.app`. Most of the app is statically prerendered, including
-`/api/bluesky/stats`, which revalidates every five minutes rather than
-recomputing per visitor. Four routes are server-rendered on demand:
-`/profile/[handle]`, `/api/bluesky/feed-simple`, `/api/bluesky/profile`, and
-`/oauth-client-metadata.json` (which reads the Host header).
+Vercel, at `flushes.app`, with `testing.flushes.app` on the `testing` branch.
+Most of the app is statically prerendered. Five routes revalidate on a timer
+rather than recomputing per visitor: `/api/bluesky/stats` and
+`/api/flushes/profile-stats` every five minutes, `/profile/[handle]` the same
+(its layout only, which holds the metadata; the page is a client component and
+fetches its own data), `/flush/[handle]/[rkey]` every minute, and
+`/api/flush/interactions` every thirty seconds.
+
+Rendered per request: `/api/bluesky/feed-simple`, `/api/bluesky/profile`,
+`/api/flush/reactions`, `/api/flush/replies`, `/api/fundraiser/total`,
+`/oauth-client-metadata.json` (which reads the Host header), and both
+`opengraph-image` routes, which draw a card for whoever the URL names.
 
 Nothing about the ingest pipeline deploys from here.
 
@@ -135,11 +513,19 @@ Nothing about the ingest pipeline deploys from here.
 
 ```
 src/app/                    routes; /api/bluesky/* are the read endpoints
+src/app/manifest.ts         the web app manifest
+src/app/admin/              the one form that publishes the fundraiser total
+public/sw.js                the service worker
+public/offline.html         the offline fallback, self-contained on purpose
+src/lib/site-url.ts         the host allowlist and this deployment's origin
 src/lib/oauth/              client, scopes, and the shared redirect constant
 src/lib/api-client.ts       the only code that writes to a PDS
+src/lib/fundraiser.ts       the campaign's facts and every line of its copy
+src/lib/donations.ts        donation rows, switched off; read the header first
 src/lib/jetstream.ts        browser firehose client
 src/lib/fetch-json.ts       every HTTP read, with cancellation
-lexicons/                   im.flushing.right.now
+lexicons/                   the four im.flushing.* record types
+scripts/                    icon and tile-wall generators, both run by hand
 ```
 
 `AUDIT.md` records a full review of this codebase, including the parts that

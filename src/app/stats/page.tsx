@@ -1,27 +1,48 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
+import { useSoapTap } from '@/lib/useSoapTap';
 import Link from 'next/link';
 import styles from './stats.module.css';
 import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
+import { toneFor } from '@/lib/emoji-tone';
+import EmojiTrends from '@/components/EmojiTrends';
+import FundraiserBar from '@/components/FundraiserBar';
+import { ORG_NAME, formatUsd } from '@/lib/fundraiser';
+import { useFundraiserTotal } from '@/lib/useFundraiserTotal';
+import type { EmojiTrend } from '@/lib/types/stats';
 
 interface StatsData {
   totalCount: number;
   flushesPerDay: number;
   chartData: { date: string; count: number }[];
   leaderboard: { did: string; count: number; handle?: string; supabaseCount?: number }[];
-  plumberFlushCount: number;
   totalFlushers: number;
   monthlyActiveFlushers: number;
   dailyActiveFlushers: number;
   emojiStats: { emoji: string; count: number }[];
+  /**
+   * The last 30 days against the 30 before, biggest movers first, already
+   * filtered to the emoji allowlist by the route.
+   *
+   * Imported from `@/lib/types/stats` rather than written out inline: the
+   * route's own `Stats` type uses the same `EmojiTrend`, so the two ends of
+   * this fetch cannot drift into disagreeing about the shape.
+   */
+  emojiTrends: EmojiTrend[];
 }
 
 export default function StatsPage() {
+  // The tiles look pressable and are not; a tap gets soap. See lib/useSoapTap.
+  const soap = useSoapTap();
   const [statsData, setStatsData] = useState<StatsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  
+  const trendsHeadingId = useId();
+  // The published fundraiser figures. A separate source from the stats above —
+  // that is our own index, this is a record in the site account's repo — and a
+  // separate request, shared with the bar further down the page.
+  const { total: fundraiser } = useFundraiserTotal();
 
   useEffect(() => {
     // Abort on unmount so a slow stats response can't land on a dead component.
@@ -64,8 +85,13 @@ export default function StatsPage() {
 
   return (
     <div className={styles.container}>
+      {/* The page's only <h1>. This was an <h2>, level with every section
+          heading below it, so /stats had no top-level heading at all and its
+          outline started one step down with five headings and nothing over
+          them (open audit item). The sections stay <h2>; they now nest under
+          this rather than sit beside it. */}
       <div className={styles.statsHeader}>
-        <h2>Plumbing Stats 🪠</h2>
+        <h1>Plumbing Stats</h1>
         <p className={styles.statsSubtitle}>
           Global statistics for the Flushes network
         </p>
@@ -98,34 +124,70 @@ export default function StatsPage() {
       ) : statsData ? (
         <div className={styles.statsContent}>
           {/* Overall Stats */}
+          {/* toLocaleString because the redesign sets these at --text-4xl:
+              an unseparated "184227" is genuinely hard to read that large. */}
           <section className={styles.overallStats}>
             <h2>Overall Flush Activity</h2>
             <div className={styles.statsGrid}>
-              <div className={styles.statCard}>
-                <div className={styles.statValue}>{statsData.totalCount}</div>
+              <div className={styles.statCard} onPointerDown={soap}>
+                <div className={styles.statValue}>{statsData.totalCount.toLocaleString()}</div>
                 <div className={styles.statLabel}>Total flushes</div>
               </div>
-              <div className={styles.statCard}>
-                <div className={styles.statValue}>{statsData.flushesPerDay}</div>
+              <div className={styles.statCard} onPointerDown={soap}>
+                <div className={styles.statValue}>{statsData.flushesPerDay.toLocaleString()}</div>
                 <div className={styles.statLabel}>Flushes per day</div>
               </div>
-              <div className={styles.statCard}>
-                <div className={styles.statValue}>{statsData.plumberFlushCount}</div>
-                <div className={styles.statLabel}>Plumber test flushes</div>
-              </div>
-              <div className={styles.statCard}>
-                <div className={styles.statValue}>{statsData.totalFlushers}</div>
+              <div className={styles.statCard} onPointerDown={soap}>
+                <div className={styles.statValue}>{statsData.totalFlushers.toLocaleString()}</div>
                 <div className={styles.statLabel}>Total flushers</div>
               </div>
-              <div className={styles.statCard}>
-                <div className={styles.statValue}>{statsData.monthlyActiveFlushers}</div>
+              <div className={styles.statCard} onPointerDown={soap}>
+                <div className={styles.statValue}>{statsData.monthlyActiveFlushers.toLocaleString()}</div>
                 <div className={styles.statLabel}>Monthly active flushers</div>
               </div>
-              <div className={styles.statCard}>
-                <div className={styles.statValue}>{statsData.dailyActiveFlushers}</div>
+              <div className={styles.statCard} onPointerDown={soap}>
+                <div className={styles.statValue}>{statsData.dailyActiveFlushers.toLocaleString()}</div>
                 <div className={styles.statLabel}>Daily active flushers (avg)</div>
               </div>
             </div>
+          </section>
+
+          {/* The fundraiser.
+
+              The flush total used to be printed in here beside the money, as a
+              deliberate juxtaposition. It has gone back to the stats grid above
+              where it belongs: this section is about one number, and standing a
+              count of flushes next to a sum of dollars invited exactly the
+              reading the copy was written to avoid — that flushing generates
+              donations. It does not.
+
+              What is left is the money and the way to add to it. */}
+          <section className={styles.fundraiserSection}>
+            <h2>The Fundraiser</h2>
+            <div className={styles.fundraiserTie}>
+              {/* Reads the total through the same shared store the bar below
+                  does, so the two cannot disagree and the page still makes one
+                  request for the figure. While it is loading, and if neither
+                  source answered, this says what is true without a number in it
+                  rather than showing a placeholder — it is a sentence, and half
+                  a sentence is not a loading state. */}
+              <p className={styles.fundraiserRaised}>
+                {fundraiser === null ? (
+                  <>Flushers are raising money for {ORG_NAME}.</>
+                ) : (
+                  <>
+                    Flushers have put{' '}
+                    <span className={styles.fundraiserAmount}>
+                      {formatUsd(fundraiser.raisedUsd)}
+                    </span>{' '}
+                    toward {ORG_NAME}.
+                  </>
+                )}
+              </p>
+            </div>
+            {/* Flat: this is already inside a --panel card, and the bar's own
+                capsule would be a white surface on a white surface. */}
+            <FundraiserBar href="/donate" surface="flat" />
           </section>
 
           {/* Activity Chart */}
@@ -220,7 +282,9 @@ export default function StatsPage() {
               <div className={styles.emojiGrid}>
                 {statsData.emojiStats.map((emojiStat, index) => (
                   <div key={index} className={styles.emojiCard}>
-                    <div className={styles.emoji}>{emojiStat.emoji}</div>
+                    <div className={styles.emoji} data-tone={toneFor(emojiStat.emoji)}>
+                      {emojiStat.emoji}
+                    </div>
                     <div className={styles.emojiCount}>{emojiStat.count}</div>
                   </div>
                 ))}
@@ -229,13 +293,46 @@ export default function StatsPage() {
               <p className={styles.noDataMessage}>No emoji data available</p>
             )}
           </section>
-          
+
+          {/* Emoji trends.
+              Directly beneath the breakdown above, and deliberately so: that
+              panel says which emoji get used, this one says which are moving,
+              and both draw their coloured wells from the same hash of the
+              glyph (lib/emoji-tone.ts) so a face is recognisable across the
+              two without anyone having to re-read the label.
+
+              No `loading` prop. This whole branch only renders once
+              `statsData` exists — a refresh swaps the entire page for the
+              loader — so passing `loading` would hand the component a value
+              that is false every time it is read. */}
+          <section className={styles.trendsSection} aria-labelledby={trendsHeadingId}>
+            <h2 id={trendsHeadingId} className={styles.trendsHeading}>
+              <span className={styles.trendsHeadingText}>Emoji Trends</span>
+              {/* Inside the heading, not under it. The comparison is not a
+                  detail about the section, it is what the section measures,
+                  and a percentage read without knowing the window is a number
+                  about nothing. */}
+              <span className={styles.trendsWindow}>last 30 days vs the 30 before</span>
+            </h2>
+            <p className={styles.trendsNote}>
+              Ordered by the biggest change in uses, up or down, so a rare emoji that jumped
+              outranks a common one that held steady. &ldquo;new&rdquo; means nobody used it at
+              all in the earlier window.
+            </p>
+            <div className={styles.trendsBody}>
+              <EmojiTrends trends={statsData.emojiTrends} />
+            </div>
+          </section>
+
           <div className={styles.shareSection}>
             <button 
               className={styles.shareButton}
               onClick={() => {
-                // Generate share text
-                const statsText = `There have been ${statsData.totalCount} flushes by ${statsData.totalFlushers} unique users on @flushes.app! We have ${statsData.monthlyActiveFlushers} monthly active flushers and ${statsData.dailyActiveFlushers} daily active flushers on average. Check out the stats: https://flushes.app/stats`;
+                // Generate share text. The URL stays pinned to production even
+                // when this page is being served from testing.flushes.app —
+                // this composes a public Bluesky post, and a public post should
+                // never carry a staging link.
+                const statsText = `${statsData.totalCount} flushes by ${statsData.totalFlushers} people on @flushes.app. ${statsData.monthlyActiveFlushers} of them flushed in the last month, ${statsData.dailyActiveFlushers} on an average day. https://flushes.app/stats`;
                 window.open(`https://bsky.app/intent/compose?text=${encodeURIComponent(statsText)}`, '_blank');
               }}
             >

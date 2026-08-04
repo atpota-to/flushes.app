@@ -1,0 +1,179 @@
+/* ==========================================================================
+   Donation row — Squish
+
+   A feed card that is plainly a sibling of a flush row and plainly not one.
+
+   Same card: --panel, --r-xl, --sh-2, the sheen, the squish entrance and the
+   hover lift, because it sits in the same list and a second card shape would
+   read as a different site. What tells them apart is what is loud — a flush
+   leads with a big emoji and a handle, and this leads with money in the same
+   --sky-text the fundraiser bar's total is set in. A reader who has seen the
+   bar in the masthead recognises the colour before reading the words.
+
+   No new colour is introduced. The palette is two families and a semantic set
+   (see globals.css), the fundraiser's colour throughout this app is the logo
+   blue, and a violet invented for one row would be the only violet in the
+   build. The 💜 glyph carries whatever warmth the row needs.
+
+   Every colour here is a globals.css token, so there is no dark block in this
+   file — they all re-point centrally and this follows for free.
+   ========================================================================== */
+
+.row {
+  position: relative;
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  border-radius: var(--r-xl);
+  padding: var(--space-3) var(--space-4);
+  box-shadow: var(--sh-2);
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+  transition:
+    transform var(--dur-2) var(--spring),
+    box-shadow var(--dur-2) var(--spring);
+}
+
+/* Matched to .feedItem's hover so a mixed list responds uniformly. The row is
+   not a target — there is nothing to open — but a card that stayed flat while
+   its neighbours lifted would read as disabled rather than as informational. */
+.row:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
+}
+
+/* There is no arrival halo in this file, deliberately. A flush can land while
+   you are reading and wears a ring for four seconds to say so; a donation row
+   is read once per page load from a five-minute cache, so it was always there
+   and has no arrival to mark. See the note in DonationRow.tsx. */
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+/* 44px well against two rows of text, the same grid the feed's .contentLeft
+   uses — which is what keeps the type in a donation row on the same baselines
+   as the type in the flush above it. minmax(0, 1fr) so a long comment wraps
+   inside the column rather than pushing the card wider than the viewport. */
+.main {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
+/* The porcelain well, same size and same glaze as the feed's emoji circles.
+   --sky rather than one of the six scattered tones: those are dealt out by a
+   hash so that no two adjacent flushes match, and a donation row wants the
+   opposite — every one of them the fundraiser's blue, so the rows read as a
+   set.
+
+   No --emoji-pad-top/bottom here. That pair is a per-device measurement of
+   where the flush emoji set sits inside its line box (see lib/emoji-lift), and
+   applying a lift calibrated for 🚽 to 💜 would push this glyph off centre in
+   the name of centring it. */
+.well {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-pill);
+  font-size: var(--text-xl);
+  line-height: 1;
+  flex-shrink: 0;
+  background-color: var(--sky);
+  background-image: var(--cap-well);
+  box-shadow: var(--sh-1);
+}
+
+/* "Someone donated $25". Set at the weight of a flush's text, so the row does
+   not shout across the list. */
+.lead {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+  overflow-wrap: break-word;
+}
+
+/* The one loud thing in the row, and the same treatment as the bar's total:
+   --sky-text because the logo blue is a ground and a fill and cannot carry
+   text, tabular figures so a column of donations does not shuffle sideways. */
+.amount {
+  font-weight: 700;
+  color: var(--sky-text);
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+/* An opted-in donor's handle, styled as the feed styles handles — same colour,
+   same weight — because it links to the same place. */
+.donor {
+  font-weight: 700;
+  color: var(--sky-text);
+}
+
+.donor:hover {
+  color: var(--sky-text-hover);
+}
+
+/* "Someone". Deliberately not greyed: an anonymous donation is the default and
+   the ordinary case, not a row with something missing from it. */
+.donorAnon {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* The donor's own sentence. Quieter and smaller than the line above it — it is
+   a quotation inside a report, and the report is the row. */
+.comment {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ink-2);
+  overflow-wrap: break-word;
+}
+
+/* Centred against the card rather than top-aligned, matching .contentRight in
+   the feed: .head is flex-start for the well's sake, and without this the
+   timestamp sat level with the first line and read as high on every row that
+   carried a comment. */
+.meta {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: auto;
+  align-self: center;
+}
+
+.timestamp {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Reduced motion — globals.css flattens the entrance animation and the
+   transition; this is the transform this module adds on top.
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .row:hover {
+    transform: none;
+  }
+}

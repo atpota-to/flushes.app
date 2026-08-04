@@ -3,14 +3,7 @@
 import React, { forwardRef, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import styles from './ProfileSearch.module.css';
-import { fetchJson, isAbortError } from '@/lib/fetch-json';
-
-type UserSuggestion = {
-  did: string;
-  handle: string;
-  displayName?: string;
-  avatar?: string | null;
-};
+import { normalizeHandle, useActorTypeahead } from '@/lib/useActorTypeahead';
 
 type ProfileSearchProps = {
   /**
@@ -30,11 +23,6 @@ type ProfileSearchProps = {
 const COMPLETE_HANDLE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i;
 const DID = /^did:[a-z]+:\S+$/i;
 
-const normalizeHandle = (value: string) => {
-  const trimmed = value.trim();
-  return trimmed.startsWith('@') ? trimmed.substring(1) : trimmed;
-};
-
 const isResolvable = (value: string) => DID.test(value) || COMPLETE_HANDLE.test(value);
 
 /**
@@ -47,9 +35,10 @@ const ProfileSearch = forwardRef<HTMLInputElement, ProfileSearchProps>(function 
   forwardedRef,
 ) {
   const [query, setQuery] = useState('');
-  const [suggestions, setSuggestions] = useState<UserSuggestion[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [showSuggestions, setShowSuggestions] = useState(false);
+  // The directory lookup — debounce, cancellation and whether the panel is
+  // showing — is shared with the sign-in field; see lib/useActorTypeahead.
+  const { suggestions, loading, open: showSuggestions, dismiss, reopen } =
+    useActorTypeahead(query);
   // Which option the combobox considers highlighted. -1 is "none"; the input
   // keeps DOM focus throughout and points at this one with
   // aria-activedescendant, per the WAI-ARIA combobox pattern.
@@ -58,16 +47,20 @@ const ProfileSearch = forwardRef<HTMLInputElement, ProfileSearchProps>(function 
   const suggestionsRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const router = useRouter();
-  const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   const listboxId = useId();
   const errorId = useId();
   const optionId = (index: number) => `${listboxId}-option-${index}`;
 
-  const closeSuggestions = useCallback(() => {
-    setShowSuggestions(false);
+  // A fresh list invalidates whatever index was highlighted against the old one.
+  useEffect(() => {
     setActiveIndex(-1);
-  }, []);
+  }, [suggestions]);
+
+  const closeSuggestions = useCallback(() => {
+    dismiss();
+    setActiveIndex(-1);
+  }, [dismiss]);
 
   // Close suggestions when clicking outside.
   //
@@ -90,71 +83,6 @@ const ProfileSearch = forwardRef<HTMLInputElement, ProfileSearchProps>(function 
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, [closeSuggestions]);
-
-  // Enable suggestions with debouncing
-  useEffect(() => {
-    // Clear previous timer if it exists
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-    }
-
-    // Don't search for very short queries
-    if (!query || query.length < 2) {
-      setSuggestions([]);
-      setShowSuggestions(false);
-      setActiveIndex(-1);
-      return;
-    }
-
-    // One controller per keystroke. The debounce alone was not enough: it
-    // only stopped requests being *made* less often, and once two were in
-    // flight the slower one still won. Typing "da" then "dame" could leave
-    // the suggestions for "da" on screen.
-    const controller = new AbortController();
-
-    debounceTimerRef.current = setTimeout(async () => {
-      try {
-        setLoading(true);
-
-        // Format the query - remove @ if it exists
-        const searchQuery = normalizeHandle(query);
-
-        const data = await fetchJson<{ actors?: UserSuggestion[] }>(
-          `https://public.api.bsky.app/xrpc/app.bsky.actor.searchActorsTypeahead?q=${encodeURIComponent(searchQuery)}&limit=5`,
-          { signal: controller.signal },
-        );
-
-        if (Array.isArray(data.actors)) {
-          setSuggestions(
-            data.actors.map((actor) => ({
-              did: actor.did,
-              handle: actor.handle,
-              displayName: actor.displayName,
-              avatar: actor.avatar,
-            })),
-          );
-          // A fresh list invalidates whatever index was highlighted against
-          // the old one.
-          setActiveIndex(-1);
-          setShowSuggestions(true);
-        }
-      } catch (err) {
-        // A superseded keystroke is not a failure.
-        if (isAbortError(err)) return;
-        console.error('Error fetching suggestions:', err);
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
-    }, 300); // 300ms debounce delay
-
-    return () => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
-      // Cancel the request too, not just the timer.
-      controller.abort();
-    };
-  }, [query]);
 
   const goToProfile = useCallback(
     (handle: string) => {
@@ -211,7 +139,7 @@ const ProfileSearch = forwardRef<HTMLInputElement, ProfileSearchProps>(function 
       event.preventDefault();
 
       if (!showSuggestions) {
-        setShowSuggestions(true);
+        reopen();
         setActiveIndex(event.key === 'ArrowDown' ? 0 : suggestions.length - 1);
         return;
       }
@@ -256,6 +184,9 @@ const ProfileSearch = forwardRef<HTMLInputElement, ProfileSearchProps>(function 
           onChange={(e) => {
             setQuery(e.target.value);
             setError(null);
+            // Typing is the signal that the list is wanted again; see the note
+            // on `dismissed` in useActorTypeahead.
+            reopen();
           }}
           placeholder="Search handle"
           className={`${styles.searchInput} font-regular`}
@@ -337,7 +268,9 @@ const ProfileSearch = forwardRef<HTMLInputElement, ProfileSearchProps>(function 
         </ul>
 
         {!loading && suggestions.length === 0 && (
-          <div className={styles.noResults} role="status">No results found</div>
+          <div className={styles.noResults} role="status">
+            No handle matches that yet. You can still type it in full.
+          </div>
         )}
       </div>
     </div>
