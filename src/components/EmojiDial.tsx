@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef } from 'react';
 import { prefersReducedMotion, tick } from '@/lib/motion';
+import { useSound } from '@/lib/sound-context';
 import styles from './EmojiDial.module.css';
 
 interface EmojiDialProps {
@@ -189,6 +190,11 @@ export default function EmojiDial({
   labelsRef.current = labels;
   const disabledRef = useRef(disabled);
   disabledRef.current = disabled;
+  // Through a ref like everything else the loop reads: `play` changes identity
+  // whenever the sound preference does, and the loop must not be rebuilt for it.
+  const { play } = useSound();
+  const playRef = useRef(play);
+  playRef.current = play;
 
   /**
    * The setting, read once a gesture rather than once a frame.
@@ -255,7 +261,14 @@ export default function EmojiDial({
       // is a separate event rather than a buzz. `tick` is the app's haptic and
       // already declines under reduced motion — a buzz against the palm is the
       // same class of stimulus the setting is about.
-      if (speed < TICK_SPEED_LIMIT) tick(6);
+      // A notch you can feel and hear. Both are held to the same speed limit:
+      // above it each detent is no longer a separate event, and a hundred
+      // clicks a second is a buzz rather than a dial. `play` is a no-op while
+      // sound is off, so this is one call either way.
+      if (speed < TICK_SPEED_LIMIT) {
+        tick(6);
+        playRef.current('detent');
+      }
       lens.classList.add(styles.lensTick);
       window.setTimeout(() => lens.classList.remove(styles.lensTick), 90);
       if (liveRef.current) liveRef.current.textContent = labelsRef.current[glyph] ?? glyph;
