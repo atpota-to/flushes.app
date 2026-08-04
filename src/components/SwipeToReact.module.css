@@ -57,7 +57,14 @@
  * card is left showing around the part that moved. */
 .host.swiping .slide,
 .host.settling .slide {
-  transform: translateX(var(--swipe-x, 0px));
+  /* translate3d rather than translateX, and will-change beside it: both ask
+     for the moving layer to be composited rather than repainted. Without that
+     promotion every frame of a drag repaints the row's text, an emoji well and
+     a milestone sticker, which is what a swipe that "feels like a low frame
+     rate" actually is. Scoped to the gesture — a permanently promoted layer per
+     row would hold a texture for every card in the feed. */
+  transform: translate3d(var(--swipe-x, 0px), 0, 0);
+  will-change: transform;
   margin: calc(-1 * var(--row-pad-y)) calc(-1 * var(--row-pad-x));
   padding: var(--row-pad-y) var(--row-pad-x);
   background: inherit;
