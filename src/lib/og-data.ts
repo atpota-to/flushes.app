@@ -377,7 +377,11 @@ export function ogChip(label: string, fontSize = 32, glyph?: string): ReactEleme
         display: 'flex',
         flexShrink: 0,
         alignItems: 'center',
-        alignSelf: 'flex-start',
+        // No `alignSelf`. It was `flex-start`, from when the chip sat in a
+        // column and needed to hug the left — in a row that means the TOP, so
+        // the streak badge pinned itself to the top of the figure row and
+        // ignored the `alignItems: center` around it. A chip takes its
+        // alignment from whatever it is placed in.
         gap: 14,
         borderRadius: 999,
         padding: '12px 28px',

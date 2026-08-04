@@ -266,7 +266,7 @@ function profileCard(profile: OgProfile): ReactElement {
               this size a disc would read as a feed row glued to a stat panel. */}
           {ogRollMark(124)}
 
-          <div style={{ display: 'flex', alignItems: 'flex-end', flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', flex: 1, minWidth: 0 }}>
             <div
               style={{
                 fontFamily: OG_FIGURE_FAMILY,
@@ -278,10 +278,17 @@ function profileCard(profile: OgProfile): ReactElement {
             >
               {total}
             </div>
-            {/* `flex-end` rather than a baseline: satori aligns boxes, so the
-                label sits on the figure's descender line and has to be lifted
-                to its baseline. The two faces disagree by more than one figure
-                size, hence a margin proportional to the hero. */}
+            {/* Centred on the figure rather than sat on its baseline, which
+                was a constant tuned by eye — a fifth of the hero — that had to
+                be retuned at every step of the type scale.
+                
+                Centring is honest for this pair, which is worth knowing rather
+                than hoping: measured off the binaries, Baloo's digits ink from
+                -0.018em to 0.625em about the baseline against an ascent of
+                1.078 and a descent of 0.524, which puts their optical centre
+                0.027em from the centre of the line box — 4px at the largest
+                hero this card sets. The figure is as good as centred in its own
+                box, so anything centred against that box lines up with it. */}
             <div
               style={{
                 display: 'flex',
@@ -290,7 +297,6 @@ function profileCard(profile: OgProfile): ReactElement {
                 fontWeight: 800,
                 color: OG_PALETTE.inkSoft,
                 marginLeft: 20,
-                marginBottom: Math.round(heroFontSize(total) * 0.2),
               }}
             >
               {profile.totalCount === 1 ? 'flush' : 'flushes'}

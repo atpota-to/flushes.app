@@ -281,9 +281,9 @@ export default function NavigationBar() {
 
               This used to override the line above the track as well, because
               the bar's default named the charity and this panel already had.
-              The default is SHORT_ASK's "Raising for trans kids" on every
-              surface now, which is what this passed — so the override is gone
-              and the pairing is the same.
+              The default is SHORT_ASK's "Fundraising for trans youth" on
+              every surface now, which is what this passed — so the override
+              is gone and the pairing is the same.
 
               Hidden from 1080px up, where this panel is laid out inline as a
               single nowrap row that is already close to full — see the module.
