@@ -500,6 +500,13 @@
   --lemon: var(--em-b-1);
   --grape: var(--em-a-3);
 
+  /* The waterline strip in the footer. Read by Waterline.tsx off the document
+     rather than declared in its module, because a canvas paints with strings
+     rather than with custom properties and this is where the palette lives. */
+  --waterline-top: rgba(91, 173, 240, 0.42);
+  --waterline-deep: rgba(62, 144, 210, 0.26);
+  --waterline-crest: rgba(255, 255, 255, 0.6);
+
   --skeleton: #dceaf5;
   --skeleton-highlight: #eef6fc;
   --scrim: rgba(16, 48, 74, 0.5);
@@ -612,6 +619,13 @@
   --dark-bad: #f08878;
   --dark-bad-soft: rgba(240, 136, 120, 0.16);
 
+  /* Lighter than the ground rather than darker, which is the opposite of the
+     light theme's arm: water reads as water by being brighter than what it
+     sits on, and the dark ground is already near-black. */
+  --dark-waterline-top: rgba(124, 195, 245, 0.30);
+  --dark-waterline-deep: rgba(91, 173, 240, 0.14);
+  --dark-waterline-crest: rgba(200, 230, 252, 0.45);
+
   --dark-skeleton: #21374b;
   --dark-skeleton-highlight: #2b465e;
   --dark-scrim: rgba(4, 12, 19, 0.72);
@@ -663,6 +677,9 @@
   --bad: var(--dark-bad);
   --bad-soft: var(--dark-bad-soft);
 
+  --waterline-top: var(--dark-waterline-top);
+  --waterline-deep: var(--dark-waterline-deep);
+  --waterline-crest: var(--dark-waterline-crest);
   --skeleton: var(--dark-skeleton);
   --skeleton-highlight: var(--dark-skeleton-highlight);
   --scrim: var(--dark-scrim);

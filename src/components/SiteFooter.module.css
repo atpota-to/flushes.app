@@ -11,15 +11,40 @@
    lands under the column it belongs to at every width.
    ========================================================================== */
 
+/* How much clear space the waterline gets below the credit.
+ *
+ * The water started behind the text rather than under it, and that cost
+ * contrast: --ink-3 is 4.59:1 on the bare --sky-soft ground, which is the floor
+ * for 12px, and a 42% --sky wash over that ground takes the same pair to
+ * 3.45:1. Measured, not guessed — the credit reads over whatever the water is
+ * doing at that moment, so there is no version of "mostly fine" here.
+ *
+ * Darkening the credit was the other way out and it is worse: --ink-2 only
+ * reaches 4.40:1 on the wet ground and --ink passes but is the wrong weight for
+ * a line that is deliberately quiet. Giving the water its own band keeps the
+ * palette's contrast exactly as computed and puts the waterline where it
+ * belongs anyway, at the very bottom edge of the page.
+ *
+ * Waterline.module.css sizes the strip to match, and Waterline.tsx keeps its
+ * resting level and its wave amplitude inside it. */
 .footer {
+  --waterline-band: 44px;
+  /* The containing block for the waterline strip, which is absolutely
+     positioned against this. */
+  position: relative;
   width: 100%;
   /* main's bottom padding is --space-9; this keeps its own air off that rather
      than doubling it, so the footer sits close to the end of the content
-     without touching it. */
-  padding: var(--space-6) var(--space-4) calc(var(--space-7) + env(safe-area-inset-bottom, 0px));
+     without touching it. The band above is added on top, and is the only
+     height the water costs. */
+  padding: var(--space-6) var(--space-4)
+    calc(var(--space-7) + var(--waterline-band) + env(safe-area-inset-bottom, 0px));
 }
 
 .inner {
+  /* Over the water, not under it. */
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

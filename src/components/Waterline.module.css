@@ -1,0 +1,38 @@
+/* ==========================================================================
+   Waterline — Squish
+
+   A strip of water across the foot of every page, under the credit line.
+
+   Absolutely positioned inside the footer rather than laid out in it, so it
+   adds no height: the footer measures exactly what it did before this existed,
+   and the water fills the space the footer's own padding already reserved.
+   ========================================================================== */
+
+.host {
+  position: absolute;
+  inset: auto 0 0 0;
+  /* Tall enough to draw a surface with depth under it, short enough that the
+     water stays inside the band SiteFooter.module.css reserves — see the note
+     on --waterline-band there for the contrast measurement that set it. */
+  height: 88px;
+  z-index: 0;
+  /* Clips the crest to the strip on the frames where a ripple throws it above
+     the top edge. */
+  overflow: hidden;
+  /* The host DOES take pointer events — it is what listens for them. The
+     canvas inside does not, so the credit and the Donate link sitting over
+     this keep their full targets. */
+  pointer-events: auto;
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Nothing to stand down for reduced motion here: Waterline.tsx never enters
+   its loop under that setting and paints a single still frame instead. A
+   display: none would leave a blank band where the water is, which is worse
+   than a level that does not move. */
