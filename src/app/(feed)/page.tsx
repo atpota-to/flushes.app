@@ -37,12 +37,20 @@ import type { HydratedReply, InteractionCounts, StrongRef } from '@/lib/types/in
 import { fetchJson, isAbortError, errorMessage, useJsonQuery } from '@/lib/fetch-json';
 import { useFlushActions } from '@/lib/useFlushActions';
 import { useFlushStream } from '@/lib/useFlushStream';
+import { useSound } from '@/lib/sound-context';
 
 /** Rate limit: this many flushes inside RATE_LIMIT_WINDOW_MS. */
 const RATE_LIMIT_MAX = 2;
 const RATE_LIMIT_WINDOW_MS = 30 * 60 * 1000;
 /** How many placeholder rows to show before the first feed response lands. */
 const SKELETON_ROWS = 6;
+
+/** How long the droplet class stays on a live arrival. A hair past the
+ *  animation's own 620ms, so the row is never stripped mid-landing. */
+const DROPLET_MS = 800;
+
+/** The floor between two drips. See the note where it is used. */
+const DRIP_THROTTLE_MS = 700;
 
 /**
  * How many flush URIs one interaction/ordinal request may carry.
@@ -370,6 +378,17 @@ export default function Home() {
   // one row and mounting another that looks identical.
   const [pendingEntries, setPendingEntries] = useState<FlushEntry[]>([]);
   const [newEntryUris, setNewEntryUris] = useState<Set<string>>(new Set());
+  /**
+   * Rows that arrived down the wire while somebody was looking, and should fall
+   * in as a drop.
+   *
+   * Deliberately NOT `newEntryUris`, which the refresh path also fills: a
+   * refresh can bring twenty rows at once and twenty droplets landing together
+   * is weather, not an arrival. This set only ever has what Jetstream pushed,
+   * it is cleared as soon as the animation is over, and the halo those rows
+   * also wear is left to run on its own four-second clock.
+   */
+  const [dropletUris, setDropletUris] = useState<Set<string>>(new Set());
 
   /**
    * Whether this visitor has flushed since the page loaded.
@@ -397,6 +416,12 @@ export default function Home() {
   // for a caller keeping a running total, and the masthead's total is gone —
   // the fundraiser bar stands in its slot now. /stats still reports the count,
   // from the index rather than from the stream.
+  const { play: playSound } = useSound();
+  // A busy minute on the firehose can land several flushes a second, and one
+  // drip per row would be a tap running. The droplet itself is fine at that
+  // rate — the rows are in different places — but the sound stacks.
+  const lastDripAt = useRef(0);
+
   const { status: streamStatus } = useFlushStream({
     onCreate: (entry) => {
       setEntries((current) =>
@@ -416,6 +441,29 @@ export default function Home() {
         next.add(entry.uri);
         return next;
       });
+      // Falls in as a drop. Cleared once the animation is over rather than
+      // left on the row: the class is what starts it, so a row still wearing
+      // it would replay the landing on the next render that touched the list.
+      setDropletUris((current) => {
+        const next = new Set(current);
+        next.add(entry.uri);
+        return next;
+      });
+      setTimeout(() => {
+        setDropletUris((current) => {
+          if (!current.has(entry.uri)) return current;
+          const next = new Set(current);
+          next.delete(entry.uri);
+          return next;
+        });
+      }, DROPLET_MS);
+
+      const now = Date.now();
+      if (now - lastDripAt.current > DRIP_THROTTLE_MS) {
+        lastDripAt.current = now;
+        playSound('drop');
+      }
+
       // Let the highlight fade rather than pinning it forever.
       setTimeout(() => {
         setNewEntryUris((current) => {
@@ -1604,7 +1652,9 @@ export default function Home() {
                           isSettled(entry.uri) ? styles.settleItem : ''
                         } ${milestone ? styles.milestoneItem : ''} ${
                           newEntryUris.has(entry.uri) ? styles.newFeedItem : ''
-                        } ${pending ? styles.pendingItem : ''} ${
+                        } ${dropletUris.has(entry.uri) ? styles.dropletItem : ''} ${
+                          pending ? styles.pendingItem : ''
+                        } ${
                           isOpen ? styles.openItem : ''
                         }`}
                       >
