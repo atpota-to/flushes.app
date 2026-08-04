@@ -23,6 +23,7 @@ import { Skeleton, FeedRowSkeleton } from '@/components/Skeleton';
 import StreakBadge from '@/components/StreakBadge';
 import ContributionGraph from '@/components/ContributionGraph';
 import AchievementGrid from '@/components/AchievementGrid';
+import { useSoapTap } from '@/lib/useSoapTap';
 import FlushBuddies from '@/components/FlushBuddies';
 import { computeAchievements } from '@/lib/achievements';
 import {
@@ -354,6 +355,11 @@ const toFlushEntries = (
     .filter((entry): entry is FlushEntry => entry !== null);
 
 export default function ProfilePage() {
+  // The stat tiles look pressable and are not. A Roll Up card is button-sized
+  // and gets a full burst; the emoji strip's tiles are half that, so they get a
+  // smaller one rather than being buried in their own bubbles.
+  const soap = useSoapTap();
+  const soapSmall = useSoapTap(4);
   const params = useParams();
   const handle = params.handle as string;
   const { session, isAuthenticated } = useAuth();
@@ -1725,7 +1731,7 @@ export default function ProfilePage() {
               <h3 className={styles.emojiStatsHeader}>Favorite Emoji</h3>
               <div className={styles.emojiGrid}>
                 {emojiStats.slice(0, 8).map((stat, index) => (
-                  <div key={index} className={styles.emojiCard}>
+                  <div key={index} className={styles.emojiCard} onPointerDown={soapSmall}>
                     <div className={styles.emojiDisplay} data-tone={toneFor(stat.emoji)}>
                       {stat.emoji}
                     </div>
@@ -1749,42 +1755,42 @@ export default function ProfilePage() {
           </p>
 
           <div className={styles.wrappedGrid}>
-            <div className={styles.wrappedCard}>
+            <div className={styles.wrappedCard} onPointerDown={soap}>
               <div className={styles.wrappedValue}>{rollUpData.totalFlushes}</div>
               <div className={styles.wrappedLabel}>Total Flushes</div>
             </div>
 
-            <div className={styles.wrappedCard}>
+            <div className={styles.wrappedCard} onPointerDown={soap}>
               <div className={styles.wrappedValue}>{rollUpData.daysActive}</div>
               <div className={styles.wrappedLabel}>Days Active</div>
             </div>
 
-            <div className={styles.wrappedCard}>
+            <div className={styles.wrappedCard} onPointerDown={soap}>
               <div className={styles.wrappedEmoji}>{rollUpData.topEmoji}</div>
               <div className={styles.wrappedLabel}>Top Emoji</div>
             </div>
 
-            <div className={styles.wrappedCard}>
+            <div className={styles.wrappedCard} onPointerDown={soap}>
               <div className={styles.wrappedValue}>{rollUpData.mostFlushesInDay}</div>
               <div className={styles.wrappedLabel}>Most in a Day</div>
             </div>
 
-            <div className={styles.wrappedCard}>
+            <div className={styles.wrappedCard} onPointerDown={soap}>
               <div className={styles.wrappedValue}>{rollUpData.activeStreak} days</div>
               <div className={styles.wrappedLabel}>Longest Streak</div>
             </div>
 
-            <div className={styles.wrappedCard}>
+            <div className={styles.wrappedCard} onPointerDown={soap}>
               <div className={styles.wrappedValue}>{rollUpData.mostActiveMonth}</div>
               <div className={styles.wrappedLabel}>Top Month</div>
             </div>
 
-            <div className={styles.wrappedCard}>
+            <div className={styles.wrappedCard} onPointerDown={soap}>
               <div className={styles.wrappedValue}>{rollUpData.avgStatusLength}/59</div>
               <div className={styles.wrappedLabel}>Avg. Characters</div>
             </div>
 
-            <div className={styles.wrappedCard}>
+            <div className={styles.wrappedCard} onPointerDown={soap}>
               <div className={styles.wrappedValue}>{rollUpData.mostFrequentTime}</div>
               <div className={styles.wrappedLabel}>Peak Flush Hour</div>
               <div className={styles.wrappedFootnote}>your local time</div>

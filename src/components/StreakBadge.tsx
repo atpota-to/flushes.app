@@ -1,6 +1,7 @@
 'use client';
 
 import { Skeleton } from './Skeleton';
+import { useSoapTap } from '@/lib/useSoapTap';
 import styles from './StreakBadge.module.css';
 
 interface StreakBadgeProps {
@@ -50,6 +51,7 @@ export default function StreakBadge({
   activeToday,
   loading = false,
 }: StreakBadgeProps) {
+  const soap = useSoapTap(7);
   if (loading) {
     return (
       <div className={styles.card} aria-busy="true">
@@ -93,7 +95,9 @@ export default function StreakBadge({
     : `${styles.value} ${styles.valueIdle}`;
 
   return (
-    <div className={styles.card}>
+    // A hero-sized card with nothing behind it; a tap gets soap.
+    // See lib/useSoapTap.
+    <div className={styles.card} onPointerDown={soap}>
       <div className={styles.hero}>
         <span className={emojiClass} aria-hidden="true">
           🧻
