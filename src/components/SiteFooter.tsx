@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import styles from './SiteFooter.module.css';
+import { TRANS_FLAG } from '@/lib/fundraiser';
 
 /**
  * The bottom of every page. Two things and nothing else: who made this, and
@@ -33,8 +34,17 @@ export default function SiteFooter() {
           </a>
         </p>
 
+        {/* The bare "Donate" that ASK_CTA argues against everywhere else, and
+            it survives here because the footer is chrome rather than a pitch:
+            the label is doing the work of a signpost, and a signpost naming
+            the charity on every page of a site about toilets would be the ask
+            made permanent. The flag is what says who it is for without
+            spending the words. aria-hidden, so this is announced as "Donate"
+            and not "Donate, transgender flag". */}
         <Link href="/donate" className={styles.donate}>
-          Donate
+          <span>
+            Donate{'\u00A0'}<span aria-hidden="true">{TRANS_FLAG}</span>
+          </span>
         </Link>
       </div>
     </footer>

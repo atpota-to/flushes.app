@@ -8,6 +8,7 @@ import {
   GOAL_USD,
   ORG_NAME,
   SHORT_ASK,
+  TRANS_FLAG,
   formatAsOf,
   formatUsd,
   progressPercent,
@@ -169,7 +170,9 @@ export default function FundraiserBar({
         <p className={styles.foot}>
           {href ? (
             <Link href={href} className={styles.cta}>
-              {cta}
+              <span>
+                {cta}{'\u00A0'}<span aria-hidden="true">{TRANS_FLAG}</span>
+              </span>
             </Link>
           ) : null}
           {/* A total with no date on it reads as live, and this one is

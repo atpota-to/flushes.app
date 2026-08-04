@@ -10,6 +10,7 @@ import {
   ORG_URL,
   STATEMENT_LEAD,
   STATEMENT_WHY,
+  TRANS_FLAG,
 } from '@/lib/fundraiser';
 
 export const metadata: Metadata = {
@@ -73,7 +74,13 @@ export default function DonatePage() {
           target="_blank"
           rel="noopener noreferrer"
         >
-          Donate to {ORG_NAME}
+          {/* Label and flag in one wrapper: .donateButton is inline-flex, so
+              a bare text run and the flag span would be two flex items and the
+              flag would sit beside the wrapped label rather than after it at
+              320px. See TRANS_FLAG. */}
+          <span>
+            Donate to {ORG_NAME}{'\u00A0'}<span aria-hidden="true">{TRANS_FLAG}</span>
+          </span>
         </a>
 
         {/* A line used to sit here telling donors that a Bluesky handle in the
@@ -241,7 +248,7 @@ export default function DonatePage() {
           {ORG_NAME} runs free, confidential crisis support for LGBTQ young
           people by phone, by text and by chat, staffed by trained counselors at
           every hour of every day. Somebody picks up at three in the morning on
-          a public holiday. That is the part donations pay for.
+          a public holiday.
         </p>
         {/* The rating is dated in the copy on purpose. A grade is a claim
             about somebody else's organisation and it can move; "CharityWatch
