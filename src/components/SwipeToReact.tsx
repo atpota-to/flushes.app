@@ -116,6 +116,19 @@ export default function SwipeToReact({
   const startY = useRef(0);
   /** A pending write, coalesced into one per frame. */
   const frame = useRef(0);
+  /**
+   * Whether a pointer is actually down on this row.
+   *
+   * Load-bearing on a desktop, where pointermove fires on plain hover with no
+   * button pressed at all. Without this the handler ran against a startX that
+   * no press had ever set — so dx was the cursor's whole x coordinate, several
+   * hundred pixels, and the gesture claimed itself the moment the mouse crossed
+   * a row. Every row hovered slid open and stayed there, because a hover is
+   * never followed by a pointerup to put it back.
+   */
+  const pressed = useRef(false);
+  /** Which pointer owns the drag. A second finger elsewhere must not drive it. */
+  const activeId = useRef<number | null>(null);
   const claimed = useRef(false);
   const abandoned = useRef(false);
   const armedRef = useRef(false);
@@ -164,6 +177,8 @@ export default function SwipeToReact({
   const removes = armed && currentEmoji === emojiFor(side);
 
   const reset = useCallback(() => {
+    pressed.current = false;
+    activeId.current = null;
     claimed.current = false;
     abandoned.current = false;
     armedRef.current = false;
@@ -176,6 +191,8 @@ export default function SwipeToReact({
     if (disabled) return;
     // Mouse: primary button only. Touch and pen report 0 here too.
     if (event.button !== 0) return;
+    pressed.current = true;
+    activeId.current = event.pointerId;
     startX.current = event.clientX;
     startY.current = event.clientY;
     claimed.current = false;
@@ -184,6 +201,10 @@ export default function SwipeToReact({
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    // A hover is not a drag. See `pressed` above — this one line is the
+    // difference between a row that answers to a finger and a row that opens
+    // whenever a mouse passes over it.
+    if (!pressed.current || event.pointerId !== activeId.current) return;
     if (disabled || abandoned.current) return;
 
     const dx = event.clientX - startX.current;
@@ -238,6 +259,10 @@ export default function SwipeToReact({
   };
 
   const finish = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerId !== activeId.current) return;
+    pressed.current = false;
+    activeId.current = null;
+
     if (!claimed.current) {
       reset();
       return;
