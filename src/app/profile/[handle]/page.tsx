@@ -2006,6 +2006,8 @@ export default function ProfilePage() {
             onDeleteReply={(replyUri) => handleDeleteReply(sheetEntry.uri, replyUri)}
             error={reactionErrors[sheetEntry.uri] ?? null}
             reactors={reactors[sheetEntry.uri] ?? []}
+            // The sheet is already the tray. See the prop.
+            flat
           />
         )}
       </FlushSheet>

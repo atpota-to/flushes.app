@@ -69,6 +69,22 @@ interface EngagementDrawerProps {
    * Left out, the line degrades to "🚽 you and 4 others" from the counts alone.
    */
   reactors?: HydratedReaction[];
+  /**
+   * Drop the tray: no surface of its own, no padding, no lift.
+   *
+   * The tray is what makes this an object rather than a list — a --panel-2 card
+   * at --r-lg on --sh-1 — and on the permalink page, where the drawer sits
+   * straight on the wall, it is doing that job. Inside `FlushSheet` it is not:
+   * the sheet is --panel-2 too, so the tray restates the surface it is already
+   * on and its padding lands as a 16px band of the panel's own colour, drawn
+   * just far enough off by the sheen underneath to read as a frame nobody
+   * asked for. Every card inside it is then inset twice — once by the sheet,
+   * again by the tray — which is what makes them look sunk into a border.
+   *
+   * Flat, the reel and the reply card are raised out of the sheet's own
+   * surface, which is what the sheet's stylesheet says they are.
+   */
+  flat?: boolean;
 }
 
 /** Emoji shown in front of the reactor line, most-used first. */
@@ -160,6 +176,7 @@ export default function EngagementDrawer({
   onDeleteReply,
   error = null,
   reactors = [],
+  flat = false,
 }: EngagementDrawerProps) {
   const viewerReacted = typeof myReactionUri === 'string' && myReactionUri !== '';
 
@@ -304,7 +321,7 @@ export default function EngagementDrawer({
   const barError = isScopeUpgrade ? null : error;
 
   return (
-    <div className={styles.drawer}>
+    <div className={`${styles.drawer} ${flat ? styles.flat : ''}`}>
       <div className={styles.reactions}>
         {dialIsPicker && (
           <div className={styles.dialTray}>
