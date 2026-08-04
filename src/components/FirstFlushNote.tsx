@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { X } from 'lucide-react';
 import styles from './FirstFlushNote.module.css';
-import { ASK, STATEMENT_WHY } from '@/lib/fundraiser';
+import { FLUSH_NOTE_ASK, FLUSH_NOTE_WHY } from '@/lib/fundraiser';
 
 /**
  * Remembers that this device has been shown the line.
@@ -90,7 +90,7 @@ export default function FirstFlushNote({ show }: FirstFlushNoteProps) {
     // reading on.
     <aside className={styles.note}>
       <p className={styles.copy}>
-        {STATEMENT_WHY} {ASK}{' '}
+        {FLUSH_NOTE_WHY} {FLUSH_NOTE_ASK}{' '}
         <Link href="/donate" className={styles.link}>
           Read why
         </Link>
