@@ -786,10 +786,16 @@
     margin-bottom: 0;
   }
 
+  /* Under the subtitle, not at the foot of the column. Row 3 is the 1fr that
+     takes up whatever the taller right column leaves over, so `align-self: end`
+     drove this button to the bottom of the card and opened a field of white
+     between it and the only text it relates to. Starting it instead keeps the
+     left column one block — greeting, then the way out of it — and lets the
+     leftover height fall below, where empty space costs nothing. */
   .footer {
     grid-column: 1;
     grid-row: 3;
-    align-self: end;
+    align-self: start;
     justify-content: flex-start;
     padding-top: var(--space-6);
   }
