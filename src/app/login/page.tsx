@@ -427,9 +427,8 @@ export default function LoginPage() {
             </button>
 
             <p id={noteId} className={styles.hint}>
-              Signing in sends you to whoever hosts your account, and you approve
-              Flushes there. Your password is typed on their page, never on this
-              one, and Flushes is handed a token instead of it.
+              You&rsquo;ll be redirected to your host&rsquo;s account page to
+              approve Flushes access. We never see or store your password.
             </p>
 
             {/* The way in for somebody who has nothing to type in the field
