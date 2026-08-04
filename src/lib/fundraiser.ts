@@ -423,8 +423,21 @@ export const STATEMENT_LEAD =
 export const STATEMENT_WHY =
   'They make a normal daily thing dangerous for trans people.';
 
-/** The ask. One sentence, no imperative stacking, no second request. */
-export const ASK = `If this site made you laugh, put a few dollars toward ${ORG_NAME}.`;
+/**
+ * The ask. One sentence, no imperative stacking, no second request.
+ *
+ * "Made you smile" and not "made you laugh", which is what it said while
+ * STATEMENT_LEAD above it still called the site a joke. A laugh is what you
+ * owe a joke; a smile is what a silly app actually gets, most days, from
+ * somebody posting that they went to the bathroom. The smaller claim is also
+ * the easier one to have met, and this sentence only works on a reader who
+ * agrees with its premise.
+ *
+ * It names Flushes rather than "this site" for the same reason: the whole
+ * statement now opens on the name, and a pronoun for it three sentences later
+ * is a step further away from the reader, not closer.
+ */
+export const ASK = `If Flushes made you smile, put a few dollars toward ${ORG_NAME}.`;
 
 /**
  * The post-flush line's own why, in place of STATEMENT_WHY.
@@ -441,11 +454,13 @@ export const FLUSH_NOTE_WHY =
 /**
  * The post-flush line's ask, in place of ASK.
  *
- * Two differences from ASK, both because of where it appears. It says "enjoying
- * Flushes" rather than "this site made you laugh", because the reader has just
- * posted a flush and is plainly still here. And it names the fundraiser rather
- * than only the charity, so the surface furthest from /donate still says the
- * money goes to a campaign of ours running on the charity's platform.
+ * Two differences from ASK, both because of where it appears. It says "you're
+ * enjoying Flushes", present and ongoing, where ASK says "Flushes made you
+ * smile" and puts it in the past: this lands on somebody who has just posted a
+ * flush and is plainly still here, so the past tense would be describing a
+ * visit they have not finished. And it names the fundraiser rather than only
+ * the charity, so the surface furthest from /donate still says the money goes
+ * to a campaign of ours running on the charity's platform.
  */
 export const FLUSH_NOTE_ASK = `If you’re enjoying Flushes, contribute a few dollars towards our fundraiser for ${ORG_NAME}.`;
 
