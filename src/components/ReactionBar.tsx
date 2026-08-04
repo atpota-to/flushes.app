@@ -41,22 +41,14 @@ interface ReactionBarProps {
    */
   children?: ReactNode;
   /**
-   * Hand the rest of the palette to somebody else.
+   * Whether to draw the reel at all. Full mode only.
    *
-   * Given, the "+24" chip stops unfolding the reel in place and calls this
-   * instead — which is how a phone gets the dial: the parent opens it, and the
-   * reel stays at the eight one-tap chips it opened with. Omitted, the chip
-   * expands inline, which is what a pointer wants, because a grid you can click
-   * any cell of beats a dial you have to spin.
-   *
-   * The decision is the parent's rather than this component's on purpose: it is
-   * the drawer that knows whether there is a dial to open.
+   * False where the drawer has put the dial in as the picker: the bar is still
+   * wanted for its readout — the count and the sentence naming who reacted —
+   * and a second set of thirty-two targets under the first would be two ways to
+   * do one thing, arranged vertically.
    */
-  onMore?: () => void;
-  /** Whether whatever `onMore` opens is currently open, for the chip's state. */
-  moreOpen?: boolean;
-  /** What `onMore` opens, so the chip can point `aria-controls` at it. */
-  moreControlsId?: string;
+  showPicker?: boolean;
 }
 
 /**
@@ -127,9 +119,7 @@ export default function ReactionBar({
   disabled = false,
   error = null,
   children = null,
-  onMore,
-  moreOpen = false,
-  moreControlsId,
+  showPicker = true,
 }: ReactionBarProps) {
   const popoverId = useId();
   const reelId = useId();
@@ -250,11 +240,7 @@ export default function ReactionBar({
    * more" would be one they could not remove without first knowing to go
    * looking for it.
    */
-  // `onMore` takes the reel out of the expanding business entirely: the parent
-  // is opening a dial over the top and the eight one-tap chips stay put behind
-  // it, so there is no state in here that could unfold them.
-  const canExpandInline = onMore === undefined;
-  const visibleEmojis: readonly ReactionEmoji[] = expanded && canExpandInline
+  const visibleEmojis: readonly ReactionEmoji[] = expanded
     ? REACTION_EMOJIS
     : REACTION_EMOJIS.filter(
         (emoji) =>
@@ -439,35 +425,28 @@ export default function ReactionBar({
    * onto the same reel.
    */
   const renderMoreButton = () => {
-    // Open counts as "showing", whichever thing is doing the showing.
-    const showingAll = canExpandInline ? expanded : moreOpen;
-    if (!showingAll && hiddenCount === 0) return null;
+    if (!expanded && hiddenCount === 0) return null;
 
     return (
       <button
         type="button"
-        aria-expanded={showingAll}
-        aria-controls={
-          canExpandInline ? (compact ? popoverId : reelId) : moreControlsId
-        }
+        aria-expanded={expanded}
+        aria-controls={compact ? popoverId : reelId}
         aria-label={
-          showingAll
+          expanded
             ? 'Show fewer reactions'
             : `Show all ${formatCount(REACTION_EMOJIS.length)} reactions`
         }
         className={`${styles.emojiButton} ${styles.moreButton}`}
-        onClick={() => {
-          if (onMore) onMore();
-          else setExpanded((wasExpanded) => !wasExpanded);
-        }}
+        onClick={() => setExpanded((wasExpanded) => !wasExpanded)}
       >
         {/* U+2212, the minus sign, rather than the hyphen-minus on the keyboard:
             it is the character cut to match the "+" it replaces, and a hyphen at
             --text-lg is a third of that width and reads as a speck. */}
         <span aria-hidden="true" className={styles.moreGlyph}>
-          {showingAll ? '−' : '+'}
+          {expanded ? '−' : '+'}
         </span>
-        {!showingAll && (
+        {!expanded && (
           <span aria-hidden="true" className={styles.moreCount}>
             {formatCount(hiddenCount)}
           </span>
@@ -590,16 +569,18 @@ export default function ReactionBar({
         </div>
       ) : (
         <>
-          <div
-            id={reelId}
-            role="group"
-            aria-label="React to this flush"
-            aria-busy={busy || undefined}
-            className={styles.row}
-          >
-            {visibleEmojis.map((emoji) => renderReactionButton(emoji, showPerEmojiCounts))}
-            {renderMoreButton()}
-          </div>
+          {showPicker && (
+            <div
+              id={reelId}
+              role="group"
+              aria-label="React to this flush"
+              aria-busy={busy || undefined}
+              className={styles.row}
+            >
+              {visibleEmojis.map((emoji) => renderReactionButton(emoji, showPerEmojiCounts))}
+              {renderMoreButton()}
+            </div>
+          )}
 
           {/* The readout: what the reel above adds up to, and who it came from.
               A surface of its own rather than two lines loose on the drawer's
