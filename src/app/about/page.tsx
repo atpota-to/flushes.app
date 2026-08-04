@@ -35,22 +35,23 @@ export default function AboutPage() {
         <p>
           A social network with one status update: you&rsquo;re in the bathroom.
           Pick an emoji, finish the sentence that starts &ldquo;is&hellip;&rdquo;,
-          and hold the flush button. Your line lands in the feed next to
-          everyone else who is in there right now.
+          and hold the flush button. You get 59 characters, counting the
+          &ldquo;is&rdquo;. Your line lands in the feed beside everyone else who
+          is in there right now.
         </p>
         <p>
-          You sign in with your Bluesky account, which is stranger than it
-          sounds. Flushes runs on the{' '}
+          Signing in uses your Bluesky account, which turns out not to be a
+          Bluesky account. Your handle, your followers and your posts live in an
+          account on the{' '}
           <a href="https://atproto.com" target="_blank" rel="noopener noreferrer">AT Protocol</a>,
-          the open network underneath Bluesky, where your handle and your
-          followers belong to you rather than to the app you happen to be
-          using. Anyone can build on it, and one account signs you into all of
-          it. People call that whole collection of apps the Atmosphere.
+          the open network Bluesky is built on. Bluesky is one app reading that
+          account. Flushes is another. That whole set of apps is called the
+          Atmosphere.
         </p>
         <p>
-          Flushes is one of them, so what you post is stored in your own
-          account and not on a server here. There is no Flushes account to sign
-          up for, and none to delete.
+          None of it leaves you with a Flushes account. There is nothing to sign
+          up for and nothing to close, and a flush lands in the account you
+          already had before you got here.
         </p>
       </div>
 
