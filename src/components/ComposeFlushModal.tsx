@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import styles from './ComposeFlushModal.module.css';
+import HoldToFlush from './HoldToFlush';
 import { useSheetDialog } from '@/lib/useSheetDialog';
 import { useCompactViewport } from '@/lib/useCompactViewport';
 import EmojiDial from './EmojiDial';
@@ -134,8 +135,15 @@ export default function ComposeFlushModal({
     }
   };
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
+  /**
+   * Post the flush.
+   *
+   * Split out from the form's submit handler so the hold button can call it
+   * without a synthetic event to preventDefault on. Two callers: the form
+   * (Enter in the text field, which is the convention this app should not
+   * break for a keyboard) and HoldToFlush, once the level reaches the top.
+   */
+  const submitFlush = async () => {
     setError(null);
 
     if (text.length > MAX_FLUSH_LENGTH) {
@@ -160,6 +168,11 @@ export default function ComposeFlushModal({
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    void submitFlush();
   };
 
   if (!portalTarget) return null;
@@ -284,13 +297,25 @@ export default function ComposeFlushModal({
             </div>
           </div>
 
-          <button
-            type="submit"
+          {/* Held rather than tapped. A flush is a record written into your
+              own repository and public the moment it lands, so the button the
+              app is named after is the one place a deliberate press earns its
+              keep — and the level rising behind the label is a progress
+              indicator only this app could have.
+
+              type="button": the hold fires onComplete itself, so a submit
+              button would also post on Enter anywhere in the form and skip the
+              gesture entirely. The form's onSubmit is still what runs. */}
+          <HoldToFlush
             className={styles.submitButton}
-            disabled={isSubmitting || text.length > MAX_FLUSH_LENGTH}
+            busy={isSubmitting}
+            disabled={text.length > MAX_FLUSH_LENGTH}
+            onComplete={() => {
+              void submitFlush();
+            }}
           >
-            {isSubmitting ? 'Flushing…' : 'Post flush'}
-          </button>
+            Hold to flush
+          </HoldToFlush>
         </form>
       </div>
     </dialog>,
