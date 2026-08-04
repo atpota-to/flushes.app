@@ -1,5 +1,6 @@
 import styles from './about.module.css';
 import Link from 'next/link';
+import FlushTicker from '@/components/FlushTicker';
 import { ORG_NAME, STATEMENT_LEAD, STATEMENT_WHY } from '@/lib/fundraiser';
 
 export default function AboutPage() {
@@ -8,6 +9,13 @@ export default function AboutPage() {
       <div className={styles.header}>
         <h1 className={styles.title}>About Flushes</h1>
         <p className={styles.subtitle}>The Internet&rsquo;s Bathroom.</p>
+        {/* The one client island on an otherwise server-rendered page, and the
+            only thing here that is not a fact somebody typed. Inside .header
+            rather than after it, so it inherits the centring and the desktop
+            column-span instead of needing its own of each. */}
+        <div className={styles.ticker}>
+          <FlushTicker />
+        </div>
       </div>
 
       {/* The credit chip from the home masthead. It is a colophon, and a
