@@ -39,7 +39,13 @@ export type SoundName =
   /** A row being dragged past its threshold. */
   | 'swipe'
   /** A milestone landing. */
-  | 'sparkle';
+  | 'sparkle'
+  /** Every button in the app, unless it asks for one of the two below. */
+  | 'tap'
+  /** The nav roll, and anything else that opens something bigger than itself. */
+  | 'tapBright'
+  /** Closing, dismissing, going back. The same bubble, lower and quieter. */
+  | 'tapSoft';
 
 /**
  * One context for the tab, created on demand.
@@ -104,6 +110,54 @@ function drop(c: AudioContext, t: number, level = 1): void {
   o.connect(g).connect(c.destination);
   o.start(t);
   o.stop(t + 0.14);
+}
+
+/**
+ * The bubble every button in the app answers with.
+ *
+ * One shape, three brightnesses. A bubble is a sine whose pitch rises steeply
+ * as it dies — the same trick as `drop` above and for the same reason, because
+ * a falling pitch is what the ear reads as a UI error tone. What makes this one
+ * a bubble rather than a drop is the second, quieter partial an octave and a
+ * half up: it puts a hard edge on the attack, which is the "bl" of a bloop.
+ *
+ * `bright` is the whole knob, 0..1, and it moves the base frequency between
+ * 380Hz and 1250Hz. Nothing else changes between the three — a family that
+ * varied its envelope as well would stop sounding like one sound at three
+ * pitches, and the point is that the app has one voice for "you pressed a
+ * thing".
+ *
+ * Every call detunes itself by up to ±6%. Twenty identical taps in a row is
+ * what makes an interface sound mechanical, and the variance is small enough
+ * that no single tap sounds wrong.
+ */
+function bubble(c: AudioContext, t: number, bright: number, level = 1): void {
+  const base = (380 + bright * 870) * (0.94 + Math.random() * 0.12);
+
+  const o = c.createOscillator();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(base, t);
+  o.frequency.exponentialRampToValueAtTime(base * 2.4, t + 0.05);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.07 * level, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+  o.connect(g).connect(c.destination);
+  o.start(t);
+  o.stop(t + 0.13);
+
+  // The edge on the attack. Short enough to be a transient rather than a note.
+  const h = c.createOscillator();
+  h.type = 'sine';
+  h.frequency.setValueAtTime(base * 3, t);
+  h.frequency.exponentialRampToValueAtTime(base * 4.4, t + 0.03);
+  const hg = c.createGain();
+  hg.gain.setValueAtTime(0.0001, t);
+  hg.gain.exponentialRampToValueAtTime(0.018 * level, t + 0.004);
+  hg.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+  h.connect(hg).connect(c.destination);
+  h.start(t);
+  h.stop(t + 0.06);
 }
 
 const VOICES: Record<SoundName, (c: AudioContext, t: number) => void> = {
@@ -183,6 +237,22 @@ const VOICES: Record<SoundName, (c: AudioContext, t: number) => void> = {
     src.connect(bp).connect(g).connect(c.destination);
     src.start(t);
     src.stop(t + dur);
+  },
+
+  /** The default for every button. Mid-bright. */
+  tap(c, t) {
+    bubble(c, t, 0.45);
+  },
+
+  /** Brighter and a touch louder, for a control that opens something bigger
+   *  than itself — the navigation roll is the one this was written for. */
+  tapBright(c, t) {
+    bubble(c, t, 0.88, 1.1);
+  },
+
+  /** Lower and quieter. Closing, dismissing, going back. */
+  tapSoft(c, t) {
+    bubble(c, t, 0.16, 0.8);
   },
 
   /** Three rising sine pips. The only cheerful thing in here. */

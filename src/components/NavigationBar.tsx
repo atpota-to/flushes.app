@@ -11,7 +11,6 @@ import ThemeToggle from './ThemeToggle';
 import SoundToggle from './SoundToggle';
 import FundraiserBar from './FundraiserBar';
 import { useAuth } from '@/lib/auth-context';
-import { useSound } from '@/lib/sound-context';
 import { blowBubbles } from '@/lib/soap';
 import { isAbortError } from '@/lib/fetch-json';
 import { ADMIN_DID, ASK_CTA, TRANS_FLAG } from '@/lib/fundraiser';
@@ -27,7 +26,6 @@ const DESTINATIONS = [
 export default function NavigationBar() {
   const pathname = usePathname();
   const { isAuthenticated, signOut, session } = useAuth();
-  const { play } = useSound();
   const [handle, setHandle] = useState<string | null>(null);
 
   // Destinations, search, theme and auth are more than one line can hold on a
@@ -183,15 +181,18 @@ export default function NavigationBar() {
           type="button"
           ref={menuButtonRef}
           className={styles.menuButton}
-          // The roll is soap. Opening the panel sends a few bubbles up off it
-          // and knocks the handle; closing does neither, because a dismissal
-          // that celebrates itself is a dismissal that gets in the way.
+          // The brightest bubble in the set. This is the control that opens
+          // the whole panel, so it gets the top of the range; ButtonSounds
+          // reads this and plays it on click, keyboard included.
+          data-sound="bright"
+          // The roll is soap, too. Opening the panel sends a few bubbles up off
+          // it; closing does not, because a dismissal that celebrates itself is
+          // a dismissal that gets in the way. The sound is the same either way
+          // — it is the button being pressed, not the panel arriving.
           onClick={(event) => {
+            const roll = event.currentTarget;
             setMenuOpen((open) => {
-              if (!open) {
-                blowBubbles(event.currentTarget, { count: 6, rise: 110 });
-                play('clunk');
-              }
+              if (!open) blowBubbles(roll, { count: 6, rise: 110 });
               return !open;
             });
           }}
@@ -227,6 +228,10 @@ export default function NavigationBar() {
                 key={destination.href}
                 href={destination.href}
                 className={`${styles.navLink} ${destination.active ? styles.active : ''}`}
+                // A pill in a row of pills is a button as far as anybody
+                // pressing it is concerned; ButtonSounds leaves bare anchors
+                // alone, so the ones that are really controls ask by name.
+                data-sound="tap"
                 // Exact match, not destination.active: the Profile item styles
                 // itself as active anywhere under /profile/, including on
                 // somebody else's page, and aria-current="page" there would be
@@ -254,7 +259,7 @@ export default function NavigationBar() {
                 Logout
               </button>
             ) : (
-              <Link href="/login" className={styles.authButton}>
+              <Link href="/login" className={styles.authButton} data-sound="tap">
                 <LogIn size={18} aria-hidden="true" />
                 Login
               </Link>
@@ -297,7 +302,7 @@ export default function NavigationBar() {
                 module-scoped, so the first open pays for it and every later one
                 reads the answer already sitting there. */}
             {menuOpen && <FundraiserBar surface="flat" />}
-            <Link href="/donate" className={styles.navDonate} onClick={closeMenu}>
+            <Link href="/donate" className={styles.navDonate} data-sound="tap" onClick={closeMenu}>
               <span>
                 {ASK_CTA}{'\u00A0'}<span aria-hidden="true">{TRANS_FLAG}</span>
               </span>

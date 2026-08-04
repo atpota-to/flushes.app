@@ -35,10 +35,12 @@ export default function SoundToggle() {
     // instead, once the new value is live.
   };
 
-  // Confirms the switch with the thing being switched on.
+  // Confirms the switch with the thing being switched on — the same bright
+  // bubble every button in the app now answers with, so what you hear here is
+  // a fair sample of what you have just turned on.
   useEffect(() => {
     if (!mounted || !enabled) return;
-    play('drop');
+    play('tapBright');
     // Deliberately keyed to `enabled` alone: this should fire when sound is
     // turned on, not on every render while it is on.
     // eslint-disable-next-line react-hooks/exhaustive-deps

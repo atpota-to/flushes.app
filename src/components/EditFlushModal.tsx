@@ -265,6 +265,7 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
           <h2 id={titleId}>Edit your flush</h2>
           <button
             className={styles.closeButton}
+            data-sound="soft"
             onClick={handleClose}
             disabled={isSubmitting}
             aria-label="Close"
