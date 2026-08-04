@@ -88,19 +88,40 @@
      the page's own horizontal scroll — on iOS that is the back gesture, fired
      halfway through reading a year of history. */
   overscroll-behavior-x: contain;
-  /* Keeps a classic (non-overlay) scrollbar off the Saturday row. --space-2
-     rather than --space-1 because it is also the headroom the bottom row needs
-     when a cell pops on hover: the overflow clip is the padding box, so a tile
-     that grows ~4px past its own edge is clipped at 4px of padding and not at
-     8px. */
-  padding-bottom: var(--space-2);
+  /* Vertical room for the grid, horizontal room for the pop.
+
+     The overflow clip is the padding box, so padding here is space the content
+     may use and the scroller will not cut off. Top and bottom carry three
+     things: the month labels, set at line-height 1, whose ascenders were losing
+     their tops to the top edge; a classic (non-overlay) scrollbar, which would
+     otherwise sit on the Saturday row; and a tile growing ~4px out of the grid
+     on hover along the first and last rows.
+
+     The 4px at the sides is that same hover headroom for the first and last
+     columns, and no more than that: every pixel here is a pixel of grid a phone
+     does not show, and horizontal padding is not what keeps the corners clear
+     anyway — it scrolls away with the content. The vertical padding is what
+     does that, as the radius below explains. */
+  padding: var(--space-3) var(--space-1);
   /* No background, so this radius is invisible at rest. It exists so the focus
      ring below lands round: globals.css deliberately does not set a radius on
      :focus-visible, because an outline already follows the element's own
      corners and forcing one there would reshape the element the moment a
      keyboard reached it. Giving the box the radius permanently is how you get a
-     round ring without a shape change. */
-  border-radius: var(--r-md);
+     round ring without a shape change.
+
+     A radius on a box that clips is a rounded clip, though, and this box is
+     scrolled hard right on mount — so the tiles sit against its left edge, and
+     the corner arcs were taking bites out of them and out of the tops of the
+     month labels. That is the sliced-corner grid this fixes, and it takes both
+     declarations: a corner arc of radius r reaches r in from each edge and no
+     further, so it cannot touch content that stays r clear of the top and the
+     bottom. 12px of vertical padding against a 12px radius is exactly that —
+     the arcs span padding only, and the straight edges take the whole of the
+     grid, at any scroll position. --r-md is 16px and would still cut the corner
+     tiles at this padding; --r-sm is both the sharpest corner rule 3 allows and
+     the one that fits. Neither number moves without the other. */
+  border-radius: var(--r-sm);
 }
 
 /* The container is focusable so it can be scrolled from the keyboard; a focus
@@ -122,9 +143,9 @@
   display: grid;
   grid-template-columns: auto auto;
   column-gap: var(--space-2);
-  /* The same headroom the scroller keeps at the bottom, for the same reason:
-     the top row of tiles pops into this gap on hover, and at --space-1 the ring
-     would have clipped the month labels above it. */
+  /* Headroom of the same kind the scroller keeps around the outside, for the
+     same reason: the top row of tiles pops into this gap on hover, and at
+     --space-1 the ring would have clipped the month labels above it. */
   row-gap: var(--space-2);
   /* max-content, so the grid keeps its real width inside the scroller. Left to
      stretch it would be squeezed to the card and 53 columns would collapse
@@ -399,12 +420,14 @@
 }
 
 /* Stacks the placeholders the way .plot stacks the real month row and grid.
-   Their heights are calculated from the same --cg-* geometry, so the card is
-   the same height before and after the data lands and nothing below it jumps. */
+   Their heights are calculated from the same --cg-* geometry, and the padding
+   is the scroller's, so the card is the same height before and after the data
+   lands and nothing below it jumps. */
 .skeletonPlot {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  padding: var(--space-3) var(--space-1);
 }
 
 /* Announces the load while the skeletons themselves stay aria-hidden. */
