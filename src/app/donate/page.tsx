@@ -106,19 +106,110 @@ export default function DonatePage() {
           have one on the books. In four of them, using the wrong door is a
           criminal offense in some circumstances.
         </p>
+      </section>
+
+      {/* Two paragraphs used to sit in the section above, describing what a
+          bathroom ban is like to live under: avoiding water, planning routes,
+          holding it all day. They were true and they were ours, written from
+          nothing, and this card replaces them with people who counted.
+
+          The attribution is in the lead paragraph rather than on each row.
+          Three of the four figures come from the same survey, and repeating
+          one link three times reads as padding rather than as sourcing.
+
+          Every figure here was checked against the source, not against a
+          summary of it:
+
+            58% / aOR 1.66 — Price-Feeney M, Green AE, Dorison SH, "Impact of
+              Bathroom Discrimination on Mental Health Among Transgender and
+              Nonbinary Youth", J Adolesc Health 2021;68(6):1142-1147,
+              doi:10.1016/j.jadohealth.2020.11.001. Online first November 2020,
+              which is why The Trevor Project cites it as a 2020 study; 2021 is
+              the issue of record and the year printed here.
+            90% / 94%, 8% v 13%, 7% v 18% — The Trevor Project, 2025 U.S.
+              National Survey on the Mental Health of LGBTQ+ Young People,
+              published May 2026, n > 16,000, ages 13-24.
+
+          The 1.66 is stated as odds against the odds of the group who were not
+          discriminated against, and never as "1.66 times as likely" or "66%
+          more likely": an adjusted odds ratio is not a risk ratio, and both of
+          those phrasings claim something the study did not measure. The Trevor
+          Project's own press copy says "more than 1.5 times the odds" for this
+          same number. */}
+      <section className={styles.section}>
+        <h2>Quick facts</h2>
         <p>
-          Using a public toilet is something most people do without a thought.
-          Under these laws it turns into a calculation about who is watching,
-          whether you will be challenged, and what happens if you are. People
-          avoid drinking water. They plan routes around buildings they know are
-          safe. They hold it all day, which is a medical problem before it is
-          anything else.
+          None of these are our numbers. The first comes from a{' '}
+          <a
+            href="https://doi.org/10.1016/j.jadohealth.2020.11.001"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            peer-reviewed study
+          </a>{' '}
+          by {ORG_NAME}&rsquo;s own researchers, published in the Journal of
+          Adolescent Health in 2021. The rest come from their{' '}
+          <a
+            href="https://www.thetrevorproject.org/survey-2025/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            2025 national survey
+          </a>{' '}
+          of more than 16,000 LGBTQ+ young people aged 13 to 24.
         </p>
+
+        {/* role="list" because list-style: none strips list semantics in
+            Safari, and four counted figures are exactly the thing a screen
+            reader should announce as a list of four.
+
+            The row text is a plain <p>, deliberately unclassed: `.section p`
+            (0,1,1) outranks any single class on it anyway, which is the trap
+            documented on `.section a:not(.actionLink)`, and what it applies is
+            what these rows want — body copy, at the measure the prose above
+            them uses. */}
+        <ul className={styles.facts} role="list">
+          <li className={styles.fact}>
+            <span className={styles.factFigure}>58%</span>
+            <p>
+              of transgender and nonbinary young people had been prevented or
+              discouraged from using a bathroom that matched their gender
+              identity. Their odds of a suicide attempt in the past year were
+              1.66 times those of the young people who had not been, after
+              adjusting for the other discrimination they reported.
+            </p>
+          </li>
+          <li className={styles.fact}>
+            <span className={styles.factFigure}>90%</span>
+            <p>
+              of LGBTQ+ young people said recent anti-LGBTQ+ laws, policies and
+              debates had caused them stress or anxiety. Among transgender and
+              nonbinary young people it was 94%.
+            </p>
+          </li>
+          <li className={styles.fact}>
+            <span className={styles.factFigure}>8%</span>
+            <p>
+              of transgender and nonbinary young people with a gender-neutral
+              bathroom at school had attempted suicide in the past year. Of
+              those without one, 13%.
+            </p>
+          </li>
+          <li className={styles.fact}>
+            <span className={styles.factFigure}>7%</span>
+            <p>
+              of transgender and nonbinary young people whose whole household
+              respected their pronouns had attempted suicide in the past year.
+              Where nobody in the household did, 18%.
+            </p>
+          </li>
+        </ul>
+
         <p>
-          Enforcement lands on anyone who does not look the way a stranger
-          expects, which is why these laws reach past the people they name. That
-          is the thing this site made a joke out of, and the reason the joke has
-          a page like this attached to it.
+          The last two figures are the ones a donation touches. What moves them
+          is a door somebody is allowed to use and a name somebody uses back.
+          That is the thing this site made a joke out of, and the reason the
+          joke has a page like this attached to it.
         </p>
       </section>
 
