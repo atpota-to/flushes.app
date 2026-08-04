@@ -306,6 +306,40 @@ export default function Home() {
   // open; its own text, emoji, error and submitting state live inside it.
   const [composerOpen, setComposerOpen] = useState(false);
 
+  /**
+   * `/?compose=1` opens the composer on arrival.
+   *
+   * This is the target of the "New flush" shortcut in the web app manifest —
+   * long-press the installed icon and the app launches straight into the thing
+   * it is for, rather than at the feed with a tap still to go.
+   *
+   * Read off `window.location` rather than `useSearchParams()` on purpose: that
+   * hook opts the whole route out of static rendering unless it is wrapped in
+   * its own Suspense boundary, and this is a one-shot read of a parameter that
+   * never changes while the page is mounted.
+   *
+   * Waits for `authLoading` because opening a composer at somebody whose
+   * session is still being restored would show them the signed-out state of it.
+   * Signed out, the parameter is simply consumed — the Sign In button is
+   * already where the composer would have been.
+   *
+   * The parameter is stripped either way, so a refresh, a share, or a back
+   * navigation does not reopen it.
+   */
+  const composeParamHandled = useRef(false);
+  useEffect(() => {
+    if (authLoading || composeParamHandled.current) return;
+
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('compose')) return;
+    composeParamHandled.current = true;
+
+    if (isAuthenticated) setComposerOpen(true);
+
+    url.searchParams.delete('compose');
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+  }, [authLoading, isAuthenticated]);
+
   // Feed state.
   //
   // Three separate flags, because they mean three different things to the
