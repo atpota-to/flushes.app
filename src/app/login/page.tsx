@@ -297,8 +297,8 @@ export default function LoginPage() {
             )}
 
             <p className={styles.hint}>
-              You finish signing up on the server you picked, then land back
-              here. Your password is typed on their page, never on this one.
+              You&rsquo;ll finish signing up on the server you picked, then land
+              back here. We never see or store your password.
             </p>
 
             <p className={styles.footnote}>
