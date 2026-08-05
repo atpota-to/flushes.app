@@ -3,9 +3,10 @@ import Link from 'next/link';
 import styles from './donate.module.css';
 import DonorThanks from '@/components/DonorThanks';
 import FundraiserBar from '@/components/FundraiserBar';
-import { DONOR_WALL_HEADING, DONOR_WALL_LEAD } from '@/lib/donors';
+import { DONOR_EMOJI, DONOR_WALL_HEADING, DONOR_WALL_LEAD } from '@/lib/donors';
 import { siteOrigin } from '@/lib/site-url';
 import {
+  ADMIN_HANDLE,
   ASK,
   DONATE_URL,
   ORG_NAME,
@@ -85,20 +86,42 @@ export default function DonatePage() {
           </span>
         </a>
 
-        {/* A line used to sit here telling donors that a Bluesky handle in the
-            donation comment would name them in the Flushes feed, and a section
-            below explained how that worked. Both are gone with the feature: the
-            donation rows are switched off (see lib/donations), and a page that
-            asks somebody to type something into another site's form for a
-            benefit that no longer exists is simply lying to them. If a
-            sanctioned source ever arrives, restoring this copy is part of
-            restoring the feature rather than a follow-up. */}
-
         {/* No href: a page does not send you to itself, and the button above
             is this surface's one ask. `donorsHref` still puts the short donor
             row at the foot of the bar, pointing down the page at the full list
             rather than out to the fundraiser. */}
         <FundraiserBar donorsHref="#donors" width="full" />
+
+        {/* How to end up in the row just above this line.
+         *
+         * A version of this used to sit above the button, telling donors that a
+         * handle in the donation comment would name them in the feed, and it
+         * was deleted along with the donation rows — a page that asks somebody
+         * to type something into another site's form for a benefit that no
+         * longer exists is lying to them. The benefit exists again, by a
+         * different route: nothing is read off the fundraiser's platform, a
+         * person tells us, and the site's own account writes a record. So the
+         * instruction comes back, pointed at what actually happens.
+         *
+         * Two ways in, and the DM is not a fallback: the comment is public on a
+         * page anybody can read, and somebody may want the badge without
+         * publishing their handle beside their donation.
+         *
+         * Inline rather than in lib/donors, on the same rule as the
+         * CharityWatch sentence below: that module holds what more than one
+         * surface says, and this is one sentence on one page. */}
+        <p className={styles.flairNote}>
+          Want the {DONOR_EMOJI} donor badge? Put your Bluesky handle in the
+          donation comment, or send{' '}
+          <a
+            href={`https://bsky.app/profile/${ADMIN_HANDLE}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            @{ADMIN_HANDLE}
+          </a>{' '}
+          a DM, and we&rsquo;ll add it to your profile and your flushes.
+        </p>
       </section>
 
       <section className={styles.section}>

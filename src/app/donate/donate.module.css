@@ -145,6 +145,28 @@
   box-shadow: 0 0 0 var(--sky-shadow);
 }
 
+/* How to get the donor badge, under the bar that names the people who have it.
+ *
+ * Centred and small, because it belongs to the row of chips at the foot of the
+ * bar rather than to the paragraph at the top of the card — it answers the
+ * question that row raises, and it is an instruction rather than part of the
+ * argument. --ink-2 keeps it quieter than the appeal above it: this is for the
+ * reader who has already decided.
+ *
+ * The measure is 60ch rather than the lead's 66: two sentences of instruction
+ * set centred want a shorter line than four sentences of prose set ragged
+ * right. */
+.flairNote {
+  max-width: 60ch;
+  margin: 0 auto;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--ink-2);
+  text-align: center;
+  text-wrap: pretty;
+}
+
 /* ==========================================================================
    Prose sections — About's card, so the two pages read as the same site.
    ========================================================================== */
