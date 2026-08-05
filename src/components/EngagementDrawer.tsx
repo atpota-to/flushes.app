@@ -17,6 +17,7 @@ import {
 } from '@/lib/reaction-emoji';
 import type { ReactionEmoji } from '@/lib/reaction-emoji';
 import { useCompactViewport } from '@/lib/useCompactViewport';
+import { usePreferences } from '@/lib/preferences-context';
 import EmojiDial from './EmojiDial';
 import type {
   HydratedReaction,
@@ -201,16 +202,52 @@ export default function EngagementDrawer({
   /** What is under the lens, which is not yet a reaction — see `commitFromDial`. */
   const [aim, setAim] = useState<ReactionEmoji>(DEFAULT_REACTION_EMOJI);
 
+  /**
+   * The dial's palette: the reaction set minus anything switched off in
+   * /settings, plus the viewer's own reaction if that is one of them.
+   *
+   * The exception is the same one the edit sheet makes, for the same reason.
+   * Pressing your reaction again is how you take it back, so a dial that could
+   * not reach it would be a reaction nobody could remove — and unlike the reel,
+   * which can fall back to a chip, the dial is the only picker on a phone.
+   */
+  const { preferences, reactionEmojis } = usePreferences();
+  const dialEmojis: readonly ReactionEmoji[] = (() => {
+    const mine = typeof myEmoji === 'string' && isAllowedReactionEmoji(myEmoji)
+      ? myEmoji
+      : null;
+    if (!mine || reactionEmojis.some((emoji) => emoji === mine)) return reactionEmojis;
+    const visible = new Set<string>(reactionEmojis);
+    return REACTION_EMOJIS.filter((emoji) => visible.has(emoji) || emoji === mine);
+  })();
+
   // Aimed at the viewer's own reaction when they have one, so the dial arrives
   // on the emoji they would press again to take it back rather than on 🚽. Keyed
   // to the flush as well: one drawer now serves every flush the sheet opens, and
   // left alone it would arrive over a stranger's flush still pointing at the
   // emoji chosen for the last one.
+  //
+  // With no reaction of their own to aim at, the start is 🚽 or a draw from the
+  // palette, depending on the setting — the same choice the composer offers,
+  // kept separate from it because reacting and posting are different habits and
+  // the reaction dial's fixed start is the one the take-back rule above makes
+  // meaningful.
   useEffect(() => {
-    setAim(toReactionEmoji(myEmoji));
-    // `myEmoji` deliberately absent: this is the dial's starting position, and
-    // re-seating it every time the viewer reacts would drag the lens back off
-    // whatever they had just spun to.
+    const mine = typeof myEmoji === 'string' && isAllowedReactionEmoji(myEmoji);
+    if (mine) {
+      setAim(toReactionEmoji(myEmoji));
+      return;
+    }
+    setAim(
+      preferences.randomizeReactionEmoji
+        ? dialEmojis[Math.floor(Math.random() * dialEmojis.length)]
+        : // A `value` the dial cannot find is one it declines to move to, so
+          // the fixed start falls back when 🚽 is switched off.
+          (dialEmojis.find((emoji) => emoji === DEFAULT_REACTION_EMOJI) ?? dialEmojis[0]),
+    );
+    // `myEmoji` and the palette deliberately absent: this is the dial's
+    // starting position, and re-seating it every time the viewer reacts would
+    // drag the lens back off whatever they had just spun to.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subject.uri]);
 
@@ -339,7 +376,7 @@ export default function EngagementDrawer({
             </div>
 
             <EmojiDial
-              emojis={REACTION_EMOJIS}
+              emojis={dialEmojis}
               labels={REACTION_EMOJI_LABELS}
               value={aim}
               onChange={(emoji) => setAim(toReactionEmoji(emoji))}

@@ -18,6 +18,8 @@
  *   createRecord  im.flushing.reply       (reply to a flush or a reply)
  *   deleteRecord  im.flushing.reply       (delete your own reply)
  *   listRecords   im.flushing.reaction    (which flushes you already reacted to)
+ *   getRecord     im.flushing.preferences (your settings, on a new device)
+ *   putRecord     im.flushing.preferences (your settings, after you change one)
  *
  * So that is exactly what we ask for, and nothing else.
  *
@@ -73,6 +75,23 @@ export const REPLY_NSID = 'im.flushing.reply';
 export const FUNDRAISER_NSID = 'im.flushing.fundraiser';
 
 /**
+ * The collection a user's own settings live in, one record per repo.
+ *
+ * The only collection here whose contents are of no interest to anybody else.
+ * It is in a repo rather than in this app's own storage because a repo is the
+ * one place this app can put something that follows a person to their next
+ * device without Flushes running a database — which is the whole feature: the
+ * palette you pruned on your phone is the palette on your laptop.
+ *
+ * World-readable, like everything else in a repo, and worth being deliberate
+ * about: these records say which emoji somebody switched off and whether they
+ * have the sound on, and that is the most this app should ever put there. No
+ * blocklists, no muted accounts, nothing that is a claim about another person
+ * — a repo has no private half to put those in.
+ */
+export const PREFERENCES_NSID = 'im.flushing.preferences';
+
+/**
  * Advertised in the client metadata document and requested at sign-in. These
  * must agree: per the atproto OAuth PAR spec the requested scope has to be a
  * subset of what the metadata advertises, and here it is the same string.
@@ -82,6 +101,7 @@ export const FUNDRAISER_NSID = 'im.flushing.fundraiser';
  *   repo:im.flushing.reaction    create, update and delete on that collection
  *   repo:im.flushing.reply       create, update and delete on that collection
  *   repo:im.flushing.fundraiser  create, update and delete on that collection
+ *   repo:im.flushing.preferences create, update and delete on that collection
  *
  * Widening this string is a breaking change for sessions already in the wild.
  * An existing session carries the grant it was issued, not the one this
@@ -100,5 +120,16 @@ export const FUNDRAISER_NSID = 'im.flushing.fundraiser';
  * signed in as that account signs out and back in once; nobody else is
  * affected, and the consent screen simply enumerates four collections instead
  * of three from here on.
+ *
+ * The preferences grant is the first addition every user meets, so it is worth
+ * being just as explicit about that one. It follows the same rule — nothing an
+ * old session can already do stops working — but the write it cannot make is
+ * one that everybody eventually makes, so the failure had to be designed for
+ * rather than merely tolerated. It is: /settings works entirely from
+ * `localStorage`, and syncing is the part that needs the grant. Somebody on an
+ * old session changes their settings, sees them apply immediately, and is told
+ * once, on the settings page, that signing out and back in is what makes them
+ * follow to another device. Nobody is stopped from doing anything, and nobody
+ * is signed out by us to make a feature we added work.
  */
-export const SCOPE = `atproto repo:${FLUSHING_NSID} repo:${REACTION_NSID} repo:${REPLY_NSID} repo:${FUNDRAISER_NSID}`;
+export const SCOPE = `atproto repo:${FLUSHING_NSID} repo:${REACTION_NSID} repo:${REPLY_NSID} repo:${FUNDRAISER_NSID} repo:${PREFERENCES_NSID}`;

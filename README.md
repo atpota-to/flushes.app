@@ -233,7 +233,7 @@ asking this app. That is the point.
 
 ## Reactions and replies
 
-Three further collections live in `lexicons/im/flushing/`. Two of them carry
+Four further collections live in `lexicons/im/flushing/`. Two of them carry
 interactions, and both are deliberate copies of a Bluesky shape rather than new
 inventions:
 
@@ -258,6 +258,29 @@ shows up in the user's Likes tab, which is not where a toilet emoji belongs.
 The third, `im.flushing.fundraiser`, is not an interaction and is written by one
 account rather than by everybody. It is covered under
 [The fundraiser](#the-fundraiser).
+
+The fourth, `im.flushing.preferences`, is the one collection whose contents are
+of no interest to anybody but its author: one record at rkey `self` holding that
+person's settings — which emoji each picker offers, whether each picker opens on
+a random one, the two swipe reactions, the theme and the sound. It is in a repo
+rather than in this app's own storage because that is what makes settings follow
+somebody to their next device without Flushes running a database for it.
+
+Two consequences worth stating outright. It is world-readable, like everything
+else in a repo, which bounds what belongs in it: emoji preferences and a theme,
+never a blocklist or a muted account — a repo has no private half to put those
+in. And the app does not depend on it: `localStorage` is what every render
+actually reads, the record is the copy that travels, and a signed-out visitor
+has working settings that simply stay on the one device. See `src/lib/
+preferences.ts` for the record's rules and `src/lib/preferences-context.tsx` for
+how the three copies are kept in step (last write wins, on a client-declared
+`updatedAt`; deliberately no field-level merge).
+
+The record stores which emoji to *hide* rather than which to show, and that is
+load-bearing rather than a coin flip: an allowlist written today would pin the
+palette as it is today, so every emoji added later would arrive already switched
+off for everyone holding a record — and switched off invisibly, because nothing
+in the record would say it was written before that emoji existed.
 
 Nothing validates a written record against these files at runtime; the lexicons
 document the shape, the writers in `src/lib/api-client.ts` construct it by hand.
@@ -289,10 +312,10 @@ below carry that distinction into their responses.
 ## OAuth
 
 Flushes asks for `atproto repo:im.flushing.right.now`,
-`repo:im.flushing.reaction`, `repo:im.flushing.reply` and
-`repo:im.flushing.fundraiser`: create, update and delete on those four
-collections and nothing else. It cannot read or write `app.bsky.feed.post`,
-`app.bsky.graph.block`, or any other part of the repo.
+`repo:im.flushing.reaction`, `repo:im.flushing.reply`,
+`repo:im.flushing.fundraiser` and `repo:im.flushing.preferences`: create, update
+and delete on those five collections and nothing else. It cannot read or write
+`app.bsky.feed.post`, `app.bsky.graph.block`, or any other part of the repo.
 Each collection is its own grant: `RepoPermission.matches()` requires the
 collection to be named literally, and this app never asks for `*`. The consent
 screen at the user's own server shows exactly that.

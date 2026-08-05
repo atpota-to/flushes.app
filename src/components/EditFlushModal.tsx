@@ -8,11 +8,13 @@ import { useCompactViewport } from '@/lib/useCompactViewport';
 import EmojiDial from './EmojiDial';
 import { violatesPostingRules, sanitizeText, isAllowedEmoji } from '@/lib/content-filter';
 import {
-  FLUSH_EMOJIS as APPROVED_EMOJIS,
+  FLUSH_EMOJIS,
   FLUSH_EMOJI_LABELS as EMOJI_LABELS,
   DEFAULT_FLUSH_EMOJI,
   toFlushEmoji,
+  type FlushEmoji,
 } from '@/lib/flush-emoji';
+import { usePreferences } from '@/lib/preferences-context';
 import { MAX_FLUSH_LENGTH } from './ComposeFlushModal';
 
 /**
@@ -44,6 +46,25 @@ function messageOf(err: unknown, fallback: string): string {
 export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, onClose }: EditFlushModalProps) {
   const [text, setText] = useState('');
   const [selectedEmoji, setSelectedEmoji] = useState<string>(DEFAULT_FLUSH_EMOJI);
+  const { flushEmojis } = usePreferences();
+
+  /**
+   * The palette this sheet offers, plus whatever the flush already carries.
+   *
+   * The addition is the whole difference between editing and composing. A
+   * hidden emoji is one somebody does not want offered to them, not one they
+   * want erased from the flush they posted last week — and without this, opening
+   * that flush to fix a typo would show a picker with nothing selected in it,
+   * and saving would silently change the emoji to whatever the picker had
+   * landed on instead. Kept in palette order rather than appended, so the odd
+   * one out does not sit on the end of the dial away from its neighbours.
+   */
+  const editableEmojis: readonly FlushEmoji[] = (() => {
+    const current = flushData?.emoji;
+    if (!current || flushEmojis.some((emoji) => emoji === current)) return flushEmojis;
+    const visible = new Set<string>(flushEmojis);
+    return FLUSH_EMOJIS.filter((emoji) => visible.has(emoji) || emoji === current);
+  })();
   // Dial on a phone, grid on a pointer — the same fork the composer makes, for
   // the same reason. See the note there.
   const compact = useCompactViewport();
@@ -211,8 +232,8 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
   // auto-fill, so the row length is not knowable without measuring; Up/Down
   // therefore step by one like Left/Right.
   const moveEmojiFocus = (index: number) => {
-    const next = (index + APPROVED_EMOJIS.length) % APPROVED_EMOJIS.length;
-    setSelectedEmoji(APPROVED_EMOJIS[next]);
+    const next = (index + editableEmojis.length) % editableEmojis.length;
+    setSelectedEmoji(editableEmojis[next]);
     emojiRefs.current[next]?.focus();
   };
 
@@ -234,7 +255,7 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
         break;
       case 'End':
         event.preventDefault();
-        moveEmojiFocus(APPROVED_EMOJIS.length - 1);
+        moveEmojiFocus(editableEmojis.length - 1);
         break;
       default:
         break;
@@ -298,7 +319,7 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
           {compact ? (
             <div className={styles.emojiDial}>
               <EmojiDial
-                emojis={APPROVED_EMOJIS}
+                emojis={editableEmojis}
                 labels={EMOJI_LABELS}
                 value={toFlushEmoji(selectedEmoji)}
                 onChange={setSelectedEmoji}
@@ -308,7 +329,7 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
             </div>
           ) : (
             <div className={styles.emojiGrid} role="radiogroup" aria-labelledby={emojiLabelId}>
-              {APPROVED_EMOJIS.map((emoji, index) => {
+              {editableEmojis.map((emoji, index) => {
                 const isSelected = selectedEmoji === emoji;
                 return (
                   <button
