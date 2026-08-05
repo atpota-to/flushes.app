@@ -322,7 +322,11 @@
     /* Level with the top of the door, a tenth of its height down: hung where
        a person would hang it, and tied to the door so it stays there. */
     top: calc(74% - var(--door-h) * 0.9);
-    width: min(25vh, 250px);
+    /* A floor as well as a ceiling. At 25vh alone a 620px-tall window gives a
+       155px board, which wraps the title onto two lines and cuts every handle
+       off after eight characters — a board nobody can read is worse than no
+       board. 190px still clears the architrave at the 1150px breakpoint. */
+    width: clamp(190px, 25vh, 250px);
     padding: 11px 11px 9px;
     border-radius: 3px;
     font-family: var(--font-round);
@@ -677,14 +681,21 @@
     0 1px 0 rgba(255, 255, 255, 0.13);
 }
 
+/* The rail between these two is where the handle goes, so the panels are set
+   by the handle rather than the other way round — see .lever.
+
+   The rail is 25% of the leaf, which on a real door would be an absurdly deep
+   middle rail (200mm is normal). It has to be: the lever below is drawn at
+   about twice life size so it reads at all, and a rail scaled honestly against
+   a stylised lever would have the keyhole hanging off it onto the panel. */
 .panelUpper {
-  top: 9%;
-  height: 29%;
+  top: 8%;
+  height: 32%;
 }
 
 .panelLower {
-  top: 55%;
-  height: 29%;
+  top: 65%;
+  height: 27%;
 }
 
 /* --- the sign, public only ----------------------------------------------- */
@@ -693,17 +704,19 @@
   place-items: center;
   position: absolute;
   left: 50%;
-  top: 11%;
-  width: 78px;
-  height: 96px;
-  margin-left: -39px;
-  border-radius: 14px;
+  /* Higher than the plate sits on the other two faces, because this is taller
+     than the plate is and the ring below it has to clear both. */
+  top: 7%;
+  width: min(78px, 7.5vh);
+  height: min(96px, 9.2vh);
+  margin-left: calc(min(78px, 7.5vh) / -2);
+  border-radius: min(14px, 1.6vh);
   background: linear-gradient(168deg, var(--dr-metal-hi), var(--dr-metal));
   box-shadow: 0 3px 0 rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .sign img {
-  width: 46px;
+  width: min(46px, 4.4vh);
   height: auto;
   display: block;
   filter: drop-shadow(0 1px 1px rgba(20, 40, 56, 0.25));
@@ -713,13 +726,29 @@
    Mark, roll and the live total on one screwed-on plate. Every door in the
    world says whose it is somewhere, and a plate is the one place a running
    number can sit without turning into a widget. */
+/* ==========================================================================
+   Sizing the furniture on the face
+
+   Everything from here down is capped in vh as well as px. The reason is that
+   the face is positioned in percentages and sized in pixels, and those two
+   disagree as the leaf gets shorter: on a 1200x620 window the door is 384px
+   tall, and a 54px plate at 11% with an 86px knock ring at 27.5% overlap
+   outright. The percentages were tuned against a tall door and quietly stopped
+   working on a short one.
+
+   min(<px>, <vh>) rather than a breakpoint, because the failure is gradual and
+   so is the fix — the px wins on a big screen and nothing changes there, the
+   vh takes over below about 950px of viewport, and there is no step to land
+   on the wrong side of. It works in the phone framing too, where the leaf is
+   the viewport rather than 62vh of it.
+   ========================================================================== */
 .plate {
   position: absolute;
   z-index: 2;
   display: grid;
   justify-items: center;
-  gap: 3px;
-  padding: 9px 10px 8px;
+  gap: min(3px, 0.34vh);
+  padding: min(9px, 1vh) min(10px, 1.1vh) min(8px, 0.9vh);
   border-radius: 9px;
   background: linear-gradient(168deg, #ffffff, #dfe9f0);
   box-shadow:
@@ -744,7 +773,7 @@
 .pmark {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: min(6px, 0.67vh);
 }
 
 .pmark img {
@@ -753,11 +782,11 @@
 }
 
 .proll {
-  width: 17px;
+  width: min(17px, 1.9vh);
 }
 
 .pwm {
-  width: 74px;
+  width: min(74px, 8.2vh);
 }
 
 /* The eye-height sign already carries the roll on a public door; twice is a
@@ -768,13 +797,13 @@
 
 .odo {
   font-family: var(--font-spec);
-  font-size: 9px;
+  font-size: min(9px, 1vh);
   letter-spacing: 0.02em;
   color: #5c7d92;
   font-variant-numeric: tabular-nums;
   /* Reserved whether or not the count has landed, so the plate does not
      change height when the fetch resolves mid-knock. */
-  min-height: 12px;
+  min-height: min(12px, 1.34vh);
 }
 
 .odo b {
@@ -793,7 +822,12 @@
   gap: 4px;
   position: absolute;
   right: 26px;
-  top: 34%;
+  /* Just above the handle, and pinned to it in px rather than set at its own
+     percentage. The bolt is 19px tall and the lever is 30px; at a percentage
+     each the two closed on one another as the door got shorter and collided
+     outright on a 620px-tall screen. */
+  top: 51%;
+  margin-top: -42px;
   width: 64px;
   padding: 3px 4px;
   border-radius: 5px;
@@ -859,10 +893,17 @@
 /* --- hardware ------------------------------------------------------------
    A lever rather than a knob for one reason: a ball turning is invisible, and
    a lever dipping is the most legible 200ms in the sequence. */
+/* Handle height, and everything on the lock stile is measured from it.
+ *
+ * A door handle is at about 1000mm on a 2032mm leaf. That is 49% up from the
+ * floor, so 51% down from the head — where this now sits. It was at 42%, which
+ * works out at nearly 1200mm: the top of what building regs even allow, and
+ * high enough that the door read as oversized rather than the handle as
+ * misplaced. */
 .lever {
   position: absolute;
   right: 30px;
-  top: 42%;
+  top: 51%;
   width: 30px;
   height: 30px;
   margin-top: -15px;
@@ -886,11 +927,16 @@
   transition: transform 240ms var(--spring);
 }
 
+/* The keyway of a mortice lock, which sits below the spindle rather than above
+   it — that is what makes it read as a bathroom door rather than a front door
+   with a deadbolt. Offset in px off the same 51%, so it keeps its distance
+   from the lever at every door size instead of drifting onto the panel as the
+   percentages spread. */
 .keyplate {
   position: absolute;
   right: 34px;
-  top: 42%;
-  margin-top: 24px;
+  top: 51%;
+  margin-top: 22px;
   width: 22px;
   height: 30px;
   border-radius: 11px 11px 4px 4px;
@@ -916,21 +962,28 @@
    there is no question where your hand goes — and it is a hint, not the
    target: the whole slab takes the knock. */
 .knock {
+  /* One variable so the box and the two margins that centre it cannot drift
+     apart. */
+  --ring: min(86px, 9.5vh);
   position: absolute;
   z-index: 5;
   left: 50%;
-  top: 27.5%;
-  width: 86px;
-  height: 86px;
-  margin: -43px 0 0 -43px;
+  /* 32%, not 27.5%. The ring has to clear the plate above it on oak and paint
+     and the sign above it on public, and 4.5 points of the leaf is what buys
+     that at every height once both are capped in vh. It still lands inside the
+     upper panel, which is the point of it being where it is. */
+  top: 32%;
+  width: var(--ring);
+  height: var(--ring);
+  margin: calc(var(--ring) / -2) 0 0 calc(var(--ring) / -2);
   border-radius: var(--r-pill);
-  border: 2.5px dashed var(--imp-ink);
+  border: min(2.5px, 0.28vh) dashed var(--imp-ink);
   background: radial-gradient(circle at 50% 42%, var(--imp-glow), transparent 68%);
   display: grid;
   place-items: center;
   color: var(--imp-ink);
   font-family: var(--font-round);
-  font-size: 12.5px;
+  font-size: min(12.5px, 1.4vh);
   font-weight: 700;
   letter-spacing: 0.02em;
   cursor: pointer;
