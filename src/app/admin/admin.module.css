@@ -327,6 +327,193 @@
 }
 
 /* ==========================================================================
+   Flushes update
+
+   A writing surface, so it is laid out to be read down: what goes in, then
+   where it points, then the draft, then the two things to do with it. Every
+   block below is full width — unlike .field in the fundraiser form, which
+   lives in a two-column grid — because .panel sets align-items: flex-start
+   and a bare block in it would otherwise shrink to its own content.
+   ========================================================================== */
+
+/* A labelled control and its help text, full width. The same shape as .field
+   above but not the same class: that one is a cell of the two-column .fields
+   grid and gets its width from the grid, and this one has to ask for it. */
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+
+.ticks {
+  width: 100%;
+  /* A fieldset carries a border and padding in every UA stylesheet, and this
+     one is grouping rows inside a panel that is already a card. */
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ticksLegend {
+  /* `float` rather than `display: block`: a legend is laid out by the fieldset
+     rather than by normal flow, and floating it is the one way to make it
+     behave like an ordinary block that the following content clears. */
+  float: left;
+  width: 100%;
+  padding: 0;
+  margin-bottom: var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.tickList {
+  clear: both;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* The whole row is the target, not just the box: these are read one after
+   another and a 16px hit area at the start of each is a bad way to build a
+   post on a phone. */
+.tick {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-md);
+  background-color: var(--sky-soft);
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
+  cursor: pointer;
+}
+
+.tickBox {
+  /* Big enough to hit, and pulled to the first line's optical centre rather
+     than the top of a two-line row. */
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  accent-color: var(--sky);
+  cursor: pointer;
+}
+
+.tickBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tickLabel {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* The sentence this row would put in the post. Quieter than the label and set
+   at the same size as the draft, so a tick can be judged by what it writes
+   rather than by what it is called. */
+.tickText {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.select {
+  width: 100%;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.draftHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+/* Tabular, so the number does not jog sideways as it counts up under the
+   cursor. */
+.count {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.countOver {
+  color: var(--bad);
+}
+
+.draft {
+  width: 100%;
+  min-height: 12rem;
+  font-size: var(--text-base);
+  font-weight: 500;
+  line-height: 1.6;
+  resize: vertical;
+  /* The draft is a post, and a post keeps the newlines it was written with. */
+  white-space: pre-wrap;
+}
+
+/* Shown only once the draft and the ticks disagree. --warn rather than --bad
+   for the same reason the fundraiser source banner uses it: nothing is wrong,
+   there are simply two versions of the text now and only one of them is in the
+   box. */
+.stale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-md);
+  background-color: var(--warn-soft);
+}
+
+.staleText {
+  margin: 0;
+  flex: 1 1 16rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--warn);
+}
+
+.rebuild,
+.secondary {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-pill);
+  background-color: var(--panel);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+/* ==========================================================================
    The way in, on the two screens that are not the form
    ========================================================================== */
 
