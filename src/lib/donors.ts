@@ -157,6 +157,91 @@ export function byNewestFirst(a: DonorRecord, b: DonorRecord): number {
   return a.subject < b.subject ? -1 : a.subject > b.subject ? 1 : 0;
 }
 
+/* ==========================================================================
+   Donors, as somebody to thank
+   ==========================================================================
+
+   The badge and the sticker need a DID and nothing else — "does this account
+   have one" is a set membership test. Naming somebody needs more, and this is
+   that: the display half of a verification, hydrated by /api/donors from the
+   AppView and handed to the surfaces that say thank you.
+
+   Every field but the DID is optional, and each is absent for its own honest
+   reason: the AppView has never seen the account, or it has no verified handle
+   for it, or the person has no avatar. A surface that draws these has to render
+   all four combinations, which is why `donorName` below always returns
+   something.
+   ========================================================================== */
+
+/** A verified donor, as somebody to draw. */
+export interface Donor {
+  did: string;
+  /** Their handle, verified by the AppView or, failing that, off the record. */
+  handle?: string;
+  displayName?: string;
+  /** An https avatar URL, or absent. */
+  avatar?: string;
+}
+
+/**
+ * What to print for a donor, in order of what they would want to be called.
+ *
+ * The display name first, because that is the name a person chose for
+ * themselves; the handle when there is no display name; and a truncated DID as
+ * the last resort, which is the same shape the feed falls back to for an author
+ * whose handle the consumer could not resolve. It never returns an empty
+ * string, because a chip with no text in it is a mystery rather than a thank
+ * you.
+ */
+export function donorName(donor: Donor): string {
+  if (donor.displayName) return donor.displayName;
+  if (donor.handle) return `@${donor.handle}`;
+  return donor.did.startsWith('did:plc:')
+    ? `${donor.did.substring(8, 16)}…`
+    : `${donor.did.substring(0, 8)}…`;
+}
+
+/** Where a donor's chip links, or null when there is no handle to link to. */
+export function donorHref(donor: Donor): string | null {
+  return donor.handle ? `/profile/${encodeURIComponent(donor.handle)}` : null;
+}
+
+/**
+ * Narrow the `donors` half of what /api/donors answered with.
+ *
+ * Checked on this side for the reason `parseDonorDids` is, and a malformed
+ * entry is dropped rather than failing the list. The DID is the only required
+ * field: a donor whose profile lookup failed still gets a chip, with whatever
+ * name `donorName` can make of what is left.
+ */
+export function parseDonorList(value: unknown): Donor[] {
+  if (typeof value !== 'object' || value === null) return [];
+
+  const raw = (value as Record<string, unknown>).donors;
+  if (!Array.isArray(raw)) return [];
+
+  const donors: Donor[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== 'object' || entry === null) continue;
+    const body = entry as Record<string, unknown>;
+    if (!isDid(body.did)) continue;
+
+    donors.push({
+      did: body.did,
+      ...(isHandle(body.handle) ? { handle: body.handle } : {}),
+      ...(typeof body.displayName === 'string' && body.displayName
+        ? { displayName: body.displayName }
+        : {}),
+      // https only. This goes straight into an <img src>, and it has crossed a
+      // cache and a network since the route checked it.
+      ...(typeof body.avatar === 'string' && body.avatar.startsWith('https://')
+        ? { avatar: body.avatar }
+        : {}),
+    });
+  }
+  return donors;
+}
+
 /**
  * Narrow what /api/donors answered with into the set the badges read.
  *
@@ -236,6 +321,66 @@ export const DONOR_BADGE_LABEL = 'Fundraiser donor';
  */
 export const DONOR_BADGE_TITLE =
   'Flushes has recorded that this account gave to the fundraiser.';
+
+/* ==========================================================================
+   Saying thank you
+   ==========================================================================
+
+   Four surfaces carry the donors now: a short row under the donate control on
+   the home page and on /donate, and the full list on /donate and /about. The
+   copy is written here for the same reason lib/fundraiser writes the appeal's —
+   four surfaces saying four slightly different versions of a thank you is how a
+   thank you starts sounding like marketing.
+
+   The register is /donate's rather than the app's. Flushes is silly; being
+   thanked for giving money to a suicide-prevention charity is not, and a pun
+   here would land on the six people it is addressed to.
+   ========================================================================== */
+
+/**
+ * How many donors the short row shows before it stops and counts the rest.
+ *
+ * Four, and it was five until the masthead was looked at rather than reasoned
+ * about: the home page holds this row to the fundraiser bar's own 34rem measure
+ * so the chips line up with it, and five name chips fill that line exactly,
+ * which left the "+1 more" sitting on a second row by itself.
+ *
+ * Four is not a guarantee of one line and cannot be — a chip is as wide as the
+ * name in it, and somebody with a long display name will wrap the row on their
+ * own. It is the number that fits in the ordinary case, and a wrapped row is
+ * only untidy, never wrong.
+ *
+ * It is also short enough that the row reads as a handful of people rather than
+ * as a directory, which is the other half of why this is capped at all. Nobody
+ * is hidden by it: the rest are one tap away behind a chip that says how many
+ * there are.
+ */
+export const DONOR_STRIP_LIMIT = 4;
+
+/** The label above the short row. */
+export const DONOR_THANKS_LEAD = 'Thank you to our donors';
+
+/** The heading over the full list, on /donate and /about. */
+export const DONOR_WALL_HEADING = 'Donors';
+
+/**
+ * The sentence under that heading, and the one piece of this copy that is doing
+ * something other than being warm.
+ *
+ * It says the list is of people who asked to be named, which stops it being
+ * read as a complete list of who has given. Some donors are anonymous, some
+ * never mentioned it, and this app cannot know either way — see the header of
+ * lib/donations for why it never learns who donated. Without this line the wall
+ * quietly implies that six people have given to a fundraiser that has had more
+ * than six donations, which is unfair to everybody it leaves out.
+ */
+export const DONOR_WALL_LEAD =
+  'Everyone here gave to the fundraiser and asked to be named. Plenty of others gave without asking for anything, including the people who gave anonymously. Thank you, all of you.';
+
+/** "+2 more", for the tail of the short row. */
+export function donorMoreLabel(remaining: number): string {
+  return `+${remaining.toLocaleString('en-US')} more`;
+}
 
 /**
  * "August 5, 2026" from a record's `createdAt`, or null if it cannot be read.

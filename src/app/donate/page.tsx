@@ -1,7 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import styles from './donate.module.css';
+import DonorThanks from '@/components/DonorThanks';
 import FundraiserBar from '@/components/FundraiserBar';
+import {
+  DONOR_STRIP_LIMIT,
+  DONOR_THANKS_LEAD,
+  DONOR_WALL_HEADING,
+  DONOR_WALL_LEAD,
+} from '@/lib/donors';
 import { siteOrigin } from '@/lib/site-url';
 import {
   ASK,
@@ -95,6 +102,16 @@ export default function DonatePage() {
         {/* No href: a page does not send you to itself, and the button above
             is this surface's one ask. */}
         <FundraiserBar />
+
+        {/* A few of the people who gave, under the button that asks for it —
+            the same row the home masthead carries, capped the same way. The
+            "+N more" points down the page at the full list rather than out to
+            the fundraiser, because this card has already made its ask. */}
+        <DonorThanks
+          limit={DONOR_STRIP_LIMIT}
+          label={DONOR_THANKS_LEAD}
+          moreHref="#donors"
+        />
       </section>
 
       <section className={styles.section}>
@@ -314,6 +331,18 @@ export default function DonatePage() {
           </li>
         </ol>
 
+      </section>
+
+      {/* Everyone who asked to be named, in full.
+       *
+       * Here rather than at the foot of the page: the two cards below it are
+       * about who the money reaches and how to check them out, which is what
+       * somebody still deciding reads, and a thank-you at the very bottom would
+       * sit under the way out. The id is what the two capped rows link to. */}
+      <section className={styles.section} id="donors">
+        <h2>{DONOR_WALL_HEADING}</h2>
+        <p>{DONOR_WALL_LEAD}</p>
+        <DonorThanks />
       </section>
 
       <section className={styles.section}>

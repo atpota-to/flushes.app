@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { parseDonorDids } from './donors';
+import { parseDonorDids, parseDonorList, type Donor } from './donors';
 
 /**
  * Who is marked as a fundraiser donor, fetched once per page load however many
@@ -28,16 +28,24 @@ interface Snapshot {
   loading: boolean;
   /** The DIDs with a verification record. Empty until the first answer. */
   dids: Set<string>;
+  /**
+   * The same people with a name and a face, newest first — what the thank-you
+   * surfaces draw. Ordered by the route, not here: the order is a fact about
+   * when each record was written, and two components sorting it separately is
+   * how they end up disagreeing.
+   */
+  list: Donor[];
 }
 
 /**
- * One frozen empty set, reused. `useSyncExternalStore` compares snapshots by
- * identity, so a fresh `new Set()` per read would re-render every subscriber on
- * every render forever.
+ * One frozen empty set and one frozen empty list, reused.
+ * `useSyncExternalStore` compares snapshots by identity, so a fresh `new Set()`
+ * per read would re-render every subscriber on every render forever.
  */
 const NONE: Set<string> = new Set();
+const EMPTY: Donor[] = [];
 
-const LOADING: Snapshot = { loading: true, dids: NONE };
+const LOADING: Snapshot = { loading: true, dids: NONE, list: EMPTY };
 
 let snapshot: Snapshot = LOADING;
 
@@ -64,13 +72,22 @@ function load(bustCache = false): Promise<void> {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       // Parsed on this side rather than trusted from the route — the same
       // check, against a body that may have been minted by an older deployment
-      // and cached since.
-      emit({ loading: false, dids: parseDonorDids(await res.json()) });
+      // and cached since. Which is not hypothetical for `donors`: a response
+      // cached before the thank-you surfaces existed carries only `dids`, and
+      // that parses to badges with an empty list, which is what the surfaces
+      // already render nothing for.
+      const body: unknown = await res.json();
+      emit({
+        loading: false,
+        dids: parseDonorDids(body),
+        list: parseDonorList(body),
+      });
     } catch (error) {
-      // No badges. A verification is a decoration on somebody else's row, and
-      // the honest answer to "we could not ask" is to say nothing about them.
+      // No badges and no names. A verification is a thing this site says about
+      // somebody else, and the honest answer to "we could not ask" is to say
+      // nothing about them.
       console.error('Failed to load the donor verifications:', error);
-      emit({ loading: false, dids: NONE });
+      emit({ loading: false, dids: NONE, list: EMPTY });
     }
   })();
 

@@ -27,6 +27,37 @@
   width: 100%;
 }
 
+/* The donor chips under the bar.
+ *
+ * A sibling of .headerContent rather than inside it, and for the same reason
+ * the bar above it is: that block is held to a 34ch measure sized for the
+ * tagline, which on a phone is about 270px and would wrap five chips into a
+ * column.
+ *
+ * .header centres its children and sets text-align: center, and neither is what
+ * a wrapping row of chips wants — the last row of a wrap would centre itself
+ * under the ones above and read as a stack of unrelated pills. The row is
+ * pulled back to the left here, against the bar's own left edge, so the chips
+ * line up with the label above them and with the "$25 of $1,000" the bar puts
+ * on that edge. Negative margin trims .header's own gap: the chips belong to
+ * the bar, and a full --space-5 between them read as a separate section of the
+ * masthead. */
+.donors {
+  width: 100%;
+  /* The bar's own measure, restated. These chips belong to the bar above them
+     and have to start on its left edge and end on its right, and .header
+     centres whatever it is given — so without this the row spans the whole
+     masthead and the label sits a hundred pixels out from the "Fundraising for
+     trans youth" it is answering. If FundraiserBar's 34rem ever moves, this
+     moves with it. */
+  max-width: 34rem;
+  margin-top: calc(-1 * var(--space-3));
+  text-align: left;
+  /* Its own beat, after the bar's — the bar arrives at 80ms and this hangs off
+     the bottom of it. */
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) 140ms backwards;
+}
+
 /* 34ch is a phone measure. It is widened at the breakpoints below, because
    holding it here on a desktop forced the tagline onto three lines and pushed
    the feed most of a screen down for no reason. */
