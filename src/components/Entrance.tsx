@@ -14,6 +14,7 @@ import { useSound } from '@/lib/sound-context';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 import { fetchJson, isAbortError } from '@/lib/fetch-json';
 import EntranceNote from './EntranceNote';
+import LiveOdometer from './LiveOdometer';
 import { useEntranceConfig } from '@/lib/useEntranceConfig';
 import {
   decorationsFor,
@@ -500,6 +501,20 @@ export default function Entrance({
                   <div className={`${styles.panel} ${styles.panelLower}`} />
                 </>
               )}
+              {/* What a public door has and a house door does not: a louvre to
+                  vent the room, and a steel kick plate that has been shoved
+                  open by a foot for years. Both live in the bottom half, which
+                  is otherwise a blank sheet of slab on this face — the panelled
+                  doors have joinery down there and this one had nothing.
+
+                  Before everything else in the door so they paint underneath
+                  the tape, the sign and the note. */}
+              {isPublic && (
+                <>
+                  <span className={styles.vent} aria-hidden="true" />
+                  <span className={styles.kick} aria-hidden="true" />
+                </>
+              )}
               {/* The public face used to carry a separate roll on a placard up
                   at eye height, with the plate down near the threshold. Two
                   objects saying one thing. The plate now takes the placard's
@@ -523,13 +538,15 @@ export default function Entrance({
                     priority
                   />
                 </span>
-                <span className={styles.odo}>
-                  {total !== null && (
-                    <>
-                      <b>{total.toLocaleString('en-US')}</b> flushes
-                    </>
-                  )}
-                </span>
+                {/* The same odometer the about page runs, scaled down by the
+                    --odo-size the plate sets. A hand-rolled number here would
+                    be a second way of drawing the count, and the tiled one is
+                    already the house way of drawing it. */}
+                <LiveOdometer
+                  value={total ?? 0}
+                  label="flushes"
+                  loading={total === null}
+                />
               </span>
 
               {isPublic && (

@@ -57,7 +57,12 @@
      the number read as eight digits rather than seven and a comma. */
   --odo-sep: 0.3em;
 
-  font-size: var(--text-2xl);
+  /* --odo-size lets a caller scale the whole component: every other
+     dimension in here is in em against this one, so setting it is the only
+     lever needed. The door plate in Entrance.module.css uses it to fit an
+     odometer onto a door; everything else inherits the default and is
+     unchanged. */
+  font-size: var(--odo-size, var(--text-2xl));
   line-height: 1;
   /* Rule 5: chunky. */
   font-weight: 700;
@@ -217,7 +222,7 @@
 }
 
 .label {
-  font-size: var(--text-sm);
+  font-size: var(--odo-label-size, var(--text-sm));
   font-weight: 600;
   color: var(--ink-2);
   text-align: center;
@@ -245,6 +250,6 @@
 @media (max-width: 600px) {
   .number,
   .numberSlot {
-    font-size: var(--text-xl);
+    font-size: var(--odo-size, var(--text-xl));
   }
 }
