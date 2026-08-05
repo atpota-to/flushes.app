@@ -40,7 +40,14 @@ const FULL: UpdateStats = {
   leaderboard30d: [{ did: 'did:plc:b', count: 59, handle: 'zschamis.com' }],
 };
 
-const MONEY: FundraiserTotal = { raisedUsd: 775, goalUsd: 1000, source: 'live' };
+const MONEY: FundraiserTotal = {
+  raisedUsd: 775,
+  goalUsd: 1000,
+  // The post says nothing about old goals — it names the one in force and
+  // whether the money is past it — so this stays empty in every case below.
+  pastGoalsUsd: [],
+  source: 'live',
+};
 
 /** The text of one line by id, or undefined when the line was not offered. */
 function lineText(

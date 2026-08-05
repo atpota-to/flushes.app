@@ -25,8 +25,8 @@ import {
  * The fundraiser's running total, who has been marked as a donor, and the text
  * of the next update post.
  *
- * The whole admin surface of this site, and it is three panels: a form with two
- * number fields, a list, and a composer that writes nothing. The rule this page
+ * The whole admin surface of this site, and it is three panels: a form of
+ * figures, a list, and a composer that writes nothing. The rule this page
  * is held to is that everything on it is either the fundraiser or the way the
  * site talks about itself — the only things about Flushes that need changing
  * more often than a deploy. There is still no moderation queue here and no
@@ -53,6 +53,41 @@ import {
  * admin account on this site — only an atproto account that happens to be the
  * one the site reads from.
  */
+/** The past-goals list as one editable field. */
+function formatGoalList(goals: number[]): string {
+  return goals.join(', ');
+}
+
+/**
+ * That field back into figures, or null if any part of it is not one.
+ *
+ * All-or-nothing on purpose. This is the one field on the page whose contents
+ * are a list, and silently dropping the entry somebody mistyped would publish a
+ * shorter history than the box they are looking at claims — the failure mode
+ * where the screen and the record disagree and only the record is real.
+ *
+ * An empty field is a valid empty list, which is what a campaign whose goal has
+ * never moved has.
+ */
+function parseGoalList(value: string): number[] | null {
+  const trimmed = value.trim();
+  if (trimmed === '') return [];
+
+  const goals: number[] = [];
+  for (const part of trimmed.split(',')) {
+    const amount = Number(part.trim());
+    // A thousands separator is the trap here: the comma is the separator, so
+    // "1,000" arrives as "1" and "000", and the second of those is rejected by
+    // the `< 1` below. That is the right outcome — the alternative is filing a
+    // goal of one dollar — and the message the caller shows names it, because
+    // typing a comma into a figure is a habit rather than a mistake.
+    if (part.trim() === '' || !Number.isFinite(amount) || amount < 1) return null;
+    goals.push(Math.floor(amount));
+  }
+
+  return goals;
+}
+
 export default function AdminPage() {
   const { isAuthenticated, isLoading: authLoading, session } = useAuth();
   const isAdmin = Boolean(session && session.sub === ADMIN_DID);
@@ -73,6 +108,15 @@ export default function AdminPage() {
   // retype puts NaN in state, and React writes that back as "NaN" in the box.
   const [raised, setRaised] = useState('');
   const [goal, setGoal] = useState('');
+  /**
+   * The goals this campaign has had before, comma-separated.
+   *
+   * Maintained automatically — publishing a changed goal files the outgoing
+   * one here — and editable anyway, because an automatic list with no way to
+   * correct it is a list that is wrong forever the first time somebody fat-
+   * fingers the goal field and publishes.
+   */
+  const [pastGoals, setPastGoals] = useState('');
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -93,6 +137,7 @@ export default function AdminPage() {
       setCurrent(total);
       setRaised(total === null ? '' : String(total.raisedUsd));
       setGoal(String(total?.goalUsd ?? GOAL_USD));
+      setPastGoals(formatGoalList(total?.pastGoalsUsd ?? []));
       setReading(false);
     })();
 
@@ -123,12 +168,41 @@ export default function AdminPage() {
       return;
     }
 
+    const typedPastGoals = parseGoalList(pastGoals);
+    if (typedPastGoals === null) {
+      setError(
+        'Past goals has to be whole dollar figures separated by commas, like "1000, 5000" — no commas inside a figure.',
+      );
+      return;
+    }
+
+    // Filing the outgoing goal is the whole reason this list exists, and it
+    // happens here rather than in an onChange on the goal field: until Publish
+    // is pressed, changing the goal box is somebody typing, not a decision.
+    //
+    // Any change files it, not only an increase. A goal that was lowered is
+    // still a goal this campaign declared, and the bar already declines to draw
+    // a mark at or past the current goal — so recording it costs nothing today
+    // and is the honest history if the goal ever climbs back over it.
+    const pastGoalsUsd =
+      current !== null && current.goalUsd !== goalUsd
+        ? [...typedPastGoals, current.goalUsd]
+        : typedPastGoals;
+
     setSaving(true);
     try {
       const { writeFundraiserTotal } = await import('@/lib/api-client');
-      const total = await writeFundraiserTotal(session, { raisedUsd, goalUsd });
+      const total = await writeFundraiserTotal(session, {
+        raisedUsd,
+        goalUsd,
+        pastGoalsUsd,
+      });
 
       setCurrent(total);
+      // Written back from the saved record rather than left as typed, because
+      // the write path dedupes, sorts and drops the current goal — so this is
+      // the one place the box can be shown the list that actually exists.
+      setPastGoals(formatGoalList(total.pastGoalsUsd));
       // Ask the route again, past its cache, rather than assuming the figures
       // just saved are the ones the site will show. With the automatic read
       // working they are not — the record is the fallback — and this page is
@@ -201,6 +275,24 @@ export default function AdminPage() {
 
   const publishedAt = formatAsOf(current?.updatedAt ?? null);
 
+  /**
+   * The goal that pressing Publish would file as a past one, or null.
+   *
+   * Read from the same two values the submit handler uses, so the notice and
+   * the write cannot disagree. Null while the box holds something that is not a
+   * figure yet, which is every keystroke of typing a new goal — a notice that
+   * appeared and vanished per character would be noise.
+   */
+  const typedGoal = Number(goal.trim());
+  const goalWillBeFiled =
+    current !== null &&
+    goal.trim() !== '' &&
+    Number.isFinite(typedGoal) &&
+    typedGoal >= 1 &&
+    Math.floor(typedGoal) !== current.goalUsd
+      ? current.goalUsd
+      : null;
+
   return (
     <div className={styles.container}>
       <div className={styles.header}>
@@ -261,7 +353,8 @@ export default function AdminPage() {
       <form className={styles.panel} onSubmit={handleSubmit}>
         <h2 className={styles.panelTitle}>Fallback record</h2>
         <p className={styles.help}>
-          Used only when the automatic read fails. Read both figures off{' '}
+          Raised and Goal are used only when the automatic read fails. Read them
+          off{' '}
           <a href={FUNDRAISER_SOURCE} target="_blank" rel="noopener noreferrer">
             the fundraiser page
           </a>{' '}
@@ -269,6 +362,18 @@ export default function AdminPage() {
           @{ADMIN_HANDLE}&rsquo;s Atmosphere account, stamped with the time you saved. That
           stamp is what gets shown beside the total when this record is the one
           in use.
+        </p>
+        {/* Past goals is the exception to the sentence above, and the exception
+            is worth stating: GoFundMe Pro reports the goal it is on today and
+            nothing about the ones before it, so this list is the only record
+            that they happened — read on every page load, not only when the
+            automatic read is down. */}
+        <p className={styles.help}>
+          Past goals is different: it is used all the time, not only as a
+          fallback. The fundraiser page only ever reports the goal it is on now,
+          so raising the goal there would wipe out the one that was met. This
+          list is what keeps it, and every figure in it below the current goal
+          gets a mark on the bar.
         </p>
 
         {reading ? (
@@ -317,6 +422,35 @@ export default function AdminPage() {
               disabled={saving || reading}
             />
           </label>
+
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>Past goals (USD)</span>
+            {/* Maintained by the form and editable anyway. Publishing a changed
+                goal appends the outgoing one; this box is how a wrong entry
+                gets taken back out. */}
+            <input
+              className={styles.input}
+              type="text"
+              value={pastGoals}
+              onChange={(event) => setPastGoals(event.target.value)}
+              placeholder="none yet"
+              disabled={saving || reading}
+            />
+          </label>
+        </div>
+
+        {/* Says what Publish is about to file, before it files it. The goal
+            moving is rare and consequential — it is the one edit here that
+            changes what the bar has drawn in the past, not just what it draws
+            now — so it should not happen as a silent side effect of a number
+            changing in a box. */}
+        <div aria-live="polite">
+          {goalWillBeFiled !== null && (
+            <p className={styles.muted}>
+              Publishing will record {formatUsd(goalWillBeFiled)} as a past goal
+              and mark it on the bar.
+            </p>
+          )}
         </div>
 
         <button type="submit" className={styles.save} disabled={saving || reading}>

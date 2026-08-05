@@ -12,6 +12,14 @@
  * read — and neither should reach a visitor as anything other than a slightly
  * older number.
  *
+ * The record is also read on the way past, not only when the live read fails,
+ * because it holds one thing the live endpoint does not have: the goals this
+ * campaign declared before the current one. GoFundMe Pro reports the goal in
+ * force today, so without this the day the goal is raised is the day the goal
+ * that was met stops existing. Both reads go out together and the live figures
+ * still win outright — see `withPastGoals` in lib/fundraiser, which moves the
+ * history across and touches neither number.
+ *
  * Absent, unreachable and malformed all answer 200 with `total: null` at the
  * end of that chain, because to every caller they mean the same thing: there
  * is no total to show. A 5xx here would be a broken masthead on the home page
@@ -19,7 +27,8 @@
  *
  * Both reads are one request each, at most once per cache window for the whole
  * site. Nothing here runs per visitor, which is the only polite way to read
- * somebody else's endpoint.
+ * somebody else's endpoint — and the second read is our own PDS, which is the
+ * one of the two we are entitled to lean on.
  */
 
 import { NextResponse } from 'next/server';
@@ -31,6 +40,8 @@ import {
   parseFundraiserRecord,
   parseLiveFundraiser,
   recordToTotal,
+  withPastGoals,
+  type FundraiserRecord,
   type FundraiserTotal,
 } from '@/lib/fundraiser';
 import { FUNDRAISER_NSID } from '@/lib/oauth/scopes';
@@ -101,8 +112,14 @@ async function readLive(): Promise<FundraiserTotal | null> {
   }
 }
 
-/** The hand-published record, or null. */
-async function readRecord(): Promise<FundraiserTotal | null> {
+/**
+ * The hand-published record, or null.
+ *
+ * Returns the record rather than a total, because the two things this route
+ * wants from it are wanted on different paths: the figures only when the live
+ * read failed, the goal history always.
+ */
+async function readRecord(): Promise<FundraiserRecord | null> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
@@ -116,8 +133,7 @@ async function readRecord(): Promise<FundraiserTotal | null> {
     // `getRecord` returns null for a missing record, an unreachable PDS or a
     // response that is not shaped like one; `parseFundraiserRecord` returns
     // null for a body that is.
-    const parsed = parseFundraiserRecord(record?.value);
-    return parsed === null ? null : recordToTotal(parsed);
+    return parseFundraiserRecord(record?.value);
   } catch (error) {
     console.error('Fundraiser: record read failed:', error);
     return null;
@@ -127,16 +143,23 @@ async function readRecord(): Promise<FundraiserTotal | null> {
 }
 
 export async function GET() {
-  const live = await readLive();
+  // Together rather than in sequence. The live read is the slow one — somebody
+  // else's server, five second ceiling — and running our own PDS read after it
+  // would add its latency to a page load for a list of old goals.
+  const [live, record] = await Promise.all([readLive(), readRecord()]);
+
+  // The live figures win whole; the record contributes only the goal history,
+  // which is the one thing the live endpoint does not carry. A record that is
+  // missing or unreadable simply means no marks on the track.
   if (live !== null) {
-    return NextResponse.json({ total: live }, { headers: { 'Cache-Control': CACHE_CONTROL } });
+    return NextResponse.json(
+      { total: withPastGoals(live, record?.pastGoalsUsd ?? []) },
+      { headers: { 'Cache-Control': CACHE_CONTROL } },
+    );
   }
 
-  // Only reached when the live read failed, so the second request costs
-  // nothing on the path everybody is actually on.
-  const record = await readRecord();
   return NextResponse.json(
-    { total: record },
+    { total: record === null ? null : recordToTotal(record) },
     { headers: { 'Cache-Control': FALLBACK_CACHE_CONTROL } },
   );
 }
