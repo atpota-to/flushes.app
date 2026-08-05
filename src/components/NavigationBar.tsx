@@ -15,12 +15,21 @@ import { blowBubbles } from '@/lib/soap';
 import { isAbortError } from '@/lib/fetch-json';
 import { ADMIN_DID, ASK_CTA, TRANS_FLAG } from '@/lib/fundraiser';
 
-/** The fixed destinations, in bar order. Profile is appended when signed in. */
+/**
+ * The fixed destinations, in bar order. Profile is appended when signed in.
+ *
+ * Settings is in the fixed list rather than behind a session, unlike Profile
+ * and Admin: everything on it works signed out — theme, sound, both palettes
+ * and the swipe pair are all stored in the browser — and signing in adds
+ * syncing rather than the settings themselves. Last, because it is the one
+ * destination somebody goes to on purpose having already decided to.
+ */
 const DESTINATIONS = [
   { href: '/', label: 'Feed' },
   { href: '/stats', label: 'Stats' },
   { href: '/shortcut', label: 'Shortcut' },
   { href: '/about', label: 'About' },
+  { href: '/settings', label: 'Settings' },
 ];
 
 export default function NavigationBar() {

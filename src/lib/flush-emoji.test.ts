@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FLUSH_EMOJIS, isAllowedEmoji, randomFlushEmoji } from './flush-emoji';
+import {
+  FLUSH_EMOJIS,
+  FLUSH_EMOJI_LABELS,
+  isAllowedEmoji,
+  randomFlushEmoji,
+} from './flush-emoji';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -7,6 +12,33 @@ afterEach(() => {
 
 /** Force a specific draw, so the mapping from roll to emoji can be pinned down. */
 const rolling = (value: number) => vi.spyOn(Math, 'random').mockReturnValue(value);
+
+describe('FLUSH_EMOJIS', () => {
+  it('holds no duplicates', () => {
+    // Both pickers key their chips on the glyph, so a repeat is two React
+    // children with one key — and in the settings grid it would be one checkbox
+    // driving two rows. Easy to introduce by hand in a list this long and
+    // invisible on screen, since the two copies sit in different groups.
+    const seen = new Map<string, number>();
+    for (const emoji of FLUSH_EMOJIS) {
+      seen.set(emoji, (seen.get(emoji) ?? 0) + 1);
+    }
+
+    expect([...seen].filter(([, count]) => count > 1)).toEqual([]);
+  });
+
+  it('is made of single graphemes with a spoken name each', () => {
+    // The lexicon caps `emoji` at one grapheme, so a two-grapheme entry here is
+    // a record the PDS would reject at write time rather than a rendering
+    // quirk. ZWJ sequences (🏳️‍⚧️, 😶‍🌫️) are one grapheme and pass.
+    const segmenter = new Intl.Segmenter('en', { granularity: 'grapheme' });
+
+    for (const emoji of FLUSH_EMOJIS) {
+      expect([...segmenter.segment(emoji)]).toHaveLength(1);
+      expect(FLUSH_EMOJI_LABELS[emoji]?.length).toBeGreaterThan(0);
+    }
+  });
+});
 
 describe('randomFlushEmoji', () => {
   it('only ever returns an emoji the writer accepts', () => {

@@ -9,10 +9,37 @@
  * the record that got stored rather than merely changing what was displayed.
  */
 
+/**
+ * The palette, in the order the dial is wound in.
+ *
+ * Grouped rather than chronological, and the grouping is the whole of the
+ * ordering rule: the dial shows five emoji at a time, so what sits either side
+ * of the one under the lens is most of what anybody browsing ever sees.
+ * Appending each new arrival to the end would have left the faces scattered
+ * through four separate runs — and a set this size is navigable only if turning
+ * the dial a little lands you somewhere related.
+ *
+ * Nothing persists an index into this array. Stored records carry the glyph
+ * itself, so a regroup is a change to what the dial looks like and to nothing
+ * else; the two stats routes that index it are building mock data for local
+ * development.
+ */
 export const FLUSH_EMOJIS = [
-  '🚽', '🧻', '💩', '💨', '🚾', '🧼', '🪠', '🚻', '🩸', '💧', '💦', '😌',
-  '😣', '🤢', '🤮', '🥴', '😮‍💨', '😳', '😵', '🌾', '🍦', '📱', '📖', '💭',
-  '1️⃣', '2️⃣', '🟡', '🟤', '🏳️‍⚧️', '⚧️',
+  // The room and what is in it.
+  '🚽', '🧻', '💩', '💨', '🚾', '🧼', '🪠', '🚻', '🫧',
+  // Signage, and reasons to keep the door shut.
+  '📵', '🆘', '☣️', '🦠',
+  // Fluids, and one that is not.
+  '🩸', '💧', '💦', '💥',
+  // How it is going.
+  '😌', '😣', '🤢', '🤮', '🥴', '😮‍💨', '😳', '😵',
+  '🥵', '🥶', '🫨', '🫩', '🫪', '🫡', '🤠', '😶‍🌫️',
+  // What you took in with you.
+  '🌾', '🍦', '☕️', '🫐', '🍑', '🍌', '📱', '📖', '💭',
+  // Numbers, then round things.
+  '1️⃣', '2️⃣', '🟡', '🟤', '🌝', '🌚', '🌞',
+  // Flags.
+  '🏳️‍⚧️', '⚧️', '🏳️‍🌈', '🏳️',
 ] as const;
 
 export type FlushEmoji = (typeof FLUSH_EMOJIS)[number];
@@ -33,9 +60,18 @@ export const DEFAULT_FLUSH_EMOJI: FlushEmoji = '🚽';
  *
  * The palette is untouched — `FLUSH_EMOJIS` is still the order the dial is wound
  * in, all this moves is where it is pointing when the sheet opens.
+ *
+ * `pool` is how a preference reaches this: somebody who has turned half the
+ * palette off in /settings should not be started on one of the halves they
+ * turned off. An empty pool cannot be drawn from, and rather than throw at the
+ * one call site that opens a composer, it falls back to the default — which is
+ * also what the settings page's own "keep at least one" rule makes unreachable.
  */
-export function randomFlushEmoji(): FlushEmoji {
-  return FLUSH_EMOJIS[Math.floor(Math.random() * FLUSH_EMOJIS.length)];
+export function randomFlushEmoji(
+  pool: readonly FlushEmoji[] = FLUSH_EMOJIS,
+): FlushEmoji {
+  if (pool.length === 0) return DEFAULT_FLUSH_EMOJI;
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 const EMOJI_SET: ReadonlySet<string> = new Set(FLUSH_EMOJIS);
@@ -98,4 +134,27 @@ export const FLUSH_EMOJI_LABELS: Record<FlushEmoji, string> = {
   '🟤': 'Brown circle',
   '🏳️‍⚧️': 'Transgender flag',
   '⚧️': 'Transgender symbol',
+  '🫧': 'Bubbles',
+  '📵': 'No mobile phones',
+  '🆘': 'SOS button',
+  '☣️': 'Biohazard',
+  '🦠': 'Microbe',
+  '💥': 'Collision',
+  '🥵': 'Hot face',
+  '🥶': 'Cold face',
+  '🫨': 'Shaking face',
+  '🫩': 'Face with bags under eyes',
+  '🫪': 'Distorted face',
+  '🫡': 'Saluting face',
+  '🤠': 'Cowboy hat face',
+  '😶‍🌫️': 'Face in clouds',
+  '☕️': 'Hot beverage',
+  '🫐': 'Blueberries',
+  '🍑': 'Peach',
+  '🍌': 'Banana',
+  '🌝': 'Full moon face',
+  '🌚': 'New moon face',
+  '🌞': 'Sun with face',
+  '🏳️‍🌈': 'Rainbow flag',
+  '🏳️': 'White flag',
 };

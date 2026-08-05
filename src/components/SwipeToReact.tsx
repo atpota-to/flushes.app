@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState, type ReactNode } from 
 import styles from './SwipeToReact.module.css';
 import { prefersReducedMotion, tick } from '@/lib/motion';
 import { useSound } from '@/lib/sound-context';
+import { usePreferences } from '@/lib/preferences-context';
 import type { ReactionEmoji } from '@/lib/reaction-emoji';
 
 /**
@@ -31,8 +32,21 @@ const RESIST = 110;
 /** Travel at which the reaction is armed — about 85px of finger. */
 const THRESHOLD = 64;
 
-const LEFT_EMOJI: ReactionEmoji = '🧻';
-const RIGHT_EMOJI: ReactionEmoji = '🪠';
+/**
+ * Which glyph each direction leaves.
+ *
+ * A setting now — see `DEFAULT_SWIPE_LEFT` / `DEFAULT_SWIPE_RIGHT`, which are
+ * the two this shipped with and remain the answer for anybody who never opens
+ * /settings. It is the setting most worth having of the lot: this gesture is
+ * two of the fifty-five reactions bound to the only input on the row, so the
+ * pair being *yours* is the difference between a shortcut and somebody else's
+ * shortcut.
+ *
+ * Deliberately not filtered against the hidden-emoji lists. Choosing one here
+ * is a more specific act than leaving it in a palette, and a swipe that quietly
+ * stopped working because of a change made on a different screen would be the
+ * hardest kind of setting to debug from the outside.
+ */
 
 /**
  * Remembers that this device has been shown that rows can be swiped.
@@ -101,6 +115,9 @@ export default function SwipeToReact({
   onUnreact,
 }: SwipeToReactProps) {
   const { play } = useSound();
+  const { preferences } = usePreferences();
+  const LEFT_EMOJI = preferences.swipeLeftEmoji;
+  const RIGHT_EMOJI = preferences.swipeRightEmoji;
 
   const [side, setSide] = useState<Side>('left');
   const [armed, setArmed] = useState(false);

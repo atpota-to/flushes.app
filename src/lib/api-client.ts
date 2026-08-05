@@ -11,7 +11,19 @@ import type {
   ReplyRecord,
   StrongRef,
 } from './types/interactions';
-import { FLUSHING_NSID, FUNDRAISER_NSID, REACTION_NSID, REPLY_NSID } from './oauth/scopes';
+import {
+  FLUSHING_NSID,
+  FUNDRAISER_NSID,
+  PREFERENCES_NSID,
+  REACTION_NSID,
+  REPLY_NSID,
+} from './oauth/scopes';
+import {
+  PREFERENCES_RKEY,
+  parsePreferences,
+  preferencesToRecord,
+  type Preferences,
+} from './preferences';
 import {
   ADMIN_DID,
   FUNDRAISER_RKEY,
@@ -594,6 +606,98 @@ export async function listMyReactions(
   }
 
   return reactions;
+}
+
+/* -------------------------------------------------------------------------
+ * Preferences
+ *
+ * One record, rkey `self`, in the signed-in user's own repo — the same
+ * singleton shape the fundraiser total uses, and for the same reason: there is
+ * one current answer, so a `putRecord` that replaces it beats a `createRecord`
+ * that leaves a trail of superseded settings nothing knows how to order.
+ *
+ * This is the sync in "sync across devices". The browser's own copy is what
+ * the app actually reads on every render; these two functions are how that copy
+ * gets to a second device and back.
+ * ---------------------------------------------------------------------- */
+
+/**
+ * Read the settings stored in the user's repo, or null if there are none.
+ *
+ * Null is not an error and is the normal state for everybody until the first
+ * time they change a setting. It is also what a session predating
+ * `repo:im.flushing.preferences` gets — a read it is not scoped for — and that
+ * is deliberately not raised as a scope upgrade here: this runs on every page
+ * load behind the provider, and a failed *read* costs nothing but the sync,
+ * whereas surfacing it would put a "sign out and back in" prompt in front of
+ * somebody who had not asked for anything. The write path is where that
+ * conversation belongs, because that is where the user is standing in front of
+ * a switch they just flicked.
+ */
+export async function readPreferences(
+  session: OAuthSession,
+): Promise<Preferences | null> {
+  if (typeof window === 'undefined') {
+    throw new Error('API client can only be used on the client side');
+  }
+
+  try {
+    const { data } = await new Agent(session).com.atproto.repo.getRecord({
+      repo: session.sub,
+      collection: PREFERENCES_NSID,
+      rkey: PREFERENCES_RKEY,
+    });
+    return parsePreferences(data.value);
+  } catch (error) {
+    // getRecord throws RecordNotFound rather than answering empty, so "this
+    // account has never saved settings" arrives here as an exception and is
+    // the ordinary first-run path rather than something to report.
+    console.info('No stored preferences for this account yet:', error);
+    return null;
+  }
+}
+
+/**
+ * Publish the settings, stamped with the moment they were published.
+ *
+ * The returned `updatedAt` is what the caller must adopt: it is the value now
+ * written in the repo, and it is what every other device will compare against.
+ * A caller that kept its own timestamp instead would hold a record claiming a
+ * different age from the one that exists, and the next device to sync would
+ * resolve the conflict against a number nobody wrote.
+ *
+ * Stamped here rather than taken from the caller for the same reason the
+ * fundraiser's is: it means "when this was published", and the only honest
+ * answer to that is now.
+ */
+export async function writePreferences(
+  session: OAuthSession,
+  prefs: Preferences,
+): Promise<string> {
+  if (typeof window === 'undefined') {
+    throw new Error('API client can only be used on the client side');
+  }
+
+  const updatedAt = new Date().toISOString();
+
+  try {
+    await new Agent(session).com.atproto.repo.putRecord({
+      repo: session.sub,
+      collection: PREFERENCES_NSID,
+      rkey: PREFERENCES_RKEY,
+      record: { $type: PREFERENCES_NSID, ...preferencesToRecord(prefs, updatedAt) },
+    });
+  } catch (error) {
+    console.error('Failed to write preferences:', error);
+    // Every session issued before this collection joined SCOPE lands here, so
+    // this is the expected path for existing users rather than an edge case.
+    // rethrowWrite turns it into SCOPE_UPGRADE_REQUIRED, which /settings
+    // explains in place — the settings themselves have already been applied
+    // and stored locally by the time this runs.
+    rethrowWrite(error);
+  }
+
+  return updatedAt;
 }
 
 /* -------------------------------------------------------------------------

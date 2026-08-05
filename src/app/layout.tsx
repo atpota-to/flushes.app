@@ -10,6 +10,7 @@ import { AuthProvider } from '@/lib/auth-context';
 import { ThemeProvider } from '@/lib/theme-context';
 import { SoundProvider } from '@/lib/sound-context';
 import { CascadeProvider } from '@/lib/cascade-context';
+import { PreferencesProvider } from '@/lib/preferences-context';
 // From lib/theme, not lib/theme-context: this is a Server Component, and a
 // plain value imported across a 'use client' boundary arrives as a reference
 // proxy rather than the string. See the note in lib/theme.ts.
@@ -284,6 +285,13 @@ export default function RootLayout({
                 needed: silence is both the default and the safe direction to
                 be wrong in for the moment before the effect runs. */}
             <SoundProvider>
+              {/* Under both of the above, and that nesting is load-bearing
+                  rather than tidy: this provider carries the theme and sound
+                  settings to the user's other devices, which it does by
+                  reading and driving those two providers. Above them it would
+                  have nothing to read. Under AuthProvider for the same reason
+                  — the record it syncs lives in the signed-in user's repo. */}
+              <PreferencesProvider>
               {/* Owns the full-screen water a landed flush sends over the
                   page, and hands out the trigger. Renders nothing until one
                   runs. */}
@@ -302,6 +310,7 @@ export default function RootLayout({
                     sets its own measure — see the module. */}
                 <SiteFooter />
               </CascadeProvider>
+              </PreferencesProvider>
             </SoundProvider>
           </ThemeProvider>
         </AuthProvider>

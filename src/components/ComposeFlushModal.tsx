@@ -9,13 +9,13 @@ import { useSheetDialog } from '@/lib/useSheetDialog';
 import { useCompactViewport } from '@/lib/useCompactViewport';
 import EmojiDial from './EmojiDial';
 import {
-  FLUSH_EMOJIS as EMOJIS,
   FLUSH_EMOJI_LABELS,
   DEFAULT_FLUSH_EMOJI,
   randomFlushEmoji,
   toFlushEmoji,
   type FlushEmoji,
 } from '@/lib/flush-emoji';
+import { usePreferences } from '@/lib/preferences-context';
 
 /** Longest flush text we accept, counting the "is " prefix. */
 export const MAX_FLUSH_LENGTH = 59;
@@ -57,6 +57,11 @@ export default function ComposeFlushModal({
   checkBeforePost,
 }: ComposeFlushModalProps) {
   const { cascade } = useCascade();
+  // The palette as this person has it: `flushEmojis` is FLUSH_EMOJIS with
+  // anything switched off in /settings removed, and never empty. Both pickers
+  // below render from it, so hiding an emoji hides it on a phone and a laptop
+  // alike.
+  const { preferences, flushEmojis: EMOJIS } = usePreferences();
   // Stored with the "is " prefix, the way the record is written; the field
   // shows and edits only the part after it.
   const [text, setText] = useState('is ');
@@ -99,10 +104,26 @@ export default function ComposeFlushModal({
     if (!isOpen) return;
     setText('is ');
     // Drawn per open rather than per mount, so two flushes in one session start
-    // in two places on the dial.
-    setSelectedEmoji(randomFlushEmoji());
+    // in two places on the dial — unless the randomised start has been turned
+    // off, in which case this opens where it always used to. Either way the
+    // draw is from the visible palette, so a switched-off emoji is never the
+    // one waiting under the lens.
+    setSelectedEmoji(
+      preferences.randomizeFlushEmoji
+        ? randomFlushEmoji(EMOJIS)
+        : // The fixed start is 🚽 unless 🚽 is one of the ones switched off.
+          // A `value` outside the rendered set is not a cosmetic mismatch: the
+          // dial resolves it with `indexOf` and would decline to move, and the
+          // grid is a radio group where the checked radio is the only tabbable
+          // one, so nothing in it could be reached by keyboard.
+          (EMOJIS.find((emoji) => emoji === DEFAULT_FLUSH_EMOJI) ?? EMOJIS[0]),
+    );
     setError(null);
     setIsSubmitting(false);
+    // `EMOJIS` and the flag are read at the moment of opening, deliberately not
+    // watched: re-running this because a setting changed in another tab would
+    // wipe a half-typed flush.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
   /**

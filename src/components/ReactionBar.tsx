@@ -15,6 +15,7 @@ import {
   isAllowedReactionEmoji,
 } from '@/lib/reaction-emoji';
 import type { ReactionEmoji } from '@/lib/reaction-emoji';
+import { usePreferences } from '@/lib/preferences-context';
 import type { InteractionCounts, StrongRef } from '@/lib/types/interactions';
 import { Skeleton } from './Skeleton';
 import styles from './ReactionBar.module.css';
@@ -121,6 +122,9 @@ export default function ReactionBar({
   children = null,
   showPicker = true,
 }: ReactionBarProps) {
+  const { preferences, reactionEmojis } = usePreferences();
+  const allowedByPreference = new Set<string>(reactionEmojis);
+
   const popoverId = useId();
   const reelId = useId();
   const [open, setOpen] = useState(false);
@@ -240,15 +244,36 @@ export default function ReactionBar({
    * more" would be one they could not remove without first knowing to go
    * looking for it.
    */
+  /**
+   * The set this reel may draw from, once /settings has had its say.
+   *
+   * Switching an emoji off takes it out of the picker, but not out of a flush
+   * that has already collected it, and not out of your own reaction. Both
+   * exceptions are about the numbers staying honest rather than about the
+   * palette: the summary line counts every reaction on the flush, so a tally
+   * with no button under it would leave the reel adding up to less than the
+   * total it prints — and pressing your own again is how you take it back, so
+   * hiding that one would strand a reaction with no way to remove it.
+   */
+  const offered: readonly ReactionEmoji[] =
+    preferences.hiddenReactionEmojis.length === 0
+      ? REACTION_EMOJIS
+      : REACTION_EMOJIS.filter(
+          (emoji) =>
+            allowedByPreference.has(emoji) ||
+            (emojiCounts.get(emoji) ?? 0) > 0 ||
+            emoji === mineEmoji,
+        );
+
   const visibleEmojis: readonly ReactionEmoji[] = expanded
-    ? REACTION_EMOJIS
-    : REACTION_EMOJIS.filter(
+    ? offered
+    : offered.filter(
         (emoji) =>
           QUICK_REACTION_EMOJIS.includes(emoji) ||
           (emojiCounts.get(emoji) ?? 0) > 0 ||
           emoji === mineEmoji,
       );
-  const hiddenCount = REACTION_EMOJIS.length - visibleEmojis.length;
+  const hiddenCount = offered.length - visibleEmojis.length;
 
   // Picking a reaction takes the popover away, so focus has to be put back on
   // the control that opened it or it falls to <body>.
@@ -435,7 +460,7 @@ export default function ReactionBar({
         aria-label={
           expanded
             ? 'Show fewer reactions'
-            : `Show all ${formatCount(REACTION_EMOJIS.length)} reactions`
+            : `Show all ${formatCount(offered.length)} reactions`
         }
         className={`${styles.emojiButton} ${styles.moreButton}`}
         onClick={() => setExpanded((wasExpanded) => !wasExpanded)}

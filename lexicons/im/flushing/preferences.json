@@ -1,0 +1,64 @@
+{
+  "lexicon": 1,
+  "id": "im.flushing.preferences",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A user's Flushes preferences, so that a choice made on one device is the same choice on the next. One record per repo.",
+      "key": "literal:self",
+      "record": {
+        "type": "object",
+        "required": ["updatedAt"],
+        "properties": {
+          "hiddenFlushEmojis": {
+            "type": "array",
+            "description": "Emoji to leave out of the flush composer's picker. Absent means none are hidden. Stored as what to hide rather than what to show, so emoji added to the palette later appear without every existing record having to be rewritten.",
+            "maxLength": 256,
+            "items": { "type": "string", "maxGraphemes": 1, "maxLength": 32 }
+          },
+          "hiddenReactionEmojis": {
+            "type": "array",
+            "description": "Emoji to leave out of the reaction picker. Absent means none are hidden.",
+            "maxLength": 256,
+            "items": { "type": "string", "maxGraphemes": 1, "maxLength": 32 }
+          },
+          "randomizeFlushEmoji": {
+            "type": "boolean",
+            "description": "Start the flush composer's picker on a different emoji each time it opens, rather than always the same one."
+          },
+          "randomizeReactionEmoji": {
+            "type": "boolean",
+            "description": "Start the reaction dial on a different emoji each time it opens."
+          },
+          "swipeLeftEmoji": {
+            "type": "string",
+            "maxGraphemes": 1,
+            "maxLength": 32,
+            "description": "The reaction a leftward swipe on a feed row leaves."
+          },
+          "swipeRightEmoji": {
+            "type": "string",
+            "maxGraphemes": 1,
+            "maxLength": 32,
+            "description": "The reaction a rightward swipe on a feed row leaves."
+          },
+          "theme": {
+            "type": "string",
+            "knownValues": ["light", "dark"],
+            "maxLength": 16,
+            "description": "Which palette the site is drawn in."
+          },
+          "sound": {
+            "type": "boolean",
+            "description": "Whether the app is allowed to make noise."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "datetime",
+            "description": "When these preferences were last changed. Two devices resolve a disagreement by taking the later one."
+          }
+        }
+      }
+    }
+  }
+}
