@@ -57,14 +57,22 @@
 
 /* ==========================================================================
    Identity
-   On a phone the header sits on the page ground, which is what lets the
-   avatar's white --halo ring read as a ring. From 768 up it becomes a --panel
-   tile like the sections under it — see that breakpoint for what has to change
-   inside it when the ground goes from blue to white, and for why the split only
-   happens at that width.
+   Two cards: who this is, and the dial of when they flush. Stacked on a phone,
+   side by side from 1080.
+
+   On a phone the identity is not a card at all — it sits on the page ground,
+   which is what lets the avatar's white --halo ring read as a ring. From 768 up
+   it becomes a --panel tile like the sections under it; see that breakpoint for
+   what has to change inside it when the ground goes from blue to white, and for
+   why the split only happens at that width.
    ========================================================================== */
 
+/* The row, not a surface: the entrance is here so both cards arrive on one
+   beat rather than springing in one after the other. */
 .profileHeader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
   margin-bottom: var(--space-6);
   animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
 }
@@ -73,6 +81,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  min-width: 0;
 }
 
 /* Avatar beside the name. The API has always returned an avatar; nothing
@@ -1437,6 +1446,11 @@
    768px — tablet
    ========================================================================== */
 @media (min-width: 768px) {
+  .profileHeader {
+    margin-bottom: var(--space-7);
+    gap: var(--space-6);
+  }
+
   /* The identity becomes a tile here, in the same shape as .statsSection below
      it: --r-xl, --sh-3, --space-6 of padding. On the phone it stays on the page
      ground, where a card would cost --space-6 a side of the ~360px it has and
@@ -1447,12 +1461,24 @@
 
      Everything white inside it has to stop being white — see the two fill
      rules below. */
-  .profileHeader {
-    margin-bottom: var(--space-7);
+  .profileInfo {
     padding: var(--space-6);
     border-radius: var(--r-xl);
     background-color: var(--panel);
     background-image: var(--sheen);
+    box-shadow: var(--sh-3);
+  }
+
+  /* The dial card, matched to the tile it stands next to. It brings the shape
+     every other card on this page wears — --r-lg on --sh-2 — which is right
+     where it stacks under the identity on a phone and wrong beside a --r-xl
+     tile on a hard 6px offset: two cards side by side with different corners
+     and different depths read as a mistake rather than as a pair. Two classes
+     to outrank the component's own single-class .card, for the same reason
+     .donorBadge needs two. */
+  .profileHeader .rhythm {
+    padding: var(--space-6);
+    border-radius: var(--r-xl);
     box-shadow: var(--sh-3);
   }
 
@@ -1608,58 +1634,36 @@
     grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
   }
 
-  /* The identity tile, laid out as a header rather than as three columns.
-     The bio used to be a middle column between the name and the off-site
-     links, which gave it the narrowest measure on the widest screen and read as
-     a stray column of text rather than as the account's description. It now
-     runs under the top row at a proper measure, which is the shape every
-     profile the reader has ever seen has.
+  /* The header becomes a row: the identity tile, and the dial beside it.
+     Everything inside the identity tile stays a column — name, bio, links, in
+     that order and reading order both.
 
-         ┌──────────────────────────────────────────────┐
-         │  (o)  Display name        [Anisota][Bluesky] │
-         │       @handle  pronouns                      │
-         │                                              │
-         │  The bio, at up to 68ch.                     │
-         └──────────────────────────────────────────────┘
+         ┌────────────────────────────────┐  ┌──────────────┐
+         │  (o)  Display name             │  │ 🕐 Daily …   │
+         │       @handle  pronouns        │  │      ╱│╲     │
+         │                                │  │   ──( 9pm )──│
+         │  The bio, at up to 68ch.       │  │      ╲│╱     │
+         │                                │  │              │
+         │  View account on [A] or [B]    │  │ your zone    │
+         └────────────────────────────────┘  └──────────────┘
 
-     A grid, unlike the wrapping row this replaces, because the links have to
-     sit at the far end of the FIRST row — a flex row puts them after the bio or
-     needs `order` to say otherwise, and `order` moves them for the screen
-     reader too.
-
-     Only the top row is placed. The bio and the error line are both
-     conditional, so they are left to auto-placement: an item with a definite
-     column and an automatic row takes the first row it fits in, which is never
-     the full row above it, and a row that has no item in it is never created —
-     no empty track, and no row-gap under a profile with no bio. Naming areas
-     for them would leave both behind. */
-  .profileInfo {
+     20rem for the dial: enough for a ~220px clock face inside --space-6 of
+     padding on each side, and narrow enough that the bio next to it still gets
+     the full 68ch measure at 1080. `stretch` is the grid default and is what is
+     wanted — the two cards square off at the taller one's height, and the dial
+     centres itself in whatever it is given (see .plot in DailyRhythm). */
+  .profileHeader {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--space-5) var(--space-6);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+    gap: var(--space-6);
   }
 
-  .identity {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  .externalLinks {
-    grid-column: 2;
-    grid-row: 1;
-    justify-self: end;
-  }
-
-  /* min-width: 0 for the same reason .activityCards' tracks are minmax(0, 1fr):
-     a grid item's automatic minimum is its min-content width, and a bio can
-     hold a 250-character URL with nothing to break it on. Without this the
-     tile would refuse to be narrower than that word and take the page sideways
-     with it. */
-  .smallError,
-  .description {
+  /* The crawl failed, so the dial was not rendered and the tile has the row to
+     itself rather than sitting in the left two-thirds of one with a hole beside
+     it. `:only-child` is exact here — the header holds these two and nothing
+     else — and it costs no state in the page that renders them. */
+  .profileInfo:only-child {
     grid-column: 1 / -1;
-    min-width: 0;
   }
 
   /* Back in a single column at this width: the left rail is ~27rem, and four

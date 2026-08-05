@@ -24,6 +24,7 @@ import StreakBadge from '@/components/StreakBadge';
 import DonorBadge from '@/components/DonorBadge';
 import ContributionGraph from '@/components/ContributionGraph';
 import AchievementGrid from '@/components/AchievementGrid';
+import DailyRhythm from '@/components/DailyRhythm';
 import { useSoapTap } from '@/lib/useSoapTap';
 import FlushBuddies from '@/components/FlushBuddies';
 import { computeAchievements } from '@/lib/achievements';
@@ -35,6 +36,7 @@ import {
   type ActivityChart,
   type ChartGranularity,
 } from '@/lib/activity-chart';
+import { buildDayRhythm, type DayRhythm } from '@/lib/day-rhythm';
 import { daysInGraphWindow } from '@/lib/contribution-graph';
 import { isAllowedEmoji } from '@/lib/flush-emoji';
 import { milestoneFor } from '@/lib/milestones';
@@ -391,6 +393,17 @@ export default function ProfilePage() {
   const [profileError, setProfileError] = useState<string | null>(null);
   const [flushesPerDay, setFlushesPerDay] = useState<number>(0);
   const [chart, setChart] = useState<ActivityChart | null>(null);
+  /**
+   * The dial beside the identity: this account's flushes by hour of the day.
+   *
+   * Held as the built object rather than as the raw hours, so the page never
+   * has to hand the component a shape it might have to guess at, and computed
+   * from the crawl in the reader's own timezone — see lib/day-rhythm for why
+   * not from the index's `hourHistogram`, which is UTC and is the achievements'
+   * to read. Lazily initialised: `buildDayRhythm([])` is cheap, but not on
+   * every render of a page that re-renders once per hundred crawled records.
+   */
+  const [rhythm, setRhythm] = useState<DayRhythm>(() => buildDayRhythm([]));
   const [emojiStats, setEmojiStats] = useState<EmojiStat[]>([]);
   const [rollUpData, setRollUpData] = useState<RollUpData | null>(null);
   const {
@@ -1083,6 +1096,7 @@ export default function ProfilePage() {
       setVisibleCount(FEED_PAGE_SIZE);
       setRollUpData(null);
       setChart(null);
+      setRhythm(buildDayRhythm([]));
       setEmojiStats([]);
       setFlushesPerDay(0);
       // Clearing the DID is what retires the previous profile's stats: the
@@ -1337,6 +1351,13 @@ export default function ProfilePage() {
         .sort((a, b) => b.count - a.count);
 
       setEmojiStats(emojiStats);
+
+      // The dial in the header. Built from every dated flush rather than from
+      // the roll-up's year, because it is a picture of the account's habits and
+      // not of one calendar year — and unconditionally, since an account with
+      // nothing to plot gets a dial that says so rather than a stale one from
+      // the profile before it.
+      setRhythm(buildDayRhythm(datedEntries.map(({ date }) => date)));
 
       // Calculate statistics and chart data
       if (datedEntries.length > 0) {
@@ -1606,10 +1627,9 @@ export default function ProfilePage() {
             <p className={`${styles.description} font-regular`}>{profileData.description}</p>
           )}
 
-          {/* Last in the source, and last in the column on a phone, where this
-              is a footer under the bio. The desktop tile lifts it to the top
-              right of the identity row by grid placement rather than by `order`
-              — see .externalLinks — so the reading order stays the one below. */}
+          {/* Last, under the bio, at every width. It reads as the footer of the
+              card — where to go to see this person somewhere that is not here —
+              and a footer belongs at the bottom. */}
           <div className={styles.externalLinks}>
             View account on{' '}
             <a
@@ -1631,6 +1651,15 @@ export default function ProfilePage() {
             </a>
           </div>
         </div>
+
+        {/* The identity tile's companion, and the second half of the header row
+            at 1080. Not rendered when the crawl failed: it would have nothing
+            to draw and would say "no flushes to plot yet" about somebody whose
+            flushes we simply could not read. The tile beside it spans the whole
+            row on its own when that happens — see .profileInfo:only-child. */}
+        {!error && (
+          <DailyRhythm rhythm={rhythm} loading={loading} className={styles.rhythm} />
+        )}
       </div>
 
       {error && <div className={styles.error}>{error}</div>}
