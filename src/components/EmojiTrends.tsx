@@ -19,7 +19,7 @@ const DEFAULT_LIMIT = 8;
  * Fewer placeholder rows than the default limit, on purpose: the list grows
  * downwards into its real length rather than reflowing what has already been
  * read, which is the same trade `AchievementGrid` makes with six tiles standing
- * in for fifteen badges.
+ * in for the full badge grid.
  */
 const SKELETON_ROWS = 5;
 

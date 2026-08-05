@@ -12,8 +12,9 @@ interface AchievementGridProps {
 }
 
 /** How many placeholder tiles stand in while the stats request is out. Six is
- *  roughly a full first screen of the grid, so the swap to fifteen real badges
- *  grows the section downwards rather than reflowing what is already read. */
+ *  roughly a full first screen of the grid, so the swap to the real badges —
+ *  fifty of them, most of them locked for most people — grows the section
+ *  downwards rather than reflowing what is already read. */
 const SKELETON_TILES = 6;
 
 /**
