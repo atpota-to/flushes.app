@@ -161,6 +161,40 @@ both a milestone and a donor's wears two, and `secondStickerPlacementFor` in
 time, and avoiding the same *slot* is not enough when three of the five hang off
 the same edge.
 
+They are also thanked by name, in four places, all of them the same
+`DonorThanks` component with a different number of people in it. Two of those
+are a short row at the foot of the fundraiser bar — inside the card, under the
+donate button, centred like everything else in it, on the home masthead and on
+/donate. `FundraiserBar` draws it when it is given a `donorsHref` and not
+otherwise, which is why /stats and the navigation panel carry the same bar
+without one. The other two are the full list, in a section on /donate and on
+/about.
+
+The short rows are capped at four with a "+2 more" that goes to the full list
+rather than to the fundraiser — a thank-you that turns into a second ask is not
+a thank-you, and every one of those surfaces has already spent its one ask on
+the control above. Four rather than five because five name chips fill the bar's
+34rem line exactly and left the counter on a row by itself.
+
+**The order is shuffled per page load**, which is why the cap does not quietly
+pick favourites: with six marked and four shown, any fixed order leaves the same
+two people off the home page forever. The shuffle is in `useDonors` — once, when
+the response lands, so it is one order per load shared by every surface on the
+page rather than something a component redraws on each render. Nothing shuffles
+on the server: `getServerSnapshot` is the loading state through hydration, so a
+random order can never be what makes the two renders disagree. The route still
+answers newest first, because that is a fact about the records and its response
+is cached for everybody.
+
+The heading over the full list is followed by a sentence thanking everybody who
+gave, public or anonymous — not everybody on the list. That line is
+load-bearing: this app cannot know who donated, plenty of people gave without
+any of it reaching a record here, and without the sentence a wall of six names
+implies a fundraiser with six donors. It deliberately does not say the people
+named asked to be named; that is the rule `/admin` holds itself to when it
+writes a record, and it is not a claim to make on somebody else's behalf in
+public.
+
 **Where the fact comes from is the whole design.** This app never learns who
 donated: the boundary is in the header of `src/lib/donations.ts` and it did not
 move for this. A record exists because a person said they gave and asked to be
@@ -175,13 +209,20 @@ become a public claim about a stranger.
 app reads is filled by the shared consumer described above, because those
 collections are written by hundreds of accounts to hundreds of servers. This one
 is written by one account to one server, which is a `listRecords` call:
-`/api/donors` makes it, caches for five minutes at the edge, and answers with
-the DIDs alone. A Postgres mirror would be a copy this repo cannot write, could
-only ever be staler than the record it copied, and would fail by leaving a badge
-on somebody who had since been unmarked — the same lesson as the deleted
+`/api/donors` makes it and caches for five minutes at the edge. A Postgres
+mirror would be a copy this repo cannot write, could only ever be staler than
+the record it copied, and would fail by leaving a badge on somebody who had
+since been unmarked — the same lesson as the deleted
 `scripts/firehose-worker.mjs`.
 
-The browser fetches that list once per page load and shares it (`src/lib/
+That route answers two questions at once. `dids` is the set behind the badge and
+the sticker, where membership is the whole question. `donors` is the same people
+with a handle, a display name and an avatar, newest first, for the surfaces that
+name them — hydrated from the AppView server-side, so the profile lookup happens
+once per cache window for the whole site rather than once per visitor, and only
+four fields of a profile survive `projectProfile` in `src/lib/pds.ts`.
+
+The browser fetches that response once per page load and shares it (`src/lib/
 useDonors.ts`), so a feed row answers "is this author a donor" without touching
 the network — a request per row is the shape the batch routes exist to prevent.
 

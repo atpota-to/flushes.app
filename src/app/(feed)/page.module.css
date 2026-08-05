@@ -179,12 +179,25 @@
    around by composer state.
    ========================================================================== */
 
+/* Centres whichever control is in it. Both of them are capped, so above the
+   cap this is what puts them in the middle of the column. */
 .composerSlot {
+  display: flex;
+  justify-content: center;
   margin-bottom: var(--space-6);
 }
 
+/* The bar's measure, and for the same reason `.cta` inside the bar takes it:
+   above about 34rem a pill stops reading as a button and starts reading as a
+   banner. The column is 44rem from 1080px up, so without the cap this was
+   160px wider than the fundraiser bar directly above it — the widest thing in
+   the masthead, for a two-word label.
+
+   Full width below the cap, which is a phone, where a primary action that
+   spans the screen is exactly right. */
 .composeTrigger {
   width: 100%;
+  max-width: 34rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -212,7 +225,13 @@
    the label and nothing else moves.
    ========================================================================== */
 
-/* An <a>, so it gets the squish recipe spelled out rather than inherited. */
+/* An <a>, so it gets the squish recipe spelled out rather than inherited.
+
+   `.signedOutButton` takes the compose trigger's own width below, because the
+   note above this block says signing in should change the label and nothing
+   else — and until now it did not: a centred shrink-wrapped pill became a
+   full-width bar, which is the top of the page rearranging itself around the
+   one event this slot exists for. */
 .signedOutButton,
 .loginButton {
   background-image: var(--cap);
@@ -247,9 +266,13 @@
   animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
 }
 
-.composerSlot:has(> .signedOutButton) {
-  display: flex;
-  justify-content: center;
+/* The same box as .composeTrigger, so the swap is a label and a height and
+   nothing more. The height differs on purpose: 44px is the tap minimum and is
+   right for a way in, where 56px is the weight the page's primary action
+   carries. */
+.signedOutButton {
+  width: 100%;
+  max-width: 34rem;
 }
 
 .signedOutButton:hover,

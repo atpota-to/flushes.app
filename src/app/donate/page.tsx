@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import styles from './donate.module.css';
+import DonorThanks from '@/components/DonorThanks';
 import FundraiserBar from '@/components/FundraiserBar';
+import { DONOR_WALL_HEADING, DONOR_WALL_LEAD } from '@/lib/donors';
 import { siteOrigin } from '@/lib/site-url';
 import {
   ASK,
@@ -93,8 +95,10 @@ export default function DonatePage() {
             restoring the feature rather than a follow-up. */}
 
         {/* No href: a page does not send you to itself, and the button above
-            is this surface's one ask. */}
-        <FundraiserBar />
+            is this surface's one ask. `donorsHref` still puts the short donor
+            row at the foot of the bar, pointing down the page at the full list
+            rather than out to the fundraiser. */}
+        <FundraiserBar donorsHref="#donors" width="full" />
       </section>
 
       <section className={styles.section}>
@@ -314,6 +318,18 @@ export default function DonatePage() {
           </li>
         </ol>
 
+      </section>
+
+      {/* Everybody the site has a donor record for, in full.
+       *
+       * Here rather than at the foot of the page: the two cards below it are
+       * about who the money reaches and how to check them out, which is what
+       * somebody still deciding reads, and a thank-you at the very bottom would
+       * sit under the way out. The id is what the two capped rows link to. */}
+      <section className={styles.section} id="donors">
+        <h2>{DONOR_WALL_HEADING}</h2>
+        <p>{DONOR_WALL_LEAD}</p>
+        <DonorThanks />
       </section>
 
       <section className={styles.section}>

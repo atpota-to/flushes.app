@@ -628,6 +628,117 @@ export async function resolveDidToHandleCached(
   return handle;
 }
 
+/* -------------------------------------------------------------------------- */
+/* Actor profiles                                                             */
+/* -------------------------------------------------------------------------- */
+
+/** The four fields of a profile this server is willing to hold. */
+export interface ActorProfile {
+  did: string;
+  /** Absent when the AppView has no verified handle for the account. */
+  handle?: string;
+  displayName?: string;
+  /** An https avatar URL, or absent. */
+  avatar?: string;
+}
+
+/**
+ * How many actors one `getProfiles` call may name. The method's own cap.
+ */
+const PROFILES_PER_CALL = 25;
+
+/**
+ * Bluesky's sentinel for "this account's handle does not resolve".
+ *
+ * It comes back as a real value in the `handle` field, so a caller that trusts
+ * the field renders `@handle.invalid` as somebody's name. It is not a name; it
+ * is the AppView saying it does not have one.
+ */
+const UNRESOLVED_HANDLE = 'handle.invalid';
+
+/**
+ * Keep the four fields of an actor profile that this app draws, and drop the
+ * rest of the response on the floor.
+ *
+ * An allowlist, and the projection happens in the same expression that reads
+ * the body — the same rule and the same reason as `projectDonation` in
+ * lib/donations: a profile response carries a description, a banner, follower
+ * counts, labels and an indexing timestamp, none of which this app has any
+ * business holding, and the way to be sure none of it is logged by accident is
+ * for the fuller object never to exist anywhere downstream.
+ */
+function projectProfile(value: unknown): ActorProfile | null {
+  if (!isRecord(value) || typeof value.did !== 'string' || !value.did) return null;
+
+  const handle =
+    typeof value.handle === 'string' && value.handle && value.handle !== UNRESOLVED_HANDLE
+      ? value.handle
+      : undefined;
+
+  const displayName =
+    typeof value.displayName === 'string' && value.displayName.trim()
+      ? value.displayName.trim()
+      : undefined;
+
+  // Checked rather than passed through: this string ends up in an <img src>,
+  // and the one shape that must never reach one is a `javascript:` or `data:`
+  // URL. Every avatar the AppView serves is https on its own CDN.
+  const avatar =
+    typeof value.avatar === 'string' && value.avatar.startsWith('https://')
+      ? value.avatar
+      : undefined;
+
+  return {
+    did: value.did,
+    ...(handle ? { handle } : {}),
+    ...(displayName ? { displayName } : {}),
+    ...(avatar ? { avatar } : {}),
+  };
+}
+
+/**
+ * DIDs -> their public profiles, from the AppView, in batches of 25.
+ *
+ * Unauthenticated, like every other read in this file: `app.bsky.actor.
+ * getProfiles` is served to anybody by `public.api.bsky.app`, which is one of
+ * the three hosts this module can reach.
+ *
+ * A DID missing from the returned map is not an error and is the normal answer
+ * for an account the AppView has never seen, or for one whose batch failed.
+ * Callers are expected to have something else to say about that person — the
+ * donor list falls back to the handle its own record stored — because a profile
+ * lookup failing should cost an avatar, not a name.
+ *
+ * The handle from here is the AppView's, which is verified: it is the index
+ * that owns the handle namespace, and it reports `handle.invalid` rather than a
+ * claim when it cannot verify one. That is the same standard `resolveDidToHandle`
+ * applies by hand for the paths that do not go through the AppView at all.
+ */
+export async function getProfiles(
+  dids: readonly string[],
+  signal: AbortSignal,
+): Promise<Map<string, ActorProfile>> {
+  const profiles = new Map<string, ActorProfile>();
+
+  for (let start = 0; start < dids.length; start += PROFILES_PER_CALL) {
+    const batch = dids.slice(start, start + PROFILES_PER_CALL);
+    if (batch.length === 0) break;
+
+    const url = new URL(`${APPVIEW}/xrpc/app.bsky.actor.getProfiles`);
+    for (const did of batch) url.searchParams.append('actors', did);
+
+    const body = await fetchJson(url.toString(), signal);
+    if (!isRecord(body) || !Array.isArray(body.profiles)) continue;
+
+    for (const entry of body.profiles) {
+      const profile = projectProfile(entry);
+      if (profile) profiles.set(profile.did, profile);
+    }
+  }
+
+  return profiles;
+}
+
 /**
  * DID -> the https origin of that repo's personal data server, or null if
  * there isn't one we are willing to talk to.

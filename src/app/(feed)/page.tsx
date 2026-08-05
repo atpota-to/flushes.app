@@ -1843,7 +1843,10 @@ export default function Home() {
             the tagline — about 270px on a phone, which is a fine width for
             three words and a cramped one for a bar with a number at each end.
             It is a sibling instead, so it takes its own measure. */}
-        <FundraiserBar href="/donate" />
+        {/* `donorsHref` is what puts the donor row at the foot of the card —
+            inside it, rather than under it on the page ground. See the prop's
+            own note; the full list it links to is a section on /donate. */}
+        <FundraiserBar href="/donate" donorsHref="/donate#donors" />
       </header>
 
       {/* One column on phones and tablets; a sticky composer rail beside the
@@ -1873,7 +1876,12 @@ export default function Home() {
               <span className={styles.composeTriggerEmoji} aria-hidden="true">
                 🚽
               </span>
-              Post a flush
+              {/* One word, and the app's own verb. "Post a flush" is still the
+                  dialog's heading, where there is room to explain what the
+                  button opens; on the button itself, beside a toilet, the noun
+                  and the article were doing nothing the emoji and the page had
+                  not already said. */}
+              Flush
             </button>
           ) : (
             // The same shape as the compose trigger it stands in for — one
