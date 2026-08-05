@@ -14,18 +14,25 @@ interface DailyRhythmProps {
 /**
  * The dial's geometry, in viewBox units.
  *
- * A square box with the clock's centre in the middle of it. Everything below is
- * a radius from that centre, so the only thing that has to be true is
- * `LABEL_TOP + half a label` ≤ `CENTRE` — otherwise "12am" is clipped by the
- * edge of the SVG. At the sizes here that leaves about 8 units of air.
+ * A square box with the clock's centre in the middle of it, and everything
+ * below a radius from that centre. The box has to be wide enough to hold the
+ * ring AND the widest label lying beside it:
+ *
+ *     CENTRE + LABEL_R_SIDE + (width of "6am") ≤ BOX
+ *     140    + 108          + ~26              = 274 ≤ 280
+ *
+ * which is where the 280 comes from. Six units of air, and `overflow: visible`
+ * on the <svg> covers a font that sets wider than the one measured here rather
+ * than clipping the label — but a bigger .tick size wants this arithmetic run
+ * again.
  *
  * The box is deliberately not the rendered size: the CSS gives the <svg> a
- * width and the viewBox scales to it, so a 240-unit box drawn at 220px puts a
+ * width and the viewBox scales to it, so a 280-unit box drawn at 256px puts a
  * 13-unit label at just under 12px. Changing the card's width changes the type
  * size with it, which is the right behaviour for a dial and the wrong one for
  * body copy — hence nothing but the dial is drawn in here.
  */
-const BOX = 240;
+const BOX = 280;
 const CENTRE = BOX / 2;
 /** Where every spoke starts: the inner edge of the ring, and the hole the peak
  *  hour sits in. */
@@ -33,11 +40,26 @@ const INNER_R = 62;
 /** Where a full-height spoke ends. The tallest spoke of the day reaches this
  *  and nothing goes past it. */
 const OUTER_R = 100;
-/** Label radii. The sides sit closer in than the top and bottom because a
- *  label is wider than it is tall, and the box has to hold "6am" beside the
- *  ring without clipping it. */
-const LABEL_R_VERTICAL = 114;
-const LABEL_R_SIDE = 104;
+/** Air between the ring and the nearest edge of a label. */
+const LABEL_GAP = 8;
+/**
+ * Label radii, and they are radii to the label's INNER EDGE rather than to its
+ * centre — which is the whole point of the pair.
+ *
+ * The side labels are anchored `start` and `end`, so the radius is where the
+ * text begins and it cannot reach back over the ring however wide it sets. The
+ * first version put all four at their centres, which held for "12am" above a
+ * 100-unit ring and put half of "6am" straight through the 6am spoke: a label
+ * is four times wider than it is tall, so a radius that clears the ring
+ * vertically is inside it horizontally.
+ *
+ * The vertical pair stay centre-anchored — there is nothing above or below the
+ * ring for them to collide with — so their radius carries half a line of type
+ * to put their inner edge in the same place as the other two.
+ */
+const TICK_HALF_HEIGHT = 6;
+const LABEL_R_SIDE = OUTER_R + LABEL_GAP;
+const LABEL_R_VERTICAL = OUTER_R + LABEL_GAP + TICK_HALF_HEIGHT;
 /** How thick a spoke is. 24 spokes on a 62-unit inner radius are 16 units
  *  apart there, so 10 leaves a visible gap between neighbours at the tightest
  *  point of the ring. */
@@ -165,7 +187,9 @@ export default function DailyRhythm({
           <span role="status" className={styles.visuallyHidden}>
             Loading daily rhythm
           </span>
-          <Skeleton width="13.75rem" height="13.75rem" radius="var(--r-pill)" />
+          {/* The dial's own max-width, so the plot is the same height either
+              side of the fetch and the caption under it does not jump. */}
+          <Skeleton width="16rem" height="16rem" radius="var(--r-pill)" />
         </div>
       ) : (
         <div className={styles.plot}>
@@ -223,17 +247,16 @@ export default function DailyRhythm({
             })}
 
             {DIAL_LABELS.map((hour) => {
-              const at = point(
-                hour,
-                hour === 6 || hour === 18 ? LABEL_R_SIDE : LABEL_R_VERTICAL,
-              );
+              const side = hour === 6 || hour === 18;
+              const at = point(hour, side ? LABEL_R_SIDE : LABEL_R_VERTICAL);
               return (
                 <text
                   key={`label-${hour}`}
                   className={styles.tick}
                   x={at.x}
                   y={at.y}
-                  textAnchor="middle"
+                  // The side pair grow outwards from the ring — see the radii.
+                  textAnchor={hour === 6 ? 'start' : hour === 18 ? 'end' : 'middle'}
                   dominantBaseline="middle"
                 >
                   {hourLabel(hour)}
