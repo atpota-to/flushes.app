@@ -20,6 +20,24 @@ export type FlushEmoji = (typeof FLUSH_EMOJIS)[number];
 /** The emoji used when none was chosen, or when a stored one isn't recognised. */
 export const DEFAULT_FLUSH_EMOJI: FlushEmoji = '🚽';
 
+/**
+ * Where the composer's picker points when it opens.
+ *
+ * Not `DEFAULT_FLUSH_EMOJI`, deliberately. That constant's job is to stand in
+ * for a missing or unrecognised value on a record that already exists, and
+ * reusing it as the composer's starting point made it something else: whatever
+ * the picker opens on is what a flush gets unless somebody goes and changes it,
+ * so the posted emoji skewed hard to the toilet. It is worst on the dial, which
+ * shows the one under the lens and two either side and nothing else, but the
+ * grid has the same default and the same pull.
+ *
+ * The palette is untouched — `FLUSH_EMOJIS` is still the order the dial is wound
+ * in, all this moves is where it is pointing when the sheet opens.
+ */
+export function randomFlushEmoji(): FlushEmoji {
+  return FLUSH_EMOJIS[Math.floor(Math.random() * FLUSH_EMOJIS.length)];
+}
+
 const EMOJI_SET: ReadonlySet<string> = new Set(FLUSH_EMOJIS);
 
 export function isAllowedEmoji(emoji: string): boolean {
