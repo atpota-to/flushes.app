@@ -4,9 +4,10 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { LogIn, LogOut } from 'lucide-react';
+import { LogIn, LogOut, Search, Settings } from 'lucide-react';
 import styles from './NavigationBar.module.css';
 import ProfileSearch from './ProfileSearch';
+import SearchModal from './SearchModal';
 import ThemeToggle from './ThemeToggle';
 import SoundToggle from './SoundToggle';
 import FundraiserBar from './FundraiserBar';
@@ -15,21 +16,27 @@ import { blowBubbles } from '@/lib/soap';
 import { ADMIN_DID, ASK_CTA, TRANS_FLAG } from '@/lib/fundraiser';
 
 /**
- * The fixed destinations, in bar order. Profile is appended when signed in.
- *
- * Settings is in the fixed list rather than behind a session, unlike Profile
- * and Admin: everything on it works signed out — theme, sound, both palettes
- * and the swipe pair are all stored in the browser — and signing in adds
- * syncing rather than the settings themselves. Last, because it is the one
- * destination somebody goes to on purpose having already decided to.
+ * The fixed destinations, in bar order. Profile is appended when signed in, and
+ * Settings after everything — see below.
  */
 const DESTINATIONS = [
   { href: '/', label: 'Feed' },
   { href: '/stats', label: 'Stats' },
   { href: '/shortcut', label: 'Shortcut' },
   { href: '/about', label: 'About' },
-  { href: '/settings', label: 'Settings' },
 ];
+
+type Destination = {
+  href: string;
+  label: string;
+  active: boolean;
+  /**
+   * Shown from 1080px up, where the label is taken down to a screen-reader
+   * text and the pill becomes a 44px circle. Only Settings carries one: see
+   * the note where the list is assembled.
+   */
+  icon?: React.ReactNode;
+};
 
 export default function NavigationBar() {
   const pathname = usePathname();
@@ -46,14 +53,24 @@ export default function NavigationBar() {
   // accessibility tree) and this flag is not observable.
   const [menuOpen, setMenuOpen] = useState(false);
 
+  // The desktop bar carries a button where the search field used to be; this is
+  // what it opens. Never true below 1080px — the trigger is display:none there
+  // and the field is in the panel instead, which is where a search box belongs
+  // when there is a whole panel to put it in.
+  const [searchOpen, setSearchOpen] = useState(false);
+
   const navRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   const panelId = useId();
 
-  // A completed navigation means the menu has done its job.
+  // A completed navigation means the menu has done its job, and so has the
+  // search palette. The palette closes itself when a suggestion is chosen, so
+  // this is for the arrivals it does not hear about — a back button pressed
+  // while it is open, most of all.
   useEffect(() => {
     setMenuOpen(false);
+    setSearchOpen(false);
   }, [pathname]);
 
   // Escape collapses the menu and hands focus back to the button, so a keyboard
@@ -103,7 +120,7 @@ export default function NavigationBar() {
     return pathname === path;
   };
 
-  const destinations = [
+  const destinations: Destination[] = [
     ...DESTINATIONS.map((destination) => ({ ...destination, active: isActive(destination.href) })),
     ...(isAuthenticated && handle
       ? [
@@ -122,6 +139,23 @@ export default function NavigationBar() {
     ...(session?.sub === ADMIN_DID
       ? [{ href: '/admin', label: 'Admin', active: isActive('/admin') }]
       : []),
+    // Settings, and genuinely last now rather than last-in-the-fixed-list: it
+    // used to be appended before Profile and Admin, which put it in the middle
+    // of the row for anybody signed in.
+    //
+    // It is in the fixed list rather than behind a session, unlike Profile and
+    // Admin: everything on it works signed out — theme, sound, both palettes and
+    // the swipe pair are all stored in the browser — and signing in adds syncing
+    // rather than the settings themselves. Last, because it is the one
+    // destination somebody goes to on purpose having already decided to, and
+    // because that is what lets it become a cog on the desktop row without
+    // leaving a circle sitting between two pills.
+    {
+      href: '/settings',
+      label: 'Settings',
+      active: isActive('/settings'),
+      icon: <Settings size={20} aria-hidden="true" />,
+    },
   ];
 
   return (
@@ -200,7 +234,7 @@ export default function NavigationBar() {
               <Link
                 key={destination.href}
                 href={destination.href}
-                className={`${styles.navLink} ${destination.active ? styles.active : ''}`}
+                className={`${styles.navLink} ${destination.icon ? styles.navLinkIcon : ''} ${destination.active ? styles.active : ''}`}
                 // A pill in a row of pills is a button as far as anybody
                 // pressing it is concerned; ButtonSounds leaves bare anchors
                 // alone, so the ones that are really controls ask by name.
@@ -214,7 +248,14 @@ export default function NavigationBar() {
                 // already on, which produces no pathname change to react to.
                 onClick={closeMenu}
               >
-                {destination.label}
+                {destination.icon}
+                {/* Always the label, never an aria-label standing in for it.
+                    From 1080px up the module clips this to a screen-reader text
+                    rather than removing it, so the cog keeps the accessible name
+                    "Settings" — which is also the word anybody using speech
+                    input would say to it, and the word they would have said at
+                    every narrower width where it is on screen. */}
+                <span className={styles.navLinkLabel}>{destination.label}</span>
               </Link>
             ))}
           </div>
@@ -239,8 +280,42 @@ export default function NavigationBar() {
             )}
           </div>
 
+          {/* Search, twice over and never both at once — the field for the
+              panel, the button for the bar. This is the same trade the menu
+              button and the fundraiser block already make in this component:
+              one of the pair is display:none at any given width, which takes it
+              out of the accessibility tree with it, so nothing is ever offered
+              in duplicate.
+
+              The field is what belongs in the panel. It is a column with room
+              to spare down there, the results list has the whole width to fall
+              into, and putting a button in front of it would be a tap in front
+              of a box that was already open.
+
+              The bar has no such room. The field there was 210px that shrank to
+              110px whenever a destination needed the space — narrower than most
+              of the handles anybody would type into it — and it was the one item
+              on the row declared shrinkable, so every other thing that grew came
+              out of it. A 44px button costs the row a fifth of that and opens
+              something that can be as wide as a handle actually is. */}
           <div className={styles.navSearch}>
-            <ProfileSearch onNavigate={closeMenu} />
+            <div className={styles.navSearchField}>
+              <ProfileSearch onNavigate={closeMenu} />
+            </div>
+
+            <button
+              type="button"
+              className={styles.searchTrigger}
+              // Bright: it opens more than itself. Same as the menu button,
+              // which is the other control in this bar that does.
+              data-sound="bright"
+              onClick={() => setSearchOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={searchOpen}
+              aria-label="Search profiles"
+            >
+              <Search size={20} aria-hidden="true" />
+            </button>
           </div>
 
           {/* The fundraiser, at the bottom of the open panel and below the
@@ -283,6 +358,13 @@ export default function NavigationBar() {
           </div>
         </div>
       </div>
+
+      {/* Outside the panel, because it is not part of it: a <dialog> in the top
+          layer, portalled to <body>, which is the only place a surface that has
+          to cover the page can live. It stays mounted while closed so that
+          close() has an element to run on — that is what hands focus back to
+          the button above. */}
+      <SearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
     </nav>
   );
 }

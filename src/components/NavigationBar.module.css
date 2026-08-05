@@ -287,6 +287,70 @@
   min-width: 0;
 }
 
+.navSearchField {
+  width: 100%;
+  min-width: 0;
+}
+
+/* The bar's search, from 1080px up: a button, and the field it replaces is
+   display:none by then. See the note beside the pair in the component.
+
+   Everything but `display` is declared here rather than in the media block, so
+   the button is described in one place; none of it is observable while the
+   thing is not laid out. The recipe is the theme toggle's, deliberately — this
+   sits two controls away from it on the same row, and a magnifier in a well of
+   a different colour would have read as belonging to something else. */
+.searchTrigger {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  color: var(--sky-text);
+  cursor: pointer;
+  box-shadow: var(--sh-2);
+  transition:
+    transform var(--dur-2) var(--spring),
+    box-shadow var(--dur-2) var(--spring),
+    background-color var(--dur-2) var(--ease-out);
+}
+
+/* The :not(:disabled) suffixes are load-bearing: the bare-<button> rules in
+   globals.css carry them, and would otherwise outrank these and repaint the
+   well sky blue on hover. */
+.searchTrigger:hover:not(:disabled) {
+  background-color: var(--sky-soft);
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
+}
+
+.searchTrigger:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
+  transition-duration: var(--dur-1);
+}
+
+/* While the palette is up, so the button reads as the thing holding it open
+   rather than as an unrelated control the dialog happens to be sitting over. */
+.searchTrigger[aria-expanded='true'] {
+  background-color: var(--sky);
+  color: var(--on-sky);
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+}
+
+.searchTrigger svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
 /* ==========================================================================
    Fundraiser
    The progress bar and the ask, as one block at the foot of the open panel.
@@ -397,6 +461,15 @@
   animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
 }
 
+/* A destination that carries an icon is still a word down here. The panel lays
+   these out two to a row, and a lone cog in a cell as wide as "Shortcut" reads
+   as an empty button — the same reason the theme and sound toggles keep their
+   labels in the panel and drop them in the bar. The icon comes back at 1080px,
+   where the row is short of width and the word is what can go. */
+.navLinkIcon > svg {
+  display: none;
+}
+
 .navLink:nth-child(1) { animation-delay: 0ms; }
 .navLink:nth-child(2) { animation-delay: 60ms; }
 .navLink:nth-child(3) { animation-delay: 120ms; }
@@ -503,6 +576,7 @@
 .navLink:focus-visible,
 .authButton:focus-visible,
 .menuButton:focus-visible,
+.searchTrigger:focus-visible,
 .navEnd button:focus-visible {
   outline: 3px solid var(--sky-text);
   outline-offset: 2px;
@@ -641,6 +715,56 @@
     padding: 0 var(--space-4);
   }
 
+  /* Settings, as a cog. The row has to hold the wordmark, five to seven
+     destinations and the utility cluster on one nowrap line, and "Settings" is
+     the widest label on it that nobody needs to read — the icon is the one
+     every operating system on the reader's desk uses for the same thing, and
+     the page it leads to is the one destination somebody arrives at having
+     already decided to.
+
+     It is last in the list precisely so this works: a circle in the middle of a
+     row of pills would look like something had gone wrong, and at the end it
+     closes the destinations group against the utilities that follow it.
+
+     Nothing here touches the fill or the shadow, so it keeps .navLink's soft
+     well and .navLink.active's sky pill — the cog is still a destination, and
+     the one you are standing on should look no different for having become an
+     icon. */
+  .navLinkIcon {
+    position: relative;
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+  }
+
+  .navLinkIcon > svg {
+    display: block;
+    color: var(--sky-text);
+  }
+
+  /* On the filled pill the cog has to leave --sky-text behind: it is 2.23:1 on
+     --sky, where --on-sky is 5.23:1. */
+  .navLinkIcon.active > svg {
+    color: var(--on-sky);
+  }
+
+  /* Clipped rather than removed, so the link keeps its accessible name and
+     anybody driving the page by voice can still say "Settings" to it — an
+     icon-only control whose name only exists in an aria-label is a control
+     speech input cannot reach (WCAG 2.5.3). Same recipe as .visually-hidden in
+     globals.css; local because a global class on a Link inside a module is one
+     more thing to keep in step. */
+  .navLinkIcon .navLinkLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
   /* order, so the row reads pills -> search -> utilities while the DOM keeps
      the panel's order (pages, mode/auth, search). Safe here and only here: this
      block guarantees a single line, so it reorders within one row rather than
@@ -661,17 +785,26 @@
     width: auto;
   }
 
+  /* The field goes, the button arrives. Nothing on this row is declared
+     shrinkable any more, and that is the point of the swap rather than an
+     oversight: the field used to be the shrink item (flex: 0 1 210px, floor
+     110px) because the row needed almost exactly the width it had and something
+     had to give. Trading it for a 44px button hands ~166px back, and taking
+     "Settings" down to a cog hands back another ~60 — so at 1080px the row now
+     clears its content by a comfortable margin even signed in as the admin,
+     which is the widest it ever gets. There is nothing left that would have to
+     be squeezed. */
   .navSearch {
     width: auto;
+    flex: 0 0 auto;
   }
 
-  /* Shrinkable, not fixed: measured at 1080px the row needs almost exactly the
-     width it has, and the field is the one item that degrades gracefully when
-     squeezed — a pill 20px narrower is still a search box, whereas a shorter
-     theme label or a clipped destination is a loss. */
-  .navSearch {
-    flex: 0 1 210px;
-    min-width: 110px;
+  .navSearchField {
+    display: none;
+  }
+
+  .searchTrigger {
+    display: inline-flex;
   }
 
   /* Gone from the bar entirely at this width, not shrunk into it.
@@ -703,6 +836,8 @@
   .navLink.active:active,
   .menuButton:hover:not(:disabled),
   .menuButton:active:not(:disabled),
+  .searchTrigger:hover:not(:disabled),
+  .searchTrigger:active:not(:disabled),
   .authButton:hover:not(:disabled),
   .authButton:active:not(:disabled),
   .navDonate:hover,

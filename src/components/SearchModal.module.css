@@ -1,0 +1,201 @@
+/* ==========================================================================
+   Search — Squish
+
+   A palette, not a sheet. The composer and the editor rise from the bottom edge
+   because they are forms with several controls in them; this holds one field
+   and the list it produces, and that list has to hang below the field with room
+   for five rows. So it sits near the top at every width and the results fall
+   into the space under it.
+   ========================================================================== */
+
+/* The dialog element is the full-viewport layer; .panel is the visible surface.
+   Padding rather than margin so the panel can be held off the top edge, and
+   `auto` on the vertical overflow so a short window scrolls rather than clips —
+   the suggestion list is absolutely positioned and does not grow the panel, so
+   nothing else would rescue it. */
+.dialog {
+  /* The UA stylesheet gives <dialog> `color: CanvasText`, which cuts the
+     inheritance chain from <body> — so every descendant that does not set its
+     own colour falls back to black, against rule 1. Restated here so the dialog
+     inherits the palette like any other surface. */
+  color: var(--ink);
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  /* Top offset in vh rather than a fixed number: on a laptop it lands a little
+     below the nav bar the trigger lives in, and on a short window it does not
+     spend a third of the screen on empty air. */
+  padding: 12vh var(--space-4) var(--space-6);
+  /* `none`, not a token: this is the UA's default 2px dialog border being
+     removed, not decoration being drawn. */
+  border: none;
+  background: transparent;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+/* The UA hides a closed <dialog> with `dialog:not([open]) { display: none }`,
+   but that is a user-agent rule and the author-origin `display: flex` above
+   beats it whatever the specificity says — origin wins first. Without this the
+   closed palette lays itself out at the end of <body>, a full viewport tall, on
+   every page in the app. */
+.dialog:not([open]) {
+  display: none;
+}
+
+/* The literal is a var() fallback, not a separate declaration: older engines do
+   not inherit custom properties into ::backdrop, and an unresolved var(--scrim)
+   would be invalid at computed-value time and land on `transparent` rather than
+   on anything declared above it. */
+.dialog::backdrop {
+  background-color: var(--scrim, rgba(16, 48, 74, 0.5));
+  animation: var(--kf-fade-in) var(--dur-3) var(--ease-out);
+}
+
+/* The scrim goes with the panel, at the same duration, so the page is not left
+   dimmed under a palette that has already left. `forwards` matters here too:
+   the fade would otherwise snap back to full opacity on its last frame and
+   flash the page dark just as the palette finishes going. */
+.dialog.closing::backdrop {
+  animation: var(--kf-fade-out) var(--dur-2) var(--ease-in) forwards;
+}
+
+/* Wide enough for a handle, and no wider — 34rem holds
+   "somebody.long-domain.example.com" with room to spare, and a field the width
+   of a laptop would be a worse box to read one line in, not a better one.
+
+   overflow stays visible: the suggestion list hangs out of the bottom of this
+   box on purpose, the same way it hangs out of the field in the nav panel. */
+.panel {
+  width: 100%;
+  max-width: 34rem;
+  padding: var(--space-5);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  border-radius: var(--r-xl);
+  /* The one place --sh-float belongs: a floating surface, not an inflated one. */
+  box-shadow: var(--sh-float);
+  animation: paletteIn var(--dur-3) var(--spring) backwards;
+}
+
+/* The exit: back up towards the button that opened it, and out.
+
+   Not --kf-slide-out, which the sheets use: that travels a full 100vh downward,
+   which is the right gesture for something anchored to the bottom edge and a
+   long trip across the screen for something anchored near the top. This retreats
+   the way it arrived, which is also the way the nav panel below 1080px opens and
+   closes — the same surface behaviour, so the two read as one system.
+
+   useSheetDialog waits for this animation to end before calling close(), so
+   whatever is set here is exactly how long the palette stays on screen after
+   the reader has asked it to go — hence --dur-2, the app's hover duration,
+   rather than its modal one.
+
+   `forwards` holds the last frame. Without it the panel snaps back to its
+   resting position for the frame between the animation ending and close()
+   landing, which is the flicker this whole arrangement exists to avoid. */
+.panel.closing {
+  animation: paletteOut var(--dur-2) var(--ease-in) forwards;
+}
+
+/* The panel is a focus target — useSheetDialog falls back to it when the field
+   is not there to take focus — and the app-wide :focus-visible ring would draw
+   a 3px outline around the whole surface. On a control that ring is the point;
+   on the surface the reader is already looking at it says nothing. Both states,
+   because a programmatic focus() matches :focus regardless of how the palette
+   was opened. */
+.panel:focus,
+.panel:focus-visible {
+  outline: none;
+}
+
+@keyframes paletteIn {
+  from { opacity: 0; transform: translateY(-16px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes paletteOut {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to   { opacity: 0; transform: translateY(-12px) scale(0.96); }
+}
+
+/* ==========================================================================
+   Header
+   ========================================================================== */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin: 0;
+}
+
+/* The composer's close button, restated: a soft well rather than a filled pill,
+   because the one filled thing on this surface should be the search button
+   inside the field. */
+.closeButton {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  color: var(--ink-2);
+  box-shadow: var(--sh-2);
+}
+
+.closeButton:hover:not(:disabled) {
+  background-color: var(--sky-soft);
+  color: var(--ink);
+}
+
+.closeButton:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
+}
+
+.closeButton:focus-visible {
+  outline: 3px solid var(--sky-text);
+  outline-offset: 2px;
+  border-radius: var(--r-pill);
+}
+
+/* ==========================================================================
+   Tablet and up — a little more room around the field
+   ========================================================================== */
+@media (min-width: 640px) {
+  .panel {
+    padding: var(--space-6);
+  }
+
+  .title {
+    font-size: var(--text-2xl);
+  }
+}
+
+/* Rule: any module that moves a thing on :hover or :active has to stand its
+   transforms down here. globals.css only neutralises animation. */
+@media (prefers-reduced-motion: reduce) {
+  .closeButton:active:not(:disabled) {
+    transform: none;
+  }
+}

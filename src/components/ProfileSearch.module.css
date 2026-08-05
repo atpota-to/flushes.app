@@ -334,17 +334,20 @@
 }
 
 /* ==========================================================================
-   Desktop — the nav squeezes the field down to ~200px, which is too narrow to
-   read a handle in. The panel stops matching the field's width and hangs from
-   its right edge instead, extending back across the nav rather than off the
-   side of the window.
+   Desktop — bigger rows, and the list stays the width of the field.
+
+   It did not use to. The nav carried this field inline up here and squeezed it
+   to ~200px, which is too narrow to read a handle in, so the list unpinned
+   itself and hung 340px wide from the field's right edge — a panel wider than
+   the box it belonged to, reaching back across the bar.
+
+   That field is gone from the bar. From 1080px up the only place this component
+   renders is inside the search palette, where it is given ~34rem and the list
+   can simply match it. What is left here is the sizing: the rows and avatars
+   step up because there is room for them, not because anything is cramped.
    ========================================================================== */
 @media (min-width: 1080px) {
   .suggestionsContainer {
-    left: auto;
-    right: 0;
-    width: 340px;
-    max-width: calc(100vw - var(--space-7));
     max-height: 420px;
   }
 
