@@ -57,11 +57,22 @@
 
 /* ==========================================================================
    Identity
-   The header sits on the page ground rather than on a panel, which is what
-   lets the avatar's white --halo ring read as a ring.
+   Two cards: who this is, and the dial of when they flush. Stacked on a phone,
+   side by side from 1080.
+
+   On a phone the identity is not a card at all — it sits on the page ground,
+   which is what lets the avatar's white --halo ring read as a ring. From 768 up
+   it becomes a --panel tile like the sections under it; see that breakpoint for
+   what has to change inside it when the ground goes from blue to white, and for
+   why the split only happens at that width.
    ========================================================================== */
 
+/* The row, not a surface: the entrance is here so both cards arrive on one
+   beat rather than springing in one after the other. */
 .profileHeader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
   margin-bottom: var(--space-6);
   animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
 }
@@ -70,11 +81,24 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  min-width: 0;
 }
 
 /* Avatar beside the name. The API has always returned an avatar; nothing
-   rendered it, so every profile opened as a wall of text. */
+   rendered it, so every profile opened as a wall of text.
+
+   The two custom properties are declared here rather than on each piece
+   because three separate elements stand in this one slot — the <Image>, the
+   initial, and the loading <Skeleton> — and they have to agree on the size to
+   the pixel or the whole page moves when the profile resolves. page.tsx reads
+   --avatar-size for the skeleton's inline width and height, which is why it is
+   set on the container they all share. */
 .identity {
+  --avatar-size: 64px;
+  /* --halo spelled out, so the ring can take a different colour on the tile.
+     White is the halo everywhere the header sits on the blue ground; on a white
+     panel it would be no ring at all. */
+  --avatar-ring: var(--panel);
   display: flex;
   align-items: center;
   gap: var(--space-4);
@@ -90,18 +114,19 @@
 
 /* Rule 2: the old 1px outline is gone. The edge is the wordmark's halo, and
    the hard offset under it is what makes the disc sit above the ground.
-   64px at every breakpoint, and deliberately not a responsive size: page.tsx
-   renders a 64px <Skeleton> in this slot while the profile is loading and asks
-   <Image> for a 64px source. Any size here that the TSX does not also declare
-   makes the whole page jump down when the profile resolves. */
+   The size is --avatar-size and nothing here states a number: all three things
+   that can occupy this slot read the same property, so the breakpoint that
+   grows the disc grows the skeleton with it and the page does not jump when the
+   profile resolves. <Image> is asked for the largest of those sizes and scaled
+   down by this rule, which is also what keeps it sharp on a 2x screen. */
 .avatar {
-  width: 64px;
-  height: 64px;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
   border-radius: var(--r-pill);
   /* The source is square but not guaranteed to be; crop rather than squash. */
   object-fit: cover;
   background-color: var(--sky-softer);
-  box-shadow: var(--halo), var(--sh-3);
+  box-shadow: 0 0 0 3px var(--avatar-ring), var(--sh-3);
   flex-shrink: 0;
 }
 
@@ -109,8 +134,8 @@
    as the loading skeleton, so the heading sits in the same place in all three. */
 .avatarFallback {
   background-image: var(--cap-well);
-  width: 64px;
-  height: 64px;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
   border-radius: var(--r-pill);
   flex-shrink: 0;
   display: flex;
@@ -124,7 +149,7 @@
   font-weight: 700;
   line-height: 1;
   user-select: none;
-  box-shadow: var(--halo), var(--sh-3);
+  box-shadow: 0 0 0 3px var(--avatar-ring), var(--sh-3);
 }
 
 .profileTitle {
@@ -210,6 +235,27 @@
   font-size: var(--text-sm);
   font-weight: 700;
   color: var(--ink);
+}
+
+/* "View account on Anisota or Bluesky": a sentence with two chips set into it.
+   A flex row rather than a line of prose, because the chips are 44px tall and
+   the words between them have to sit on their centre line rather than on the
+   text baseline they would otherwise keep. Whitespace-only runs between the
+   parts are dropped by flex layout, so the spacing is the gap and only the
+   gap — which is what lets the row wrap onto two lines cleanly on a narrow
+   card instead of breaking after "on".
+
+   The words themselves step down to --text-sm and --ink-2 (6.88:1 on --panel,
+   5.79:1 on the ground): they are a caption on the two chips, and at body size
+   in full ink they read as loud as the bio they sit beside. */
+.externalLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 
 /* The two off-site links read as a row of chips under the name rather than as
@@ -1402,10 +1448,83 @@
 @media (min-width: 768px) {
   .profileHeader {
     margin-bottom: var(--space-7);
+    gap: var(--space-6);
+  }
+
+  /* The identity becomes a tile here, in the same shape as .statsSection below
+     it: --r-xl, --sh-3, --space-6 of padding. On the phone it stays on the page
+     ground, where a card would cost --space-6 a side of the ~360px it has and
+     the header is short enough that it reads as a header without one. On
+     anything wider the old treatment left the name, the bio and the links as
+     loose text floating on a blue band above a column of white cards, which is
+     what this fixes.
+
+     Everything white inside it has to stop being white — see the two fill
+     rules below. */
+  .profileInfo {
+    padding: var(--space-6);
+    border-radius: var(--r-xl);
+    background-color: var(--panel);
+    background-image: var(--sheen);
+    box-shadow: var(--sh-3);
+  }
+
+  /* The dial card, matched to the tile it stands next to. It brings the shape
+     every other card on this page wears — --r-lg on --sh-2 — which is right
+     where it stacks under the identity on a phone and wrong beside a --r-xl
+     tile on a hard 6px offset: two cards side by side with different corners
+     and different depths read as a mistake rather than as a pair. Two classes
+     to outrank the component's own single-class .card, for the same reason
+     .donorBadge needs two. */
+  .profileHeader .rhythm {
+    padding: var(--space-6);
+    border-radius: var(--r-xl);
+    box-shadow: var(--sh-3);
   }
 
   .identity {
+    /* Room for a portrait rather than a thumbnail, now that the tile gives the
+       row somewhere to sit. All three states follow it — see .identity. */
+    --avatar-size: 96px;
+    /* The halo inverts: on the ground the disc wears a ring of panel, on the
+       panel it wears a ring of ground. Same device, and the only value in the
+       system that is guaranteed to contrast with a --panel face in both
+       themes. */
+    --avatar-ring: var(--sky-soft);
     gap: var(--space-5);
+  }
+
+  /* Scaled with the disc it is centred in, so a letter in a 96px well does not
+     read as a 64px well that grew. */
+  .avatarFallback {
+    font-size: var(--text-3xl);
+  }
+
+  /* Three white objects that were resting ON the ground are now IN a white
+     card, where --panel on --panel is an invisible chip with a shadow under it.
+     --sky-softer is the app's quiet fill on a panel — the same one the nav's
+     pills take on the masthead — and it keeps every one of them a raised object
+     rather than a hole. Contrast holds: --sky-text is ~5.1:1 on it and --ink-2
+     ~6.5:1, both in light theme; the dark theme re-points the pair together.
+
+     .donorBadge needs two classes to outrank DonorBadge.module.css's own
+     single-class .badge — CSS Modules hash the names but not the specificity,
+     and which file the bundler emits last is not something this file can
+     depend on. */
+  .pronouns,
+  .viewOnBluesky {
+    background-color: var(--sky-softer);
+  }
+
+  .identityText .donorBadge {
+    background-color: var(--sky-softer);
+    box-shadow: var(--sh-1);
+  }
+
+  /* A bio is body copy and the tile is as wide as the page. Nothing else on
+     this page runs past a measure either — .indexNote caps at 64ch. */
+  .description {
+    max-width: 68ch;
   }
 
   .statsSection,
@@ -1515,40 +1634,36 @@
     grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
   }
 
-  /* The identity banner uses the full width: portrait on the left, bio in the
-     middle, off-site links on the right. A wrapping row rather than a grid,
-     because the bio and the error line are both conditional and a grid would
-     leave their empty tracks behind. */
-  .profileInfo {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3) var(--space-6);
+  /* The header becomes a row: the identity tile, and the dial beside it.
+     Everything inside the identity tile stays a column — name, bio, links, in
+     that order and reading order both.
+
+         ┌────────────────────────────────┐  ┌──────────────┐
+         │  (o)  Display name             │  │ 🕐 Daily …   │
+         │       @handle  pronouns        │  │      ╱│╲     │
+         │                                │  │   ──( 9pm )──│
+         │  The bio, at up to 68ch.       │  │      ╲│╱     │
+         │                                │  │              │
+         │  View account on [A] or [B]    │  │ your zone    │
+         └────────────────────────────────┘  └──────────────┘
+
+     20rem for the dial: enough for a ~220px clock face inside --space-6 of
+     padding on each side, and narrow enough that the bio next to it still gets
+     the full 68ch measure at 1080. `stretch` is the grid default and is what is
+     wanted — the two cards square off at the taller one's height, and the dial
+     centres itself in whatever it is given (see .plot in DailyRhythm). */
+  .profileHeader {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+    gap: var(--space-6);
   }
 
-  /* Shrinkable (0 1), not rigid: a long display name makes .identity's
-     max-content width wider than the banner, and flex-shrink: 0 would mean the
-     item is never asked to shrink, so min-width: 0 and .profileTitle's
-     overflow-wrap could never break the name and the page would scroll
-     sideways. .description still takes the leftover width — it is the only
-     grow item. */
-  .identity {
-    flex: 0 1 auto;
-  }
-
-  .description {
-    flex: 1 1 24rem;
-    min-width: 0;
-  }
-
-  .smallError {
-    flex: 1 1 100%;
-  }
-
-  /* The "View account on …" line, which carries no class of its own. */
-  .profileInfo > div:last-child {
-    flex: 0 0 auto;
-    margin-left: auto;
+  /* The crawl failed, so the dial was not rendered and the tile has the row to
+     itself rather than sitting in the left two-thirds of one with a hole beside
+     it. `:only-child` is exact here — the header holds these two and nothing
+     else — and it costs no state in the page that renders them. */
+  .profileInfo:only-child {
+    grid-column: 1 / -1;
   }
 
   /* Back in a single column at this width: the left rail is ~27rem, and four

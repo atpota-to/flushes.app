@@ -1,0 +1,231 @@
+/* ==========================================================================
+   Daily rhythm — Squish
+
+   A --panel card beside the identity on a profile, holding a 24-hour dial: one
+   spoke per hour, as long as that hour is busy, midnight at the top.
+
+   Every colour resolves from a globals.css token, so the card follows the theme
+   without a dark-mode block of its own — the same rule the contribution grid
+   and the buddies card keep. The two data shades are mixed from --sky the way
+   that grid mixes its ramp, and for the same reason: the scale is the brand
+   blue wherever the theme puts it, and stays ordered in luminance in both.
+   ========================================================================== */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: var(--r-lg);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  color: var(--ink);
+  box-shadow: var(--sh-2);
+  /* A stat panel arriving is exactly the case the entrance is for. The spokes
+     inside do not each get one as well: 24 springs inside a spring is a pile of
+     motion rather than an arrival. */
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
+  /* A grid item's automatic minimum is its content's, and the content is an
+     SVG with an intrinsic width. Beside the identity tile that would stop the
+     column ever being narrower than the dial. */
+  min-width: 0;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  /* --text-lg, not the --text-xl the other cards' headings take: this one is a
+     companion to the identity tile rather than a section of its own, and a
+     heading set at section scale on a 20rem card competes with the display name
+     beside it. */
+  font-size: var(--text-lg);
+  color: var(--ink);
+}
+
+/* The card's mark, in the same round well every other emoji in the app sits in
+   — quieter than the feed's discs, because it decorates a heading rather than
+   being the content. Lifted from FlushBuddies', at the smaller heading's
+   scale. */
+.headingEmoji {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  background-image: var(--cap-well);
+  box-shadow: var(--sh-1);
+  font-size: var(--text-base);
+  line-height: 1;
+  /* Centres the glyph optically in the well; the pair is measured per device,
+     see --emoji-lift. */
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
+}
+
+/* Takes the leftover height so the dial centres in it. The card is a grid item
+   beside the identity tile and stretches to whatever height that tile has, and
+   without this a short bio next door would leave the dial hanging under the
+   heading with all the air below it. */
+.plot {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+
+/* Square by construction — the viewBox is square and this only sets a width, so
+   the height follows. The ceiling is what stops a dial in a full-width card on
+   a phone from becoming a 340px clock face with a heading balanced on top. */
+.dial {
+  width: 100%;
+  max-width: 13.75rem;
+  height: auto;
+  overflow: visible;
+}
+
+/* An hour with nothing in it: the same near-invisible fill the contribution
+   grid gives an empty day, so "no flushes at 4am" and "no flushes on the 4th"
+   are the same colour on one page. It is the shape of the ring, not data. */
+.track {
+  stroke: var(--skeleton);
+}
+
+/* Every hour that happened. A single colour with length doing the work, rather
+   than the grid's five-step ramp: a spoke states its count by how far it
+   reaches, and shading it as well would say the same thing twice and leave a
+   quiet hour looking like an absent one. */
+.spoke {
+  stroke: var(--sky);
+}
+
+/* The busiest hour, one step darker so the eye finds it before it reads the
+   middle. Same mix and same fallback as the grid's level 3 — the rgba() line is
+   for engines without color-mix, and without it the declaration would be
+   dropped and the peak would be indistinguishable from its neighbours. */
+.spokePeak {
+  stroke: rgba(var(--primary-rgb), 0.82);
+  stroke: color-mix(in srgb, var(--sky) 70%, var(--ink));
+}
+
+/* 12am / 6am / 12pm / 6pm, round the outside. Enough to orient the dial and no
+   more: 24 labels on a 220px clock is a smudge, and the middle already says
+   which hour won. --ink-3 is 5.45:1 on --panel. */
+.tick {
+  fill: var(--ink-3);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* The one number in the card, in the hole in the middle of the ring. */
+.peakValue {
+  fill: var(--ink);
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 700;
+}
+
+.peakLabel {
+  fill: var(--ink-3);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* An account with nothing in the ring yet. Set at the label's scale, in the
+   label's ink: it is the card saying it has nothing to say, and it should not
+   be the loudest thing on the page. */
+.hollowValue {
+  fill: var(--ink-3);
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* Whose clock this is. Prose in the card's own voice rather than a footnote in
+   parentheses, because it is the one thing about the dial a reader cannot work
+   out by looking at it — the record carries an instant and no timezone, so
+   these are the reader's own hours, not the author's. --ink-2 is 6.88:1 on
+   --panel. */
+.caption {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+.caption strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ==========================================================================
+   768–1079 — the band where this card is wide
+
+   The two numbers are the profile header's, and they are here rather than
+   there because a CSS Module cannot reach into another module's hashed class
+   names — the page can restyle the card it is handed, but not the heading and
+   the dial inside it. This is the only place the card is rendered; anywhere
+   else, this block is the first thing to look at.
+
+   Below 768 the card is a phone-width stack, and from 1080 it stands in a 20rem
+   column beside the identity tile. Between the two it is the full width of the
+   page, and a 220px dial centred in 850px of card is a small drawing in a large
+   empty room. So the text goes down the left and the dial to the right, and the
+   card is as wide as it is on purpose.
+   ========================================================================== */
+@media (min-width: 768px) and (max-width: 1079.98px) {
+  /* Both tracks size to their content and the pair is centred, rather than a
+     1fr text column shoving the dial against the right edge — on a 900px card
+     that leaves the two halves at opposite ends with a lake of white between
+     them, which is the same problem as the centred dial, only wider. */
+  .card {
+    display: grid;
+    grid-template-columns: auto auto;
+    grid-template-areas:
+      'heading dial'
+      'caption dial';
+    align-items: center;
+    justify-content: center;
+    column-gap: var(--space-6);
+    row-gap: var(--space-2);
+  }
+
+  /* The pair meet in the middle: the heading sits on the bottom of its row and
+     the caption on the top of its own, so the two read as one block against the
+     dial rather than as text pinned to opposite corners of the card. */
+  .heading {
+    grid-area: heading;
+    align-self: end;
+  }
+
+  .caption {
+    grid-area: caption;
+    align-self: start;
+    /* Two lines at this measure, which is what makes the text block tall
+       enough to sit against a 220px dial rather than trail off under it. */
+    max-width: 26ch;
+  }
+
+  .plot {
+    grid-area: dial;
+  }
+}

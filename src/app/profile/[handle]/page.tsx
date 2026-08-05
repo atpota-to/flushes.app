@@ -24,6 +24,7 @@ import StreakBadge from '@/components/StreakBadge';
 import DonorBadge from '@/components/DonorBadge';
 import ContributionGraph from '@/components/ContributionGraph';
 import AchievementGrid from '@/components/AchievementGrid';
+import DailyRhythm from '@/components/DailyRhythm';
 import { useSoapTap } from '@/lib/useSoapTap';
 import FlushBuddies from '@/components/FlushBuddies';
 import { computeAchievements } from '@/lib/achievements';
@@ -35,6 +36,7 @@ import {
   type ActivityChart,
   type ChartGranularity,
 } from '@/lib/activity-chart';
+import { buildDayRhythm, type DayRhythm } from '@/lib/day-rhythm';
 import { daysInGraphWindow } from '@/lib/contribution-graph';
 import { isAllowedEmoji } from '@/lib/flush-emoji';
 import { milestoneFor } from '@/lib/milestones';
@@ -391,6 +393,17 @@ export default function ProfilePage() {
   const [profileError, setProfileError] = useState<string | null>(null);
   const [flushesPerDay, setFlushesPerDay] = useState<number>(0);
   const [chart, setChart] = useState<ActivityChart | null>(null);
+  /**
+   * The dial beside the identity: this account's flushes by hour of the day.
+   *
+   * Held as the built object rather than as the raw hours, so the page never
+   * has to hand the component a shape it might have to guess at, and computed
+   * from the crawl in the reader's own timezone — see lib/day-rhythm for why
+   * not from the index's `hourHistogram`, which is UTC and is the achievements'
+   * to read. Lazily initialised: `buildDayRhythm([])` is cheap, but not on
+   * every render of a page that re-renders once per hundred crawled records.
+   */
+  const [rhythm, setRhythm] = useState<DayRhythm>(() => buildDayRhythm([]));
   const [emojiStats, setEmojiStats] = useState<EmojiStat[]>([]);
   const [rollUpData, setRollUpData] = useState<RollUpData | null>(null);
   const {
@@ -1083,6 +1096,7 @@ export default function ProfilePage() {
       setVisibleCount(FEED_PAGE_SIZE);
       setRollUpData(null);
       setChart(null);
+      setRhythm(buildDayRhythm([]));
       setEmojiStats([]);
       setFlushesPerDay(0);
       // Clearing the DID is what retires the previous profile's stats: the
@@ -1338,6 +1352,13 @@ export default function ProfilePage() {
 
       setEmojiStats(emojiStats);
 
+      // The dial in the header. Built from every dated flush rather than from
+      // the roll-up's year, because it is a picture of the account's habits and
+      // not of one calendar year — and unconditionally, since an account with
+      // nothing to plot gets a dial that says so rather than a stale one from
+      // the profile before it.
+      setRhythm(buildDayRhythm(datedEntries.map(({ date }) => date)));
+
       // Calculate statistics and chart data
       if (datedEntries.length > 0) {
         // Calculate actual active days count (days with at least one flush)
@@ -1523,18 +1544,29 @@ export default function ProfilePage() {
         <div className={styles.profileInfo}>
           <div className={styles.identity}>
             {profileLoading ? (
-              // --r-pill, not the old --radius-full alias; 64px is the avatar's
-              // own intrinsic size, so nothing reflows when it lands.
-              <Skeleton width="64px" height="64px" radius="var(--r-pill)" />
+              // --r-pill, not the old --radius-full alias. The size is the
+              // module's own --avatar-size, inherited from .identity, so the
+              // placeholder is exactly the disc that replaces it at every
+              // breakpoint — 64px on the ground, 96px in the tile — and nothing
+              // reflows when the profile lands.
+              <Skeleton
+                width="var(--avatar-size)"
+                height="var(--avatar-size)"
+                radius="var(--r-pill)"
+              />
             ) : profileData?.avatar ? (
-              // Fixed intrinsic size: the avatar is fetched over the network and
-              // would otherwise reflow the heading next to it when it lands.
+              // 96 is the largest --avatar-size any breakpoint asks for, and it
+              // is the source size rather than the rendered one: .avatar sizes
+              // the element, this sizes what next/image fetches. Asking for the
+              // largest means the 64px case is a downscale rather than a blur,
+              // and the 2x srcset Next derives from it covers a retina screen at
+              // either size.
               <Image
                 className={styles.avatar}
                 src={profileData.avatar}
                 alt=""
-                width={64}
-                height={64}
+                width={96}
+                height={96}
               />
             ) : (
               <span className={styles.avatarFallback} aria-hidden="true">
@@ -1572,7 +1604,12 @@ export default function ProfilePage() {
                   rather than the person. Absent while the set is still loading
                   and absent if it never arrives: saying nothing about somebody
                   is the right answer to "we could not ask". */}
-              {did && donors.dids.has(did) && <DonorBadge />}
+              {did && donors.dids.has(did) && (
+                // The badge is a white pill with a white halo, which is exactly
+                // right on the page ground and invisible on the tile the header
+                // becomes at 768; the class is what re-fills it there.
+                <DonorBadge className={styles.donorBadge} />
+              )}
 
               {profileLoading && (
                 <span role="status" className={styles.visuallyHidden}>
@@ -1590,27 +1627,39 @@ export default function ProfilePage() {
             <p className={`${styles.description} font-regular`}>{profileData.description}</p>
           )}
 
-     <div>
-           View account on{' '}
-           <a
-             href={profileData ? `https://anisota.net/profile/${profileData.handle}` : `https://anisota.net/profile/${handle}`}
-             target="_blank"
-             rel="noopener noreferrer"
-             className={styles.viewOnBluesky}
-           >
-             Anisota
-           </a>
-           {' '}or{' '}
-           <a
-             href={profileData ? `https://bsky.app/profile/${profileData.handle}` : `https://bsky.app/profile/${handle}`}
-             target="_blank"
-             rel="noopener noreferrer"
-             className={styles.viewOnBluesky}
-           >
-             Bluesky
-           </a>
-         </div>
+          {/* Last, under the bio, at every width. It reads as the footer of the
+              card — where to go to see this person somewhere that is not here —
+              and a footer belongs at the bottom. */}
+          <div className={styles.externalLinks}>
+            View account on{' '}
+            <a
+              href={profileData ? `https://anisota.net/profile/${profileData.handle}` : `https://anisota.net/profile/${handle}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.viewOnBluesky}
+            >
+              Anisota
+            </a>
+            {' '}or{' '}
+            <a
+              href={profileData ? `https://bsky.app/profile/${profileData.handle}` : `https://bsky.app/profile/${handle}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.viewOnBluesky}
+            >
+              Bluesky
+            </a>
+          </div>
         </div>
+
+        {/* The identity tile's companion, and the second half of the header row
+            at 1080. Not rendered when the crawl failed: it would have nothing
+            to draw and would say "no flushes to plot yet" about somebody whose
+            flushes we simply could not read. The tile beside it spans the whole
+            row on its own when that happens — see .profileInfo:only-child. */}
+        {!error && (
+          <DailyRhythm rhythm={rhythm} loading={loading} className={styles.rhythm} />
+        )}
       </div>
 
       {error && <div className={styles.error}>{error}</div>}
