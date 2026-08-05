@@ -21,11 +21,22 @@ import { errorMessage } from './fetch-json';
  */
 export function useFlushActions({
   session,
-  setEntries,
+  updateEntries,
   onDeleted,
 }: {
   session: OAuthSession | null;
-  setEntries: React.Dispatch<React.SetStateAction<FlushEntry[]>>;
+  /**
+   * Apply a transform to whatever lists the calling surface holds its flushes
+   * in. A plain `setEntries` satisfies this — a state setter's functional form
+   * *is* this signature — which is what the profile page passes.
+   *
+   * It takes a transform rather than the setter itself because the home feed
+   * has two lists: the server's, and the flushes this tab has written that the
+   * index has not returned yet. Editing or deleting one of the latter has to
+   * reach both, and handing this hook one of the two setters silently left the
+   * row on screen after it had been deleted from the repo.
+   */
+  updateEntries: (transform: (entries: FlushEntry[]) => FlushEntry[]) => void;
   /** Called after a successful delete, for surfaces that track their own count. */
   onDeleted?: (entry: FlushEntry) => void;
 }) {
@@ -54,7 +65,7 @@ export function useFlushActions({
         );
 
         setActionSuccess('Flush updated successfully!');
-        setEntries((current) =>
+        updateEntries((current) =>
           current.map((entry) =>
             entry.uri === editingFlush.uri ? { ...entry, text, emoji } : entry,
           ),
@@ -65,7 +76,7 @@ export function useFlushActions({
         setActionError(errorMessage(error));
       }
     },
-    [session, editingFlush, setEntries],
+    [session, editingFlush, updateEntries],
   );
 
   const handleDelete = useCallback(async () => {
@@ -82,7 +93,7 @@ export function useFlushActions({
       await deleteFlushRecord(session, editingFlush.uri);
 
       setActionSuccess('Flush deleted successfully!');
-      setEntries((current) =>
+      updateEntries((current) =>
         current.filter((entry) => entry.uri !== editingFlush.uri),
       );
       onDeleted?.(editingFlush);
@@ -92,7 +103,7 @@ export function useFlushActions({
       console.error('Error deleting flush:', error);
       setActionError(errorMessage(error));
     }
-  }, [session, editingFlush, setEntries, onDeleted]);
+  }, [session, editingFlush, updateEntries, onDeleted]);
 
   return {
     editingFlush,

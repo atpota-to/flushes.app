@@ -1,10 +1,15 @@
 /**
  * Server-side DID -> handle resolution.
  *
- * The nav bar resolves the signed-in user's handle in the browser first; this
- * route is the fallback for when that read is blocked (CORS, a network the
- * client can't reach). It is the only thing the app ever used this endpoint
- * for.
+ * Two callers, both in the browser and both asking the same question. The auth
+ * context resolves the signed-in account's handle once per session — the nav
+ * bar prints it and the feed stamps it onto a flush as it is written — and
+ * `useFlushStream` resolves the author of each flush that arrives down
+ * Jetstream, which carries DIDs and nothing else. Reading the DID document
+ * client-side was the previous first attempt and is worse on both counts:
+ * plc.directory is subject to CORS and doesn't cover did:web at all, and the
+ * `alsoKnownAs` handle it hands back is a claim by whoever controls the DID
+ * rather than proof, which is what `resolveDidToHandle` below verifies.
  *
  * It used to be a 722-line file. The 517-line GET handler had no callers at
  * all — it also carried a hardcoded special case for one specific user pinned
@@ -26,7 +31,7 @@
  * and the same address rules, and a second copy of "verify the handle points
  * back at the DID" is precisely the kind of drift this route was cleaned up to
  * end. What is left here is argument validation, a deadline, and the response
- * envelope the nav bar and `useFlushStream` already expect.
+ * envelope both callers above already expect.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

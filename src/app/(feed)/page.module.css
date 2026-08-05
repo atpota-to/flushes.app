@@ -618,29 +618,18 @@
   animation: dropletSplash 420ms var(--ease-out) 322ms backwards;
 }
 
-/* Optimistic row: on screen before the server has acknowledged it. Held back
-   with a recessed fill and a flatter shadow as well as opacity, and the
-   "Posting..." chip carries the meaning so nothing rests on colour or opacity
-   alone. */
-.pendingItem {
-  background-color: var(--sky-softer);
-  box-shadow: var(--sh-1);
-  opacity: 0.9;
-}
-
-.pendingItem:hover {
-  box-shadow: var(--sh-2);
-}
-
-.pendingLabel {
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--r-pill);
-  background-color: var(--warn-soft);
-  color: var(--warn);
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  white-space: nowrap;
-}
+/* A flush written in this tab used to be drawn apart from the rest of the feed
+ * — recessed fill, flatter shadow, 0.9 opacity — with a "Posting..." chip where
+ * its timestamp goes. Both are gone, and `.pendingItem` and `.pendingLabel`
+ * went with them.
+ *
+ * The row was never provisional: it goes up only once the write to the author's
+ * PDS has come back, so what those styles reported was the lag in our own
+ * index — and they reported it by making the author's own flush the one row in
+ * the feed that looked unfinished. Captioned "Posting…", labelled "You" instead
+ * of their handle, with no permalink and no way in. It now renders as exactly
+ * what it is: a flush, in the feed, wearing the same arrival halo any other new
+ * row wears. See `pendingEntries` in page.tsx. */
 
 /* ==========================================================================
    The row's head, and the tap that opens it

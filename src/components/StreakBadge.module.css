@@ -121,9 +121,9 @@
 }
 
 /* "Counted today" is a status, so it is a chip — the same device as the feed's
-   live indicator and its "Posting..." label. --ok on --ok-soft is the pair
-   globals.css defines for text on the tinted green: 4.55:1 light, 4.75:1 dark.
-   The check glyph in the markup, not the green, is what carries the meaning. */
+   live indicator. --ok on --ok-soft is the pair globals.css defines for text on
+   the tinted green: 4.55:1 light, 4.75:1 dark. The check glyph in the markup,
+   not the green, is what carries the meaning. */
 .counted {
   display: inline-flex;
   align-items: center;
