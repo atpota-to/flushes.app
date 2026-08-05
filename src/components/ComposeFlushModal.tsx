@@ -12,6 +12,7 @@ import {
   FLUSH_EMOJIS as EMOJIS,
   FLUSH_EMOJI_LABELS,
   DEFAULT_FLUSH_EMOJI,
+  randomFlushEmoji,
   toFlushEmoji,
   type FlushEmoji,
 } from '@/lib/flush-emoji';
@@ -59,6 +60,11 @@ export default function ComposeFlushModal({
   // Stored with the "is " prefix, the way the record is written; the field
   // shows and edits only the part after it.
   const [text, setText] = useState('is ');
+  // A placeholder rather than the choice: the sheet stays mounted for the life
+  // of the page, so this is only what the picker holds while it is closed.
+  // Opening it is what draws a starting emoji, in the effect below — an
+  // initialiser here would draw once a page rather than once a flush, and would
+  // draw during the server render as well, which the client has no way to match.
   const [selectedEmoji, setSelectedEmoji] = useState<FlushEmoji>(DEFAULT_FLUSH_EMOJI);
   // The picker is a dial on a phone and a grid on anything with a pointer. Both
   // this and `portalTarget` settle in effects on the same mount, and React
@@ -92,7 +98,9 @@ export default function ComposeFlushModal({
   useEffect(() => {
     if (!isOpen) return;
     setText('is ');
-    setSelectedEmoji(DEFAULT_FLUSH_EMOJI);
+    // Drawn per open rather than per mount, so two flushes in one session start
+    // in two places on the dial.
+    setSelectedEmoji(randomFlushEmoji());
     setError(null);
     setIsSubmitting(false);
   }, [isOpen]);
