@@ -34,22 +34,6 @@ const RESIST = 110;
 const THRESHOLD = 64;
 
 /**
- * Which glyph each direction leaves.
- *
- * A setting now — see `DEFAULT_SWIPE_LEFT` / `DEFAULT_SWIPE_RIGHT`, which are
- * the two this shipped with and remain the answer for anybody who never opens
- * /settings. It is the setting most worth having of the lot: this gesture is
- * two of the fifty-five reactions bound to the only input on the row, so the
- * pair being *yours* is the difference between a shortcut and somebody else's
- * shortcut.
- *
- * Deliberately not filtered against the hidden-emoji lists. Choosing one here
- * is a more specific act than leaving it in a palette, and a swipe that quietly
- * stopped working because of a change made on a different screen would be the
- * hardest kind of setting to debug from the outside.
- */
-
-/**
  * Remembers that this device has been shown that rows can be swiped.
  *
  * Named like the other keys this app writes (`flushes-donate-note`,
@@ -149,6 +133,22 @@ export default function SwipeToReact({
   onUnreact,
 }: SwipeToReactProps) {
   const { play } = useSound();
+
+  /**
+   * Which glyph each direction leaves.
+   *
+   * A setting rather than a pair of constants: see `DEFAULT_SWIPE_LEFT` and
+   * `DEFAULT_SWIPE_RIGHT`, which are the two this shipped with and remain the
+   * answer for anybody who never opens /settings. It is the setting most worth
+   * having of the lot, because this gesture binds two of the fifty-five
+   * reactions to the only input the row has, and the pair being *yours* is the
+   * difference between a shortcut and somebody else's shortcut.
+   *
+   * Deliberately not filtered against the hidden-emoji lists. Choosing one here
+   * is a more specific act than leaving it switched on in a palette, and a
+   * swipe that quietly stopped working because of a change made on a different
+   * screen would be the hardest kind of setting to debug from the outside.
+   */
   const { preferences } = usePreferences();
   const LEFT_EMOJI = preferences.swipeLeftEmoji;
   const RIGHT_EMOJI = preferences.swipeRightEmoji;
