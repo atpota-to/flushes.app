@@ -640,7 +640,8 @@ export default function ReplyThread({
           <Link href="/auth/login" className={styles.signInLink}>
             Sign in
           </Link>{' '}
-          to join the thread. Replies live in your own repo, so they are yours to delete.
+          to join the thread. Replies live in your own Atmosphere account, so they are
+          yours to delete.
         </p>
       )}
 

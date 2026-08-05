@@ -136,7 +136,7 @@ const ORIGIN = siteOrigin();
 
 export const metadata: Metadata = {
   title: "Flushes",
-  description: 'The Internet\'s Bathroom. Post your flushes, see who else is in there, and keep every record in your own AT Protocol repo.',
+  description: 'The Internet\'s Bathroom. Post your flushes, see who else is in there, and keep every record in your own Atmosphere account.',
   applicationName: 'Flushes',
 
   /**
@@ -215,7 +215,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(ORIGIN),
   openGraph: {
     title: 'Flushes',
-    description: 'The Internet\'s Bathroom. Post your flushes, see who else is in there, and keep every record in your own AT Protocol repo.',
+    description: 'The Internet\'s Bathroom. Post your flushes, see who else is in there, and keep every record in your own Atmosphere account.',
     url: ORIGIN,
     siteName: 'Flushes',
     locale: 'en_US',
@@ -228,7 +228,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'Flushes',
-    description: 'The Internet\'s Bathroom. Post your flushes, see who else is in there, and keep every record in your own AT Protocol repo.',
+    description: 'The Internet\'s Bathroom. Post your flushes, see who else is in there, and keep every record in your own Atmosphere account.',
   }
 };
 

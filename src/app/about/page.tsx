@@ -135,9 +135,9 @@ export default function AboutPage() {
           <li>A timestamp</li>
         </ul>
         <p>
-          The record is written to your own personal data server, the same repo
-          your Bluesky posts sit in, and not to a database here. Flushes reads
-          it; you own it. Delete one whenever you like with a repo browser like{' '}
+          The record is written to your own Atmosphere account, the same place
+          your Bluesky posts sit, and not to a database here. Flushes reads
+          it; you own it. Delete one whenever you like with a record browser like{' '}
           <a href="https://aturi.to" target="_blank" rel="noopener noreferrer">Aturi</a>,
           and it stops appearing here too.
         </p>

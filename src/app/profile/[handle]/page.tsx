@@ -1606,7 +1606,7 @@ export default function ProfilePage() {
                 'en-US',
               )} flushes for this account against ${totalCount.toLocaleString(
                 'en-US',
-              )} in the repo.`}
+              )} in their Atmosphere account.`}
             </p>
           )}
 
