@@ -14,7 +14,11 @@
  *   `donors`  the same people with a name and a face, newest first, for the
  *             surfaces that thank them by name. Hydrated from the AppView here
  *             rather than in the browser, so the profile lookup happens once per
- *             cache window for the whole site instead of once per visitor.
+ *             cache window for the whole site instead of once per visitor. The
+ *             browser shuffles this for display — see lib/useDonors — which is
+ *             why the order here is the honest one rather than the shown one:
+ *             a cached response is read by every visitor, so it must not be the
+ *             thing that decides who each of them sees.
  *
  * Only four fields of a profile survive the hydration — see `projectProfile` in
  * lib/pds, which is an allowlist for the same reason `projectDonation` is.
@@ -212,8 +216,9 @@ export async function GET() {
 
     // `dids` is the badge contract and stays exactly as it was: sorted, so the
     // body is byte-identical between two requests that read the same records.
-    // `donors` is the display list and is ordered newest first, because that is
-    // the order the surfaces show people in.
+    // `donors` is the display list, newest first — which is when the records
+    // were written, not the order anybody sees them in; the browser shuffles it
+    // per page load so that a capped row does not always name the same four.
     //
     // The two carry the same DIDs, which is not an accident to tidy away. They
     // answer different questions — "who has a badge" is a set, "who do we draw

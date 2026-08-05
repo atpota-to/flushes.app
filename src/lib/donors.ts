@@ -143,6 +143,40 @@ export function parseDonorRecord(value: unknown): DonorRecord | null {
 }
 
 /**
+ * A shuffled copy, by Fisher-Yates.
+ *
+ * This is what decides which four donors the short row shows and what order
+ * anybody appears in, and it is a display decision rather than a fact about the
+ * data — `/api/donors` still reports the records newest first, and this is
+ * applied once when the answer lands. See the note in lib/useDonors for why it
+ * happens there and not during a render.
+ *
+ * The reason it exists is the cap. Six people are marked and the row shows
+ * four, so a fixed order — any fixed order — means two of them are never on the
+ * home page. Whichever two those are, it is the wrong answer to a row whose
+ * entire job is to say thank you.
+ *
+ * `random` is a parameter so the test can hand it a known sequence and check
+ * that this is a permutation rather than an approximation of one. Nothing in
+ * the app passes it.
+ *
+ * A copy, never in place: the array it is given belongs to whoever parsed it,
+ * and a shuffle that reordered the caller's own list would be a surprise.
+ */
+export function shuffled<T>(items: readonly T[], random: () => number = Math.random): T[] {
+  const out = items.slice();
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    // Math.floor of a [0,1) value scaled to i+1 — the standard unbiased form.
+    // `j` can equal `i`, which is a swap with itself and is what keeps every
+    // permutation equally likely; excluding it is the classic off-by-one that
+    // makes some orders impossible.
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/**
  * Newest first, and stable.
  *
  * `createdAt` is a string this app wrote a moment before the record, so ties

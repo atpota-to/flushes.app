@@ -176,6 +176,16 @@ a thank-you, and every one of those surfaces has already spent its one ask on
 the control above. Four rather than five because five name chips fill the bar's
 34rem line exactly and left the counter on a row by itself.
 
+**The order is shuffled per page load**, which is why the cap does not quietly
+pick favourites: with six marked and four shown, any fixed order leaves the same
+two people off the home page forever. The shuffle is in `useDonors` — once, when
+the response lands, so it is one order per load shared by every surface on the
+page rather than something a component redraws on each render. Nothing shuffles
+on the server: `getServerSnapshot` is the loading state through hydration, so a
+random order can never be what makes the two renders disagree. The route still
+answers newest first, because that is a fact about the records and its response
+is cached for everybody.
+
 The heading over the full list is followed by a sentence saying that everybody
 in it asked to be named. That line is load-bearing: this app cannot know who
 donated, plenty of people gave without mentioning it, and without the sentence a

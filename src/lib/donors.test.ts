@@ -9,6 +9,7 @@ import {
   parseDonorDids,
   parseDonorList,
   parseDonorRecord,
+  shuffled,
 } from './donors';
 
 /**
@@ -207,6 +208,60 @@ describe('donorHref', () => {
 
   it('answers null when there is nowhere to send anybody', () => {
     expect(donorHref({ did: 'did:plc:aaa' })).toBeNull();
+  });
+});
+
+describe('shuffled', () => {
+  const six = ['a', 'b', 'c', 'd', 'e', 'f'];
+
+  it('keeps everybody, and keeps them once', () => {
+    // The property that matters most: this decides who is thanked on the home
+    // page, so it must never drop somebody or name them twice.
+    for (let run = 0; run < 200; run += 1) {
+      const out = shuffled(six);
+      expect(out).toHaveLength(six.length);
+      expect([...out].sort()).toEqual([...six].sort());
+    }
+  });
+
+  it('does not reorder the array it was given', () => {
+    const input = [...six];
+    shuffled(input);
+    expect(input).toEqual(six);
+  });
+
+  it('is a real permutation, not an approximation of one', () => {
+    // Fisher-Yates with a known sequence, checked by hand. `random()` is called
+    // once per index from the end down, and j = floor(r * (i + 1)).
+    //
+    //   i=3, r=0.99 -> j=3, swap 3 with itself   [a, b, c, d]
+    //   i=2, r=0.00 -> j=0, swap 2 and 0         [c, b, a, d]
+    //   i=1, r=0.50 -> j=1, swap 1 with itself   [c, b, a, d]
+    const sequence = [0.99, 0.0, 0.5];
+    let call = 0;
+    expect(shuffled(['a', 'b', 'c', 'd'], () => sequence[call++])).toEqual([
+      'c',
+      'b',
+      'a',
+      'd',
+    ]);
+  });
+
+  it('reaches every position, including the last', () => {
+    // The off-by-one this guards against is excluding `j === i`, which makes
+    // some orders impossible — most visibly by never leaving an item where it
+    // started. Over 400 runs each of six items should land in each of the six
+    // slots at least once.
+    const seen = six.map(() => new Set<number>());
+    for (let run = 0; run < 400; run += 1) {
+      shuffled(six).forEach((item, index) => seen[six.indexOf(item)].add(index));
+    }
+    for (const positions of seen) expect(positions.size).toBe(six.length);
+  });
+
+  it('handles the sizes that are not a shuffle at all', () => {
+    expect(shuffled([])).toEqual([]);
+    expect(shuffled(['only'])).toEqual(['only']);
   });
 });
 

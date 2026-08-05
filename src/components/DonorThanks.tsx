@@ -34,6 +34,12 @@ import { useDonors } from '@/lib/useDonors';
  *
  * It renders nothing at all when there is nobody to name, rather than an empty
  * state inviting the reader to be the first — see the note on the empty branch.
+ *
+ * Which people a capped row shows, and what order anybody appears in, changes
+ * with every page load. The shuffle is `useDonors`' — one order per load, shared
+ * by every surface on the page — and it exists because of the cap: with six
+ * marked and four shown, any fixed order leaves the same two people off the
+ * home page forever.
  */
 
 interface DonorThanksProps {

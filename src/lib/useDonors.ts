@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { parseDonorDids, parseDonorList, type Donor } from './donors';
+import { parseDonorDids, parseDonorList, shuffled, type Donor } from './donors';
 
 /**
  * Who is marked as a fundraiser donor, fetched once per page load however many
@@ -29,10 +29,25 @@ interface Snapshot {
   /** The DIDs with a verification record. Empty until the first answer. */
   dids: Set<string>;
   /**
-   * The same people with a name and a face, newest first — what the thank-you
-   * surfaces draw. Ordered by the route, not here: the order is a fact about
-   * when each record was written, and two components sorting it separately is
-   * how they end up disagreeing.
+   * The same people with a name and a face — what the thank-you surfaces draw.
+   *
+   * Shuffled once, here, when the answer lands. Two things follow from *here*
+   * being the place:
+   *
+   *   - It is one order per page load, shared by every surface on it. A
+   *     component that shuffled during its own render would draw a new order on
+   *     every re-render, which is chips rearranging themselves under somebody
+   *     reading them; one that shuffled in a `useMemo` would be resting on a
+   *     hint React does not promise to honour.
+   *   - Nothing is shuffled on the server. `getServerSnapshot` is the loading
+   *     state and stays that way through hydration, so the markup React
+   *     compares is the same on both sides and no random order can be the thing
+   *     that makes them disagree.
+   *
+   * The route still answers newest first. That is a fact about when the records
+   * were written and it stays true of the response; this is a display decision
+   * about a row that shows four of six, and it is made where the display state
+   * lives.
    */
   list: Donor[];
 }
@@ -80,7 +95,7 @@ function load(bustCache = false): Promise<void> {
       emit({
         loading: false,
         dids: parseDonorDids(body),
-        list: parseDonorList(body),
+        list: shuffled(parseDonorList(body)),
       });
     } catch (error) {
       // No badges and no names. A verification is a thing this site says about
