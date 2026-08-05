@@ -1117,7 +1117,14 @@
   gap: var(--space-1);
   padding: var(--space-1) var(--space-3);
   border-radius: var(--r-pill);
-  background-color: var(--panel);
+  /* --sky-softer, not --panel. The rows these stick to are --panel, so a white
+     face was the card's own colour and the --halo below is a ring in that same
+     colour — the sticker was held together by a 2px shadow that is
+     rgba(27,79,122,0.15) in light mode, and the --cap gloss had nothing to
+     catch on. A tint gives the edge and the shine something to read against.
+     It still stands off a milestone row, which is --warn-soft: white on that
+     amber is five points of lightness, where this is a hue shift. */
+  background-color: var(--sky-softer);
   background-image: var(--cap);
   color: var(--warn);
   font-size: var(--text-2xs);

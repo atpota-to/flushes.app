@@ -1055,6 +1055,45 @@ main {
   pointer-events: auto;
 }
 
+/* Room for the pinned bar, when the browser jumps to an anchor.
+ *
+ * `.site-header` is sticky at the top of the viewport, so `/donate#donors`
+ * scrolled the heading to y=0 and straight under it — the link from the donor
+ * row in the masthead landed a reader halfway down the section it was meant to
+ * show them. `scroll-padding-top` on the scroll container is the fix: it tells
+ * the browser where the *usable* top of the viewport is, and it covers every
+ * in-page anchor rather than the one that happened to be noticed.
+ *
+ * The heights are measured, not derived, because the pinned box is the bar
+ * plus its padding and the bar has no fixed height of its own: 80px on a
+ * phone, and 104px at its tallest, which is 768px — wide enough for every
+ * destination to show and narrow enough that the row wraps taller. Above 1080
+ * it settles at 100. Adding --space-4 to each leaves the same 16-20px of air
+ * under the bar at every width, rather than one number that is snug at one end
+ * and a hole at the other.
+ *
+ * `scroll-padding` on the container rather than `scroll-margin` on the target,
+ * of the two ways to do this: the target form has to be repeated on every
+ * anchor, and a flat margin cannot follow the bar's height, so at the width
+ * where the bar is tallest it tucked the card back under it.
+ *
+ * One caveat, measured and left alone. Following the link from another page is
+ * a client-side navigation, and the router scrolls while the section is still
+ * playing its entrance animation — which is a transform, so the box it scrolls
+ * to is 20-25px from where the card comes to rest. The heading clears the bar
+ * either way; it is the difference between landing exactly under it and landing
+ * a little below, and the fix would be holding the scroll until the animation
+ * finished, which is a worse thing to own than 20px. */
+html {
+  scroll-padding-top: calc(80px + var(--space-4));
+}
+
+@media (min-width: 768px) {
+  html {
+    scroll-padding-top: calc(104px + var(--space-4));
+  }
+}
+
 a {
   color: var(--sky-text);
   text-decoration: none;

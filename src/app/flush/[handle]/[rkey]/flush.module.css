@@ -364,11 +364,16 @@
   gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
   border-radius: var(--r-pill);
-  background-color: var(--panel);
+  /* --sky-softer, not --panel. The card this sticks to is --panel, so a white
+     face was the card's own colour and the --halo below is a ring in that same
+     colour — the sticker was held together by a 2px shadow, and the --cap gloss
+     had nothing to catch on. A tint gives the edge and the shine something to
+     read against. */
+  background-color: var(--sky-softer);
   background-image: var(--cap);
-  /* --warn on --panel is 5.9:1 light and 7.0:1 dark. The sticker keeps the
-     --panel face on a milestone card too, which is what stops it dissolving
-     into the --warn-soft tint underneath it. */
+  /* --warn on the tint is 5.5:1 in light mode, against 5.9:1 on white. It still
+     stands off a milestone card, which is --warn-soft: white on that amber is
+     five points of lightness, where this is a hue shift. */
   color: var(--warn);
   font-size: var(--text-xs);
   font-weight: 700;
