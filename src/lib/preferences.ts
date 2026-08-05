@@ -31,7 +31,7 @@
 import { FLUSH_EMOJIS, type FlushEmoji } from './flush-emoji';
 import {
   REACTION_EMOJIS,
-  isAllowedReactionEmoji,
+  isOfferedReactionEmoji,
   type ReactionEmoji,
 } from './reaction-emoji';
 import { DEFAULT_THEME, type Theme } from './theme';
@@ -136,8 +136,20 @@ function readHidden(value: unknown, allowed: ReadonlySet<string>): readonly stri
   return [...seen];
 }
 
+/**
+ * A swipe emoji, narrowed against the *offered* set rather than the renderable
+ * one.
+ *
+ * These two settings are a write path wearing a preference's clothes: whatever
+ * is stored here is what a swipe posts as a brand new reaction. Validating them
+ * permissively — the way a stored reaction on somebody else's flush is
+ * validated — would leave anyone whose swipe was set to 🎉 or 💯 quietly
+ * minting more of a glyph that has been retired from every picker, which is
+ * precisely what retiring it was meant to stop. Falling back to the default
+ * migrates them on the next read, with no write of our own.
+ */
 function readReaction(value: unknown, fallback: ReactionEmoji): ReactionEmoji {
-  return typeof value === 'string' && isAllowedReactionEmoji(value)
+  return typeof value === 'string' && isOfferedReactionEmoji(value)
     ? (value as ReactionEmoji)
     : fallback;
 }

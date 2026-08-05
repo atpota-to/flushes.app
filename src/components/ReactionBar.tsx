@@ -10,9 +10,11 @@ import Link from 'next/link';
 import { SCOPE_UPGRADE_REQUIRED } from '@/lib/scope-error';
 import {
   REACTION_EMOJIS,
+  RENDERABLE_REACTION_EMOJIS,
   QUICK_REACTION_EMOJIS,
   REACTION_EMOJI_LABELS,
   isAllowedReactionEmoji,
+  isOfferedReactionEmoji,
 } from '@/lib/reaction-emoji';
 import type { ReactionEmoji } from '@/lib/reaction-emoji';
 import { usePreferences } from '@/lib/preferences-context';
@@ -122,7 +124,10 @@ export default function ReactionBar({
   children = null,
   showPicker = true,
 }: ReactionBarProps) {
-  const { preferences, reactionEmojis } = usePreferences();
+  // Only the resolved list is needed now: `offered` below walks the renderable
+  // set and asks this for membership, rather than branching on whether the
+  // viewer has hidden anything at all.
+  const { reactionEmojis } = usePreferences();
   const allowedByPreference = new Set<string>(reactionEmojis);
 
   const popoverId = useId();
@@ -139,8 +144,14 @@ export default function ReactionBar({
   const mine = myReactionUri !== null && myReactionUri !== '';
   // `.find` rather than a cast: `isAllowedReactionEmoji` returns a boolean and
   // narrows nothing, and this is a value we hand back to `onReact`, which is
-  // typed to the eight.
-  const mineEmoji: ReactionEmoji | null = REACTION_EMOJIS.find((e) => e === myEmoji) ?? null;
+  // typed to the set.
+  //
+  // Searched over the renderable set rather than the offered one. A viewer
+  // holding a retired 🎉 must still be found here: this value is what marks
+  // their button pressed and what the take-back path compares against, so
+  // missing it would strand the reaction rather than merely fail to draw it.
+  const mineEmoji: ReactionEmoji | null =
+    RENDERABLE_REACTION_EMOJIS.find((e) => e === myEmoji) ?? null;
 
   const serverTotal = safeCount(counts?.reactions);
 
@@ -224,8 +235,13 @@ export default function ReactionBar({
   // The leading emoji is only known when the counts were hydrated per-emoji
   // (the permalink route); the batch route returns `byEmoji: []`, so a feed row
   // falls back to the viewer's own reaction and then to the first of the set.
+  // Renderable rather than offered, for the same reason as `mineEmoji`: the
+  // most-reacted glyph on a flush can be a retired one, and this is the face
+  // the collapsed summary wears.
   const topEmoji: ReactionEmoji =
-    REACTION_EMOJIS.find((e) => e === counts?.byEmoji?.[0]?.emoji) ?? mineEmoji ?? REACTION_EMOJIS[0];
+    RENDERABLE_REACTION_EMOJIS.find((e) => e === counts?.byEmoji?.[0]?.emoji) ??
+    mineEmoji ??
+    REACTION_EMOJIS[0];
 
   /**
    * The picker at rest, and the picker once asked.
@@ -254,16 +270,20 @@ export default function ReactionBar({
    * with no button under it would leave the reel adding up to less than the
    * total it prints — and pressing your own again is how you take it back, so
    * hiding that one would strand a reaction with no way to remove it.
+   *
+   * The same two exceptions are what let a *retired* glyph back in, which is
+   * why this walks the renderable set rather than the offered one. 🎉 is no
+   * longer something anybody can choose, but a flush that already carries four
+   * of them has a tally to account for, and the person who left one needs the
+   * button to take it back. A retired glyph nobody here has used is admitted by
+   * neither clause and simply never appears.
    */
-  const offered: readonly ReactionEmoji[] =
-    preferences.hiddenReactionEmojis.length === 0
-      ? REACTION_EMOJIS
-      : REACTION_EMOJIS.filter(
-          (emoji) =>
-            allowedByPreference.has(emoji) ||
-            (emojiCounts.get(emoji) ?? 0) > 0 ||
-            emoji === mineEmoji,
-        );
+  const offered: readonly ReactionEmoji[] = RENDERABLE_REACTION_EMOJIS.filter(
+    (emoji) =>
+      (isOfferedReactionEmoji(emoji) && allowedByPreference.has(emoji)) ||
+      (emojiCounts.get(emoji) ?? 0) > 0 ||
+      emoji === mineEmoji,
+  );
 
   const visibleEmojis: readonly ReactionEmoji[] = expanded
     ? offered

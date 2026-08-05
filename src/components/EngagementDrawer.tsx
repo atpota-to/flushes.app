@@ -9,7 +9,7 @@ import Link from 'next/link';
 // it from the same place for the same reason. It is the same constant.
 import { SCOPE_UPGRADE_REQUIRED } from '@/lib/scope-error';
 import {
-  REACTION_EMOJIS,
+  RENDERABLE_REACTION_EMOJIS,
   REACTION_EMOJI_LABELS,
   DEFAULT_REACTION_EMOJI,
   isAllowedReactionEmoji,
@@ -218,7 +218,12 @@ export default function EngagementDrawer({
       : null;
     if (!mine || reactionEmojis.some((emoji) => emoji === mine)) return reactionEmojis;
     const visible = new Set<string>(reactionEmojis);
-    return REACTION_EMOJIS.filter((emoji) => visible.has(emoji) || emoji === mine);
+    // Renderable rather than offered: the reaction being reached for here can
+    // be a retired 🎉, and on a phone this dial is the only picker there is —
+    // a glyph it cannot reach is a reaction with no way back off the flush.
+    return RENDERABLE_REACTION_EMOJIS.filter(
+      (emoji) => visible.has(emoji) || emoji === mine,
+    );
   })();
 
   // Aimed at the viewer's own reaction when they have one, so the dial arrives

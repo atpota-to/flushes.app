@@ -23,11 +23,11 @@ describe('parsePreferences', () => {
   it('reads a record this app wrote', () => {
     const original = withPrefs({
       hiddenFlushEmojis: ['💩', '🤮'],
-      hiddenReactionEmojis: ['🎉'],
+      hiddenReactionEmojis: ['🫧'],
       randomizeFlushEmoji: false,
       randomizeReactionEmoji: true,
       swipeLeftEmoji: '🍦',
-      swipeRightEmoji: '💯',
+      swipeRightEmoji: '🚾',
       theme: 'dark',
       sound: true,
       updatedAt: '2026-08-05T12:00:00.000Z',
@@ -36,6 +36,37 @@ describe('parsePreferences', () => {
     expect(parsePreferences(preferencesToRecord(original, original.updatedAt))).toEqual(
       original,
     );
+  });
+
+  it('migrates a swipe set to a retired reaction back to the default', () => {
+    // 🎉 and 💯 were offered until they were retired from the picker, and these
+    // two settings are a write path: whatever is stored here is what a swipe
+    // posts as a new reaction. Somebody who set one before the retirement must
+    // stop minting them, and must do so on read — there is no migration pass
+    // over everybody's repo, and there does not need to be one.
+    const stale = parsePreferences(
+      preferencesToRecord(
+        withPrefs({ swipeLeftEmoji: '🎉', swipeRightEmoji: '💯' }),
+        '2026-08-05T12:00:00.000Z',
+      ),
+    );
+
+    expect(stale.swipeLeftEmoji).toBe(DEFAULT_PREFERENCES.swipeLeftEmoji);
+    expect(stale.swipeRightEmoji).toBe(DEFAULT_PREFERENCES.swipeRightEmoji);
+  });
+
+  it('drops a retired reaction from the hidden list', () => {
+    // Hiding is a statement about the picker, and the picker no longer offers
+    // these. Keeping them would leave a settings record carrying rows that
+    // nothing renders and that no toggle could ever turn back on.
+    const stale = parsePreferences(
+      preferencesToRecord(
+        withPrefs({ hiddenReactionEmojis: ['🎉', '💯', '🫧'] }),
+        '2026-08-05T12:00:00.000Z',
+      ),
+    );
+
+    expect(stale.hiddenReactionEmojis).toEqual(['🫧']);
   });
 
   it('falls back to the defaults for anything that is not a record', () => {
