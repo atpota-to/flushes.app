@@ -43,9 +43,11 @@ import { useAuth } from '@/lib/auth-context';
 import { sanitizeText } from '@/lib/content-filter';
 import { toneFor } from '@/lib/emoji-tone';
 import { errorMessage, fetchJson, isAbortError } from '@/lib/fetch-json';
+import { DONOR_BADGE_TITLE, DONOR_EMOJI, DONOR_STICKER_LABEL } from '@/lib/donors';
 import { formatOrdinal, milestoneFor } from '@/lib/milestones';
 import { toReactionEmoji } from '@/lib/reaction-emoji';
-import { stickerPlacementFor } from '@/lib/sticker-placement';
+import { secondStickerPlacementFor, stickerPlacementFor } from '@/lib/sticker-placement';
+import { useDonors } from '@/lib/useDonors';
 import { formatRelativeTime } from '@/lib/time-utils';
 import type { CSSProperties } from 'react';
 import type { ReactionEmoji } from '@/lib/reaction-emoji';
@@ -158,6 +160,9 @@ export default function FlushPageClient({ flush, subject }: FlushPageClientProps
   const signedIn = session !== null;
   const viewerDid = session?.sub ?? null;
   const uri = flush.uri;
+
+  /** Everybody marked as a fundraiser donor; see lib/useDonors. */
+  const donors = useDonors();
 
   const [counts, setCounts] = useState<InteractionCounts | null>(null);
   const [countsUnavailable, setCountsUnavailable] = useState(false);
@@ -627,6 +632,12 @@ export default function FlushPageClient({ flush, subject }: FlushPageClientProps
   // in the corner the feed already put it in, and following a timestamp here
   // moves the card without moving the thing stuck to it.
   const sticker = milestone ? stickerPlacementFor(uri) : null;
+  // The author gave to the fundraiser and asked to be credited; see lib/donors.
+  // Kept clear of the milestone's edge rather than scattered independently, for
+  // the reason `secondStickerPlacementFor` gives.
+  const donorSticker = donors.dids.has(flush.authorDid)
+    ? secondStickerPlacementFor(uri, sticker)
+    : null;
   const absoluteDate = formatAbsolute(flush.createdAt);
   const indexDown = countsUnavailable || repliesUnavailable;
 
@@ -659,6 +670,22 @@ export default function FlushPageClient({ flush, subject }: FlushPageClientProps
             </span>
             <span className={styles.visuallyHidden}>This was their </span>
             {milestone.label}
+          </span>
+        )}
+
+        {/* The donor sticker, on the same terms. The announced sentence names
+            who is making the claim; see the same block in the feed. */}
+        {donorSticker && (
+          <span
+            className={`${styles.sticker} ${styles.donorSticker}`}
+            data-slot={donorSticker.slot}
+            style={{ '--sticker-tilt': `${donorSticker.rotation}deg` } as CSSProperties}
+          >
+            <span aria-hidden="true" className={styles.stickerEmoji}>
+              {DONOR_EMOJI}
+            </span>
+            <span aria-hidden="true">{DONOR_STICKER_LABEL}</span>
+            <span className={styles.visuallyHidden}>{DONOR_BADGE_TITLE}</span>
           </span>
         )}
 

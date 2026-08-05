@@ -747,3 +747,67 @@ export async function getRecord(
 
   return { uri: body.uri, cid: body.cid, value: body.value };
 }
+
+/** One page of `com.atproto.repo.listRecords`. */
+export interface PdsRecordPage {
+  records: PdsRecord[];
+  /** Absent on the last page. Pass it back to continue the walk. */
+  cursor?: string;
+}
+
+/**
+ * List one page of a collection out of someone's repo, unauthenticated.
+ *
+ * The plural of `getRecord` above, with the same three rules: no token is
+ * involved, the endpoint is derived from the DID document rather than supplied,
+ * and everything that comes back is checked before it is believed. A malformed
+ * entry is dropped and the rest of the page survives — one unreadable record in
+ * a collection should not cost the caller the other ninety-nine.
+ *
+ * Returns null for an unreachable PDS or a response that is not shaped like a
+ * listRecords one. That is deliberately distinct from an empty `records` array,
+ * which means the collection is genuinely empty: `/api/donors` has to be able
+ * to tell "nobody is marked" from "we could not ask", because the first is an
+ * answer to cache and the second is not.
+ *
+ * `limit` is clamped rather than validated. The XRPC method caps it at 100 and
+ * rejects anything larger, and the callers here are asking for a page size, not
+ * expressing a requirement worth failing over.
+ */
+export async function listRecords(
+  did: string,
+  collection: string,
+  opts: { limit?: number; cursor?: string },
+  signal: AbortSignal,
+): Promise<PdsRecordPage | null> {
+  const endpoint = await resolvePdsEndpoint(did, signal);
+  if (!endpoint) return null;
+
+  const url = new URL(endpoint);
+  url.hash = '';
+  url.search = '';
+  url.pathname = `${url.pathname.replace(/\/+$/, '')}/xrpc/com.atproto.repo.listRecords`;
+  url.searchParams.set('repo', did);
+  url.searchParams.set('collection', collection);
+  url.searchParams.set('limit', String(Math.max(1, Math.min(100, opts.limit ?? 100))));
+  if (opts.cursor) url.searchParams.set('cursor', opts.cursor);
+
+  const body = await fetchJson(url.toString(), signal);
+  if (!isRecord(body) || !Array.isArray(body.records)) return null;
+
+  const records: PdsRecord[] = [];
+  for (const entry of body.records) {
+    if (!isRecord(entry)) continue;
+    if (typeof entry.uri !== 'string' || typeof entry.cid !== 'string') continue;
+    if (entry.value === undefined) continue;
+    records.push({ uri: entry.uri, cid: entry.cid, value: entry.value });
+  }
+
+  // A cursor that is not a string is no cursor. Passing one back that the PDS
+  // cannot read would restart the walk from the top, which for a caller in a
+  // loop is not a lost page but an endless one.
+  return {
+    records,
+    ...(typeof body.cursor === 'string' && body.cursor ? { cursor: body.cursor } : {}),
+  };
+}

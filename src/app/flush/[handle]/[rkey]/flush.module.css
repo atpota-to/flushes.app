@@ -384,6 +384,15 @@
   animation: var(--kf-pop-soft) var(--dur-3) var(--spring-big) backwards;
 }
 
+/* The donor sticker — the author gave to the fundraiser and asked to be
+   credited. The same object as the milestone, differing only in ink, for the
+   reasons page.module.css sets out in full: --warn is an event, this is a
+   standing fact about a person, and --ink-2 leaves the 💜 as the only colour on
+   it. */
+.donorSticker {
+  color: var(--ink-2);
+}
+
 .stickerEmoji {
   font-size: var(--text-base);
   line-height: 1;

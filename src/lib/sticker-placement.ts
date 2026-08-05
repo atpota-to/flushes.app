@@ -24,6 +24,11 @@
  * rarer again. Where the wells had to accept visible repeats as the price of
  * scattering, here the price is close to never paid.
  *
+ * Two stickers on the *same* card is a different question, and it has an
+ * answer rather than a probability: a donor's flush that is also their
+ * hundredth wears both, and `secondStickerPlacementFor` below puts the second
+ * one on the opposite edge from the first.
+ *
  * The five slots, in the order the stylesheet reads them off `slot`:
  *
  *   0  above the card, towards the right
@@ -80,7 +85,83 @@ const ROTATIONS: readonly number[] = [
   -6, -5, -4, -3, -3, -2, -2, -1, 0, 1, 1, 2, 2, 3, 4, 4,
 ];
 
+/**
+ * Which edge of the card a slot hangs off.
+ *
+ * Two bands, five slots: 0, 1 and 4 are above the row and 2 and 3 are below it.
+ * The stylesheet already knows this — it reserves padding at the top for the
+ * first three and at the bottom for the other two — and this is the same fact
+ * stated where a second sticker can consult it.
+ */
+export type StickerBand = 'top' | 'bottom';
+
+const BANDS: Record<StickerSlot, StickerBand> = {
+  0: 'top',
+  1: 'top',
+  2: 'bottom',
+  3: 'bottom',
+  4: 'top',
+};
+
+const SLOTS_BY_BAND: Record<StickerBand, readonly StickerSlot[]> = {
+  top: [0, 1, 4],
+  bottom: [2, 3],
+};
+
+export function stickerBand(slot: StickerSlot): StickerBand {
+  return BANDS[slot];
+}
+
 export function stickerPlacementFor(key: string): StickerPlacement {
+  return placementFrom(hash32(key), SLOTS);
+}
+
+/**
+ * A second sticker on the same card, kept clear of the first.
+ *
+ * A donor's flush that is also their hundredth wears two, and two stickers
+ * scattered independently across five slots collide about a third of the time —
+ * not merely adjacent but overlapping, because a label is ~110px wide and the
+ * three top slots are ~28px apart at their closest. Avoiding the same slot is
+ * not enough for the same reason: top-right and top-centre are different slots
+ * and the same piece of card.
+ *
+ * So the second sticker takes the other band. Whichever edge the first is on,
+ * this one hangs off the opposite one, and inside that band it is scattered by
+ * the same hash as everything else — the key is prefixed so the two draws are
+ * independent, or every card with two stickers would pair the same corners.
+ *
+ * With no first sticker there is nothing to avoid and this is an ordinary
+ * placement over all five slots.
+ */
+export function secondStickerPlacementFor(
+  key: string,
+  first: StickerPlacement | null,
+): StickerPlacement {
+  const slots = first === null ? SLOTS : SLOTS_BY_BAND[stickerBand(first.slot) === 'top' ? 'bottom' : 'top'];
+  return placementFrom(hash32(`2:${key}`), slots);
+}
+
+/**
+ * Slot and rotation out of one hashed word, over whichever slots are on offer.
+ *
+ * They come from disjoint halves — bits 0-19 and bits 20-31 — so the angle
+ * carries no information about the corner. Cut them from one field and the
+ * pairing would eventually read as a rule: everything above the card leaning
+ * left, everything below it leaning right.
+ *
+ * Masking with 0xfffff clears the sign bit and `>>>` is unsigned, so neither
+ * index can arrive negative — which under JS's `%` would mean indexing off the
+ * front of the array rather than wrapping to the end of it.
+ */
+function placementFrom(h: number, slots: readonly StickerSlot[]): StickerPlacement {
+  return {
+    slot: slots[(h & 0xfffff) % slots.length],
+    rotation: ROTATIONS[(h >>> 20) % ROTATIONS.length],
+  };
+}
+
+function hash32(key: string): number {
   // FNV-1a, 32 bit — deliberately the same hash `toneFor` runs. A second hash
   // function over the same URIs would be a second thing to reason about for no
   // gain. It is copied rather than imported because emoji-tone.ts exports a
@@ -102,16 +183,5 @@ export function stickerPlacementFor(key: string): StickerPlacement {
   h = Math.imul(h, 0x7feb352d);
   h ^= h >>> 15;
 
-  // Slot and rotation come from disjoint halves of the word — bits 0-19 and
-  // bits 20-31 — so the angle carries no information about the corner. Cut them
-  // from one field and the pairing would eventually read as a rule: everything
-  // above the card leaning left, everything below it leaning right.
-  //
-  // Masking with 0xfffff clears the sign bit and `>>>` is unsigned, so neither
-  // index can arrive negative — which under JS's `%` would mean indexing off
-  // the front of the array rather than wrapping to the end of it.
-  return {
-    slot: SLOTS[(h & 0xfffff) % SLOTS.length],
-    rotation: ROTATIONS[(h >>> 20) % ROTATIONS.length],
-  };
+  return h;
 }

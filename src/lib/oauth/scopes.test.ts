@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DONOR_NSID,
   FLUSHING_NSID,
   PREFERENCES_NSID,
   REACTION_NSID,
@@ -17,6 +18,7 @@ describe('grantsCollection', () => {
     expect(grantsCollection(SCOPE, PREFERENCES_NSID)).toBe(true);
     expect(grantsCollection(SCOPE, FLUSHING_NSID)).toBe(true);
     expect(grantsCollection(SCOPE, REACTION_NSID)).toBe(true);
+    expect(grantsCollection(SCOPE, DONOR_NSID)).toBe(true);
   });
 
   it('reports the missing grant on a session issued before this change', () => {
