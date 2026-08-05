@@ -1466,7 +1466,7 @@ export default function ProfilePage() {
   };
 
   // Recomputed only when the stats change, not on every page of the crawl:
-  // fifteen badges over five arrays is cheap, but the crawl re-renders this
+  // fifty badges over six arrays is cheap, but the crawl re-renders this
   // component once per hundred records.
   const achievements = useMemo(
     () => (profileStats ? computeAchievements(profileStats) : []),

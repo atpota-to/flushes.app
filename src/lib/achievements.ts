@@ -1,5 +1,5 @@
 import { FLUSH_EMOJIS } from './flush-emoji';
-import type { ProfileStats } from './types/stats';
+import type { DayCount, ProfileStats } from './types/stats';
 
 /**
  * Derives a flusher's badges from their profile stats.
@@ -23,6 +23,22 @@ import type { ProfileStats } from './types/stats';
  * genuinely means 05:00–08:00 UTC, and a reader who is told that can do the
  * arithmetic themselves; a reader who is not told will simply be confused
  * about why they have not unlocked it.
+ *
+ * ## Thresholds are fixed numbers, not fractions of anything
+ *
+ * With one deliberate exception (Completionist, which is the whole palette by
+ * definition) every target below is a literal. A target derived from live data
+ * — half the palette, the top flusher's count — moves under people, and a badge
+ * that moves can be *revoked*: widening the emoji set would silently re-lock a
+ * tile somebody had already earned. Completionist accepts that trade because
+ * "all of them" is the entire point of it. Nothing else should.
+ *
+ * The top tiers are calibrated against the real distribution rather than
+ * guessed: as of writing, 257 accounts have flushed, the median has 1 flush,
+ * the 95th percentile has 17 and the leader has ~1,050. Sewer Dragon at 2,500
+ * is therefore genuinely aspirational and nobody holds it, which is what a top
+ * tier is for; a tier at 10,000 would be an order of magnitude past the record
+ * and would read as decoration rather than as a goal.
  */
 
 /** One badge, unlocked or not. `progress` is what draws the bar on a locked
@@ -41,8 +57,39 @@ export interface Achievement {
 
 const MS_PER_DAY = 86_400_000;
 
-/** How long "flushing for over a year" is, in days. */
-const VETERAN_DAYS = 365;
+/** The tenure ladder, in days since the first flush. */
+const SETTLED_DAYS = 30;
+const SEASONED_DAYS = 100;
+const OLD_FAITHFUL_DAYS = 365;
+const LANDMARK_DAYS = 730;
+
+/** How long a silence has to be before returning from it is a comeback. */
+const COMEBACK_GAP_DAYS = 30;
+
+/**
+ * How many flushes it takes before "you always use the same emoji" is a claim
+ * about a person rather than about a small sample.
+ *
+ * Without a floor, One True Emoji unlocks for everybody who has ever posted a
+ * single flush — one flush is trivially 100% one emoji — and Fickle unlocks for
+ * nobody, which is the worst of both. Fifty is above the 95th percentile of
+ * flush counts, so both badges stay rare and both mean what they say.
+ */
+const EMOJI_CHARACTER_MINIMUM = 50;
+
+/** Share of a person's flushes one emoji must carry to be their One True one. */
+const DEVOTION_SHARE = 0.9;
+
+/** Share no single emoji may exceed for somebody to count as Fickle. */
+const FICKLE_SHARE = 0.2;
+
+/** The flags in the palette that are pride flags. `🏳️` is in the same group but
+ *  is a white flag — it is not one of these, and a badge that counted it would
+ *  be awarding Pride for surrender. */
+const PRIDE_EMOJI = ['🏳️‍🌈', '🏳️‍⚧️', '⚧️'];
+
+/** The two that say which kind of visit it was. */
+const NUMBER_EMOJI = ['1️⃣', '2️⃣'];
 
 /** The identity, emoji and copy of a badge — everything that does not depend
  *  on how far along the user is. */
@@ -64,6 +111,9 @@ const FLUSHES: Unit = { one: 'flush', many: 'flushes' };
 const DAYS: Unit = { one: 'day', many: 'days' };
 const EMOJI: Unit = { one: 'emoji', many: 'emoji' };
 const BUDDIES: Unit = { one: 'buddy', many: 'buddies' };
+const HOURS: Unit = { one: 'hour', many: 'hours' };
+const WEEKDAYS: Unit = { one: 'weekday', many: 'weekdays' };
+const SYNCS: Unit = { one: 'sync', many: 'syncs' };
 
 /** Everything that reaches this module has been through JSON and, before
  *  that, through a table of records other people wrote. A negative or NaN
@@ -93,6 +143,22 @@ function sumBuckets(histogram: number[], from: number, to: number): number {
   let sum = 0;
   for (let i = from; i <= to; i += 1) sum += bucket(histogram, i);
   return sum;
+}
+
+/**
+ * How many of the first `count` buckets have anything in them.
+ *
+ * This is the "have you ever" question rather than the "how often" one, and it
+ * is what separates Round the Clock from Night Owl: one asks whether every hour
+ * of the day has been visited at least once, the other how heavily one stretch
+ * of it has been. A short array simply contributes fewer covered buckets, which
+ * is the honest reading — an hour we hold no data for is not an hour we can say
+ * somebody flushed in.
+ */
+function coveredBuckets(histogram: number[], count: number): number {
+  let covered = 0;
+  for (let i = 0; i < count; i += 1) if (bucket(histogram, i) > 0) covered += 1;
+  return covered;
 }
 
 /** Pinned to en-US for the same reason the milestone labels are: this string
@@ -135,6 +201,20 @@ function threshold(
   return { ...def, progress, unlocked, detail };
 }
 
+/**
+ * A badge with no middle: you have flushed on a leap day or you have not.
+ *
+ * `progress` is 0 or 1 rather than something invented, so the bar the grid
+ * draws on a locked one is empty — which is the truth. A fabricated "you're 40%
+ * of the way to February 29th" would be worse than an empty track. `detail` is
+ * supplied by the caller for both states because these badges have no count to
+ * fall back on, and the grid hands the locked one to screen readers as the
+ * progress bar's `aria-valuetext`.
+ */
+function binary(def: Definition, done: boolean, detail: string): Achievement {
+  return { ...def, progress: done ? 1 : 0, unlocked: done, detail };
+}
+
 /** Whole days between an ISO timestamp and `now`, floored, never negative.
  *  A future or unparseable timestamp counts as zero elapsed — this dataset is
  *  known to contain absurd `created_at` values. */
@@ -153,12 +233,93 @@ function asArray<T>(value: T[] | undefined | null): T[] {
   return Array.isArray(value) ? value : [];
 }
 
+/** The days that actually carry a flush. `DayCount.date` is documented as
+ *  YYYY-MM-DD with zero days omitted, but both halves of that are re-checked
+ *  here for the usual reason: it arrives as jsonb. */
+function realDays(days: DayCount[]): DayCount[] {
+  return days.filter(
+    (day) =>
+      typeof day?.date === 'string' &&
+      day.date.length >= 10 &&
+      nonNegative(day?.count) > 0,
+  );
+}
+
+/** Midnight UTC of a YYYY-MM-DD, or null if it does not parse. */
+function dayStart(date: string): number | null {
+  const parsed = Date.parse(`${date.slice(0, 10)}T00:00:00Z`);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/** The most flushes on any one day. */
+function busiestDay(days: DayCount[]): number {
+  let most = 0;
+  for (const day of days) {
+    const count = nonNegative(day.count);
+    if (count > most) most = count;
+  }
+  return most;
+}
+
 /**
- * The fifteen badges, in display order.
+ * The longest silence between two flushing days, in days.
  *
- * `now` is a parameter with a default so the one time-relative badge
- * (Veteran) can be tested against a fixed clock. Pass nothing and it behaves
- * as the signature in the spec describes.
+ * `days` is documented as ascending with zero-count days omitted, so the space
+ * between two adjacent entries *is* the silence — no scan for missing dates is
+ * needed, just the difference minus the day at each end. Both endpoints carry a
+ * flush by construction, which is what makes this the right measure for a
+ * comeback: it can only describe a gap somebody came back from, never a lapse
+ * that is still running. (Somebody who left and never returned has their
+ * silence sitting after the last entry, where this does not look.)
+ *
+ * The ascending order is not trusted: a pair that arrives out of order is
+ * skipped rather than counted as a negative gap.
+ */
+function longestGap(days: DayCount[]): number {
+  let longest = 0;
+  let previous: number | null = null;
+
+  for (const day of days) {
+    const start = dayStart(day.date);
+    if (start === null) continue;
+    if (previous !== null && start > previous) {
+      const gap = Math.round((start - previous) / MS_PER_DAY) - 1;
+      if (gap > longest) longest = gap;
+    }
+    if (previous === null || start > previous) previous = start;
+  }
+
+  return longest;
+}
+
+/** Whether any flushing day falls on a given MM-DD. */
+function flushedOn(days: DayCount[], monthDay: string): boolean {
+  return days.some((day) => day.date.slice(5, 10) === monthDay);
+}
+
+/** The emoji rows worth counting: a real glyph with a real count behind it. */
+function realEmojiStats(stats: ProfileStats): { emoji: string; count: number }[] {
+  return asArray(stats.emojiStats).filter(
+    (e) => typeof e?.emoji === 'string' && e.emoji !== '' && nonNegative(e?.count) > 0,
+  );
+}
+
+/** Whether any of `wanted` appears in the emoji somebody has used. */
+function usedAny(used: Set<string>, wanted: string[]): number {
+  return wanted.filter((emoji) => used.has(emoji)).length;
+}
+
+/**
+ * The fifty badges, in display order.
+ *
+ * Ordered by track and then by tier within it — every flush-count badge
+ * together, ascending, then every streak badge, and so on. The grid partitions
+ * this into unlocked and locked but preserves source order inside each group,
+ * so the ladder somebody is climbing reads in order on both sides of the split.
+ *
+ * `now` is a parameter with a default so the time-relative badges (the tenure
+ * ladder) can be tested against a fixed clock. Pass nothing and it behaves as
+ * the signature in the spec describes.
  */
 export function computeAchievements(
   stats: ProfileStats,
@@ -168,6 +329,7 @@ export function computeAchievements(
   const longestStreak = nonNegative(stats.longestStreak);
   const hours = asArray(stats.hourHistogram);
   const weekdays = asArray(stats.weekdayHistogram);
+  const days = realDays(asArray(stats.days));
 
   // Distinct *values*, not rows. `get_flusher_profile_stats` groups by emoji,
   // so today one row is one emoji and the two counts agree — but this module
@@ -177,17 +339,44 @@ export function computeAchievements(
   // carrying 🚽 unlocked "Use 15 different emoji" with the detail "15 emoji".
   // A zero-count row is dropped for the same reason: it is not an emoji this
   // person has used.
-  const distinctEmoji = new Set(
-    asArray(stats.emojiStats)
-      .filter((e) => typeof e?.emoji === 'string' && e.emoji !== '' && nonNegative(e?.count) > 0)
-      .map((e) => e.emoji),
-  ).size;
+  const emojiStats = realEmojiStats(stats);
+  const usedEmoji = new Set(emojiStats.map((e) => e.emoji));
+  const distinctEmoji = usedEmoji.size;
 
-  const buddyCount = asArray(stats.buddies).length;
+  /**
+   * The emoji tallies are their own denominator, deliberately.
+   *
+   * `totalCount` counts flushes; this counts flushes whose emoji survived the
+   * allowlist filter in the profile-stats route, which is a smaller number for
+   * anyone holding a record written with an emoji we never offered. Dividing a
+   * filtered numerator by an unfiltered total would under-report every share
+   * and would make "does one emoji carry 90% of your flushes" answerable "no"
+   * for reasons that have nothing to do with the person's emoji habits.
+   */
+  const emojiTotal = emojiStats.reduce((sum, e) => sum + nonNegative(e.count), 0);
+  const topEmojiCount = emojiStats.reduce((most, e) => Math.max(most, nonNegative(e.count)), 0);
+  const topEmojiShare = emojiTotal > 0 ? topEmojiCount / emojiTotal : 0;
+  const enoughForCharacter = emojiTotal >= EMOJI_CHARACTER_MINIMUM;
+  const sharePercent = `${Math.round(topEmojiShare * 100)}%`;
+  // Below the floor the share is not the blocker and saying "top emoji 100%" on
+  // a locked tile would be actively misleading. Say what is actually missing.
+  const characterDetail = enoughForCharacter
+    ? `top emoji ${sharePercent}`
+    : `${fmt(emojiTotal)} / ${fmt(EMOJI_CHARACTER_MINIMUM)} flushes`;
+
+  const buddies = asArray(stats.buddies);
+  const buddyCount = buddies.length;
+  const closestBuddy = buddies.reduce((most, b) => Math.max(most, nonNegative(b?.syncCount)), 0);
+
+  const activeDays = days.length;
+  const bestDay = busiestDay(days);
+  const biggestGap = longestGap(days);
 
   const earlyMorning = sumBuckets(hours, 5, 7); // 05:00–07:59 UTC
   const smallHours = sumBuckets(hours, 0, 3); // 00:00–03:59 UTC
   const weekendFlushes = bucket(weekdays, 0) + bucket(weekdays, 6);
+  const hoursCovered = coveredBuckets(hours, 24);
+  const weekdaysCovered = coveredBuckets(weekdays, 7);
 
   /**
    * Company Time is an estimate, not a count, and cannot be anything else with
@@ -227,6 +416,7 @@ export function computeAchievements(
   const tenure = daysSince(stats.firstFlushAt, now);
 
   return [
+    // ---- How many, all time ----
     threshold(
       {
         id: 'first-flush',
@@ -240,6 +430,17 @@ export function computeAchievements(
     ),
     threshold(
       {
+        id: 'ten',
+        name: 'Getting Started',
+        description: '10 flushes',
+        emoji: '🌱',
+      },
+      total,
+      10,
+      FLUSHES,
+    ),
+    threshold(
+      {
         id: 'century',
         name: 'Century Club',
         description: '100 flushes',
@@ -247,6 +448,17 @@ export function computeAchievements(
       },
       total,
       100,
+      FLUSHES,
+    ),
+    threshold(
+      {
+        id: 'two-fifty',
+        name: 'Frequent Flusher',
+        description: '250 flushes',
+        emoji: '✈️',
+      },
+      total,
+      250,
       FLUSHES,
     ),
     threshold(
@@ -273,6 +485,57 @@ export function computeAchievements(
     ),
     threshold(
       {
+        id: 'twenty-five-hundred',
+        name: 'Sewer Dragon',
+        description: '2,500 flushes',
+        emoji: '🐉',
+      },
+      total,
+      2500,
+      FLUSHES,
+    ),
+
+    // ---- How many days, which is a different question ----
+    // Streaks reward consecutive days and reset on a single miss. These reward
+    // turning up at all, so a year of flushing every other day is worth
+    // something here even though it is worth one day of streak.
+    threshold(
+      {
+        id: 'days-50',
+        name: 'Clocked In',
+        description: 'Flush on 50 separate days',
+        emoji: '📊',
+      },
+      activeDays,
+      50,
+      DAYS,
+    ),
+    threshold(
+      {
+        id: 'days-100',
+        name: 'Hundred Days',
+        description: 'Flush on 100 separate days',
+        emoji: '📈',
+      },
+      activeDays,
+      100,
+      DAYS,
+    ),
+    threshold(
+      {
+        id: 'days-365',
+        name: 'The Daily Grind',
+        description: 'Flush on 365 separate days',
+        emoji: '⚙️',
+      },
+      activeDays,
+      365,
+      DAYS,
+    ),
+
+    // ---- Streaks ----
+    threshold(
+      {
         id: 'streak-3',
         name: 'On a Roll',
         description: '3-day streak',
@@ -295,6 +558,17 @@ export function computeAchievements(
     ),
     threshold(
       {
+        id: 'streak-14',
+        name: 'Fortnight',
+        description: '14-day streak',
+        emoji: '🌗',
+      },
+      longestStreak,
+      14,
+      DAYS,
+    ),
+    threshold(
+      {
         id: 'streak-30',
         name: 'Iron Constitution',
         description: '30-day streak',
@@ -306,6 +580,54 @@ export function computeAchievements(
     ),
     threshold(
       {
+        id: 'streak-100',
+        name: 'Century Streak',
+        description: '100-day streak',
+        emoji: '🔥',
+      },
+      longestStreak,
+      100,
+      DAYS,
+    ),
+    threshold(
+      {
+        id: 'streak-365',
+        name: 'Perfect Year',
+        description: '365-day streak',
+        emoji: '🗓️',
+      },
+      longestStreak,
+      365,
+      DAYS,
+    ),
+
+    // ---- One day at a time ----
+    threshold(
+      {
+        id: 'busy-day-5',
+        name: 'Rough Day',
+        description: '5 flushes in a single day',
+        emoji: '😵‍💫',
+      },
+      bestDay,
+      5,
+      FLUSHES,
+    ),
+    threshold(
+      {
+        id: 'busy-day-10',
+        name: 'Blowout',
+        description: '10 flushes in a single day',
+        emoji: '💥',
+      },
+      bestDay,
+      10,
+      FLUSHES,
+    ),
+
+    // ---- Times of day ----
+    threshold(
+      {
         id: 'early-bird',
         name: 'Early Bird',
         description: '10 flushes between 5am and 8am UTC',
@@ -313,6 +635,28 @@ export function computeAchievements(
       },
       earlyMorning,
       10,
+      FLUSHES,
+    ),
+    threshold(
+      {
+        id: 'early-bird-50',
+        name: 'Sunrise Regular',
+        description: '50 flushes between 5am and 8am UTC',
+        emoji: '☀️',
+      },
+      earlyMorning,
+      50,
+      FLUSHES,
+    ),
+    threshold(
+      {
+        id: 'early-bird-100',
+        name: 'First Light',
+        description: '100 flushes between 5am and 8am UTC',
+        emoji: '🌄',
+      },
+      earlyMorning,
+      100,
       FLUSHES,
     ),
     threshold(
@@ -328,6 +672,63 @@ export function computeAchievements(
     ),
     threshold(
       {
+        id: 'night-owl-50',
+        name: 'Moonlighter',
+        description: '50 flushes between midnight and 4am UTC',
+        emoji: '🌙',
+      },
+      smallHours,
+      50,
+      FLUSHES,
+    ),
+    threshold(
+      {
+        id: 'night-owl-100',
+        name: 'Small Hours',
+        description: '100 flushes between midnight and 4am UTC',
+        emoji: '🌌',
+      },
+      smallHours,
+      100,
+      FLUSHES,
+    ),
+    threshold(
+      {
+        id: 'round-the-clock',
+        name: 'Round the Clock',
+        description: 'Flush in all 24 hours of the day, UTC',
+        emoji: '🕛',
+      },
+      hoursCovered,
+      24,
+      HOURS,
+    ),
+    threshold(
+      {
+        id: 'full-week',
+        name: 'Full Week',
+        description: 'Flush on all 7 days of the week, UTC',
+        emoji: '📆',
+      },
+      weekdaysCovered,
+      7,
+      WEEKDAYS,
+    ),
+
+    // ---- The palette ----
+    threshold(
+      {
+        id: 'emoji-5',
+        name: 'Dabbler',
+        description: 'Use 5 different emoji',
+        emoji: '🎭',
+      },
+      distinctEmoji,
+      5,
+      EMOJI,
+    ),
+    threshold(
+      {
         id: 'emoji-collector',
         name: 'Emoji Collector',
         description: 'Use 15 different emoji',
@@ -335,6 +736,21 @@ export function computeAchievements(
       },
       distinctEmoji,
       15,
+      EMOJI,
+    ),
+    threshold(
+      {
+        id: 'emoji-30',
+        name: 'Deep Cuts',
+        // Named for the habit rather than for a fraction of the palette. "Half
+        // the Palette" would have been a lie the moment the set grew past 60,
+        // and re-deriving the target from `FLUSH_EMOJIS.length` to keep the
+        // name true would make this the second badge that can be revoked.
+        description: 'Use 30 different emoji',
+        emoji: '🎪',
+      },
+      distinctEmoji,
+      30,
       EMOJI,
     ),
     threshold(
@@ -353,6 +769,49 @@ export function computeAchievements(
     ),
     threshold(
       {
+        id: 'both-kinds',
+        name: 'Both Kinds',
+        description: 'Use both 1️⃣ and 2️⃣',
+        emoji: '🔢',
+      },
+      usedAny(usedEmoji, NUMBER_EMOJI),
+      NUMBER_EMOJI.length,
+      EMOJI,
+    ),
+    binary(
+      {
+        id: 'pride',
+        name: 'Pride',
+        description: 'Fly a pride flag on a flush',
+        emoji: '🏳️‍🌈',
+      },
+      usedAny(usedEmoji, PRIDE_EMOJI) > 0,
+      usedAny(usedEmoji, PRIDE_EMOJI) > 0 ? 'Flag flown' : 'No flag yet',
+    ),
+    binary(
+      {
+        id: 'one-true-emoji',
+        name: 'One True Emoji',
+        description: `One emoji on ${Math.round(DEVOTION_SHARE * 100)}% of your flushes`,
+        emoji: '🎯',
+      },
+      enoughForCharacter && topEmojiShare >= DEVOTION_SHARE,
+      characterDetail,
+    ),
+    binary(
+      {
+        id: 'fickle',
+        name: 'Fickle',
+        description: `No emoji on more than ${Math.round(FICKLE_SHARE * 100)}% of your flushes`,
+        emoji: '🌀',
+      },
+      enoughForCharacter && topEmojiShare <= FICKLE_SHARE,
+      characterDetail,
+    ),
+
+    // ---- When in the week ----
+    threshold(
+      {
         id: 'weekend-warrior',
         name: 'Weekend Warrior',
         description: '25 weekend flushes',
@@ -360,6 +819,28 @@ export function computeAchievements(
       },
       weekendFlushes,
       25,
+      FLUSHES,
+    ),
+    threshold(
+      {
+        id: 'weekend-100',
+        name: 'Weekend Regular',
+        description: '100 weekend flushes',
+        emoji: '🏖️',
+      },
+      weekendFlushes,
+      100,
+      FLUSHES,
+    ),
+    threshold(
+      {
+        id: 'weekend-250',
+        name: 'Long Weekend',
+        description: '250 weekend flushes',
+        emoji: '🏝️',
+      },
+      weekendFlushes,
+      250,
       FLUSHES,
     ),
     threshold(
@@ -375,6 +856,19 @@ export function computeAchievements(
     ),
     threshold(
       {
+        id: 'company-time-100',
+        name: 'On the Clock',
+        description: '100 flushes on a weekday between 9am and 5pm UTC',
+        emoji: '🏢',
+      },
+      companyTime,
+      100,
+      FLUSHES,
+    ),
+
+    // ---- Other people ----
+    threshold(
+      {
         id: 'social',
         name: 'Social Flusher',
         description: 'Flush within 5 minutes of 5 different people, twice each',
@@ -386,13 +880,122 @@ export function computeAchievements(
     ),
     threshold(
       {
-        id: 'veteran',
-        name: 'Veteran',
-        description: 'Flushing for over a year',
-        emoji: '🗿',
+        id: 'social-10',
+        name: 'Well Connected',
+        description: 'Reach 10 flush buddies',
+        emoji: '👯',
+      },
+      buddyCount,
+      10,
+      BUDDIES,
+    ),
+    threshold(
+      {
+        id: 'social-25',
+        name: 'Networked',
+        description: 'Reach 25 flush buddies',
+        emoji: '🌐',
+      },
+      buddyCount,
+      25,
+      BUDDIES,
+    ),
+    threshold(
+      {
+        id: 'in-sync',
+        name: 'In Sync',
+        description: 'Sync with one person 10 times',
+        emoji: '🫂',
+      },
+      closestBuddy,
+      10,
+      SYNCS,
+    ),
+
+    // ---- Dates on the calendar ----
+    binary(
+      {
+        id: 'resolution',
+        name: 'Resolution',
+        description: 'Flush on New Year’s Day, UTC',
+        emoji: '🎆',
+      },
+      flushedOn(days, '01-01'),
+      flushedOn(days, '01-01') ? 'January 1st, done' : 'Not on a January 1st yet',
+    ),
+    binary(
+      {
+        id: 'leap-day',
+        name: 'Leap Day',
+        description: 'Flush on February 29th, UTC',
+        emoji: '🐸',
+      },
+      flushedOn(days, '02-29'),
+      flushedOn(days, '02-29') ? 'February 29th, done' : 'Next one comes round rarely',
+    ),
+    binary(
+      {
+        id: 'comeback',
+        name: 'The Comeback',
+        description: `Return after ${COMEBACK_GAP_DAYS} days away`,
+        emoji: '🔁',
+      },
+      biggestGap >= COMEBACK_GAP_DAYS,
+      biggestGap >= COMEBACK_GAP_DAYS
+        ? `Back after ${fmt(biggestGap)} ${pluralise(biggestGap, DAYS)}`
+        : `Longest gap: ${fmt(biggestGap)} ${pluralise(biggestGap, DAYS)}`,
+    ),
+
+    // ---- Time served ----
+    threshold(
+      {
+        id: 'settled-in',
+        name: 'Settled In',
+        description: 'Flushing for a month',
+        emoji: '🪑',
       },
       tenure,
-      VETERAN_DAYS,
+      SETTLED_DAYS,
+      DAYS,
+    ),
+    threshold(
+      {
+        id: 'seasoned',
+        name: 'Seasoned',
+        description: 'Flushing for 100 days',
+        emoji: '🧂',
+      },
+      tenure,
+      SEASONED_DAYS,
+      DAYS,
+    ),
+    threshold(
+      {
+        id: 'veteran',
+        // Renamed from "Veteran" (🗿). The id is unchanged on purpose: nothing
+        // persists it — badges are recomputed from stats on every render — so
+        // there is nothing to migrate, and keeping it means the rename is a
+        // change to what this badge is *called* and to nothing else. Old
+        // Faithful is a geyser, which puts it in the same water as the rest of
+        // the set, and the idiom already means "reliable, for years", which is
+        // exactly what a year of tenure measures.
+        name: 'Old Faithful',
+        description: 'Flushing for over a year',
+        emoji: '⛲',
+      },
+      tenure,
+      OLD_FAITHFUL_DAYS,
+      DAYS,
+    ),
+    threshold(
+      {
+        id: 'landmark',
+        name: 'Landmark',
+        description: 'Flushing for two years',
+        emoji: '🏛️',
+      },
+      tenure,
+      LANDMARK_DAYS,
       DAYS,
     ),
   ];

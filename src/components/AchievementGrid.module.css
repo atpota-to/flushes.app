@@ -73,9 +73,10 @@
   box-shadow: var(--sh-1);
 }
 
-/* auto-fill rather than a fixed column count: the same fifteen tiles have to
-   sit in an 800px main column and in a 320px phone, and every breakpoint that
-   would need a media query is one the track sizing already handles. */
+/* auto-fill rather than a fixed column count: the same tiles have to sit in an
+   800px main column and in a 320px phone, and every breakpoint that would need
+   a media query is one the track sizing already handles. It also absorbs the
+   grid growing from fifteen badges to fifty without a second look. */
 .grid {
   list-style: none;
   margin: 0;
@@ -105,8 +106,10 @@
   animation: var(--kf-pop-soft) var(--dur-3) var(--spring) backwards;
 }
 
-/* Capped at eight, as everywhere else, so a full fifteen-badge grid does not
-   crawl in. */
+/* Capped at eight, as everywhere else. The cap is doing more work now the grid
+   holds fifty badges than it was at fifteen: everything past the eighth tile
+   lands together on 320ms, so the stagger reads as a wave across the first
+   rows rather than as a two-second crawl down the whole section. */
 .tile:nth-child(2) { animation-delay: 40ms; }
 .tile:nth-child(3) { animation-delay: 80ms; }
 .tile:nth-child(4) { animation-delay: 120ms; }
