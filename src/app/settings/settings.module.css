@@ -210,24 +210,57 @@
    focus ring, its own hit target and its label association.
    ========================================================================== */
 
+/*
+ * The input is the hit target, not the picture.
+ *
+ * globals.css gives every input `min-height: 44px` under "rule 5: never a small
+ * target", and min-height beats height, so this element is 44px tall whatever
+ * is declared here. Painting the track on it directly is what made these read
+ * as blobs rather than switches: a 52x44 box with `border-radius: 999px` clamps
+ * to a 22px radius, which is a lozenge nearly as tall as it is wide, and the
+ * corner curve cut inside the knob so the knob appeared to bulge out of it.
+ *
+ * So the box keeps its 44px — the rule is right, a 30px switch is a poor target
+ * for a thumb — and the track moved to ::before, drawn 30px tall and centred in
+ * it. The picture is the size it should be and the thing you press is bigger
+ * than the picture, which is the usual arrangement for a control this small.
+ */
 .switch {
   appearance: none;
   flex: 0 0 auto;
   width: 52px;
+  height: 44px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border-radius: var(--r-pill);
+  position: relative;
+  cursor: pointer;
+}
+
+/*
+ * The track.
+ *
+ * The ring is part of it rather than decoration. In the dark palette
+ * --sky-softer and --panel are two steps apart, so a track drawn with the drop
+ * shadow alone had no edge to show against the card behind it, and an off
+ * switch read as a knob floating on nothing.
+ */
+.switch::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 7px;
   height: 30px;
   border-radius: var(--r-pill);
   background: var(--sky-softer);
-  /* The ring, not just the inset shadow. In the dark palette --sky-softer and
-     --panel are two steps apart, so an off switch drawn with the shadow alone
-     was a white knob floating on nothing — the track it slides in had no edge
-     to show against the card behind it. */
   box-shadow: inset 0 0 0 2px var(--shadow-tint), inset 0 2px 0 var(--shadow-tint);
-  position: relative;
-  cursor: pointer;
   transition: background var(--dur-2) ease;
 }
 
-/* The knob.
+/*
+ * The knob, centred in the track: 3px of clearance top and bottom of 24px in 30.
  *
  * --glint-core rather than --panel, which is what a knob obviously wants until
  * you look at the dark palette: --panel is the card colour, so in dark mode the
@@ -235,11 +268,12 @@
  * disappeared. --glint-core is the one token that is near-white in both themes
  * — it is the hot centre of the sparkles — which is exactly the property a knob
  * needs, since it has to read as a physical thing against a track that is pale
- * in one theme and dark in the other. */
+ * in one theme and dark in the other.
+ */
 .switch::after {
   content: '';
   position: absolute;
-  top: 3px;
+  top: 10px;
   left: 3px;
   width: 24px;
   height: 24px;
@@ -249,11 +283,13 @@
   transition: transform var(--dur-2) var(--spring);
 }
 
-.switch:checked {
+.switch:checked::before {
   background: var(--sky);
   box-shadow: inset 0 2px 0 var(--sky-shadow);
 }
 
+/* 52 - 24 - 3 - 3: the knob ends as far from the right edge as it started from
+   the left. */
 .switch:checked::after {
   transform: translateX(22px);
 }
@@ -365,10 +401,16 @@
   transform: scale(0.94);
 }
 
+/* Stretched to the chip and invisible, so the whole square is the target.
+   `min-height: 0` undoes the global 44px: the chips are already at least that
+   tall, but a floor taller than its own chip would let this overflow the one
+   below it and swallow clicks meant for it. */
 .chipInput {
   position: absolute;
   inset: 0;
   margin: 0;
+  padding: 0;
+  min-height: 0;
   opacity: 0;
   cursor: inherit;
 }
