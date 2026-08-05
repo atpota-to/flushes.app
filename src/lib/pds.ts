@@ -712,6 +712,49 @@ export interface PdsRecord {
 }
 
 /**
+ * Every record in one collection of one repo, newest key first.
+ *
+ * The unauthenticated sibling of `getRecord` above, for the one case where the
+ * app needs a list rather than a known key: the what's-new notes, which have
+ * TID rkeys nobody can guess. `reverse` is what makes a TID collection come
+ * back newest-first, since a TID sorts as its own timestamp.
+ *
+ * Capped rather than paginated. Nothing in this app wants the hundredth note,
+ * and a cursor loop here would be a way for one slow repo to hold a request
+ * open indefinitely.
+ */
+export async function listRecords(
+  did: string,
+  collection: string,
+  limit: number,
+  signal: AbortSignal,
+): Promise<PdsRecord[]> {
+  const endpoint = await resolvePdsEndpoint(did, signal);
+  if (!endpoint) return [];
+
+  const url = new URL(endpoint);
+  url.hash = '';
+  url.search = '';
+  url.pathname = `${url.pathname.replace(/\/+$/, '')}/xrpc/com.atproto.repo.listRecords`;
+  url.searchParams.set('repo', did);
+  url.searchParams.set('collection', collection);
+  url.searchParams.set('limit', String(Math.min(Math.max(limit, 1), 100)));
+  url.searchParams.set('reverse', 'true');
+
+  const body = await fetchJson(url.toString(), signal);
+  if (!isRecord(body) || !Array.isArray(body.records)) return [];
+
+  const out: PdsRecord[] = [];
+  for (const entry of body.records) {
+    if (!isRecord(entry)) continue;
+    if (typeof entry.uri !== 'string' || typeof entry.cid !== 'string') continue;
+    if (entry.value === undefined) continue;
+    out.push({ uri: entry.uri, cid: entry.cid, value: entry.value });
+  }
+  return out;
+}
+
+/**
  * Read one record out of someone's repo, unauthenticated.
  *
  * Repo records are world-readable, so no token is involved and none is ever

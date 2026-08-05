@@ -13,12 +13,16 @@ import styles from './Entrance.module.css';
 import { useSound } from '@/lib/sound-context';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 import { fetchJson, isAbortError } from '@/lib/fetch-json';
+import EntranceNote from './EntranceNote';
+import { useEntranceConfig } from '@/lib/useEntranceConfig';
 import {
+  decorationsFor,
   markEntranceSeen,
   readDoorOverrides,
   shouldShowEntrance,
   type Decoration,
   type DoorStyle,
+  type EntranceSnapshot,
 } from '@/lib/entrance';
 
 /**
@@ -34,6 +38,14 @@ import {
  * blocking script in <head> has already stamped `data-entrance="pending"` on
  * <html> and globals.css paints an opaque ground over the page from that
  * attribute alone. This component takes the cover over and clears it.
+ *
+ * What the door looks like, whether it opens and what is taped to it come from
+ * a record in the site account's repo, baked into the build and re-checked on
+ * mount. See lib/useEntranceConfig.
+ *
+ * Passing `preview` drives it from a given snapshot instead and skips every
+ * storage check, which is how /admin shows the real thing rather than a
+ * drawing of it.
  */
 
 /** The sequence, in milliseconds from the knock. */
@@ -60,17 +72,35 @@ const PROMPTS: Record<DoorStyle, [string, string]> = {
   public: ['Occupied.', 'Knock and see.'],
 };
 
+/* A shut door says one thing and the sign says the rest. */
+const CLOSED_PROMPT: [string, string] = ['The bathroom is shut.', 'Knock if you like.'];
+
 const STYLE_CLASS: Record<DoorStyle, string> = {
   oak: styles.oak,
   paint: styles.paint,
   public: styles.publicDoor,
 };
 
-export default function Entrance() {
+export default function Entrance({
+  preview,
+  onPreviewEnd,
+}: {
+  /** Drive from these settings and skip every storage check. /admin only. */
+  preview?: EntranceSnapshot;
+  onPreviewEnd?: () => void;
+} = {}) {
   const { play } = useSound();
+  const published = useEntranceConfig();
+  const snapshot = preview ?? published;
+  const { config, note } = snapshot;
+
   const [open, setOpen] = useState(false);
-  const [door, setDoor] = useState<DoorStyle>('paint');
-  const [deco, setDeco] = useState<Decoration[]>([]);
+  const [door, setDoor] = useState<DoorStyle>(config.door);
+  const [deco, setDeco] = useState<Decoration[]>(() => decorationsFor(snapshot));
+  /* Set once a shut door has been knocked on. It is what puts the way in under
+     the sign — the visitor has read it by then, which is the whole point of a
+     gate that is soft. */
+  const [refused, setRefused] = useState(false);
   const [total, setTotal] = useState<number | null>(null);
   const [reading, setReading] = useState(false);
   /* Cumulative: once a beat is on it stays on, so one class list describes the
@@ -82,23 +112,45 @@ export default function Entrance() {
   const [through, setThrough] = useState(false);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
+  /* The way-in button needs to call knock(), and knock() is declared after the
+     markup it is called from. A ref rather than reordering: the alternative is
+     a useCallback whose dependency list includes the thing that renders it. */
+  const knockRef = useRef<(x: number, y: number) => void>(() => {});
   const timers = useRef<number[]>([]);
   const knocked = useRef(false);
 
   useBodyScrollLock(open);
 
-  /* Does this visit get a door? Decided once, on mount, after hydration — the
-     server cannot know, which is what the blocking script is for. */
+  /* Does this visit get a door? Decided on mount, after hydration — the server
+     cannot know, which is what the blocking script is for.
+     
+     It runs again if the published settings change under it, because the one
+     change that has to reach somebody already looking at the page is the tape
+     going up: a visitor mid-scroll when the site closes gets the door on the
+     next render rather than on the next navigation. `open` guards the other
+     direction, so a door already up is never yanked away by a poll. */
   useEffect(() => {
-    if (!shouldShowEntrance()) {
+    if (preview) {
+      setOpen(true);
+      return;
+    }
+    if (open) return;
+    if (!shouldShowEntrance(config.closed)) {
       document.documentElement.removeAttribute('data-entrance');
       return;
     }
-    const { style, deco: stuck } = readDoorOverrides(window.location.search);
-    setDoor(style);
-    setDeco(stuck);
     setOpen(true);
-  }, []);
+  }, [preview, open, config.closed]);
+
+  /* Settings win, and the query string wins over settings. The overrides exist
+     so a change can be looked at before it is published. */
+  useEffect(() => {
+    const { style, deco: stuck } = readDoorOverrides(
+      typeof window === 'undefined' ? '' : window.location.search,
+    );
+    setDoor(style ?? config.door);
+    setDeco(stuck ?? decorationsFor(snapshot));
+  }, [config.door, snapshot]);
 
   /* The count on the plate. Deliberately not awaited: the door opens on its
      own schedule and a slow stats response must never be able to hold it
@@ -132,6 +184,11 @@ export default function Entrance() {
   /** Take the door away and give the page back. */
   const finish = useCallback(() => {
     clearTimers();
+    if (preview) {
+      setOpen(false);
+      onPreviewEnd?.();
+      return;
+    }
     markEntranceSeen();
     setOpen(false);
     /* One soft rise on <main> as the overlay clears. The feed has its own
@@ -141,7 +198,7 @@ export default function Entrance() {
     window.setTimeout(() => {
       document.documentElement.removeAttribute('data-entrance');
     }, 700);
-  }, [clearTimers]);
+  }, [clearTimers, preview, onPreviewEnd]);
 
   /**
    * Skip, and Escape.
@@ -223,8 +280,27 @@ export default function Entrance() {
   const knock = useCallback(
     (x: number, y: number) => {
       if (knocked.current) return;
-      knocked.current = true;
 
+      /* A shut door takes the knock and does not open.
+       *
+       * The gate is soft by construction: the sign is already on the slab, the
+       * knock proves somebody is there, and a way through appears underneath.
+       * That is the honest shape for a gate that lives in a component the
+       * browser could delete — it is a request, not a lock, and pretending
+       * otherwise would be security theatre with a door drawn on it. Anything
+       * that must actually be unreachable belongs behind the edge. */
+      if (config.closed && !refused) {
+        setRefused(true);
+        impact(x, y);
+        play('knock');
+        window.setTimeout(() => {
+          impact(x + (Math.random() * 24 - 12), y + (Math.random() * 20 - 10));
+          play('knock');
+        }, BEATS.second);
+        return;
+      }
+
+      knocked.current = true;
       setGoing(true);
       impact(x, y);
       play('knock');
@@ -253,8 +329,14 @@ export default function Entrance() {
       });
       after(BEATS.clear, finish);
     },
-    [after, door, finish, impact, play],
+    [after, config.closed, door, finish, impact, play, refused],
   );
+
+  /* Kept current so the way-in button, which renders above this in the file,
+     can fire the same knock without a dependency cycle. */
+  useEffect(() => {
+    knockRef.current = knock;
+  }, [knock]);
 
   /* Anywhere on the slab counts. The ring says where to aim; it does not
      define the target, and missing it by 20px should not do nothing. */
@@ -282,14 +364,16 @@ export default function Entrance() {
     opening ? styles.opening : '',
     through ? styles.through : '',
     reading ? styles.reading : '',
+    refused ? styles.refused : '',
   ]
     .filter(Boolean)
     .join(' ');
 
   const stageClass = `${styles.doorway} ${STYLE_CLASS[door]} ${stateClass}`;
 
-  const [big, small] = PROMPTS[door];
+  const [big, small] = config.closed ? CLOSED_PROMPT : PROMPTS[door];
   const isPublic = door === 'public';
+  const showNote = deco.includes('note') && note !== null;
 
   return (
     <div
@@ -372,12 +456,12 @@ export default function Entrance() {
                 </>
               )}
               {deco.includes('oos') && (
-                <span className={styles.oos} aria-hidden="true">
-                  <b>Come back later</b>
-                  <span>the plumbing, not the protocol</span>
+                <span className={styles.oos}>
+                  <b>{config.closedTitle}</b>
+                  <span>{config.closedNote}</span>
                 </span>
               )}
-              {deco.includes('note') && (
+              {showNote && (
                 <button
                   type="button"
                   className={styles.note}
@@ -388,7 +472,7 @@ export default function Entrance() {
                     if (!knocked.current) setReading(true);
                   }}
                 >
-                  <span className={styles.noteTitle}>What&rsquo;s new</span>
+                  <span className={styles.noteTitle}>{note.title}</span>
                   <span className={styles.noteLines} />
                   <span className={styles.noteCue}>tap to read</span>
                 </button>
@@ -405,7 +489,7 @@ export default function Entrance() {
           <div className={styles.night} aria-hidden="true" />
           <div className={styles.spill} aria-hidden="true" />
 
-          {deco.includes('note') && (
+          {showNote && (
             <>
               <div
                 className={styles.noteScrim}
@@ -419,35 +503,11 @@ export default function Entrance() {
                 className={styles.noteCard}
                 role="dialog"
                 aria-modal="true"
-                aria-label="What's new in Flushes"
+                aria-label={note.title}
                 onPointerUp={(event) => event.stopPropagation()}
                 onClick={(event) => event.stopPropagation()}
               >
-                <h2>What&rsquo;s new in 2.4</h2>
-                <ul>
-                  <li>
-                    <b>Swipe to react.</b> Drag any flush sideways to put a
-                    reaction on it. No menu, no long press.
-                  </li>
-                  <li>
-                    <b>Streaks.</b> Counted off your own repo rather than our
-                    index, so they survive us.
-                  </li>
-                  <li>
-                    <b>Emoji trends.</b> What the internet&rsquo;s bathroom has
-                    been feeling this week.
-                  </li>
-                </ul>
-                <button
-                  type="button"
-                  className={styles.noteClose}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    setReading(false);
-                  }}
-                >
-                  Got it
-                </button>
+                <EntranceNote note={note} onClose={() => setReading(false)} />
               </div>
             </>
           )}
@@ -457,6 +517,24 @@ export default function Entrance() {
       <p className={styles.prompt}>
         <span className={styles.promptBig}>{big}</span>
         <span className={styles.promptSmall}>{small}</span>
+        {config.closed && refused && (
+          <button
+            type="button"
+            className={styles.anyway}
+            onPointerUp={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              /* Not `skip`: they asked to come in, so they get the door
+                 opening rather than the frame being cut away. */
+              knocked.current = false;
+              setRefused(false);
+              const box = event.currentTarget.getBoundingClientRect();
+              knockRef.current(box.left + box.width / 2, box.top);
+            }}
+          >
+            Let me in anyway
+          </button>
+        )}
       </p>
 
       <button

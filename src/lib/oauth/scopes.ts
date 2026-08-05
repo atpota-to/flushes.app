@@ -92,6 +92,22 @@ export const FUNDRAISER_NSID = 'im.flushing.fundraiser';
 export const PREFERENCES_NSID = 'im.flushing.preferences';
 
 /**
+ * How the front door is set. One record, rkey `self`, in the site account's
+ * repo — the same shape and the same reasoning as FUNDRAISER_NSID above: the
+ * grant lets a signer write this collection in THEIR repo, and every read in
+ * the app looks only in ADMIN_DID's. A copy anywhere else is inert.
+ *
+ * It is a repo record rather than an environment variable because the point is
+ * to change it without a deploy. `scripts/snapshot-entrance.mjs` bakes a copy
+ * at build so first paint never waits on a network read, and the client checks
+ * for a newer one after mount.
+ */
+export const ENTRANCE_NSID = 'im.flushing.entrance';
+
+/** The what's-new notes. One record per note; see the lexicon. */
+export const ENTRANCE_NOTE_NSID = 'im.flushing.entranceNote';
+
+/**
  * Advertised in the client metadata document and requested at sign-in. These
  * must agree: per the atproto OAuth PAR spec the requested scope has to be a
  * subset of what the metadata advertises, and here it is the same string.
@@ -102,6 +118,8 @@ export const PREFERENCES_NSID = 'im.flushing.preferences';
  *   repo:im.flushing.reply       create, update and delete on that collection
  *   repo:im.flushing.fundraiser  create, update and delete on that collection
  *   repo:im.flushing.preferences create, update and delete on that collection
+ *   repo:im.flushing.entrance     create, update and delete on that collection
+ *   repo:im.flushing.entranceNote create, update and delete on that collection
  *
  * Widening this string is a breaking change for sessions already in the wild.
  * An existing session carries the grant it was issued, not the one this
@@ -132,7 +150,7 @@ export const PREFERENCES_NSID = 'im.flushing.preferences';
  * follow to another device. Nobody is stopped from doing anything, and nobody
  * is signed out by us to make a feature we added work.
  */
-export const SCOPE = `atproto repo:${FLUSHING_NSID} repo:${REACTION_NSID} repo:${REPLY_NSID} repo:${FUNDRAISER_NSID} repo:${PREFERENCES_NSID}`;
+export const SCOPE = `atproto repo:${FLUSHING_NSID} repo:${REACTION_NSID} repo:${REPLY_NSID} repo:${FUNDRAISER_NSID} repo:${PREFERENCES_NSID} repo:${ENTRANCE_NSID} repo:${ENTRANCE_NOTE_NSID}`;
 
 /**
  * Does a granted scope string cover writes to `collection`?

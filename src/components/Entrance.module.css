@@ -967,6 +967,69 @@
 }
 
 /* ==========================================================================
+   A shut door
+
+   The sign is on the slab before anybody touches it; the knock is what makes
+   it worth reading. After a refused knock the sign lifts and steadies, and a
+   way through appears under the prompt. Nothing here is a lock — see the note
+   in the component about why a soft gate is the only honest kind to draw.
+   ========================================================================== */
+.refused .oos {
+  animation: signJolt 620ms var(--spring);
+}
+
+@keyframes signJolt {
+  0% {
+    transform: rotate(-2.2deg);
+  }
+  22% {
+    transform: rotate(-4.4deg) translateY(-4px) scale(1.03);
+  }
+  55% {
+    transform: rotate(-1.2deg) translateY(1px) scale(1.01);
+  }
+  100% {
+    transform: rotate(-2.2deg);
+  }
+}
+
+.anyway {
+  margin-top: 9px;
+  min-height: 0;
+  padding: 7px 15px;
+  border: none;
+  border-radius: var(--r-pill);
+  background-color: rgba(255, 255, 255, 0.16);
+  background-image: none;
+  color: #fff;
+  font-family: var(--font-round);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  /* The prompt is pointer-events: none so a knock lands on the slab behind it.
+     This one thing inside it has to take a click. */
+  pointer-events: auto;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.3);
+  animation: anywayIn 420ms var(--spring) backwards;
+  transition: background-color 200ms var(--ease-out);
+}
+
+.anyway:hover {
+  background-color: rgba(255, 255, 255, 0.26);
+}
+
+@keyframes anywayIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ==========================================================================
    Furniture
    ========================================================================== */
 .prompt {

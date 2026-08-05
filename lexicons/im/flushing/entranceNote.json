@@ -1,0 +1,58 @@
+{
+  "lexicon": 1,
+  "id": "im.flushing.entranceNote",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A what's-new note, written by the site's own account and taped to the front door. One record per note; which one is showing is decided by im.flushing.entrance.noteUri, so drafting a note and publishing it are two separate acts.",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": ["title", "items", "createdAt"],
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "What shipped, as people say it out loud: 2.4, not v2.4.0-rc1.",
+            "maxGraphemes": 16,
+            "maxLength": 160
+          },
+          "title": {
+            "type": "string",
+            "description": "The heading on the card.",
+            "maxGraphemes": 60,
+            "maxLength": 600
+          },
+          "items": {
+            "type": "array",
+            "description": "One entry per thing that changed.",
+            "maxLength": 8,
+            "items": { "type": "ref", "ref": "#item" }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "datetime"
+          }
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "required": ["lead"],
+      "description": "A change: the bold half and the rest of the sentence.",
+      "properties": {
+        "lead": {
+          "type": "string",
+          "description": "The bold opening. 'Swipe to react.'",
+          "maxGraphemes": 60,
+          "maxLength": 600
+        },
+        "body": {
+          "type": "string",
+          "description": "What it means, in one sentence.",
+          "maxGraphemes": 200,
+          "maxLength": 2000
+        }
+      }
+    }
+  }
+}

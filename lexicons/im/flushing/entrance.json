@@ -1,0 +1,50 @@
+{
+  "lexicon": 1,
+  "id": "im.flushing.entrance",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "How the front door of flushes.app is set, published by the site's own account. Exactly one of these exists and its rkey is always 'self'. World-readable like everything else in a repo; a copy in anybody else's repo is inert, because the site reads only this account's.",
+      "key": "literal:self",
+      "record": {
+        "type": "object",
+        "required": ["door", "closed", "updatedAt"],
+        "properties": {
+          "door": {
+            "type": "string",
+            "description": "Which face the door wears.",
+            "enum": ["oak", "paint", "public"],
+            "default": "public"
+          },
+          "closed": {
+            "type": "boolean",
+            "description": "Barrier tape and a sign, and the door does not open on a knock. A soft gate: the visitor can still let themselves in, they just have to mean it.",
+            "default": false
+          },
+          "closedTitle": {
+            "type": "string",
+            "description": "The headline on the sign.",
+            "maxGraphemes": 40,
+            "maxLength": 400
+          },
+          "closedNote": {
+            "type": "string",
+            "description": "The line under the headline.",
+            "maxGraphemes": 80,
+            "maxLength": 800
+          },
+          "noteUri": {
+            "type": "string",
+            "format": "at-uri",
+            "description": "The im.flushing.entranceNote record taped to the door, if any. Absent means no note."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "datetime",
+            "description": "When this was last published. The build snapshot and the live record are compared on this."
+          }
+        }
+      }
+    }
+  }
+}

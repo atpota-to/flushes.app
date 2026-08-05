@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import styles from './admin.module.css';
 import FundraiserBar from '@/components/FundraiserBar';
+import AdminEntrance from '@/components/AdminEntrance';
 import { useAuth } from '@/lib/auth-context';
 import { errorMessage } from '@/lib/fetch-json';
 import { SCOPE_UPGRADE_REQUIRED } from '@/lib/scope-error';
@@ -20,14 +21,13 @@ import {
 } from '@/lib/fundraiser';
 
 /**
- * Publish the fundraiser's running total.
+ * Publish the fundraiser's running total, and set the front door.
  *
- * The whole admin surface of this site, and it is one form with two number
- * fields. That is deliberate: the only thing about Flushes that needs changing
- * more often than a deploy is this figure, so this page does that and nothing
- * else. There is no user management here, no moderation queue, no settings —
- * adding any of them would make this a control panel that has to be secured
- * like one.
+ * Two things, and both are the same kind of thing: values that change more
+ * often than a deploy does, published as records in one repo. There is still
+ * no user management here, no moderation queue and nothing that acts on
+ * anybody else's data — adding any of that would make this a control panel
+ * that has to be secured like one, and the gate below could not secure it.
  *
  * On which: the gate below is a UI gate and nothing more. Every check here is
  * in the browser and could be edited out by anybody who opened the console —
@@ -169,8 +169,8 @@ export default function AdminPage() {
               certainly just followed a link and wants to know why it is not
               for them. */}
           <p className={styles.subtitle}>
-            This page publishes the fundraiser total, and only @{ADMIN_HANDLE} can
-            do that.
+            This page publishes the fundraiser total and the front door, and only
+            @{ADMIN_HANDLE} can do that.
           </p>
         </div>
         <div className={styles.panel}>
@@ -195,8 +195,8 @@ export default function AdminPage() {
         {/* Not "the {ORG_NAME} fundraiser": the org's own name starts with an
             article, so that reads "the The Trevor Project fundraiser". */}
         <p className={styles.subtitle}>
-          What the fundraiser has raised for {ORG_NAME}, and where the site is
-          reading it from.
+          What the fundraiser has raised for {ORG_NAME} and where the site is
+          reading it from, and what a first-time visitor meets at the door.
         </p>
       </div>
 
@@ -335,6 +335,7 @@ export default function AdminPage() {
           )}
         </div>
       </form>
+      <AdminEntrance />
     </div>
   );
 }

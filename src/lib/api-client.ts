@@ -12,12 +12,21 @@ import type {
   StrongRef,
 } from './types/interactions';
 import {
+  ENTRANCE_NOTE_NSID,
+  ENTRANCE_NSID,
   FLUSHING_NSID,
   FUNDRAISER_NSID,
   PREFERENCES_NSID,
   REACTION_NSID,
   REPLY_NSID,
 } from './oauth/scopes';
+import {
+  parseEntranceConfig,
+  parseUpdateNote,
+  type EntranceConfig,
+  type UpdateNote,
+  type UpdateNoteItem,
+} from './entrance';
 import {
   PREFERENCES_RKEY,
   parsePreferences,
@@ -803,4 +812,185 @@ export async function writeFundraiserTotal(
   }
 
   return { raisedUsd, goalUsd, updatedAt: record.updatedAt };
+}
+
+/* -------------------------------------------------------------------------
+ * The front door
+ *
+ * Same shape as the fundraiser above and for the same reason: the write goes
+ * to the SIGNER's repo, and every read in the app looks only in ADMIN_DID's.
+ * Somebody who got past the UI gate on /admin would publish a door into their
+ * own repo, where nothing would ever read it.
+ * ---------------------------------------------------------------------- */
+
+/** There is one of these and it always has this key. */
+export const ENTRANCE_RKEY = 'self';
+
+function browserOnly(): void {
+  if (typeof window === 'undefined') {
+    throw new Error('API client can only be used on the client side');
+  }
+}
+
+/**
+ * The published settings, read straight from the repo.
+ *
+ * Not from /api/entrance, which is cached for a minute: the one person who
+ * must not be shown a stale door is the one about to change it.
+ */
+export async function readEntranceConfig(
+  session: OAuthSession,
+): Promise<EntranceConfig | null> {
+  browserOnly();
+  try {
+    const { data } = await new Agent(session).com.atproto.repo.getRecord({
+      repo: session.sub,
+      collection: ENTRANCE_NSID,
+      rkey: ENTRANCE_RKEY,
+    });
+    return parseEntranceConfig(data.value);
+  } catch (error) {
+    // getRecord throws RecordNotFound rather than returning empty, so "nothing
+    // published yet" arrives here as an exception and is the normal first run.
+    console.error('Failed to read the entrance record:', error);
+    return null;
+  }
+}
+
+/** Publish the settings. putRecord at the fixed rkey: this replaces, not appends. */
+export async function writeEntranceConfig(
+  session: OAuthSession,
+  config: Omit<EntranceConfig, 'updatedAt'>,
+): Promise<EntranceConfig> {
+  browserOnly();
+
+  const record: Record<string, unknown> = {
+    $type: ENTRANCE_NSID,
+    door: config.door,
+    closed: config.closed,
+    closedTitle: config.closedTitle,
+    closedNote: config.closedNote,
+    updatedAt: new Date().toISOString(),
+  };
+  // Absent rather than null: the lexicon says optional, and a null would be a
+  // claim that there is a note whose URI is nothing.
+  if (config.noteUri) record.noteUri = config.noteUri;
+
+  try {
+    await new Agent(session).com.atproto.repo.putRecord({
+      repo: session.sub,
+      collection: ENTRANCE_NSID,
+      rkey: ENTRANCE_RKEY,
+      record,
+    });
+  } catch (error) {
+    rethrowWrite(error);
+  }
+
+  return { ...config, updatedAt: record.updatedAt as string };
+}
+
+/** Every note in the repo, newest first. */
+export async function listUpdateNotes(
+  session: OAuthSession,
+): Promise<UpdateNote[]> {
+  browserOnly();
+  try {
+    const { data } = await new Agent(session).com.atproto.repo.listRecords({
+      repo: session.sub,
+      collection: ENTRANCE_NOTE_NSID,
+      limit: 50,
+      reverse: true,
+    });
+    const notes: UpdateNote[] = [];
+    for (const entry of data.records) {
+      const note = parseUpdateNote(entry.uri, entry.value);
+      if (note) notes.push(note);
+    }
+    return notes;
+  } catch (error) {
+    console.error('Failed to list update notes:', error);
+    return [];
+  }
+}
+
+export interface UpdateNoteDraft {
+  version: string;
+  title: string;
+  items: UpdateNoteItem[];
+}
+
+function noteRecord(draft: UpdateNoteDraft, createdAt: string) {
+  return {
+    $type: ENTRANCE_NOTE_NSID,
+    version: draft.version,
+    title: draft.title,
+    // Empty rows are how a half-filled form looks, not how a note looks.
+    items: draft.items
+      .filter((item) => item.lead.trim() || item.body.trim())
+      .map((item) => ({ lead: item.lead.trim(), body: item.body.trim() })),
+    createdAt,
+  };
+}
+
+/**
+ * Write a note.
+ *
+ * `uri` absent creates one at a fresh TID; present replaces that one in place,
+ * which is what keeps a note that is already live from changing its URI out
+ * from under the config record pointing at it.
+ */
+export async function writeUpdateNote(
+  session: OAuthSession,
+  draft: UpdateNoteDraft,
+  uri?: string,
+): Promise<UpdateNote> {
+  browserOnly();
+
+  const createdAt = new Date().toISOString();
+  const record = noteRecord(draft, createdAt);
+  let resultUri = uri ?? '';
+
+  try {
+    const agent = new Agent(session);
+    if (uri) {
+      const { rkey } = repoTarget(uri);
+      await agent.com.atproto.repo.putRecord({
+        repo: session.sub,
+        collection: ENTRANCE_NOTE_NSID,
+        rkey,
+        record,
+      });
+    } else {
+      const { data } = await agent.com.atproto.repo.createRecord({
+        repo: session.sub,
+        collection: ENTRANCE_NOTE_NSID,
+        record,
+      });
+      resultUri = data.uri;
+    }
+  } catch (error) {
+    rethrowWrite(error);
+  }
+
+  const parsed = parseUpdateNote(resultUri, record);
+  if (!parsed) throw new Error('A note needs a title and at least one line.');
+  return parsed;
+}
+
+export async function deleteUpdateNote(
+  session: OAuthSession,
+  uri: string,
+): Promise<void> {
+  browserOnly();
+  try {
+    const { rkey } = repoTarget(uri);
+    await new Agent(session).com.atproto.repo.deleteRecord({
+      repo: session.sub,
+      collection: ENTRANCE_NOTE_NSID,
+      rkey,
+    });
+  } catch (error) {
+    rethrowWrite(error);
+  }
 }

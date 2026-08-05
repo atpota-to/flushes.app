@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/snapshot-entrance.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",

@@ -30,6 +30,7 @@ import {
   ENTRANCE_STORAGE_KEY,
   ENTRANCE_VERSION,
 } from '@/lib/entrance';
+import { ENTRANCE_SNAPSHOT } from '@/lib/entrance-snapshot';
 import { siteOrigin } from '@/lib/site-url';
 import { Analytics } from "@vercel/analytics/react"
 
@@ -116,9 +117,16 @@ const emojiLiftScript = `(function(){try{var v=localStorage.getItem(${JSON.strin
  * drop a door on it. This runs first, in <head>, and stamps the attribute that
  * globals.css paints the cover from; the component clears it.
  *
- * The three conditions are the same ones `shouldShowEntrance` checks, restated
+ * The conditions are the same ones `shouldShowEntrance` checks, restated
  * because this is a string in <head> and cannot import anything. Keep them in
  * step — lib/entrance.ts carries a pointer back here.
+ *
+ * `closed` comes from the build snapshot, and a shut door skips the once-ever
+ * flag: a welcome is shown once, a "we are shut" sign is shown every time. The
+ * snapshot is why this can be decided before paint at all. If the site is
+ * closed *after* the deploy, the tape goes up on the client instead, about a
+ * second in — the honest cost of baking, and the reason /admin says to redeploy
+ * for a hard close.
  *
  * The failsafe is not optional. Without it, a JavaScript chunk that never
  * arrives leaves a visitor looking at a flat coloured rectangle with no way
@@ -131,7 +139,7 @@ var forced=p.get('entrance')==='1';
 if(!forced){
 if(location.pathname!==${JSON.stringify(ENTRANCE_PATH)})return;
 if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-if(localStorage.getItem(${JSON.stringify(
+if(!${JSON.stringify(ENTRANCE_SNAPSHOT.config.closed)}&&localStorage.getItem(${JSON.stringify(
   ENTRANCE_STORAGE_KEY,
 )})===${JSON.stringify(ENTRANCE_VERSION)})return;
 }
