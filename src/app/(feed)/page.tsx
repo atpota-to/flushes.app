@@ -30,7 +30,11 @@ import { toneFor } from '@/lib/emoji-tone';
 import { milestoneFor } from '@/lib/milestones';
 import { FLUSHING_NSID } from '@/lib/oauth/scopes';
 import { stickerPlacementFor } from '@/lib/sticker-placement';
-import { toReactionEmoji, type ReactionEmoji } from '@/lib/reaction-emoji';
+import {
+  REACTION_EMOJI_LABELS,
+  toReactionEmoji,
+  type ReactionEmoji,
+} from '@/lib/reaction-emoji';
 import { parseAtUri, type FlushEntry } from '@/lib/types/flush';
 import { insertByRecency } from '@/lib/flush-order';
 import type { HydratedReply, InteractionCounts, StrongRef } from '@/lib/types/interactions';
@@ -155,7 +159,13 @@ function printableHandle(entry: FlushEntry): string | null {
  * Deliberately not "Show"/"Hide": aria-expanded already carries the state, and
  * a name that changes with it is announced as a second, contradictory answer.
  */
-function engagementLabel(entry: FlushEntry, reactions: number, replies: number): string {
+function engagementLabel(
+  entry: FlushEntry,
+  reactions: number,
+  replies: number,
+  /** The viewer's own reaction on this row, if they have one. */
+  mine: string | null = null,
+): string {
   const handle = printableHandle(entry);
   const whose = handle ? `@${handle}’s flush` : 'this flush';
 
@@ -165,6 +175,13 @@ function engagementLabel(entry: FlushEntry, reactions: number, replies: number):
   }
   if (replies > 0) {
     parts.push(`${replies.toLocaleString('en-US')} ${replies === 1 ? 'reply' : 'replies'}`);
+  }
+  // Last, and spoken rather than glyphed. The row prints this as an emoji
+  // beside the count, which is the one part of the swipe's answer a reader
+  // cannot see happen — so it is said here, in the same breath as the numbers,
+  // rather than left to be inferred from a total that went up by one.
+  if (mine) {
+    parts.push(`you reacted with ${REACTION_EMOJI_LABELS[toReactionEmoji(mine)].toLowerCase()}`);
   }
 
   const tail = parts.length > 0 ? parts.join(', ') : 'none yet';
@@ -731,6 +748,55 @@ export default function Home() {
   const [myReactions, setMyReactions] = useState<
     Record<string, { uri: string; emoji: string }>
   >({});
+  /**
+   * Flush uri -> what the viewer has just asked for on that row, before the
+   * write that will make it true has come back. An emoji for a reaction going
+   * on, null for one coming off, and no key at all for a row with nothing in
+   * flight.
+   *
+   * `myReactions` cannot do this job, and the reason is the record uri it
+   * carries: there isn't one until the PDS answers. Handing `ReactionBar` an
+   * invented uri would give it something it could offer to delete, and handing
+   * it an empty string is what it reads as "not mine" — so the optimistic
+   * answer lives beside the confirmed one rather than inside it, and only the
+   * two places that want the *viewer's belief* rather than a record consult it:
+   * the swipe, which has to know whether the next swipe takes the reaction back,
+   * and the mark on the row.
+   *
+   * Held apart per row and stamped with a sequence number, so of two reactions
+   * on the same flush in quick succession the older one landing cannot clear the
+   * newer one's mark.
+   */
+  const [pendingReactions, setPendingReactions] = useState<
+    Record<string, { seq: number; emoji: ReactionEmoji | null }>
+  >({});
+  const reactionSeq = useRef(0);
+  /**
+   * The newest action started against each row.
+   *
+   * Two writes against one flush do not come back in the order they were sent —
+   * they are separate calls to a PDS, and swapping 🧻 for 🪠 in under a second
+   * sends both. Whichever lands second used to be the one whose record the row
+   * kept, so a swap could settle on the reaction the viewer had just moved off.
+   * Every write checks here before recording itself, and a write that has been
+   * overtaken records nothing: the row already shows the newer answer, and the
+   * newer action is the one that cleans up what it replaced.
+   */
+  const latestAction = useRef<Map<string, number>>(new Map());
+  /**
+   * Reaction writes this tab has started and not finished, per row.
+   *
+   * Only a removal needs these, and it needs them for one reason: it has to name
+   * the record it is deleting, and a reaction made half a second ago has no name
+   * yet. Without this a fast react-then-unreact swiped the mark off the row and
+   * then watched the create land and put it back, because the removal had
+   * nothing to delete and quietly did nothing.
+   *
+   * Resolves to the created record's uri, or to null if the write failed. Never
+   * rejects — a rejection here would be one nobody is waiting on at the time it
+   * happens.
+   */
+  const pendingCreate = useRef<Map<string, Promise<string | null>>>(new Map());
   // Flush uri -> why the last reaction attempt on that row failed. Per row, so
   // one refusal does not put an error under every flush on the page.
   const [reactionErrors, setReactionErrors] = useState<Record<string, string>>({});
@@ -979,22 +1045,90 @@ export default function Home() {
   };
 
   /**
+   * Put the viewer's intent on the row now, and hand back the token that owns
+   * it. See `pendingReactions`.
+   */
+  const markPending = (uri: string, emoji: ReactionEmoji | null): number => {
+    const seq = reactionSeq.current + 1;
+    reactionSeq.current = seq;
+    latestAction.current.set(uri, seq);
+    setPendingReactions((current) => ({ ...current, [uri]: { seq, emoji } }));
+    return seq;
+  };
+
+  /** Whether this action is still the newest on its row. See `latestAction`. */
+  const isLatest = (uri: string, seq: number): boolean =>
+    latestAction.current.get(uri) === seq;
+
+  /**
+   * Stand the mark down, but only if it is still ours.
+   *
+   * A later action on the same row has already replaced what this one was
+   * showing, and clearing it here would drop the newer answer back to whatever
+   * the last confirmed record says — which is the older one.
+   */
+  const clearPending = (uri: string, seq: number) => {
+    setPendingReactions((current) => {
+      if (current[uri]?.seq !== seq) return current;
+      const next = { ...current };
+      delete next[uri];
+      return next;
+    });
+  };
+
+  /**
+   * What the viewer believes their reaction on a row is: the write in flight if
+   * there is one, the confirmed record otherwise.
+   *
+   * This is the answer the *gesture* needs. `myReactions` is the answer a
+   * *record* needs — which is why `ReactionBar` is still given that one, and
+   * still applies its own delta over it, untouched by any of this.
+   */
+  const viewerEmoji = (uri: string): string | null => {
+    const flight = pendingReactions[uri];
+    if (flight) return flight.emoji;
+    return myReactions[uri]?.emoji ?? null;
+  };
+
+  /**
    * React to a flush, or swap the reaction already on it.
    *
-   * Committed after the write rather than before it. The bar holds the button
-   * inert and shows its own busy state for the round trip, so the feedback is
-   * immediate either way — and an optimistic flip that has to be reverted
-   * would tell `ReactionBar` the count moved twice, once in each direction,
-   * leaving it showing one fewer reaction than the index reported. The
-   * permalink page is where fuller optimism belongs; a feed row is a glance.
+   * Optimistic, and it is the swipe that makes it worth being: a gesture's whole
+   * claim is that it is faster than the control it replaces, and one that waits
+   * on a PDS before admitting it happened gives that back. The bar in the sheet
+   * has its own busy state to say the same thing, so it loses nothing here.
+   *
+   * The optimism is deliberately kept out of `myReactions`. That record is what
+   * `ReactionBar` derives its own count delta from, and a flip written into it
+   * and then reverted tells the bar the count moved twice — once in each
+   * direction — leaving it a reaction short of what the index reported. So the
+   * belief goes in `pendingReactions`, which the bar never sees, and
+   * `myReactions` still changes exactly once, when the write comes back.
    */
   const handleReact = async (entry: FlushEntry, emoji: ReactionEmoji) => {
     if (!session) return;
     const previous = myReactions[entry.uri] ?? null;
+    // Whether the row already carries a reaction of theirs — asked of what the
+    // viewer believes rather than of what is on record, because the two come
+    // apart for the length of a write and it is the belief the total has to
+    // agree with. Reacting, taking it straight back and reacting again would
+    // otherwise leave the count a step below the reaction it is counting.
+    const hadOne = viewerEmoji(entry.uri) !== null;
+    // A reaction of theirs whose own write has not come back yet, read before
+    // this one takes its place in the map. It is the other thing that can need
+    // replacing, and the only handle on it there is.
+    const replacing = previous ? null : (pendingCreate.current.get(entry.uri) ?? null);
     setReactionError(entry.uri, null);
 
-    try {
-      const { createReaction, deleteReaction } = await import('@/lib/api-client');
+    const seq = markPending(entry.uri, emoji);
+    // Only a first reaction moves the total; swapping one glyph for another
+    // replaces the record.
+    if (!hadOne) nudgeReactionCount(entry.uri, 1);
+
+    // Registered before it is awaited, so a removal arriving mid-write has
+    // something to wait on. Resolves to the uri or to null; see `pendingCreate`.
+    const write = (async (): Promise<string> => {
+      const { createReaction } = await import('@/lib/api-client');
       // The cid may be empty — Jetstream does not always carry one, so the
       // newest row on screen is exactly the one that reaches here without it.
       // createReaction resolves it against the flush's own repo; inventing one
@@ -1003,50 +1137,102 @@ export default function Home() {
         subject: { uri: entry.uri, cid: entry.cid },
         emoji,
       });
-      setMyReactions((current) => ({
-        ...current,
-        [entry.uri]: { uri: created.uri, emoji },
-      }));
-      // Only a first reaction moves the total; swapping one glyph for another
-      // replaces the record.
-      if (!previous) nudgeReactionCount(entry.uri, 1);
+      return created.uri;
+    })();
+    const settled: Promise<string | null> = write.catch(() => null);
+    pendingCreate.current.set(entry.uri, settled);
+
+    try {
+      const createdUri = await write;
+      // Only if nothing has happened on this row since. An overtaken write must
+      // not put its glyph back on a row that has moved on — but it still has a
+      // record in the repo, which is what the overtaking action deletes below.
+      if (isLatest(entry.uri, seq)) {
+        setMyReactions((current) => ({
+          ...current,
+          [entry.uri]: { uri: createdUri, emoji },
+        }));
+      }
+      clearPending(entry.uri, seq);
 
       // Changing your mind: the new record is already the one on screen, so
       // the old one is cleaned up afterwards and a failure to remove it costs
-      // an extra count rather than the reaction the user just asked for.
-      if (previous && previous.uri !== created.uri) {
+      // an extra count rather than the reaction the user just asked for. The
+      // one being replaced may still have been in the air when this started,
+      // in which case its uri arrives with it.
+      const replacedUri = previous ? previous.uri : await replacing;
+      if (replacedUri && replacedUri !== createdUri) {
         try {
-          await deleteReaction(session, previous.uri);
+          const { deleteReaction } = await import('@/lib/api-client');
+          await deleteReaction(session, replacedUri);
         } catch (err) {
           console.error('Failed to remove the reaction being replaced:', err);
         }
       }
     } catch (err) {
       console.error('Failed to react:', err);
+      // Back to whatever the last confirmed record says. The mark leaving the
+      // row is the report: there is no bar on a closed row to put a message
+      // under, and a toast for a reaction is louder than the reaction was.
+      clearPending(entry.uri, seq);
+      if (!hadOne) nudgeReactionCount(entry.uri, -1);
       // The message may be SCOPE_UPGRADE_REQUIRED, which ReactionBar turns
       // into the sign-out-and-back-in notice. It is compared there against the
       // constant it is exported as, so it is passed straight through.
       setReactionError(entry.uri, errorMessage(err));
+    } finally {
+      if (pendingCreate.current.get(entry.uri) === settled) {
+        pendingCreate.current.delete(entry.uri);
+      }
     }
   };
 
   const handleUnreact = async (entry: FlushEntry) => {
     if (!session) return;
-    const existing = myReactions[entry.uri];
-    if (!existing) return;
+    // As far as the viewer is concerned there is nothing here to take back —
+    // either they never reacted, or a removal is already on its way. A second
+    // -1 for the same reaction would take the row's total below the truth.
+    if (viewerEmoji(entry.uri) === null) return;
+
+    const existing = myReactions[entry.uri] ?? null;
+    // Nothing confirmed, but possibly something in the air — a reaction swiped
+    // on and straight back off again. See `pendingCreate`.
+    const flight = existing ? null : pendingCreate.current.get(entry.uri);
+    if (!existing && !flight) return;
     setReactionError(entry.uri, null);
+
+    const seq = markPending(entry.uri, null);
+    nudgeReactionCount(entry.uri, -1);
+
+    // Resolved rather than rejected on failure, so this is the create's own
+    // error to report and not a second copy of it.
+    const uri = existing ? existing.uri : await flight;
+    if (!uri) {
+      // The create failed, so there is no record to remove and it has already
+      // put its own +1 back. Standing this -1 down leaves the row where it
+      // started, which is where the truth is.
+      clearPending(entry.uri, seq);
+      nudgeReactionCount(entry.uri, 1);
+      return;
+    }
 
     try {
       const { deleteReaction } = await import('@/lib/api-client');
-      await deleteReaction(session, existing.uri);
-      setMyReactions((current) => {
-        const next = { ...current };
-        delete next[entry.uri];
-        return next;
-      });
-      nudgeReactionCount(entry.uri, -1);
+      await deleteReaction(session, uri);
+      // Same rule as the create: a removal that has been overtaken by a fresh
+      // reaction must not clear the record that reaction just wrote.
+      if (isLatest(entry.uri, seq)) {
+        setMyReactions((current) => {
+          const next = { ...current };
+          delete next[entry.uri];
+          return next;
+        });
+      }
+      clearPending(entry.uri, seq);
     } catch (err) {
       console.error('Failed to remove reaction:', err);
+      clearPending(entry.uri, seq);
+      nudgeReactionCount(entry.uri, 1);
       setReactionError(entry.uri, errorMessage(err));
     }
   };
@@ -1805,6 +1991,11 @@ export default function Home() {
                     // somebody flushed.
                     const sticker = milestone ? stickerPlacementFor(entry.uri) : null;
 
+                    // The viewer's own reaction on this row, as they believe it
+                    // to be. It is what the swipe reads to know which way the
+                    // next one goes, and what the row prints beside its count.
+                    const mine = viewerEmoji(entry.uri);
+
                     const isOpen = openUri === entry.uri;
 
                     // The card, and the horizontal gesture on it: left hands
@@ -1819,7 +2010,11 @@ export default function Home() {
                       <SwipeToReact
                         key={entry.uri}
                         disabled={!isAuthenticated}
-                        currentEmoji={myReactions[entry.uri]?.emoji ?? null}
+                        // What the viewer believes, not what is on record: a
+                        // second swipe the same way has to take back the
+                        // reaction the first one just made, whether or not the
+                        // PDS has answered for it yet.
+                        currentEmoji={mine}
                         // Only one row ever demonstrates the gesture, and only
                         // once per device — SwipeToReact owns the "once" and
                         // every other condition. See `hintUri` for which row.
@@ -1885,7 +2080,7 @@ export default function Home() {
                             onClick={() => toggleDrawer(entry.uri)}
                           >
                             <span className={styles.visuallyHidden}>
-                              {engagementLabel(entry, reactions, replies)}
+                              {engagementLabel(entry, reactions, replies, mine)}
                             </span>
                           </button>
 
@@ -1952,11 +2147,45 @@ export default function Home() {
                                     one 44px emoji, and they were the loudest
                                     quiet thing in the card. aria-hidden because
                                     the drawer trigger's name already carries the
-                                    numbers, in more detail than this line. */}
-                                {engagement > 0 && (
-                                  <span className={styles.counts} aria-hidden="true">
-                                    {engagement.toLocaleString('en-US')}{' '}
-                                    {engagement === 1 ? 'reaction' : 'reactions'}
+                                    numbers, in more detail than this line.
+
+                                    The one glyph that earns its place here is
+                                    the viewer's own reaction, and it earns it by
+                                    being the only lasting proof a swipe landed:
+                                    everything else the gesture does is over in
+                                    under a second, and a count that goes from
+                                    nothing to "1 reaction" does not say whose.
+                                    It appears the instant the swipe releases —
+                                    see `pendingReactions` — so the row has
+                                    answered before the write is halfway out.
+
+                                    Shown even where the count is silent. An
+                                    absent count means the batch route could not
+                                    answer for this flush, which is not a reason
+                                    to keep from somebody that they reacted. */}
+                                {(engagement > 0 || mine) && (
+                                  <span
+                                    className={styles.counts}
+                                    data-mine={mine ? '' : undefined}
+                                    aria-hidden="true"
+                                  >
+                                    {mine && (
+                                      // Keyed on the glyph, so swapping one
+                                      // reaction for another remounts it and the
+                                      // stamp plays again. Without the key React
+                                      // swaps the text in place and the change
+                                      // happens with no motion at all, which on a
+                                      // 16px emoji is easy to miss entirely.
+                                      <span key={mine} className={styles.mineGlyph}>
+                                        {mine}
+                                      </span>
+                                    )}
+                                    {engagement > 0 && (
+                                      <>
+                                        {engagement.toLocaleString('en-US')}{' '}
+                                        {engagement === 1 ? 'reaction' : 'reactions'}
+                                      </>
+                                    )}
                                   </span>
                                 )}
                               </div>

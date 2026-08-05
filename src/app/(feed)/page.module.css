@@ -906,6 +906,52 @@
   line-height: 1.2;
   color: var(--ink-3);
   white-space: nowrap;
+  transition: color var(--dur-2) var(--ease-out);
+}
+
+/* A row the viewer has reacted to. One step firmer than --ink-3, which is the
+   whole of the change: the glyph beside the number is already doing the work,
+   and a badge or a tint would make a line that reports on the row into a line
+   that announces the viewer. */
+.counts[data-mine] {
+  color: var(--ink-2);
+}
+
+/* The viewer's own reaction, and the lasting half of the swipe's answer.
+ *
+ * Everything else a committed swipe does is over inside a second — the glyph
+ * that flies off the edge, the soap. This stays for as long as the reaction
+ * does, which makes it the thing you can look back at a scroll later and still
+ * be told by. It arrives on the release rather than on the write coming back;
+ * see `pendingReactions` on the page.
+ *
+ * inline-flex so the emoji sits on the same baseline as the digits beside it
+ * without dragging the line's height around — an emoji is taller than 0.75rem
+ * of text in every font that has one. */
+.mineGlyph {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-end: var(--space-1);
+  font-size: var(--text-sm);
+  line-height: 1;
+  /* The measured optical correction every emoji in the app carries. */
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
+  /* Lands the way things land in this system: past the mark and back. Keyed on
+     the glyph in the JSX, so swapping 🧻 for 🪠 replays this rather than
+     silently substituting one character for the other. */
+  animation: mineStamp var(--dur-3) var(--spring-big) backwards;
+}
+
+@keyframes mineStamp {
+  from {
+    transform: scale(0.2) rotate(-16deg);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
 }
 
 .timestamp {
