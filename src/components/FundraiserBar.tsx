@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import styles from './FundraiserBar.module.css';
+import DonorThanks from './DonorThanks';
 import { Skeleton } from './Skeleton';
+import { DONOR_STRIP_LIMIT, DONOR_THANKS_LEAD } from '@/lib/donors';
 import {
   ASK_CTA,
   GOAL_USD,
@@ -47,6 +49,35 @@ interface FundraiserBarProps {
    * shadow.
    */
   surface?: 'panel' | 'flat';
+  /**
+   * How wide the bar is allowed to be.
+   *
+   * 'measure' is the default: 34rem, because the masthead centres its children
+   * and a bar that shrink-wrapped to its own text would be a different width on
+   * every page.
+   *
+   * 'full' takes whatever the container gives it, which is what /donate's
+   * appeal card wants. There the card is the measure — it is already holding
+   * one for the paragraph above — and a 34rem bar inside a wider card left a
+   * column of empty tint down one side of it.
+   */
+  width?: 'measure' | 'full';
+  /**
+   * Where the donor row's "+N more" goes, and — by being set at all — whether
+   * the bar carries a donor row at all.
+   *
+   * One prop rather than a boolean and a href, because the two would never
+   * differ: a row without somewhere to send the rest of the list is a row that
+   * hides people, and a href with no row is nothing. The home masthead passes
+   * `/donate#donors`, /donate passes `#donors`, and /stats passes neither
+   * because a page of numbers is not where a thank-you goes.
+   *
+   * The row lives inside the card rather than under it. It is part of the
+   * fundraiser — the same object as the total and the ask — and a row of names
+   * sitting on the page ground below the card read as an unrelated thing that
+   * had drifted there.
+   */
+  donorsHref?: string;
 }
 
 /**
@@ -78,6 +109,8 @@ export default function FundraiserBar({
   cta = ASK_CTA,
   lead = SHORT_ASK,
   surface = 'panel',
+  width = 'measure',
+  donorsHref,
 }: FundraiserBarProps) {
   const { loading, total } = useFundraiserTotal();
 
@@ -107,8 +140,19 @@ export default function FundraiserBar({
   // `updatedAt` is absent for `source: 'live'`, so this falls out on its own.
   const asOf = formatAsOf(total?.updatedAt ?? null);
 
+  // Composed rather than branched: the surface and the measure are two
+  // separate decisions, and .flat happens to drop the measure as well because a
+  // card that has already set one is the only caller that wants it.
+  const barClass = [
+    styles.bar,
+    surface === 'flat' ? styles.flat : '',
+    width === 'full' ? styles.full : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
-    <div className={surface === 'flat' ? `${styles.bar} ${styles.flat}` : styles.bar}>
+    <div className={barClass}>
       <p className={styles.lead}>
         <span className={styles.leadText}>{lead}</span>
         {/* The pair of numbers, kept on one line and to the right of the
@@ -179,6 +223,22 @@ export default function FundraiserBar({
               transcribed by hand every few days. */}
           {asOf ? <span className={styles.asOf}>Updated {asOf}</span> : null}
         </p>
+      )}
+
+      {/* The people who gave, at the foot of the card that asks for it.
+          Centred, because everything above it is; quiet, because it is a
+          footnote to the ask rather than a second one. It renders nothing at
+          all until somebody has been marked, so a campaign with no verified
+          donors leaves the card exactly as it was. */}
+      {donorsHref && (
+        <div className={styles.donors}>
+          <DonorThanks
+            limit={DONOR_STRIP_LIMIT}
+            label={DONOR_THANKS_LEAD}
+            moreHref={donorsHref}
+            align="center"
+          />
+        </div>
       )}
     </div>
   );

@@ -62,10 +62,17 @@
    --sky fill: this holds a paragraph of body text, and the logo blue is a
    ground for glyphs and fills, not a surface to set a paragraph on.
    ========================================================================== */
+/* `align-items: stretch` — the flex default, restated because it used to be
+   flex-start and that was the whole of the problem here. Under flex-start every
+   child shrink-wrapped: the button sat against the left edge and the bar,
+   capped at its own 34rem, sat under it with a column of empty tint down the
+   right of a card twice that wide. Stretched, the bar takes the card (it is
+   given `width="full"`, so its cap is off) and the two children that should not
+   stretch say so for themselves below. */
 .appeal {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   gap: var(--space-4);
   padding: var(--space-5) var(--space-4);
   border-radius: var(--r-xl);
@@ -96,7 +103,13 @@
 /* The primary action of the whole site's fundraising, so it is the one pill
    that gets --sh-3's depth rather than the standard offset. An <a>, so the
    squish recipe is spelled out rather than inherited from <button>. */
+/* Centred and shrink-wrapped, against a card whose other children now span it.
+   `align-self` rather than `margin-inline: auto` so the button keeps its
+   intrinsic width — an auto margin on a stretched flex item does centre it, but
+   only after it has already been stretched to the full width, which is a
+   banner rather than a button. */
 .donateButton {
+  align-self: center;
   background-image: var(--cap);
   display: inline-flex;
   align-items: center;

@@ -1,6 +1,8 @@
 import styles from './about.module.css';
 import Link from 'next/link';
+import DonorThanks from '@/components/DonorThanks';
 import FlushTicker from '@/components/FlushTicker';
+import { DONOR_WALL_HEADING, DONOR_WALL_LEAD } from '@/lib/donors';
 import { ORG_NAME, STATEMENT_LEAD, STATEMENT_WHY } from '@/lib/fundraiser';
 
 export default function AboutPage() {
@@ -97,6 +99,18 @@ export default function AboutPage() {
           crisis intervention nonprofit for LGBTQ+ young people.{' '}
           <Link href="/donate">Read more</Link>.
         </p>
+      </div>
+
+      {/* Directly after the reason for the fundraiser, which is the only place
+          it means anything: a list of names on a page about a bathroom app is
+          a list of names, and a list of names under the paragraph explaining
+          what the money is for is a list of people who did something about it.
+          No capped row and no "+N more" here — /about has no ask on it at all,
+          so the only thing to show is everybody. */}
+      <div className={styles.section}>
+        <h2>{DONOR_WALL_HEADING}</h2>
+        <p>{DONOR_WALL_LEAD}</p>
+        <DonorThanks />
       </div>
 
       <div className={styles.section}>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { parseDonorDids } from './donors';
+import { parseDonorDids, parseDonorList, shuffled, type Donor } from './donors';
 
 /**
  * Who is marked as a fundraiser donor, fetched once per page load however many
@@ -28,16 +28,39 @@ interface Snapshot {
   loading: boolean;
   /** The DIDs with a verification record. Empty until the first answer. */
   dids: Set<string>;
+  /**
+   * The same people with a name and a face — what the thank-you surfaces draw.
+   *
+   * Shuffled once, here, when the answer lands. Two things follow from *here*
+   * being the place:
+   *
+   *   - It is one order per page load, shared by every surface on it. A
+   *     component that shuffled during its own render would draw a new order on
+   *     every re-render, which is chips rearranging themselves under somebody
+   *     reading them; one that shuffled in a `useMemo` would be resting on a
+   *     hint React does not promise to honour.
+   *   - Nothing is shuffled on the server. `getServerSnapshot` is the loading
+   *     state and stays that way through hydration, so the markup React
+   *     compares is the same on both sides and no random order can be the thing
+   *     that makes them disagree.
+   *
+   * The route still answers newest first. That is a fact about when the records
+   * were written and it stays true of the response; this is a display decision
+   * about a row that shows four of six, and it is made where the display state
+   * lives.
+   */
+  list: Donor[];
 }
 
 /**
- * One frozen empty set, reused. `useSyncExternalStore` compares snapshots by
- * identity, so a fresh `new Set()` per read would re-render every subscriber on
- * every render forever.
+ * One frozen empty set and one frozen empty list, reused.
+ * `useSyncExternalStore` compares snapshots by identity, so a fresh `new Set()`
+ * per read would re-render every subscriber on every render forever.
  */
 const NONE: Set<string> = new Set();
+const EMPTY: Donor[] = [];
 
-const LOADING: Snapshot = { loading: true, dids: NONE };
+const LOADING: Snapshot = { loading: true, dids: NONE, list: EMPTY };
 
 let snapshot: Snapshot = LOADING;
 
@@ -64,13 +87,22 @@ function load(bustCache = false): Promise<void> {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       // Parsed on this side rather than trusted from the route — the same
       // check, against a body that may have been minted by an older deployment
-      // and cached since.
-      emit({ loading: false, dids: parseDonorDids(await res.json()) });
+      // and cached since. Which is not hypothetical for `donors`: a response
+      // cached before the thank-you surfaces existed carries only `dids`, and
+      // that parses to badges with an empty list, which is what the surfaces
+      // already render nothing for.
+      const body: unknown = await res.json();
+      emit({
+        loading: false,
+        dids: parseDonorDids(body),
+        list: shuffled(parseDonorList(body)),
+      });
     } catch (error) {
-      // No badges. A verification is a decoration on somebody else's row, and
-      // the honest answer to "we could not ask" is to say nothing about them.
+      // No badges and no names. A verification is a thing this site says about
+      // somebody else, and the honest answer to "we could not ask" is to say
+      // nothing about them.
       console.error('Failed to load the donor verifications:', error);
-      emit({ loading: false, dids: NONE });
+      emit({ loading: false, dids: NONE, list: EMPTY });
     }
   })();
 

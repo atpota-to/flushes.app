@@ -1843,7 +1843,10 @@ export default function Home() {
             the tagline — about 270px on a phone, which is a fine width for
             three words and a cramped one for a bar with a number at each end.
             It is a sibling instead, so it takes its own measure. */}
-        <FundraiserBar href="/donate" />
+        {/* `donorsHref` is what puts the donor row at the foot of the card —
+            inside it, rather than under it on the page ground. See the prop's
+            own note; the full list it links to is a section on /donate. */}
+        <FundraiserBar href="/donate" donorsHref="/donate#donors" />
       </header>
 
       {/* One column on phones and tablets; a sticky composer rail beside the

@@ -1,0 +1,194 @@
+/* ==========================================================================
+   Donor thanks
+
+   A wrapping row of chips, one per person, at the same size whether five of
+   them sit under the donate button or all of them sit in a section on /donate.
+   The two surfaces are the same object with a different number of items in it,
+   so there is no "strip" variant and no "wall" variant here — only a cap, which
+   the component applies.
+
+   A chip is the app's small-object recipe, the one the donor badge and the
+   milestone stickers use: a --panel face, the wordmark's --halo, a pill radius.
+   It is not the --sky-softer pill the action links use, deliberately — those
+   are things to press, and most of these are a name with a person behind it
+   rather than a control.
+   ========================================================================== */
+
+.thanks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+
+/* The caption under the chips. Quiet by default and quieter still in the bar:
+   it names what the row is, and the row is the point. */
+.label {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+/* ==========================================================================
+   Centred, which is the row that sits inside the fundraiser bar.
+
+   Everything else in that card is centred or full width — the label and the
+   figures span it, the track spans it, the button spans it — so a left-set row
+   of chips under all of that read as something dropped beside the card rather
+   than put inside it.
+
+   The caption is quiet and sits under the chips rather than over them — see
+   the prop's own note. Over them and at --text-sm/700 it was the same weight as
+   "Fundraising for trans youth" three lines above, so the card had two headings
+   and the second one was for its own footnote.
+   ========================================================================== */
+
+.thanks[data-align='center'] {
+  align-items: center;
+  text-align: center;
+}
+
+.thanks[data-align='center'] .chips {
+  justify-content: center;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: flex;
+  min-width: 0;
+  /* Staggered arrival, so six chips land as a wave rather than a block. Capped
+     at the sixth, because a long list should not crawl in. */
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring-soft) backwards;
+}
+
+.chip:nth-child(1) { animation-delay: 0ms; }
+.chip:nth-child(2) { animation-delay: 40ms; }
+.chip:nth-child(3) { animation-delay: 80ms; }
+.chip:nth-child(4) { animation-delay: 120ms; }
+.chip:nth-child(5) { animation-delay: 160ms; }
+.chip:nth-child(n + 6) { animation-delay: 200ms; }
+
+/* The chip itself. One rule for the link and the non-link, because a donor with
+   no resolvable handle should look like everybody else — the difference is that
+   nothing happens when you press them, and `[data-static]` below stands the
+   pointer affordances down so nothing invites the press.
+ *
+ * Selected through its ancestors rather than as a bare `.link`, and that is
+ * load-bearing rather than tidy nesting. Two of the four surfaces put these
+ * chips inside a `.section` card, and both donate.module.css and
+ * about.module.css carry `.section a:not(.actionLink)` — (0,2,1), which
+ * outranks any single class on an <a> inside them. Left at `.link` (0,1,0) the
+ * chips came out --sky-text on those two pages and --ink on the other two, and
+ * grew an underline on hover on half the site. `.chips .chip .link` is (0,3,0)
+ * and wins everywhere, so the component looks the same on all four. Both pages
+ * document the same trap on their own `.actionLink` pills, which cannot be the
+ * exemption here: `:not(.actionLink)` names a class in *their* module, and a
+ * CSS-module hash from this one is not something they can see. */
+.chips .chip .link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* 44px is the tap-target minimum, and these are links in a row that a thumb
+     has to hit on a phone. */
+  min-height: 44px;
+  max-width: 100%;
+  min-width: 0;
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+  border-radius: var(--r-pill);
+  background-color: var(--panel);
+  background-image: var(--cap);
+  box-shadow: var(--sh-1), var(--halo);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-decoration: none;
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring),
+    color var(--dur-1) var(--ease-out);
+}
+
+.chips .chip .link:hover {
+  color: var(--sky-text);
+  text-decoration: none;
+  transform: translateY(-2px);
+  box-shadow: var(--sh-2), var(--halo);
+}
+
+.chips .chip .link:active {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-1), var(--halo);
+}
+
+/* Not a link: same face, no lift, no pointer. */
+.chips .chip .link[data-static='true'],
+.chips .chip .link[data-static='true']:hover,
+.chips .chip .link[data-static='true']:active {
+  color: var(--ink-2);
+  transform: none;
+  box-shadow: var(--sh-1), var(--halo);
+  cursor: default;
+}
+
+.avatar {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border-radius: var(--r-pill);
+  object-fit: cover;
+  /* The halo draws the edge against the chip's own --panel face, which is the
+     same colour as most avatars' backgrounds. */
+  box-shadow: var(--halo);
+}
+
+/* Somebody with no avatar set. A filled circle rather than an initial: the
+   name is already beside it, and a letter would be a second, worse rendering of
+   the same string. --em-a-1 is an emoji-well fill, which never carries text and
+   is exactly what this is. */
+.avatarFallback {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border-radius: var(--r-pill);
+  background-color: var(--em-a-1);
+  box-shadow: var(--halo);
+}
+
+.chip:nth-child(4n + 2) .avatarFallback { background-color: var(--em-b-1); }
+.chip:nth-child(4n + 3) .avatarFallback { background-color: var(--em-a-2); }
+.chip:nth-child(4n + 4) .avatarFallback { background-color: var(--em-b-2); }
+
+/* A display name can be anything at all, so it truncates rather than pushing
+   the chip past the width of its container. */
+.name {
+  min-width: 0;
+  max-width: 12rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* "+2 more". No avatar, so the left padding the chip reserves for one is given
+   back, and the ink is the quiet one — it is a count, not a person. */
+.chips .chip .more {
+  padding-left: var(--space-3);
+  color: var(--ink-2);
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chips .chip .link:hover,
+  .chips .chip .link:active {
+    transform: none;
+  }
+}
