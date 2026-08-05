@@ -1,0 +1,1137 @@
+/* ==========================================================================
+   The entrance
+
+   A door over the feed on a first visit, once. Two framings from one set of
+   markup: on a phone the doorway is the viewport, and on a desktop it is a
+   door standing in a corridor, because a full-screen slab at 1600px reads as
+   a wall rather than as something you knock on.
+
+   Everything is drawn from the tokens in globals.css. The three faces differ
+   only in custom properties, so a fourth is nine lines and no new markup.
+   ========================================================================== */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  /* Over the navigation bar (100) and the soap layer (60); under nothing,
+     because for the second and a half this is up it is the whole app. */
+  z-index: 900;
+  overflow: hidden;
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  /* The slab is the tap target, so the pointer should read as one. */
+  cursor: pointer;
+  /* Taps only — the page underneath is scroll-locked anyway, and this stops
+     iOS turning a slightly draggy knock into a swipe. */
+  touch-action: manipulation;
+  transition: opacity 420ms var(--ease-out);
+}
+
+/* The whole thing goes at the end, after the frame has already scaled past
+   the camera. By then it is only carrying the corridor. */
+.overlay.gone {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   The corridor
+
+   Desktop only. Outside a bathroom is a hallway, and the point of drawing one
+   is that it is NOT the app: a warm plaster wall and a tiled floor make the
+   blue tiled room behind the door read as somewhere you have arrived, which is
+   the entire job of an entrance.
+   ========================================================================== */
+.wall,
+.floor,
+.pool {
+  display: none;
+}
+
+.room {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  /* align-CONTENT, not align-items. The single implicit row is content-sized,
+     so aligning the item inside it moves nothing — what has to move is the
+     track, and only align-content does that. */
+  align-content: end;
+  justify-content: center;
+}
+
+@media (min-width: 700px) and (min-height: 560px) {
+  .wall {
+    display: block;
+    position: absolute;
+    inset: 0 0 26% 0;
+    background:
+      radial-gradient(120% 90% at 50% 106%, rgba(255, 255, 255, 0.16), transparent 62%),
+      linear-gradient(180deg, var(--corridor-hi), var(--corridor));
+  }
+
+  /* Skirting. Two lines and a shadow, and without it the wall and the floor
+     read as two flat bands rather than as a room. */
+  .wall::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 22px;
+    background: linear-gradient(180deg, var(--corridor-trim), var(--corridor-trim-lo));
+    box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.28), 0 3px 8px rgba(0, 0, 0, 0.22);
+  }
+
+  .floor {
+    display: block;
+    position: absolute;
+    inset: 74% 0 0 0;
+    background-color: var(--corridor-floor);
+    /* The app's own tile, squashed. A 40px square on the wall is a 64x30
+       lozenge on the floor, which is the cheapest honest perspective there is
+       and keeps the corridor made of the same material as the app.
+
+       Blended for luminosity rather than laid on top: the tile is sky blue and
+       the corridor is warm, and a blue floor under a plaster wall read as the
+       app's own wall lying down. This keeps the tile's light and shade and
+       takes its colour from the floor underneath. */
+    background-image: var(--wall);
+    background-size: 64px 30px;
+    background-blend-mode: luminosity;
+  }
+
+  /* The light getting out under the door, on the floor in front of it. The
+     corridor is mostly empty by design and this is what stops that reading as
+     an accident — it puts the brightest thing in the frame at the foot of the
+     one thing you are meant to look at. */
+  .pool {
+    display: block;
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: min(46vh, 470px);
+    height: 15vh;
+    transform: translateX(-50%);
+    background: radial-gradient(60% 100% at 50% 0%, var(--entrance-spill), transparent 72%);
+    opacity: 0.4;
+    pointer-events: none;
+    transition: opacity 420ms var(--ease-out), height 420ms var(--ease-out);
+  }
+
+  .unlatched .pool,
+  .opening .pool {
+    opacity: 0.85;
+    height: 19vh;
+  }
+
+  .floor::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(10, 20, 30, 0.34), rgba(10, 20, 30, 0.04) 42%, transparent);
+  }
+
+  .room {
+    padding-bottom: 12vh;
+  }
+}
+
+/* ==========================================================================
+   The doorway
+
+   Full-bleed on a phone: there is no room for a corridor at 390px, and a door
+   filling the screen is exactly what standing in front of one looks like.
+   ========================================================================== */
+.doorway {
+  position: absolute;
+  inset: 0;
+  perspective: 1400px;
+  perspective-origin: 50% 44%;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* Desktop: a door standing in the corridor rather than the viewport itself.
+   This block MUST stay below the rule above — same specificity, so order is
+   what decides, and above it the base `inset: 0` wins and pins the door to the
+   top-left at door size. */
+@media (min-width: 700px) and (min-height: 560px) {
+  .doorway {
+    position: relative;
+    inset: auto;
+    height: min(74vh, 760px);
+    /* A door is about 2m by 0.9m. Anything squarer stops reading as one. */
+    width: calc(min(74vh, 760px) * 0.46);
+    border-radius: 4px 4px 0 0;
+    /* Cast onto the floor it is standing on. */
+    filter: drop-shadow(0 18px 26px rgba(8, 18, 28, 0.45));
+  }
+
+  .doorway .casing {
+    border-radius: 4px 4px 0 0;
+  }
+}
+
+/* --- the three faces ----------------------------------------------------- */
+.oak {
+  --dr-face: #9d7452;
+  --dr-hi: #bd9269;
+  --dr-lo: #7a5738;
+  --dr-deep: #452c1b;
+  --dr-panel: #916c4c;
+  --dr-metal: #cfa650;
+  --dr-metal-hi: #f4e0aa;
+  --dr-metal-lo: #8a6120;
+  --dr-tex: repeating-linear-gradient(96deg, rgba(0, 0, 0, 0.026) 0 1px, rgba(0, 0, 0, 0) 1px 34px);
+  --imp-ink: rgba(255, 248, 236, 0.92);
+  --imp-glow: rgba(255, 238, 208, 0.5);
+}
+
+.paint {
+  --dr-face: #5badf0;
+  --dr-hi: #92cdf8;
+  --dr-lo: #3f92d3;
+  --dr-deep: #1d5c8f;
+  --dr-panel: #4a9ee0;
+  --dr-metal: #eef5fa;
+  --dr-metal-hi: #ffffff;
+  --dr-metal-lo: #9db6c6;
+  /* Not --cap. That gradient ends in a hard 1% cut, which on a 700px slab is
+     a line ruled across the middle of the door rather than the edge of a
+     highlight. Same idea, same direction, no terminator. */
+  --dr-tex: linear-gradient(
+    177deg,
+    rgba(255, 255, 255, 0.26) 0%,
+    rgba(255, 255, 255, 0.12) 16%,
+    rgba(255, 255, 255, 0.03) 34%,
+    rgba(255, 255, 255, 0) 52%
+  );
+  --imp-ink: rgba(255, 255, 255, 0.95);
+  --imp-glow: rgba(255, 255, 255, 0.55);
+}
+
+.publicDoor {
+  --dr-face: #dce8ee;
+  --dr-hi: #f7fbfc;
+  --dr-lo: #bccdd6;
+  --dr-deep: #7b929e;
+  --dr-panel: #cfdee6;
+  --dr-metal: #c3d2da;
+  --dr-metal-hi: #ffffff;
+  --dr-metal-lo: #869aa6;
+  --dr-tex: none;
+  /* White vanishes on a near-white door, so the shockwave goes dark here. A
+     ring takes whatever colour it needs to be seen against. */
+  --imp-ink: rgba(58, 92, 114, 0.62);
+  --imp-glow: rgba(110, 154, 180, 0.42);
+}
+
+/* --- the opening --------------------------------------------------------- */
+.jamb {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  transform-style: preserve-3d;
+  transition: transform 900ms var(--ease-out), opacity 620ms var(--ease-out);
+}
+
+.lining {
+  position: absolute;
+  inset: 0;
+  background: var(--entrance-void);
+  box-shadow: inset 0 0 44px 14px rgba(0, 0, 0, 0.5);
+}
+
+/* The architrave, painted over the slab so the door sits INSIDE something.
+   Two inset rings — 15px of frame, then 2px of the shadow line where the frame
+   meets the opening — and a vignette. One element, three jobs. */
+.casing {
+  position: absolute;
+  inset: 0;
+  z-index: 22;
+  pointer-events: none;
+  transition: transform 900ms var(--ease-out), opacity 620ms var(--ease-out);
+  box-shadow:
+    inset 0 0 0 15px var(--dr-lo),
+    inset 0 0 0 17px var(--dr-deep),
+    inset 0 3px 0 15px rgba(255, 255, 255, 0.14),
+    inset 0 0 22px 18px rgba(0, 0, 0, 0.22);
+}
+
+/* Light escaping under a closed door, in the 8px the slab does not reach. */
+.sill {
+  position: absolute;
+  left: 15px;
+  right: 15px;
+  bottom: 0;
+  height: 8px;
+  z-index: 21;
+  background: linear-gradient(180deg, transparent, var(--entrance-spill));
+  filter: blur(2px);
+  opacity: 0.9;
+  transition: height 420ms var(--ease-out), opacity 420ms var(--ease-out), filter 420ms var(--ease-out);
+}
+
+.door {
+  position: absolute;
+  inset: 0;
+  transform-origin: 15px center;
+  transform-style: preserve-3d;
+  background-color: var(--dr-face);
+  background-image: var(--dr-tex),
+    linear-gradient(104deg, var(--dr-hi) 0%, var(--dr-face) 36%, var(--dr-face) 68%, var(--dr-lo) 100%);
+  box-shadow: 0 0 26px 4px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: transform 760ms var(--swing-curve), opacity 260ms linear 520ms;
+  will-change: transform;
+}
+
+/* The slab has thickness. Visible for about a fifth of a second, and its
+   absence is what makes a CSS door read as a picture of one. */
+.doorEdge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 14px;
+  width: 20px;
+  transform-origin: right center;
+  transform: rotateY(-90deg);
+  background: linear-gradient(90deg, var(--dr-lo), var(--dr-deep));
+  box-shadow: inset 2px 0 4px rgba(0, 0, 0, 0.4);
+}
+
+/* Recessed panels, rounded to the app's own radius rather than chamfered at
+   right angles. Nothing in this design system has a sharp corner. */
+.panel {
+  position: absolute;
+  left: 13%;
+  right: 13%;
+  border-radius: var(--r-md);
+  background-color: var(--dr-panel);
+  background-image: linear-gradient(168deg, rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.05) 70%);
+  box-shadow:
+    inset 0 3px 7px rgba(0, 0, 0, 0.24),
+    inset 0 -2px 0 rgba(255, 255, 255, 0.14),
+    0 1px 0 rgba(255, 255, 255, 0.13);
+}
+
+.panelUpper {
+  top: 9%;
+  height: 29%;
+}
+
+.panelLower {
+  top: 55%;
+  height: 29%;
+}
+
+/* --- the sign, public only ----------------------------------------------- */
+.sign {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  left: 50%;
+  top: 11%;
+  width: 78px;
+  height: 96px;
+  margin-left: -39px;
+  border-radius: 14px;
+  background: linear-gradient(168deg, var(--dr-metal-hi), var(--dr-metal));
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.sign img {
+  width: 46px;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 1px 1px rgba(20, 40, 56, 0.25));
+}
+
+/* --- the maker's plate ---------------------------------------------------
+   Mark, roll and the live total on one screwed-on plate. Every door in the
+   world says whose it is somewhere, and a plate is the one place a running
+   number can sit without turning into a widget. */
+.plate {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 9px 10px 8px;
+  border-radius: 9px;
+  background: linear-gradient(168deg, #ffffff, #dfe9f0);
+  box-shadow:
+    0 3px 0 rgba(0, 0, 0, 0.2),
+    0 5px 12px -4px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.oak .plate,
+.paint .plate {
+  left: 20%;
+  right: 20%;
+  top: 11%;
+}
+
+.publicDoor .plate {
+  left: 10%;
+  right: 10%;
+  bottom: 14%;
+}
+
+.pmark {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pmark img {
+  display: block;
+  height: auto;
+}
+
+.proll {
+  width: 17px;
+}
+
+.pwm {
+  width: 74px;
+}
+
+/* The eye-height sign already carries the roll on a public door; twice is a
+   logo sheet, not a door. */
+.publicDoor .proll {
+  display: none;
+}
+
+.odo {
+  font-family: var(--font-spec);
+  font-size: 9px;
+  letter-spacing: 0.02em;
+  color: #5c7d92;
+  font-variant-numeric: tabular-nums;
+  /* Reserved whether or not the count has landed, so the plate does not
+     change height when the fetch resolves mid-knock. */
+  min-height: 12px;
+}
+
+.odo b {
+  font-weight: 700;
+  color: #2f5f7d;
+  display: inline-block;
+}
+
+/* --- the occupancy bolt, public only -------------------------------------
+   Not decoration: it is the beat that says somebody is in there and has
+   decided to leave. It flips 200ms BEFORE the latch, because that is the
+   order the real thing happens in. */
+.occ {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  position: absolute;
+  right: 26px;
+  top: 34%;
+  width: 64px;
+  padding: 3px 4px;
+  border-radius: 5px;
+  background: linear-gradient(168deg, var(--dr-metal-hi), var(--dr-metal));
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+/* display: block, and it is load-bearing. A <span> is an inline box: height
+   does not apply to it and its width collapses, which left the window at 0x0
+   and both halves of the strip escaping the clip. */
+.occWin {
+  display: block;
+  position: relative;
+  flex: 1 1 auto;
+  height: 12px;
+  border-radius: 2px;
+  overflow: hidden;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.occStrip {
+  position: absolute;
+  inset: 0;
+  width: 200%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  transition: transform 420ms var(--spring);
+}
+
+.occStrip i {
+  display: grid;
+  place-items: center;
+  font-family: var(--font-spec);
+  font-size: 6.5px;
+  font-weight: 700;
+  font-style: normal;
+  letter-spacing: 0.05em;
+  color: #fff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
+}
+
+.occRed {
+  background: linear-gradient(180deg, #d4574c, #b8342a);
+}
+
+.occGreen {
+  background: linear-gradient(180deg, #3aa87b, #24805c);
+}
+
+/* The thumb you would actually push. Knurling is four hairlines; at 14px
+   across, anything more is mud. */
+.occNub {
+  display: block;
+  width: 14px;
+  height: 13px;
+  border-radius: 3px;
+  background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.7) 0 1px, rgba(0, 0, 0, 0.16) 1px 3px),
+    linear-gradient(180deg, var(--dr-metal-hi), var(--dr-metal-lo));
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: transform 420ms var(--spring);
+}
+
+/* --- hardware ------------------------------------------------------------
+   A lever rather than a knob for one reason: a ball turning is invisible, and
+   a lever dipping is the most legible 200ms in the sequence. */
+.lever {
+  position: absolute;
+  right: 30px;
+  top: 42%;
+  width: 30px;
+  height: 30px;
+  margin-top: -15px;
+  border-radius: var(--r-pill);
+  background: radial-gradient(circle at 34% 28%, var(--dr-metal-hi) 0%, var(--dr-metal) 52%, var(--dr-metal-lo) 100%);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.lever::after {
+  content: '';
+  position: absolute;
+  right: 11px;
+  top: 50%;
+  width: 50px;
+  height: 11px;
+  margin-top: -5.5px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, var(--dr-metal-hi), var(--dr-metal) 42%, var(--dr-metal-lo));
+  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  transform-origin: right center;
+  transition: transform 240ms var(--spring);
+}
+
+.keyplate {
+  position: absolute;
+  right: 34px;
+  top: 42%;
+  margin-top: 24px;
+  width: 22px;
+  height: 30px;
+  border-radius: 11px 11px 4px 4px;
+  background: linear-gradient(160deg, var(--dr-metal-hi), var(--dr-metal) 50%, var(--dr-metal-lo));
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.keyplate::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  border-radius: var(--r-pill);
+  background: var(--dr-deep);
+  box-shadow: 0 6px 0 -2px var(--dr-deep), inset 0 1px 1px rgba(0, 0, 0, 0.5);
+}
+
+/* --- the knuckle target --------------------------------------------------
+   A dashed ring that breathes. The only thing moving on a closed door, so
+   there is no question where your hand goes — and it is a hint, not the
+   target: the whole slab takes the knock. */
+.knock {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 27.5%;
+  width: 86px;
+  height: 86px;
+  margin: -43px 0 0 -43px;
+  border-radius: var(--r-pill);
+  border: 2.5px dashed var(--imp-ink);
+  background: radial-gradient(circle at 50% 42%, var(--imp-glow), transparent 68%);
+  display: grid;
+  place-items: center;
+  color: var(--imp-ink);
+  font-family: var(--font-round);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  padding: 0;
+  min-height: 0;
+  animation: knockBreathe 2.6s var(--ease-out) infinite;
+  transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
+}
+
+.oak .knock,
+.paint .knock {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+.publicDoor .knock {
+  top: 37%;
+}
+
+.knock:focus-visible {
+  outline: 3px solid var(--imp-ink);
+  outline-offset: 4px;
+}
+
+@keyframes knockBreathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.07);
+    opacity: 1;
+  }
+}
+
+/* ==========================================================================
+   The impact
+
+   The slab does not move. A door that judders reads as rubber and, worse, it
+   drags the event away from your knuckle and out to the hinges. So the knock
+   is drawn: two shockwave rings at different speeds, a bloom, and a scatter
+   of grit off the contact point.
+   ========================================================================== */
+.imp {
+  position: absolute;
+  z-index: 26;
+  pointer-events: none;
+  border-radius: var(--r-pill);
+}
+
+.ring {
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  border: 3px solid var(--imp-ink);
+  animation: impRing 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Slower and thinner, which is what stops a single expanding circle reading
+   as a ripple in a pond. */
+.ringSlow {
+  animation-duration: 1120ms;
+  animation-delay: 70ms;
+  border-width: 2px;
+  opacity: 0.62;
+}
+
+.bloom {
+  width: 186px;
+  height: 186px;
+  margin: -93px 0 0 -93px;
+  background: radial-gradient(circle at 50% 50%, var(--imp-glow), transparent 62%);
+  animation: impBloom 660ms var(--ease-out) forwards;
+}
+
+.grit {
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  background: var(--imp-ink);
+  animation: impGrit var(--gd, 640ms) cubic-bezier(0.15, 0.75, 0.3, 1) forwards;
+}
+
+@keyframes impRing {
+  0% {
+    transform: scale(0.18);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(4.8);
+    opacity: 0;
+  }
+}
+
+@keyframes impBloom {
+  0% {
+    transform: scale(0.28);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+@keyframes impGrit {
+  0% {
+    transform: translate(0, 0) scale(1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(var(--gx, 0), var(--gy, 0)) scale(0.25);
+    opacity: 0;
+  }
+}
+
+/* Light through the widening gap. It starts at the latch edge, which is where
+   a door hinged on the left actually lets it in. */
+.spill {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: linear-gradient(258deg, var(--entrance-spill) 0%, rgba(255, 255, 255, 0.28) 34%, transparent 62%);
+  opacity: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  transition: opacity 300ms var(--ease-out);
+}
+
+/* Dark theme dims the whole assembly in one place rather than restating three
+   palettes. The door is an object in a room and the room has its lights off. */
+.night {
+  position: absolute;
+  inset: 0;
+  z-index: 23;
+  pointer-events: none;
+  opacity: 0;
+  background: rgba(6, 16, 26, 0.15);
+  transition: opacity 620ms var(--ease-out);
+}
+
+:global([data-theme='dark']) .night {
+  opacity: 1;
+}
+
+/* ==========================================================================
+   Decorations
+
+   Things that get stuck to a bathroom door. All three ride ON the slab —
+   children of .door — so they swing with it rather than hanging in space.
+   ========================================================================== */
+.tape {
+  position: absolute;
+  left: -14%;
+  right: -14%;
+  height: 30px;
+  z-index: 3;
+  background: repeating-linear-gradient(64deg, #f2c313 0 15px, #23241f 15px 30px);
+  box-shadow:
+    0 4px 10px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.28);
+}
+
+.tapeA {
+  top: 40%;
+  transform: rotate(-7deg);
+}
+
+.tapeB {
+  top: 82%;
+  transform: rotate(4.5deg);
+}
+
+.oos {
+  position: absolute;
+  left: 6%;
+  width: 62%;
+  top: 52%;
+  z-index: 4;
+  transform: rotate(-2.2deg);
+  padding: 15px 10px 16px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #fffdf7, #f4efe2);
+  box-shadow: 0 8px 16px -5px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  text-align: center;
+}
+
+.oos b {
+  display: block;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.05;
+  color: #b0392c;
+}
+
+.oos span {
+  display: block;
+  margin-top: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #6a7c88;
+}
+
+/* Taped at two corners and hung crooked, because nobody has ever put one of
+   these up straight. */
+.oos::before,
+.oos::after {
+  content: '';
+  position: absolute;
+  top: -10px;
+  width: 46px;
+  height: 19px;
+  background: rgba(223, 236, 244, 0.72);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+
+.oos::before {
+  left: 6px;
+  transform: rotate(-7deg);
+}
+
+.oos::after {
+  right: 6px;
+  transform: rotate(6deg);
+}
+
+.note {
+  position: absolute;
+  right: 5%;
+  top: 62%;
+  width: 100px;
+  height: 114px;
+  z-index: 4;
+  transform: rotate(3.5deg);
+  transform-origin: 50% 0;
+  padding: 15px 11px 10px;
+  border-radius: 2px;
+  background: linear-gradient(168deg, #fffdf6 0%, #fbf6e9 60%, #f2ebd9 100%);
+  box-shadow: 0 8px 16px -5px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  cursor: pointer;
+  min-height: 0;
+  transition: transform 300ms var(--spring), opacity 220ms var(--ease-out);
+}
+
+.note:hover {
+  transform: rotate(2deg) translateY(-2px) scale(1.03);
+}
+
+.note:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.note::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 42px;
+  height: 18px;
+  margin-left: -21px;
+  transform: rotate(-3deg);
+  background: rgba(223, 236, 244, 0.72);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+
+.noteTitle {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #40505c;
+  letter-spacing: -0.01em;
+}
+
+/* Ruled lines standing in for text at 100px wide. Setting real type here and
+   letting it render at 5px would be worse than admitting it is illegible. */
+.noteLines {
+  display: block;
+  margin-top: 9px;
+  height: 46px;
+  background-image: repeating-linear-gradient(180deg, rgba(90, 110, 126, 0.28) 0 2px, transparent 2px 9px);
+}
+
+.noteCue {
+  display: block;
+  margin-top: 8px;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #9aa8b3;
+}
+
+/* --- the note, read ------------------------------------------------------
+   A separate element outside the slab rather than the same node scaled up:
+   the one on the door lives inside a preserve-3d box that is about to rotate
+   104 degrees, and anything promoted out of that mid-flight inherits the
+   rotation. Two elements, one idea, no 3D to fight. */
+.noteScrim {
+  position: absolute;
+  inset: 0;
+  z-index: 55;
+  background: rgba(8, 20, 30, 0.5);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 320ms var(--ease-out);
+}
+
+.noteCard {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 60;
+  width: min(84%, 380px);
+  padding: 20px 19px 18px;
+  border-radius: 4px;
+  background: linear-gradient(168deg, #fffdf6 0%, #fbf6e9 55%, #f2ebd9 100%);
+  box-shadow: 0 26px 54px -14px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  color: #3d4d59;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0.34) rotate(9deg);
+  transition: transform 560ms var(--spring-big), opacity 260ms var(--ease-out);
+}
+
+.noteCard::before {
+  content: '';
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  width: 74px;
+  height: 24px;
+  margin-left: -37px;
+  transform: rotate(-2deg);
+  background: rgba(223, 236, 244, 0.75);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.25), inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+}
+
+.noteCard h2 {
+  margin: 0 0 13px;
+  font-family: var(--font-round);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #33434f;
+}
+
+.noteCard ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.noteCard li {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #52626e;
+}
+
+.noteCard li b {
+  font-weight: 700;
+  color: #33434f;
+}
+
+.noteClose {
+  margin-top: 15px;
+  width: 100%;
+  min-height: 40px;
+  border: none;
+  border-radius: var(--r-pill);
+  background-color: #4f6473;
+  background-image: none;
+  color: #fffdf6;
+  font-family: var(--font-round);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #35454f;
+  transition: transform 120ms var(--spring), box-shadow 120ms var(--spring);
+}
+
+.noteClose:hover:not(:disabled) {
+  background-color: #5a7181;
+}
+
+.noteClose:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 #35454f;
+}
+
+/* ==========================================================================
+   Furniture
+   ========================================================================== */
+.prompt {
+  position: absolute;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+  width: max-content;
+  max-width: 84%;
+  padding: 11px 22px 13px;
+  border-radius: var(--r-xl);
+  background: rgba(12, 30, 46, 0.62);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  color: #fff;
+  pointer-events: none;
+  transition: opacity 300ms var(--ease-out), transform 400ms var(--ease-out);
+}
+
+.promptBig {
+  font-size: 16.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.promptSmall {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.skip {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: 12px;
+  z-index: 45;
+  min-height: 0;
+  font-family: var(--font-spec);
+  font-size: 10px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  padding: 7px 13px;
+  border: none;
+  border-radius: var(--r-pill);
+  color: rgba(255, 255, 255, 0.92);
+  background-color: rgba(12, 30, 46, 0.5);
+  background-image: none;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+  transition: opacity 260ms var(--ease-out), background-color 200ms var(--ease-out);
+}
+
+.skip:hover:not(:disabled) {
+  background-color: rgba(12, 30, 46, 0.72);
+}
+
+/* ==========================================================================
+   States
+
+   Cumulative, in the order they are added: going, vacant, unlatched, opening,
+   through. Nothing is ever taken off again, which is what lets one class list
+   describe the whole sequence.
+   ========================================================================== */
+.going .knock {
+  opacity: 0;
+  transform: scale(0.78);
+  animation: none;
+}
+
+.going .prompt {
+  opacity: 0;
+  transform: translateX(-50%) translateY(10px);
+}
+
+.going .skip {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.vacant .occStrip {
+  transform: translateX(-50%);
+}
+
+.vacant .occNub {
+  transform: translateX(-3px);
+}
+
+.unlatched .sill {
+  height: 22px;
+  opacity: 1;
+  filter: blur(4px);
+}
+
+.unlatched .lever::after,
+.opening .lever::after {
+  transform: rotate(13deg);
+}
+
+.opening .door {
+  transform: translateZ(10px) rotateY(-104deg);
+}
+
+.opening .spill {
+  opacity: 1;
+}
+
+.through .jamb,
+.through .casing {
+  transform: scale(2.6);
+  opacity: 0;
+}
+
+.through .sill,
+.through .night {
+  opacity: 0;
+}
+
+.through .door {
+  opacity: 0;
+}
+
+.through .spill {
+  opacity: 0;
+  transition-duration: 620ms;
+}
+
+.reading .note {
+  opacity: 0;
+  transform: rotate(3.5deg) scale(0.8);
+}
+
+.reading .noteScrim {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.reading .noteCard {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) scale(1) rotate(-1.1deg);
+}
+
+/* ==========================================================================
+   Reduced motion
+
+   The entrance does not render at all under this setting — see
+   lib/entrance.ts — so nothing here should ever be reached. It is stated
+   anyway, because `?entrance=1` forces the door open for testing and that
+   override should not also override somebody's vestibular preference.
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .knock {
+    animation: none;
+  }
+
+  .imp {
+    display: none;
+  }
+}

@@ -24,6 +24,12 @@ import Waterline from '@/components/Waterline';
 import ButtonSounds from '@/components/ButtonSounds';
 import ServiceWorkerRegistrar from '@/components/ServiceWorkerRegistrar';
 import { EMOJI_LIFT_STORAGE_KEY } from '@/lib/emoji-lift';
+import Entrance from '@/components/Entrance';
+import {
+  ENTRANCE_PATH,
+  ENTRANCE_STORAGE_KEY,
+  ENTRANCE_VERSION,
+} from '@/lib/entrance';
 import { siteOrigin } from '@/lib/site-url';
 import { Analytics } from "@vercel/analytics/react"
 
@@ -101,6 +107,38 @@ if(e){e.setAttribute('content',${JSON.stringify(GROUND)}[m])}
 const emojiLiftScript = `(function(){try{var v=localStorage.getItem(${JSON.stringify(
   EMOJI_LIFT_STORAGE_KEY,
 )});if(v&&/^-?0?\\.?\\d{1,6}em$/.test(v)){document.documentElement.style.setProperty('--emoji-lift',v)}}catch(e){}})()`;
+
+/**
+ * Covers the page before first paint if this visit gets the entrance.
+ *
+ * components/Entrance cannot decide anything until it has read localStorage,
+ * which is one frame after hydration — long enough to show the feed and then
+ * drop a door on it. This runs first, in <head>, and stamps the attribute that
+ * globals.css paints the cover from; the component clears it.
+ *
+ * The three conditions are the same ones `shouldShowEntrance` checks, restated
+ * because this is a string in <head> and cannot import anything. Keep them in
+ * step — lib/entrance.ts carries a pointer back here.
+ *
+ * The failsafe is not optional. Without it, a JavaScript chunk that never
+ * arrives leaves a visitor looking at a flat coloured rectangle with no way
+ * out; four seconds is long past when the door should have opened and short
+ * enough that nobody sits there wondering.
+ */
+const entranceScript = `(function(){try{
+var p=new URLSearchParams(location.search);
+var forced=p.get('entrance')==='1';
+if(!forced){
+if(location.pathname!==${JSON.stringify(ENTRANCE_PATH)})return;
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+if(localStorage.getItem(${JSON.stringify(
+  ENTRANCE_STORAGE_KEY,
+)})===${JSON.stringify(ENTRANCE_VERSION)})return;
+}
+var e=document.documentElement;
+e.setAttribute('data-entrance','pending');
+setTimeout(function(){if(e.getAttribute('data-entrance')==='pending'){e.removeAttribute('data-entrance')}},4000);
+}catch(e){}})()`;
 
 /**
  * Marks the document when the app is running installed rather than in a tab.
@@ -246,6 +284,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script dangerouslySetInnerHTML={{ __html: standaloneScript }} />
         <script dangerouslySetInnerHTML={{ __html: emojiLiftScript }} />
+        <script dangerouslySetInnerHTML={{ __html: entranceScript }} />
         <link rel="stylesheet" href="https://use.typekit.net/gik3riw.css" />
       </head>
       <body>
@@ -309,6 +348,12 @@ export default function RootLayout({
                     announced as page content, and this is site furniture. It
                     sets its own measure — see the module. */}
                 <SiteFooter />
+                {/* Last inside the providers because it wants the sound
+                    preference, and outside <main> because it is not page
+                    content — it is a lid over the whole app for a second and
+                    a half on a first visit, and renders nothing on every
+                    visit after that. */}
+                <Entrance />
               </CascadeProvider>
               </PreferencesProvider>
             </SoundProvider>

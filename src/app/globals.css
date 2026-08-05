@@ -211,6 +211,10 @@
      the dismissal reads as a blink rather than as the sheet going somewhere.
      Slow, then away: the thing gathers speed as it leaves. */
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* A door. Slow to break away, quick through the middle, easing into the
+     stop — which is a hinge with a body on it and nothing else in the app
+     needs. Only components/Entrance uses this. */
+  --swing-curve: cubic-bezier(0.5, 0, 0.32, 1);
 
   --dur-1: 120ms;  /* press */
   --dur-2: 220ms;  /* hover, colour */
@@ -519,6 +523,22 @@
   --skeleton-highlight: #eef6fc;
   --scrim: rgba(16, 48, 74, 0.5);
 
+  /* --- The entrance ----------------------------------------------------
+     A door over the feed on a first visit. Everything here describes a
+     place the app is not: the dark of an opening before the light gets to
+     it, the light itself, and the corridor outside a bathroom.
+
+     The corridor is deliberately warm and deliberately NOT tiled blue.
+     Its whole job is to be somewhere else, so that the blue room behind
+     the door reads as somewhere you have arrived. */
+  --entrance-void: rgba(10, 26, 40, 0.55);
+  --entrance-spill: rgba(255, 255, 255, 0.94);
+  --corridor: #cec7ba;
+  --corridor-hi: #ded8cd;
+  --corridor-trim: #f0ece4;
+  --corridor-trim-lo: #cfc8bb;
+  --corridor-floor: #b3ac9f;
+
   /* ======================================================================
      Back-compat layer
      Every name below is referenced by a CSS module. Mapping them here is what
@@ -641,6 +661,16 @@
   --dark-button-disabled: #1e3145;
   --dark-button-disabled-text: #6d8698;
 
+  /* The same corridor with the lights off, and a harder spill — a strip of
+     light under a closed door is the brightest thing in a dark room. */
+  --dark-entrance-void: rgba(0, 0, 0, 0.7);
+  --dark-entrance-spill: rgba(226, 243, 255, 0.9);
+  --dark-corridor: #2b2c30;
+  --dark-corridor-hi: #37383d;
+  --dark-corridor-trim: #45464c;
+  --dark-corridor-trim-lo: #26272b;
+  --dark-corridor-floor: #1b1c1f;
+
   /* The wet finish's dials, dark-tuned — see the light block for what each
      drives. The gradient definitions themselves are shared; only these move. */
   --dark-cap-hi: 0.12;
@@ -691,6 +721,14 @@
   --skeleton: var(--dark-skeleton);
   --skeleton-highlight: var(--dark-skeleton-highlight);
   --scrim: var(--dark-scrim);
+
+  --entrance-void: var(--dark-entrance-void);
+  --entrance-spill: var(--dark-entrance-spill);
+  --corridor: var(--dark-corridor);
+  --corridor-hi: var(--dark-corridor-hi);
+  --corridor-trim: var(--dark-corridor-trim);
+  --corridor-trim-lo: var(--dark-corridor-trim-lo);
+  --corridor-floor: var(--dark-corridor-floor);
 
   --background-start-rgb: 14, 28, 40;
   --background-end-rgb: 26, 44, 61;
@@ -1256,6 +1294,43 @@ img {
 @keyframes soapWobble {
   0%, 100% { transform: translateX(0); }
   50%      { transform: translateX(var(--soap-drift, 14px)); }
+}
+
+/* ==========================================================================
+   The entrance's cover
+
+   components/Entrance cannot decide whether to render until it has read
+   localStorage, and that is one frame after hydration — long enough to show
+   the feed and then drop a door on it, which is the one thing an entrance must
+   never do. The blocking script in layout.tsx stamps this attribute before
+   first paint, and the rule below covers the page with the ground colour until
+   the component takes over.
+
+   The script also arms a four-second failsafe that clears the attribute, so a
+   chunk that never loads leaves a page rather than a blank screen.
+   ========================================================================== */
+html[data-entrance='pending'] body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  /* Under the overlay's 900 and over everything else, including the
+     navigation bar. */
+  z-index: 899;
+  background-color: var(--sky-soft);
+  pointer-events: none;
+}
+
+/* The handoff. One soft rise on the column as the door clears, rather than
+   re-springing every row: the feed has its own loading states and a second
+   entrance on top of them would be two animations arguing. Set for 700ms and
+   then removed. */
+html[data-entrance='landing'] main {
+  animation: entranceLanding 620ms var(--spring) backwards;
+}
+
+@keyframes entranceLanding {
+  0%   { opacity: 0; transform: translateY(16px) scale(0.985); }
+  100% { opacity: 1; transform: none; }
 }
 
 /* ==========================================================================
