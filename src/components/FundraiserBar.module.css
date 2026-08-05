@@ -33,6 +33,14 @@
   text-align: left;
 }
 
+/* For a caller whose container is already the measure. /donate's appeal card is
+   one: it holds the paragraph above the bar to 66ch and is wider than 34rem at
+   every breakpoint, so the capped bar sat in it with a column of empty tint
+   down one side. The card keeps its own surface; only the cap goes. */
+.full {
+  max-width: none;
+}
+
 /* For a caller that has already put this inside a card — /stats does — where
    the capsule above would be a white surface on a white surface, told apart
    only by its own shadow. The measure goes too: the card around it is already

@@ -22,14 +22,13 @@
   min-width: 0;
 }
 
+/* The caption under the chips. Quiet by default and quieter still in the bar:
+   it names what the row is, and the row is the point. */
 .label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
   margin: 0;
-  font-size: var(--text-sm);
-  font-weight: 700;
-  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink-3);
 }
 
 /* ==========================================================================
@@ -40,11 +39,10 @@
    of chips under all of that read as something dropped beside the card rather
    than put inside it.
 
-   The label goes quiet as well as centred, and that is the other half of the
-   fix. At --text-sm/700 in --ink-2 it was the same weight as "Fundraising for
-   trans youth" three lines above it, so the card had two headings and the
-   second one was for its footnote. Small, --ink-3, and the 💜 is the only thing
-   with any colour in the line.
+   The caption is quiet and sits under the chips rather than over them — see
+   the prop's own note. Over them and at --text-sm/700 it was the same weight as
+   "Fundraising for trans youth" three lines above, so the card had two headings
+   and the second one was for its own footnote.
    ========================================================================== */
 
 .thanks[data-align='center'] {
@@ -52,22 +50,8 @@
   text-align: center;
 }
 
-.thanks[data-align='center'] .label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--ink-3);
-}
-
 .thanks[data-align='center'] .chips {
   justify-content: center;
-}
-
-.labelEmoji {
-  font-size: var(--text-base);
-  line-height: 1;
-  /* The measured optical correction every emoji in the app carries. */
-  padding-top: var(--emoji-pad-top);
-  padding-bottom: var(--emoji-pad-bottom);
 }
 
 .chips {

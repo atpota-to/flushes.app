@@ -1,15 +1,10 @@
 'use client';
 
+import { useId } from 'react';
 import Link from 'next/link';
 import styles from './DonorThanks.module.css';
 import { Skeleton } from './Skeleton';
-import {
-  DONOR_EMOJI,
-  donorHref,
-  donorMoreLabel,
-  donorName,
-  type Donor,
-} from '@/lib/donors';
+import { donorHref, donorMoreLabel, donorName, type Donor } from '@/lib/donors';
 import { useDonors } from '@/lib/useDonors';
 
 /**
@@ -53,7 +48,14 @@ interface DonorThanksProps {
    * number.
    */
   moreHref?: string;
-  /** A short line above the chips. The full lists get their heading from the page. */
+  /**
+   * A short line under the chips — a caption, not a heading.
+   *
+   * Under them rather than over them because the people are the thing and the
+   * words are what they are for; a label on top made the row look like a
+   * section of the card with its own title, which is what a heading does. The
+   * two full lists pass nothing here and take their heading from the page.
+   */
   label?: string;
   /**
    * Which way the row is set.
@@ -141,6 +143,7 @@ export default function DonorThanks({
   align = 'start',
 }: DonorThanksProps) {
   const { loading, list } = useDonors();
+  const labelId = useId();
 
   const shown = typeof limit === 'number' ? list.slice(0, limit) : list;
   const remaining = list.length - shown.length;
@@ -148,8 +151,8 @@ export default function DonorThanks({
   if (loading) {
     return (
       <div className={styles.thanks} data-align={align}>
-        {label && <p className={styles.label}>{label}</p>}
         <LoadingRow count={typeof limit === 'number' ? Math.min(limit, 3) : 3} />
+        {label && <p className={styles.label}>{label}</p>}
       </div>
     );
   }
@@ -162,19 +165,19 @@ export default function DonorThanks({
 
   return (
     <div className={styles.thanks} data-align={align}>
-      {label && (
-        <p className={styles.label}>
-          <span aria-hidden="true" className={styles.labelEmoji}>
-            {DONOR_EMOJI}
-          </span>
-          {label}
-        </p>
-      )}
-
       {/* role="list" because `list-style: none` strips list semantics in
           Safari, and this is exactly the thing a screen reader should announce
-          as a list of six. */}
-      <ul className={styles.chips} role="list">
+          as a list of six.
+
+          `aria-labelledby` points at the caption below it, so the list is named
+          by the words that belong to it whichever way round they are drawn — a
+          reader arriving at the list is told what it is before the names rather
+          than after them. */}
+      <ul
+        className={styles.chips}
+        role="list"
+        aria-labelledby={label ? labelId : undefined}
+      >
         {shown.map((donor) => (
           <DonorChip key={donor.did} donor={donor} />
         ))}
@@ -193,6 +196,15 @@ export default function DonorThanks({
           </li>
         )}
       </ul>
+
+      {/* The caption. No emoji: the 💜 belonged to the sticker and the badge,
+          where it is the whole of the mark, and in a line of four words next to
+          six faces it was one more small round thing competing with them. */}
+      {label && (
+        <p className={styles.label} id={labelId}>
+          {label}
+        </p>
+      )}
     </div>
   );
 }

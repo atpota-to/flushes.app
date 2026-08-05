@@ -357,7 +357,17 @@ export const DONOR_BADGE_TITLE =
  */
 export const DONOR_STRIP_LIMIT = 4;
 
-/** The label above the short row. */
+/**
+ * The caption under the short row.
+ *
+ * Under it, not over it: the people are the thing and this says what they are
+ * for. Over them it read as a heading, which made the row look like a section
+ * of the card rather than a line at the foot of it.
+ *
+ * No 💜 on it either, though the sticker and the badge both carry one. There
+ * the glyph is the whole of the mark; here it sat in four words beside six
+ * faces, one more small round thing competing with them.
+ */
 export const DONOR_THANKS_LEAD = 'Thank you to our donors';
 
 /** The heading over the full list, on /donate and /about. */

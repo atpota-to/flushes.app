@@ -50,6 +50,19 @@ interface FundraiserBarProps {
    */
   surface?: 'panel' | 'flat';
   /**
+   * How wide the bar is allowed to be.
+   *
+   * 'measure' is the default: 34rem, because the masthead centres its children
+   * and a bar that shrink-wrapped to its own text would be a different width on
+   * every page.
+   *
+   * 'full' takes whatever the container gives it, which is what /donate's
+   * appeal card wants. There the card is the measure — it is already holding
+   * one for the paragraph above — and a 34rem bar inside a wider card left a
+   * column of empty tint down one side of it.
+   */
+  width?: 'measure' | 'full';
+  /**
    * Where the donor row's "+N more" goes, and — by being set at all — whether
    * the bar carries a donor row at all.
    *
@@ -96,6 +109,7 @@ export default function FundraiserBar({
   cta = ASK_CTA,
   lead = SHORT_ASK,
   surface = 'panel',
+  width = 'measure',
   donorsHref,
 }: FundraiserBarProps) {
   const { loading, total } = useFundraiserTotal();
@@ -126,8 +140,19 @@ export default function FundraiserBar({
   // `updatedAt` is absent for `source: 'live'`, so this falls out on its own.
   const asOf = formatAsOf(total?.updatedAt ?? null);
 
+  // Composed rather than branched: the surface and the measure are two
+  // separate decisions, and .flat happens to drop the measure as well because a
+  // card that has already set one is the only caller that wants it.
+  const barClass = [
+    styles.bar,
+    surface === 'flat' ? styles.flat : '',
+    width === 'full' ? styles.full : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
-    <div className={surface === 'flat' ? `${styles.bar} ${styles.flat}` : styles.bar}>
+    <div className={barClass}>
       <p className={styles.lead}>
         <span className={styles.leadText}>{lead}</span>
         {/* The pair of numbers, kept on one line and to the right of the

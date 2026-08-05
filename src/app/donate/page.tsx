@@ -98,7 +98,7 @@ export default function DonatePage() {
             is this surface's one ask. `donorsHref` still puts the short donor
             row at the foot of the bar, pointing down the page at the full list
             rather than out to the fundraiser. */}
-        <FundraiserBar donorsHref="#donors" />
+        <FundraiserBar donorsHref="#donors" width="full" />
       </section>
 
       <section className={styles.section}>
