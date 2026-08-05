@@ -49,7 +49,7 @@
  * formatter is borrowed rather than written twice.
  */
 
-import { formatAsOf } from './fundraiser';
+import { ORG_NAME, formatAsOf } from './fundraiser';
 
 /* ==========================================================================
    Identifiers
@@ -411,15 +411,20 @@ export const DONOR_WALL_HEADING = 'Donors';
  * The sentence under that heading, and the one piece of this copy that is doing
  * something other than being warm.
  *
- * It says the list is of people who asked to be named, which stops it being
- * read as a complete list of who has given. Some donors are anonymous, some
- * never mentioned it, and this app cannot know either way — see the header of
- * lib/donations for why it never learns who donated. Without this line the wall
- * quietly implies that six people have given to a fundraiser that has had more
- * than six donations, which is unfair to everybody it leaves out.
+ * It thanks everybody who gave, not everybody on the list, and names the
+ * anonymous gifts in the same breath. That is what stops a wall of six names
+ * being read as the complete set of donors: this app cannot know who gave — see
+ * the header of lib/donations for why it never learns — and plenty of people
+ * have given without any of it reaching a record here. Without a line like this
+ * the wall quietly implies a fundraiser with six donors in it, which is unfair
+ * to everybody it leaves out.
+ *
+ * What it deliberately does NOT say is that the people named asked to be. That
+ * is the rule /admin holds itself to when it writes a record, and it is not a
+ * claim to make on somebody else's behalf in public — a sentence about what a
+ * named person requested is a second statement about them on top of the first.
  */
-export const DONOR_WALL_LEAD =
-  'Everyone here gave to the fundraiser and asked to be named. Plenty of others gave without asking for anything, including the people who gave anonymously. Thank you, all of you.';
+export const DONOR_WALL_LEAD = `Thank you to everyone who has contributed to our fundraiser for ${ORG_NAME}. Whether you gave publicly or anonymously, we appreciate your support!`;
 
 /** "+2 more", for the tail of the short row. */
 export function donorMoreLabel(remaining: number): string {

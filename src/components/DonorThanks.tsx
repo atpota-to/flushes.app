@@ -20,9 +20,11 @@ import { useDonors } from '@/lib/useDonors';
  * What it will and will not say
  * ==========================================================================
  *
- * Everyone here published a record asking to be named — see lib/donors — so
- * this is a list of people who volunteered, not a donor list. Flushes never
- * learns who donated at all. Two consequences are visible in the markup:
+ * This is not a donor list and cannot be one: Flushes never learns who donated
+ * — see the header of lib/donations — so everybody here is somebody the site's
+ * own account has a record for, and plenty of people have given without any of
+ * it reaching a record. The copy under the full list says so. Two further
+ * consequences are visible in the markup:
  *
  *   - No amounts, ever. The records do not carry one, this app does not know
  *     one, and a wall of names ordered by size is a different and much worse

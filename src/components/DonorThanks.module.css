@@ -180,11 +180,23 @@
 .chip:nth-child(4n + 3) .avatarFallback { background-color: var(--em-a-2); }
 .chip:nth-child(4n + 4) .avatarFallback { background-color: var(--em-b-2); }
 
-/* A display name can be anything at all, so it truncates rather than pushing
-   the chip past the width of its container. */
+/* A display name is whatever its owner typed, so it truncates rather than
+   pushing the chip out.
+ *
+ * 8rem, down from 12: the cap has to hold the row even, not just stop it
+ * overflowing. Twelve was wide enough for a chip nearly twice the width of the
+ * ones beside it, which is what pushed the fourth name onto a second row in a
+ * masthead showing four. Eight is about sixteen characters at this size —
+ * measured against the names actually on the list, where it clips one of six —
+ * and no shorter, because a chip is a thank-you and reading half of somebody's
+ * name is a poor one.
+ *
+ * Only the drawing is clipped. `text-overflow` does not touch the text itself,
+ * so a screen reader still reads the whole name and the profile is one tap
+ * away. */
 .name {
   min-width: 0;
-  max-width: 12rem;
+  max-width: 8rem;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
