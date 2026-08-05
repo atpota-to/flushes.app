@@ -320,7 +320,7 @@ export default function DonatePage() {
 
       </section>
 
-      {/* Everyone who asked to be named, in full.
+      {/* Everybody the site has a donor record for, in full.
        *
        * Here rather than at the foot of the page: the two cards below it are
        * about who the money reaches and how to check them out, which is what

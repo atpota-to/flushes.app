@@ -186,10 +186,14 @@ random order can never be what makes the two renders disagree. The route still
 answers newest first, because that is a fact about the records and its response
 is cached for everybody.
 
-The heading over the full list is followed by a sentence saying that everybody
-in it asked to be named. That line is load-bearing: this app cannot know who
-donated, plenty of people gave without mentioning it, and without the sentence a
-wall of six names implies a fundraiser with six donors.
+The heading over the full list is followed by a sentence thanking everybody who
+gave, public or anonymous — not everybody on the list. That line is
+load-bearing: this app cannot know who donated, plenty of people gave without
+any of it reaching a record here, and without the sentence a wall of six names
+implies a fundraiser with six donors. It deliberately does not say the people
+named asked to be named; that is the rule `/admin` holds itself to when it
+writes a record, and it is not a claim to make on somebody else's behalf in
+public.
 
 **Where the fact comes from is the whole design.** This app never learns who
 donated: the boundary is in the header of `src/lib/donations.ts` and it did not
