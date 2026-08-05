@@ -279,7 +279,7 @@ export default function SettingsPage() {
               </span>
               <p className={styles.rowHint}>
                 Signing out ends this session and forgets it. Your flushes and the
-                settings above stay in your repository; sign back in any time to
+                settings above stay in your Atmosphere account; sign back in any time to
                 pick them up.
               </p>
             </div>
