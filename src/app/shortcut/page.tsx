@@ -19,10 +19,10 @@ export default function ShortcutPage() {
             Download Shortcut
           </button>
           <div className={styles.helpSection}>
-        <h2>If it doesn&rsquo;t work</h2>
+        <h2>Have questions?</h2>
         <p>
-          The <Link href="/about">About page</Link> covers what a flush is and where it
-          is stored. Anything else goes to <a href="https://bsky.app/profile/flushes.app" target="_blank" rel="noopener noreferrer">@flushes.app</a> on Bluesky.
+          The <Link href="/about">About page</Link> has some answers, anything else you
+          can DM to <a href="https://bsky.app/profile/flushes.app" target="_blank" rel="noopener noreferrer">@flushes.app</a> on Bluesky.
         </p>
       </div>
       </div>
