@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import styles from './admin.module.css';
 import DonorPanel from './DonorPanel';
+import UpdatePanel from './UpdatePanel';
 import FundraiserBar from '@/components/FundraiserBar';
 import { useAuth } from '@/lib/auth-context';
 import { errorMessage } from '@/lib/fetch-json';
@@ -21,19 +22,25 @@ import {
 } from '@/lib/fundraiser';
 
 /**
- * The fundraiser's running total, and who has been marked as a donor.
+ * The fundraiser's running total, who has been marked as a donor, and the text
+ * of the next update post.
  *
- * The whole admin surface of this site, and it is two panels: a form with two
- * number fields, and a list. Both are about the fundraiser, which is the rule
- * this page is held to — the only things about Flushes that need changing more
- * often than a deploy are the figure and the people who asked to be credited
- * for it. There is still no moderation queue here and no settings, and nothing
- * on this page can touch a flush, a reaction or a reply.
+ * The whole admin surface of this site, and it is three panels: a form with two
+ * number fields, a list, and a composer that writes nothing. The rule this page
+ * is held to is that everything on it is either the fundraiser or the way the
+ * site talks about itself — the only things about Flushes that need changing
+ * more often than a deploy. There is still no moderation queue here and no
+ * settings, and nothing on this page can touch a flush, a reaction or a reply.
  *
  * The second panel is a claim about somebody else, which is a different kind of
  * thing from the first and is treated as one: see the header of DonorPanel for
  * the two mistakes it is arranged around, and lib/donors for why the record
  * exists at all.
+ *
+ * The third is the odd one out and is the least dangerous thing here. It reads
+ * two public routes, assembles a string, and hands it to the clipboard or to
+ * Bluesky's composer; it has no session, no write path and nothing to get
+ * wrong that a person cannot see in the box before they press anything.
  *
  * On which: the gate below is a UI gate and nothing more. Every check here is
  * in the browser and could be edited out by anybody who opened the console —
@@ -201,8 +208,8 @@ export default function AdminPage() {
         {/* Not "the {ORG_NAME} fundraiser": the org's own name starts with an
             article, so that reads "the The Trevor Project fundraiser". */}
         <p className={styles.subtitle}>
-          What the fundraiser has raised for {ORG_NAME}, and where the site is
-          reading it from.
+          What the fundraiser has raised for {ORG_NAME}, where the site is
+          reading it from, and what to post about it.
         </p>
       </div>
 
@@ -346,6 +353,12 @@ export default function AdminPage() {
           cannot narrow a nullable session through — and the panel needs the
           session itself, not the verdict about it. */}
       {session && <DonorPanel session={session} />}
+
+      {/* Last, and takes no session at all: it reads two public routes and
+          writes a string. Behind the same gate as the rest of the page only
+          because this is where it is useful, not because anything about it
+          needs protecting. */}
+      <UpdatePanel />
     </div>
   );
 }
