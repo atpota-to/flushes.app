@@ -420,7 +420,23 @@ used to sanitise `created_at` against `indexed_at` — one live row claims the y
   milestone badges on the feed and the permalink are computed from.
 - `get_flushing_stats()` gained one key, `emojiTrends`: each emoji's use in the
   last 30 days against the 30 before, with a null percentage where there is no
-  baseline to divide by.
+  baseline to divide by. It has since gained three more, all of them things
+  `/stats` used to decide for you rather than offer: `newFlushers`, people whose
+  *first* flush landed in the last 30 days — who arrived lately, as against
+  `monthlyActiveFlushers`, who flushed lately; `leaderboard30d`, the board
+  counted over the same window; and ten more rows on `leaderboard` itself, which
+  returns twenty so the page can keep ten on screen and put the runners-up
+  behind a disclosure. Both boards apply the same exclusion list. `newFlushers`
+  does not, because it is read on the same tile grid as `totalFlushers`, which
+  counts every distinct DID in the table — two population figures side by side
+  disagreeing about who counts as a person is worse than either convention.
+
+The three keys the page added last are typed optional in `src/lib/types/stats.ts`
+and in the route, on purpose: Postgres and Vercel deploy separately, so in the
+window between them — in either direction — the payload is one version of the
+function and the page is another. The page renders the sixth stat tile only when
+the number is really there and offers the window toggle only when the second
+board is, rather than printing `undefined` or claiming a confident zero.
 
 ## Domains
 

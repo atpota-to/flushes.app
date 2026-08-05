@@ -35,6 +35,19 @@ export interface ProfileStats {
   buddies: FlushBuddy[];
 }
 
+/**
+ * One row of the /stats leaderboard.
+ *
+ * Shared between the route and the page for the same reason `EmojiTrend` is:
+ * the board is two lists now — all time and the last 30 days — and a shape
+ * written out inline at each end is a shape that can drift at one end.
+ */
+export interface LeaderboardEntry {
+  did: string;
+  count: number;
+  handle?: string;
+}
+
 /** Month-over-month movement for one emoji. */
 export interface EmojiTrend {
   emoji: string;
