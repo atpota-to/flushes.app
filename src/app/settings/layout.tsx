@@ -12,7 +12,8 @@ import type { Metadata } from 'next';
  */
 export const metadata: Metadata = {
   title: 'Settings · Flushes',
-  description: 'Choose your emoji, your swipes, and how Flushes looks and sounds.',
+  description:
+    'Which emoji Flushes offers you, what a swipe leaves, and how the site looks and sounds.',
   robots: { index: false, follow: false },
 };
 

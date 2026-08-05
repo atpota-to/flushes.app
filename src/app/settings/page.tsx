@@ -24,24 +24,35 @@ import { type Preferences } from '@/lib/preferences';
  * this one is that it cannot.
  */
 
-/** What the sync line says, and how loudly. */
+/**
+ * What the sync line says, and how loudly.
+ *
+ * Every one of them opens by saying the settings are saved, because in every
+ * one of them they are. What changes is how far they got: this browser, or the
+ * account too. A line that led with the failure would read as "your settings
+ * were lost", which is the one thing that never happens here.
+ */
 const SYNC_COPY: Record<SyncState, { tone: 'quiet' | 'good' | 'warn'; text: string }> = {
   local: {
     tone: 'quiet',
-    text: 'Saved on this device. Sign in to carry these settings to your other devices.',
+    text: 'Saved in this browser. Sign in to get them on your other devices too.',
   },
   syncing: { tone: 'quiet', text: 'Saving…' },
-  synced: { tone: 'good', text: 'Saved to your account. Your other devices will pick these up.' },
+  synced: {
+    tone: 'good',
+    text: 'Saved to your account. Your other devices pick them up next time they load.',
+  },
   upgrade: {
     tone: 'warn',
     text:
-      'Saved on this device. To sync them to your account, sign out and back in — ' +
-      'Flushes needs your permission for one new record type, and permissions are ' +
-      'granted when you sign in.',
+      'Saved in this browser. Syncing needs permission to write one more kind of record, ' +
+      'and permissions are only granted at sign-in. Sign out and back in to switch it on.',
   },
   error: {
     tone: 'warn',
-    text: 'Saved on this device. Syncing to your account failed; it will try again on the next change.',
+    text:
+      'Saved in this browser. Writing them to your account failed. ' +
+      'Flushes tries again the next time you change something.',
   },
 };
 
@@ -57,7 +68,7 @@ export default function SettingsPage() {
       <header className={styles.header}>
         <h1 className={styles.title}>Settings</h1>
         <p className={styles.subtitle}>
-          Yours, and only yours. Nothing here changes what anybody else sees.
+          Every setting here applies to your copy of Flushes and nothing else.
         </p>
       </header>
 
@@ -71,7 +82,7 @@ export default function SettingsPage() {
       >
         <Choice
           label="Theme"
-          hint="Light or dark. Applied straight away, and remembered per account once you sign in."
+          hint="Light or dark. Takes effect as you pick it."
           value={preferences.theme}
           options={[
             { value: 'light', label: 'Light' },
@@ -81,7 +92,7 @@ export default function SettingsPage() {
         />
         <Switch
           label="Sound"
-          hint="Taps, detents, and the flush itself. Off by default — nobody asked a website to make noise."
+          hint="Taps, detents, and the flush itself. Off unless you turn it on; nobody asked a website to make noise."
           checked={preferences.sound}
           onChange={(sound) => update({ sound })}
         />
@@ -108,11 +119,11 @@ export default function SettingsPage() {
 
       <Section
         title="Reaction emoji"
-        blurb="The palette offered when you react to somebody else's flush."
+        blurb="What you can react with on somebody else's flush. A separate list from the one above, so pruning your own composer leaves your reactions alone."
       >
         <Switch
           label="Start somewhere different each time"
-          hint="Applies to the dial on a phone, and only when you have not already reacted — if you have, it still opens on your own reaction so you can take it back."
+          hint="Applies to the dial on a phone, and only before you have reacted. Once you have, it opens on your own reaction, so pressing again takes it back."
           checked={preferences.randomizeReactionEmoji}
           onChange={(randomizeReactionEmoji) => update({ randomizeReactionEmoji })}
         />
@@ -124,15 +135,16 @@ export default function SettingsPage() {
           onChange={(hiddenReactionEmojis) => update({ hiddenReactionEmojis })}
         />
         <p className={styles.footnote}>
-          An emoji you switch off still appears on a flush that has already collected
-          it, and on your own reaction — otherwise the counts would not add up and you
-          would have no way to take a reaction back.
+          An emoji you switch off still shows on a flush that already has it, and on
+          your own reaction. Without those two exceptions the tally would count
+          reactions that have no button under them, and one of your own could be left
+          with no button to press to take it back.
         </p>
       </Section>
 
       <Section
         title="Swipe"
-        blurb="Dragging a row in the feed leaves a reaction. These are the two it leaves."
+        blurb="Dragging a row in the feed sideways reacts to it. Left and right leave different emoji; these are the two."
       >
         <SwipePicker
           label="Swipe left"
@@ -188,16 +200,22 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      {!isAuthenticated && (
-        <p className={styles.footnote}>
-          <Link href="/login" className={styles.link}>
-            Sign in
-          </Link>{' '}
-          and these settings are written to your own repository as an{' '}
-          <code className={styles.code}>im.flushing.preferences</code> record, which is
-          what carries them to your other devices.
-        </p>
-      )}
+      {/* Shown to everybody, not only the signed-out. The fact it carries is
+          about the record, and the people who have one are the signed-in. */}
+      <p className={styles.footnote}>
+        {!isAuthenticated && (
+          <>
+            <Link href="/login" className={styles.link}>
+              Sign in
+            </Link>{' '}
+            and these go into your own repository, as an{' '}
+          </>
+        )}
+        {isAuthenticated && 'These live in your own repository, as an '}
+        <code className={styles.code}>im.flushing.preferences</code> record. Anyone
+        can read it, the way anyone can read your flushes, so it holds what is on
+        this page and nothing more.
+      </p>
     </div>
   );
 }
