@@ -461,15 +461,6 @@
   animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
 }
 
-/* A destination that carries an icon is still a word down here. The panel lays
-   these out two to a row, and a lone cog in a cell as wide as "Shortcut" reads
-   as an empty button — the same reason the theme and sound toggles keep their
-   labels in the panel and drop them in the bar. The icon comes back at 1080px,
-   where the row is short of width and the word is what can go. */
-.navLinkIcon > svg {
-  display: none;
-}
-
 .navLink:nth-child(1) { animation-delay: 0ms; }
 .navLink:nth-child(2) { animation-delay: 60ms; }
 .navLink:nth-child(3) { animation-delay: 120ms; }
@@ -517,9 +508,102 @@
    ========================================================================== */
 
 
-/* Login is a link and Logout is a button, so the whole recipe is spelled out
-   here rather than left to the bare-<button> rule. 44px is the touch minimum;
-   the label is centred by align-items rather than by hand-tuned padding. */
+/* Settings, in the utility cluster.
+
+   Deliberately the theme toggle's pill rather than the destination pill it used
+   to be: it sits directly beside that toggle in the panel and in the bar, and
+   the two are the same kind of thing to anybody looking at them — this is where
+   the preferences that outgrew the bar are kept. `--cap` is spelled out because
+   this is an <a>; a bare <button> gets the gloss from globals.css for free. */
+.navEndLink {
+  background-image: var(--cap);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: var(--sh-2);
+  transition:
+    transform var(--dur-2) var(--spring),
+    box-shadow var(--dur-2) var(--spring),
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+.navEndLink:hover {
+  background-color: var(--sky-soft);
+  color: var(--ink);
+  text-decoration: none;
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
+}
+
+.navEndLink:active {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
+  transition-duration: var(--dur-1);
+}
+
+/* Standing on /settings. The same filled pill a destination wears when you are
+   on it — leaving the utility cluster did not stop it being a page. */
+.navEndLink.active {
+  background-color: var(--sky);
+  color: var(--on-sky);
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+}
+
+.navEndLink.active:hover {
+  background-color: var(--sky);
+  color: var(--on-sky);
+  box-shadow: 0 calc(var(--squish) + 2px) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+}
+
+.navEndLink.active:active {
+  box-shadow: 0 0 0 var(--sky-shadow);
+}
+
+/* Blue, pairing it with the theme and sound icons either side. On the filled
+   pill it has to leave --sky-text behind: 2.23:1 on --sky, where --on-sky is
+   5.23:1. */
+.navEndLink > svg {
+  flex-shrink: 0;
+  color: var(--sky-text);
+}
+
+.navEndLink.active > svg {
+  color: var(--on-sky);
+}
+
+/* The word beside the icon. On screen at every width the panel is a column, and
+   clipped to a screen-reader text from 1080px up — see the desktop block. */
+.navEndLabel {
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+/* The pair that become circles up there — Settings and the account chip. Here
+   the class does nothing but hold their icons at size; everything it is for is
+   in the 1080px block. */
+.iconOnly > svg {
+  flex-shrink: 0;
+}
+
+/* Login is a link and so is the account chip that replaces it, so the whole
+   recipe is spelled out here rather than left to the bare-<button> rule. 44px
+   is the touch minimum; the label is centred by align-items rather than by
+   hand-tuned padding. */
 .authButton {
   background-image: var(--cap);
   display: inline-flex;
@@ -574,6 +658,7 @@
    back to a pill, since the global rule assumes --r-sm. */
 .logo:focus-visible,
 .navLink:focus-visible,
+.navEndLink:focus-visible,
 .authButton:focus-visible,
 .menuButton:focus-visible,
 .searchTrigger:focus-visible,
@@ -595,6 +680,11 @@
   .logoWordmark {
     font-size: 2.375rem;
   }
+
+  /* In step with the theme and sound toggles, which take the same step here. */
+  .navEndLink {
+    padding: 0 var(--space-4);
+  }
 }
 
 /* ==========================================================================
@@ -609,6 +699,21 @@
 
   .authButton {
     font-size: var(--text-base);
+  }
+
+  /* The same step the toggles either side of it take at this width. */
+  .navEndLink,
+  .navEndLabel {
+    font-size: var(--text-base);
+  }
+
+  /* Both icon controls, so the cog and the person glyph match the speaker and
+     the sun rather than sitting a couple of pixels small beside them. Login is
+     left alone: its arrow has always been 18px and it is the one control here
+     that is mostly a word. */
+  .iconOnly > svg {
+    width: 22px;
+    height: 22px;
   }
 
   /* No flex sizing on .navSearch here, and that is deliberate. This width still
@@ -715,46 +820,37 @@
     padding: 0 var(--space-4);
   }
 
-  /* Settings, as a cog. The row has to hold the wordmark, five to seven
-     destinations and the utility cluster on one nowrap line, and "Settings" is
-     the widest label on it that nobody needs to read — the icon is the one
-     every operating system on the reader's desk uses for the same thing, and
-     the page it leads to is the one destination somebody arrives at having
-     already decided to.
+  /* Circles, from the pair that carry an icon: Settings and the account chip.
 
-     It is last in the list precisely so this works: a circle in the middle of a
-     row of pills would look like something had gone wrong, and at the end it
-     closes the destinations group against the utilities that follow it.
+     The row has to hold the wordmark, four or five destinations and the whole
+     utility cluster on one nowrap line, and "Settings" is the widest label on it
+     that nobody needs to read — the cog is the icon every operating system on
+     the reader's desk uses for the same thing. "Profile" is no more needed than
+     that: a person glyph in the account corner is the one convention the web has
+     never wavered on. Login keeps its word, because it is the one control here
+     asking for something rather than naming a place.
 
-     Nothing here touches the fill or the shadow, so it keeps .navLink's soft
-     well and .navLink.active's sky pill — the cog is still a destination, and
-     the one you are standing on should look no different for having become an
-     icon. */
-  .navLinkIcon {
+     Descendant selector, not a bare class: `.navEnd > button, .navEnd > a` sets
+     `width: auto` a few rules down and would otherwise outrank a single class
+     and stretch these back to their labels' width.
+
+     Nothing here touches fill or shadow, so each keeps whatever it wears in the
+     panel — a soft well for Settings, .active's sky pill on /settings, and the
+     account chip's filled sky. An icon should not change what a control is. */
+  .navEnd .iconOnly {
     position: relative;
     width: 44px;
     min-width: 44px;
     padding: 0;
   }
 
-  .navLinkIcon > svg {
-    display: block;
-    color: var(--sky-text);
-  }
-
-  /* On the filled pill the cog has to leave --sky-text behind: it is 2.23:1 on
-     --sky, where --on-sky is 5.23:1. */
-  .navLinkIcon.active > svg {
-    color: var(--on-sky);
-  }
-
-  /* Clipped rather than removed, so the link keeps its accessible name and
-     anybody driving the page by voice can still say "Settings" to it — an
-     icon-only control whose name only exists in an aria-label is a control
-     speech input cannot reach (WCAG 2.5.3). Same recipe as .visually-hidden in
+  /* Clipped rather than removed, so each keeps its accessible name and anybody
+     driving the page by voice can still say "Settings" or "Profile" to it — an
+     icon-only control whose name lives only in an aria-label is a control speech
+     input cannot reach (WCAG 2.5.3). Same recipe as .visually-hidden in
      globals.css; local because a global class on a Link inside a module is one
      more thing to keep in step. */
-  .navLinkIcon .navLinkLabel {
+  .navEnd .iconOnly .navEndLabel {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -808,13 +904,16 @@
   }
 
   /* Gone from the bar entirely at this width, not shrunk into it.
-     The block above guarantees this row is a single nowrap line that already
-     needs almost exactly the width it has; a progress bar and a button in it
-     would either wrap the bar or squeeze the search field to nothing. The
-     footer is on every page and carries the ask here — and display:none takes
-     the whole block out of the accessibility tree with it, so there is no
-     second Donate for a screen reader to find in a bar that does not show
-     one. */
+
+     The row has slack now that the field and the Settings label have gone, so
+     this is no longer the width argument it once was: a progress bar wide enough
+     to read plus a button naming a charity is several hundred pixels, which is
+     more than the whole utility cluster and would put the ask in the bar louder
+     than anything else in it. The footer is on every page and carries it here.
+
+     display:none takes the block out of the accessibility tree with it, so
+     there is no second Donate for a screen reader to find in a bar that does
+     not show one. */
   .navFundraiser {
     display: none;
   }
@@ -834,6 +933,8 @@
   .navLink:active,
   .navLink.active:hover,
   .navLink.active:active,
+  .navEndLink:hover,
+  .navEndLink:active,
   .menuButton:hover:not(:disabled),
   .menuButton:active:not(:disabled),
   .searchTrigger:hover:not(:disabled),

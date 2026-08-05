@@ -486,6 +486,30 @@
    Reset
    ========================================================================== */
 
+/* Sign out. The reset trigger's quiet well rather than the red confirm beside
+   it: this ends a session, it does not throw anything away, and everything it
+   touches comes back by signing in again. It is also the only way out of the
+   app now that the nav bar's account corner is a link to your own profile, so
+   it has to be findable — hence a labelled button in a titled section, not a
+   third state of something else. */
+.signOut {
+  appearance: none;
+  border: 0;
+  background: var(--sky-softer);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-family: inherit;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--r-pill);
+  cursor: pointer;
+}
+
+.signOut:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .resetRow {
   display: flex;
   flex-wrap: wrap;

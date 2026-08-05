@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { LogIn, LogOut, Search, Settings } from 'lucide-react';
+import { LogIn, Search, Settings, User } from 'lucide-react';
 import styles from './NavigationBar.module.css';
 import ProfileSearch from './ProfileSearch';
 import SearchModal from './SearchModal';
@@ -16,8 +16,13 @@ import { blowBubbles } from '@/lib/soap';
 import { ADMIN_DID, ASK_CTA, TRANS_FLAG } from '@/lib/fundraiser';
 
 /**
- * The fixed destinations, in bar order. Profile is appended when signed in, and
- * Settings after everything — see below.
+ * The pages, in bar order. Admin is appended for the one account that has it.
+ *
+ * Settings is not here and Profile is not here, though both are pages. They are
+ * the two destinations that are also *about you* rather than about the app, and
+ * they live in the utility cluster at the other end of the bar — see .navEnd
+ * below. What is left in this list is the four things everybody has, which is
+ * also what makes it a clean two-by-two in the phone panel.
  */
 const DESTINATIONS = [
   { href: '/', label: 'Feed' },
@@ -26,25 +31,13 @@ const DESTINATIONS = [
   { href: '/about', label: 'About' },
 ];
 
-type Destination = {
-  href: string;
-  label: string;
-  active: boolean;
-  /**
-   * Shown from 1080px up, where the label is taken down to a screen-reader
-   * text and the pill becomes a 44px circle. Only Settings carries one: see
-   * the note where the list is assembled.
-   */
-  icon?: React.ReactNode;
-};
-
 export default function NavigationBar() {
   const pathname = usePathname();
   // The handle is resolved once by the auth context and read here, rather than
   // fetched again per surface: the feed needs the same answer the moment a
   // flush is written, and two lookups of the same DID would drift apart on a
   // handle change.
-  const { isAuthenticated, signOut, session, handle } = useAuth();
+  const { isAuthenticated, session, handle } = useAuth();
 
   // Destinations, search, theme and auth are more than one line can hold on a
   // phone — laid out flat they wrapped the bar to two crowded rows. Below
@@ -110,53 +103,37 @@ export default function NavigationBar() {
   // would raise the keyboard on a phone over a panel the user opened to read.
   const closeMenu = useCallback(() => setMenuOpen(false), []);
 
-  const handleLogout = async () => {
-    setMenuOpen(false);
-    await signOut();
-  };
-
   // Check if a link is active
   const isActive = (path: string) => {
     return pathname === path;
   };
 
-  const destinations: Destination[] = [
+  const destinations = [
     ...DESTINATIONS.map((destination) => ({ ...destination, active: isActive(destination.href) })),
-    ...(isAuthenticated && handle
-      ? [
-          {
-            href: `/profile/${handle}`,
-            label: 'Profile',
-            active: pathname.startsWith('/profile/'),
-          },
-        ]
-      : []),
     // The account that publishes the fundraiser total gets the way to it. Only
     // that account: for everybody else /admin is a page saying it is not for
     // them, and a permanent nav item leading somewhere that says no is worse
-    // than no item. Compared by DID rather than by the handle resolved above,
+    // than no item. Compared by DID rather than by the handle resolved below,
     // which is a claim that arrives a round trip later.
     ...(session?.sub === ADMIN_DID
       ? [{ href: '/admin', label: 'Admin', active: isActive('/admin') }]
       : []),
-    // Settings, and genuinely last now rather than last-in-the-fixed-list: it
-    // used to be appended before Profile and Admin, which put it in the middle
-    // of the row for anybody signed in.
-    //
-    // It is in the fixed list rather than behind a session, unlike Profile and
-    // Admin: everything on it works signed out — theme, sound, both palettes and
-    // the swipe pair are all stored in the browser — and signing in adds syncing
-    // rather than the settings themselves. Last, because it is the one
-    // destination somebody goes to on purpose having already decided to, and
-    // because that is what lets it become a cog on the desktop row without
-    // leaving a circle sitting between two pills.
-    {
-      href: '/settings',
-      label: 'Settings',
-      active: isActive('/settings'),
-      icon: <Settings size={20} aria-hidden="true" />,
-    },
   ];
+
+  /**
+   * Where the account chip points.
+   *
+   * The handle is preferred and the DID is the fallback, because `handle`
+   * resolves a round trip after `isAuthenticated` does — so for the first moment
+   * of every signed-in page load there is a chip on screen with nowhere to send
+   * anybody. /profile/[handle] takes either identifier, which makes that gap an
+   * uglier URL for a second rather than a dead control.
+   */
+  const profileHref = handle
+    ? `/profile/${handle}`
+    : session?.sub
+      ? `/profile/${session.sub}`
+      : null;
 
   return (
     <nav ref={navRef} className={styles.navbar}>
@@ -234,7 +211,7 @@ export default function NavigationBar() {
               <Link
                 key={destination.href}
                 href={destination.href}
-                className={`${styles.navLink} ${destination.icon ? styles.navLinkIcon : ''} ${destination.active ? styles.active : ''}`}
+                className={`${styles.navLink} ${destination.active ? styles.active : ''}`}
                 // A pill in a row of pills is a button as far as anybody
                 // pressing it is concerned; ButtonSounds leaves bare anchors
                 // alone, so the ones that are really controls ask by name.
@@ -248,18 +225,21 @@ export default function NavigationBar() {
                 // already on, which produces no pathname change to react to.
                 onClick={closeMenu}
               >
-                {destination.icon}
-                {/* Always the label, never an aria-label standing in for it.
-                    From 1080px up the module clips this to a screen-reader text
-                    rather than removing it, so the cog keeps the accessible name
-                    "Settings" — which is also the word anybody using speech
-                    input would say to it, and the word they would have said at
-                    every narrower width where it is on screen. */}
-                <span className={styles.navLinkLabel}>{destination.label}</span>
+                {destination.label}
               </Link>
             ))}
           </div>
 
+          {/* The utility cluster: theme, sound, settings, you.
+              Four controls that are about your copy of the app rather than
+              about the app, in that order — the two the browser remembers, the
+              page that holds the rest of them, and the account they belong to.
+
+              From 1080px up the search button sits immediately before this (see
+              .navSearch, which .navEnd's `order` puts it ahead of), so the row
+              reads search, mode, sound, settings, account. In the phone panel it
+              is a two-column grid, which pairs mode with sound and settings with
+              the account chip. */}
           <div className={styles.navEnd}>
             <ThemeToggle />
             {/* Beside the theme, because they are the same kind of thing: a
@@ -267,11 +247,53 @@ export default function NavigationBar() {
                 asks for it here — see lib/sound.ts. */}
             <SoundToggle />
 
-            {isAuthenticated ? (
-              <button onClick={handleLogout} className={styles.authButton}>
-                <LogOut size={18} aria-hidden="true" />
-                Logout
-              </button>
+            {/* Settings was a destination pill until it was the widest label in
+                the bar that nobody needs to read. It belongs here rather than
+                among the pages: everything on it is a preference, which is what
+                the two controls above it are, and it is the page they overflow
+                into once there are more of them than a bar can hold.
+
+                The label is clipped rather than dropped from 1080px up, so the
+                cog keeps the accessible name "Settings" — the word anybody
+                driving the page by voice would say to it, and the word they
+                would have said at every narrower width where it is on screen. */}
+            <Link
+              href="/settings"
+              className={`${styles.navEndLink} ${styles.iconOnly} ${isActive('/settings') ? styles.active : ''}`}
+              data-sound="tap"
+              aria-current={isActive('/settings') ? 'page' : undefined}
+              onClick={closeMenu}
+            >
+              <Settings size={20} aria-hidden="true" />
+              <span className={styles.navEndLabel}>Settings</span>
+            </Link>
+
+            {/* The account, in one slot: the way in when there is nobody signed
+                in, and the way to your own page when there is. They are the same
+                question — "who is this" — so they get the same corner rather
+                than a Login that turns into a Logout and a Profile pill parked
+                among the pages.
+
+                Signing out moved to /settings with that change. It is not a
+                thing anybody does often, it is the one account action that
+                cannot be undone by pressing it again, and a cog two controls to
+                the left is a shorter trip to it than the old button was worth. */}
+            {isAuthenticated && profileHref ? (
+              <Link
+                href={profileHref}
+                className={`${styles.authButton} ${styles.iconOnly}`}
+                data-sound="tap"
+                // Exact match, not a /profile/ prefix test: this chip points at
+                // your page and somebody else's is also under /profile/, where
+                // aria-current="page" would be a lie. It compares against the
+                // href it actually has, so it stays true through the moment the
+                // handle resolves and the href changes from the DID form.
+                aria-current={pathname === profileHref ? 'page' : undefined}
+                onClick={closeMenu}
+              >
+                <User size={20} aria-hidden="true" />
+                <span className={styles.navEndLabel}>Profile</span>
+              </Link>
             ) : (
               <Link href="/login" className={styles.authButton} data-sound="tap">
                 <LogIn size={18} aria-hidden="true" />

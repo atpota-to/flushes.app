@@ -57,11 +57,12 @@ const SYNC_COPY: Record<SyncState, { tone: 'quiet' | 'good' | 'warn'; text: stri
 };
 
 export default function SettingsPage() {
-  const { isAuthenticated, reauthorize } = useAuth();
+  const { isAuthenticated, reauthorize, signOut, handle } = useAuth();
   const { preferences, update, reset, syncState } = usePreferences();
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const [reconnectError, setReconnectError] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
 
   const sync = SYNC_COPY[isAuthenticated ? syncState : 'local'];
 
@@ -208,6 +209,55 @@ export default function SettingsPage() {
           onChange={(swipeRightEmoji) => update({ swipeRightEmoji })}
         />
       </Section>
+
+      {/* Account, and only for somebody who has one — signed out, this section
+          would be a heading over a button that says "Sign out" to a person who
+          is not in.
+
+          Sign out used to be a button in the nav bar, and it was the only one in
+          the app. It moved here when the bar's account corner became a single
+          slot: Login when you are out, your own profile when you are in. This is
+          the right home for it regardless — it is not a thing anybody does
+          often, it is the one account action that pressing again does not undo,
+          and three surfaces in the app already send people to it by name to
+          re-grant permissions (see ReactionBar, ReplyThread, EngagementDrawer),
+          which is a trip that now ends on a page rather than at a button they
+          have to spot in a bar. */}
+      {isAuthenticated && (
+        <Section
+          title="Account"
+          blurb="The Bluesky account this browser is signed in to."
+        >
+          <div className={styles.row}>
+            <div className={styles.rowText}>
+              <span className={styles.rowLabel}>
+                {handle ? `Signed in as @${handle}` : 'Signed in'}
+              </span>
+              <p className={styles.rowHint}>
+                Signing out ends this session and forgets it. Your flushes and the
+                settings above stay in your repository; sign back in any time to
+                pick them up.
+              </p>
+            </div>
+            <button
+              type="button"
+              className={styles.signOut}
+              data-sound="soft"
+              disabled={signingOut}
+              onClick={() => {
+                setSigningOut(true);
+                // No catch and no reset of the busy flag: signOut() clears the
+                // stored session before it tries to tell the server, so the
+                // failure path still leaves this browser signed out and this
+                // page re-rendering without the section the button is in.
+                void signOut();
+              }}
+            >
+              {signingOut ? 'Signing out…' : 'Sign out'}
+            </button>
+          </div>
+        </Section>
+      )}
 
       <section className={styles.section}>
         <div className={styles.resetRow}>
