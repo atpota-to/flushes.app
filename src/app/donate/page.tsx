@@ -3,12 +3,7 @@ import Link from 'next/link';
 import styles from './donate.module.css';
 import DonorThanks from '@/components/DonorThanks';
 import FundraiserBar from '@/components/FundraiserBar';
-import {
-  DONOR_STRIP_LIMIT,
-  DONOR_THANKS_LEAD,
-  DONOR_WALL_HEADING,
-  DONOR_WALL_LEAD,
-} from '@/lib/donors';
+import { DONOR_WALL_HEADING, DONOR_WALL_LEAD } from '@/lib/donors';
 import { siteOrigin } from '@/lib/site-url';
 import {
   ASK,
@@ -100,18 +95,10 @@ export default function DonatePage() {
             restoring the feature rather than a follow-up. */}
 
         {/* No href: a page does not send you to itself, and the button above
-            is this surface's one ask. */}
-        <FundraiserBar />
-
-        {/* A few of the people who gave, under the button that asks for it —
-            the same row the home masthead carries, capped the same way. The
-            "+N more" points down the page at the full list rather than out to
-            the fundraiser, because this card has already made its ask. */}
-        <DonorThanks
-          limit={DONOR_STRIP_LIMIT}
-          label={DONOR_THANKS_LEAD}
-          moreHref="#donors"
-        />
+            is this surface's one ask. `donorsHref` still puts the short donor
+            row at the foot of the bar, pointing down the page at the full list
+            rather than out to the fundraiser. */}
+        <FundraiserBar donorsHref="#donors" />
       </section>
 
       <section className={styles.section}>

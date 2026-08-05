@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import styles from './FundraiserBar.module.css';
+import DonorThanks from './DonorThanks';
 import { Skeleton } from './Skeleton';
+import { DONOR_STRIP_LIMIT, DONOR_THANKS_LEAD } from '@/lib/donors';
 import {
   ASK_CTA,
   GOAL_USD,
@@ -47,6 +49,22 @@ interface FundraiserBarProps {
    * shadow.
    */
   surface?: 'panel' | 'flat';
+  /**
+   * Where the donor row's "+N more" goes, and — by being set at all — whether
+   * the bar carries a donor row at all.
+   *
+   * One prop rather than a boolean and a href, because the two would never
+   * differ: a row without somewhere to send the rest of the list is a row that
+   * hides people, and a href with no row is nothing. The home masthead passes
+   * `/donate#donors`, /donate passes `#donors`, and /stats passes neither
+   * because a page of numbers is not where a thank-you goes.
+   *
+   * The row lives inside the card rather than under it. It is part of the
+   * fundraiser — the same object as the total and the ask — and a row of names
+   * sitting on the page ground below the card read as an unrelated thing that
+   * had drifted there.
+   */
+  donorsHref?: string;
 }
 
 /**
@@ -78,6 +96,7 @@ export default function FundraiserBar({
   cta = ASK_CTA,
   lead = SHORT_ASK,
   surface = 'panel',
+  donorsHref,
 }: FundraiserBarProps) {
   const { loading, total } = useFundraiserTotal();
 
@@ -179,6 +198,22 @@ export default function FundraiserBar({
               transcribed by hand every few days. */}
           {asOf ? <span className={styles.asOf}>Updated {asOf}</span> : null}
         </p>
+      )}
+
+      {/* The people who gave, at the foot of the card that asks for it.
+          Centred, because everything above it is; quiet, because it is a
+          footnote to the ask rather than a second one. It renders nothing at
+          all until somebody has been marked, so a campaign with no verified
+          donors leaves the card exactly as it was. */}
+      {donorsHref && (
+        <div className={styles.donors}>
+          <DonorThanks
+            limit={DONOR_STRIP_LIMIT}
+            label={DONOR_THANKS_LEAD}
+            moreHref={donorsHref}
+            align="center"
+          />
+        </div>
       )}
     </div>
   );

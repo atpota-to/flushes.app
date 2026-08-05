@@ -55,6 +55,18 @@ interface DonorThanksProps {
   moreHref?: string;
   /** A short line above the chips. The full lists get their heading from the page. */
   label?: string;
+  /**
+   * Which way the row is set.
+   *
+   * 'center' is for the row inside the fundraiser bar, where everything else in
+   * the card — the label, the track, the button — is centred or full width, and
+   * a left-set row of chips under a centred button read as something that had
+   * been dropped next to the card rather than put in it.
+   *
+   * 'start' is the default and is what a section of prose wants: the chips
+   * begin on the same left edge as the paragraph above them.
+   */
+  align?: 'start' | 'center';
 }
 
 /** Placeholder chips, so the row's height is spent before the names land. */
@@ -122,7 +134,12 @@ function DonorChip({ donor }: { donor: Donor }) {
   );
 }
 
-export default function DonorThanks({ limit, moreHref, label }: DonorThanksProps) {
+export default function DonorThanks({
+  limit,
+  moreHref,
+  label,
+  align = 'start',
+}: DonorThanksProps) {
   const { loading, list } = useDonors();
 
   const shown = typeof limit === 'number' ? list.slice(0, limit) : list;
@@ -130,7 +147,7 @@ export default function DonorThanks({ limit, moreHref, label }: DonorThanksProps
 
   if (loading) {
     return (
-      <div className={styles.thanks}>
+      <div className={styles.thanks} data-align={align}>
         {label && <p className={styles.label}>{label}</p>}
         <LoadingRow count={typeof limit === 'number' ? Math.min(limit, 3) : 3} />
       </div>
@@ -144,7 +161,7 @@ export default function DonorThanks({ limit, moreHref, label }: DonorThanksProps
   if (shown.length === 0) return null;
 
   return (
-    <div className={styles.thanks}>
+    <div className={styles.thanks} data-align={align}>
       {label && (
         <p className={styles.label}>
           <span aria-hidden="true" className={styles.labelEmoji}>

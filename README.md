@@ -162,12 +162,19 @@ time, and avoiding the same *slot* is not enough when three of the five hang off
 the same edge.
 
 They are also thanked by name, in four places, all of them the same
-`DonorThanks` component with a different number of people in it: a short row
-under the donate control in the home masthead and on /donate, and the full list
-in a section on /donate and on /about. The two short rows are capped at four
-with a "+2 more" that goes to the full list rather than to the fundraiser — a
-thank-you that turns into a second ask is not a thank-you, and every one of
-those surfaces has already spent its one ask on the control above.
+`DonorThanks` component with a different number of people in it. Two of those
+are a short row at the foot of the fundraiser bar — inside the card, under the
+donate button, centred like everything else in it, on the home masthead and on
+/donate. `FundraiserBar` draws it when it is given a `donorsHref` and not
+otherwise, which is why /stats and the navigation panel carry the same bar
+without one. The other two are the full list, in a section on /donate and on
+/about.
+
+The short rows are capped at four with a "+2 more" that goes to the full list
+rather than to the fundraiser — a thank-you that turns into a second ask is not
+a thank-you, and every one of those surfaces has already spent its one ask on
+the control above. Four rather than five because five name chips fill the bar's
+34rem line exactly and left the counter on a row by itself.
 
 The heading over the full list is followed by a sentence saying that everybody
 in it asked to be named. That line is load-bearing: this app cannot know who

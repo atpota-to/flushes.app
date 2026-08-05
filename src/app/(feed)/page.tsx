@@ -23,15 +23,8 @@ import FirstFlushNote from '@/components/FirstFlushNote';
 import SwipeToReact from '@/components/SwipeToReact';
 import FundraiserBar from '@/components/FundraiserBar';
 import { FeedRowSkeleton } from '@/components/Skeleton';
-import DonorThanks from '@/components/DonorThanks';
 import { DONATIONS_ENABLED, parseDonations, type Donation } from '@/lib/donations';
-import {
-  DONOR_BADGE_TITLE,
-  DONOR_EMOJI,
-  DONOR_STICKER_LABEL,
-  DONOR_STRIP_LIMIT,
-  DONOR_THANKS_LEAD,
-} from '@/lib/donors';
+import { DONOR_BADGE_TITLE, DONOR_EMOJI, DONOR_STICKER_LABEL } from '@/lib/donors';
 import { ALL_GENDER_LINE } from '@/lib/fundraiser';
 import { isAllowedEmoji, type FlushEmoji } from '@/lib/flush-emoji';
 import { toneFor } from '@/lib/emoji-tone';
@@ -1850,24 +1843,10 @@ export default function Home() {
             the tagline — about 270px on a phone, which is a fine width for
             three words and a cramped one for a bar with a number at each end.
             It is a sibling instead, so it takes its own measure. */}
-        <FundraiserBar href="/donate" />
-
-        {/* The people who gave, under the control that asks for it. A few of
-            them and a link to the rest, because this is a masthead and the full
-            list is a section on two other pages.
-
-            It is a thank-you and not a second ask: the bar above it already
-            spent this surface's one ask, and the "+N more" goes to the list on
-            /donate rather than to the fundraiser. It renders nothing at all
-            until there is somebody to name, so the masthead is unchanged for a
-            campaign with no verified donors in it. */}
-        <div className={styles.donors}>
-          <DonorThanks
-            limit={DONOR_STRIP_LIMIT}
-            label={DONOR_THANKS_LEAD}
-            moreHref="/donate#donors"
-          />
-        </div>
+        {/* `donorsHref` is what puts the donor row at the foot of the card —
+            inside it, rather than under it on the page ground. See the prop's
+            own note; the full list it links to is a section on /donate. */}
+        <FundraiserBar href="/donate" donorsHref="/donate#donors" />
       </header>
 
       {/* One column on phones and tablets; a sticky composer rail beside the
