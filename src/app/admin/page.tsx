@@ -253,7 +253,7 @@ export default function AdminPage() {
             the fundraiser page
           </a>{' '}
           and put them in as whole dollars. Saving writes one record to
-          @{ADMIN_HANDLE}&rsquo;s repo, stamped with the time you saved. That
+          @{ADMIN_HANDLE}&rsquo;s Atmosphere account, stamped with the time you saved. That
           stamp is what gets shown beside the total when this record is the one
           in use.
         </p>

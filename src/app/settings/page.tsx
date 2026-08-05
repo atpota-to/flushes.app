@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useId, useState } from 'react';
+import { CloudUpload } from 'lucide-react';
 import styles from './settings.module.css';
 import { useAuth } from '@/lib/auth-context';
 import { usePreferences, type SyncState } from '@/lib/preferences-context';
@@ -25,34 +26,62 @@ import { type Preferences } from '@/lib/preferences';
  */
 
 /**
- * What the sync line says, and how loudly.
+ * Where the settings are kept, said under the title.
  *
- * Every one of them opens by saying the settings are saved, because in every
- * one of them they are. What changes is how far they got: this browser, or the
- * account too. A line that led with the failure would read as "your settings
- * were lost", which is the one thing that never happens here.
+ * This is the page's standfirst rather than a status badge tucked into a corner,
+ * because for most of the people reading it the answer is "in this browser" and
+ * that is worth knowing before they spend five minutes pruning a palette.
+ *
+ * Every state says where the settings are, and none of them says they were lost,
+ * because that never happens here: local is written first and always, and the
+ * account copy is what may or may not follow.
+ *
+ * `action` is what the button under it offers, and there are only two things it
+ * can be. Signing in and widening an old grant are different mechanics with the
+ * same purpose — get this browser an account grant that can write the record —
+ * so they are one control that says "Enable sync" either way, rather than two
+ * that make the user care which of the two situations they are in.
  */
-const SYNC_COPY: Record<SyncState, { tone: 'quiet' | 'good' | 'warn'; text: string }> = {
+type SyncAction = 'signIn' | 'reconnect' | null;
+
+const SYNC_COPY: Record<
+  SyncState,
+  { tone: 'quiet' | 'good' | 'warn'; text: string; action: SyncAction }
+> = {
   local: {
     tone: 'quiet',
-    text: 'Saved in this browser. Sign in to get them on your other devices too.',
+    text:
+      'Your preferences are stored locally in your browser. You can enable cross-device ' +
+      'sync below, which stores your settings in your Atmosphere account.',
+    action: 'signIn',
   },
-  syncing: { tone: 'quiet', text: 'Saving…' },
+  // Brief, and deliberately claiming neither state. On a first load this runs
+  // while the session's own permissions are still being read, and both "stored
+  // locally" and "synced" would be a guess that flips a moment later.
+  syncing: { tone: 'quiet', text: 'Checking your account…', action: null },
   synced: {
     tone: 'good',
-    text: 'Saved to your account. Your other devices pick them up next time they load.',
-  },
-  upgrade: {
-    tone: 'warn',
     text:
-      'Saved in this browser. This session was granted its permissions before settings ' +
-      'existed, so it cannot write them to your account yet.',
+      'Your preferences are synced to your Atmosphere account. Log in on another device ' +
+      'and your settings go with you.',
+    action: null,
+  },
+  // Signed in, but on a grant issued before this record type existed. Same offer
+  // as being signed out, because from here it is the same thing: this browser
+  // cannot write to the account yet.
+  upgrade: {
+    tone: 'quiet',
+    text:
+      'Your preferences are stored locally in your browser. You can enable cross-device ' +
+      'sync below, which stores your settings in your Atmosphere account.',
+    action: 'reconnect',
   },
   error: {
     tone: 'warn',
     text:
-      'Saved in this browser. Writing them to your account failed. ' +
-      'Flushes tries again the next time you change something.',
+      'Your preferences are stored locally in your browser. Saving them to your Atmosphere ' +
+      'account failed; Flushes tries again the next time you change something.',
+    action: null,
   },
 };
 
@@ -92,41 +121,56 @@ export default function SettingsPage() {
     <div className={styles.container}>
       <header className={styles.header}>
         <h1 className={styles.title}>Settings</h1>
-        <p className={styles.subtitle}>
-          Every setting here applies to your copy of Flushes and nothing else.
+
+        {/* role="status" so a change of state is announced without stealing
+            focus: this line goes from "checking" to one of three answers on
+            every load, and a screen reader should hear the answer. */}
+        <p className={`${styles.subtitle} ${styles[sync.tone]}`} role="status">
+          {sync.text}
         </p>
-      </header>
 
-      <div className={`${styles.sync} ${styles[sync.tone]}`}>
-        <p role="status">{sync.text}</p>
-
-        {/* Only on the one state it fixes. A reconnect button standing beside a
-            sync line that says everything is fine is an invitation to re-run an
-            authorization for no reason. */}
-        {isAuthenticated && syncState === 'upgrade' && (
+        {/* Absent once sync is on, rather than present and disabled. There is
+            nothing left to enable, and a greyed-out button on a page that is
+            working invites a press to find out why it will not take one. */}
+        {sync.action && (
           <div className={styles.syncAction}>
-            <button
-              type="button"
-              className={styles.reconnect}
-              data-sound="tap"
-              disabled={reconnecting}
-              onClick={() => void reconnect()}
-            >
-              {reconnecting ? 'Taking you there…' : 'Reconnect your account'}
-            </button>
-            <p className={styles.syncHint}>
-              Opens your server, asks it to approve one more kind of record, and brings
-              you back to this page. Your settings are kept either way.
-            </p>
+            {sync.action === 'signIn' ? (
+              <Link href="/login" className={styles.enableSync} data-sound="tap">
+                <CloudUpload size={18} aria-hidden="true" />
+                <span>Enable sync</span>
+              </Link>
+            ) : (
+              <button
+                type="button"
+                className={styles.enableSync}
+                data-sound="tap"
+                disabled={reconnecting}
+                onClick={() => void reconnect()}
+              >
+                <CloudUpload size={18} aria-hidden="true" />
+                <span>{reconnecting ? 'Taking you there…' : 'Enable sync'}</span>
+              </button>
+            )}
+
+            {/* Only for the reconnect. Signing in is a thing everybody has done
+                before and needs no explaining; being sent to your own server to
+                approve a record type is not, and a redirect nobody was warned
+                about reads as something having gone wrong. */}
+            {sync.action === 'reconnect' && (
+              <p className={styles.syncHint}>
+                Takes you to your server to approve one more kind of record, then brings
+                you back here. Your settings are kept either way.
+              </p>
+            )}
           </div>
         )}
 
         {reconnectError && (
-          <p className={styles.syncHint} role="alert">
+          <p className={`${styles.syncHint} ${styles.warn}`} role="alert">
             {reconnectError}
           </p>
         )}
-      </div>
+      </header>
 
       <Section
         title="Appearance"
@@ -301,21 +345,14 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      {/* Shown to everybody, not only the signed-out. The fact it carries is
-          about the record, and the people who have one are the signed-in. */}
+      {/* One version for everybody. It used to fork on the session and open with
+          a Sign in link, which the header now carries — leaving this to say the
+          one thing said nowhere else on the page. */}
       <p className={styles.footnote}>
-        {!isAuthenticated && (
-          <>
-            <Link href="/login" className={styles.link}>
-              Sign in
-            </Link>{' '}
-            and these go into your own repository, as an{' '}
-          </>
-        )}
-        {isAuthenticated && 'These live in your own repository, as an '}
-        <code className={styles.code}>im.flushing.preferences</code> record. Anyone
-        can read it, the way anyone can read your flushes, so it holds what is on
-        this page and nothing more.
+        Synced settings are stored as an{' '}
+        <code className={styles.code}>im.flushing.preferences</code> record in your
+        Atmosphere account. Anyone can read it, the way anyone can read your flushes,
+        so it holds what is on this page and nothing more.
       </p>
     </div>
   );

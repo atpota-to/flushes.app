@@ -41,82 +41,107 @@
   overflow-wrap: anywhere;
 }
 
+/*
+ * The standfirst, at body weight.
+ *
+ * 500 rather than the 600 /about and /donate use for theirs, and that is the
+ * difference between a tagline and a sentence. Those two pages carry a short
+ * phrase under the title; this one carries two clauses about where a person's
+ * settings are kept, which is prose and reads as prose at the weight the body
+ * text of the site is set in.
+ */
 .subtitle {
-  font-size: var(--text-lg);
-  font-weight: 600;
+  font-size: var(--text-base);
+  font-weight: 500;
   color: var(--ink-2);
-  max-width: 42ch;
+  max-width: 54ch;
   margin: 0 auto;
-  line-height: 1.5;
-  text-wrap: balance;
-}
-
-/* ==========================================================================
-   The sync line
-
-   Its own strip above the sections rather than a badge inside one, because it
-   is about all of them at once. `role="status"` in the markup, so a change of
-   state is announced without stealing focus.
-   ========================================================================== */
-
-.sync {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  line-height: 1.5;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--r-md);
-  background: var(--panel-2);
-  box-shadow: var(--sh-1);
+  line-height: 1.6;
   text-wrap: pretty;
 }
 
-/* The reconnect control, on the one state that offers it. */
+/* ==========================================================================
+   Enabling sync
+
+   The control sits in the header under the standfirst that explains it, and it
+   is gone once there is nothing to enable — see the note in the page.
+   ========================================================================== */
+
 .syncAction {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
+  gap: var(--space-2);
+  margin-top: var(--space-4);
 }
 
-.reconnect {
+/*
+ * One rule for both the link and the button.
+ *
+ * Signing in navigates and widening a grant does not, so one of these is an <a>
+ * and the other a <button>. They are the same offer in the same place, so they
+ * have to be the same object on screen; the `appearance`, `border` and
+ * `text-decoration` resets are what make the two elements meet in the middle.
+ */
+.enableSync {
   appearance: none;
   border: 0;
-  flex: 0 0 auto;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
   background: var(--sky);
+  background-image: var(--cap);
   color: var(--on-sky);
   font-family: inherit;
   font-size: var(--text-sm);
   font-weight: 700;
   padding: var(--space-3) var(--space-5);
+  min-height: 44px;
   border-radius: var(--r-pill);
-  box-shadow: 0 2px 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+  box-shadow: 0 var(--squish) 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
   cursor: pointer;
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring),
+    background-color var(--dur-2) var(--ease-out);
 }
 
-.reconnect:active:not(:disabled) {
-  transform: translateY(2px);
+.enableSync:hover:not(:disabled) {
+  background-color: #6fb8f2;
+}
+
+/* Sinks onto its own shadow, like every other button in the app. */
+.enableSync:active:not(:disabled) {
+  transform: translateY(var(--squish));
   box-shadow: 0 0 0 var(--sky-shadow);
 }
 
-.reconnect:disabled {
-  background: var(--button-disabled);
+.enableSync:disabled {
+  background-color: var(--button-disabled);
+  background-image: none;
   color: var(--button-disabled-text);
   box-shadow: none;
   cursor: progress;
 }
 
-/* Inherits the warn colour from .sync, so it is not restated here. */
+/* `width: 100%` before the cap, so the line breaks at its own measure rather
+   than at whatever width its longest word happened to give a fit-content flex
+   item. Without it this wrapped three lines short of 46ch. */
 .syncHint {
-  flex: 1 1 18rem;
+  width: 100%;
+  max-width: 46ch;
   font-size: var(--text-xs);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.5;
-  opacity: 0.85;
+  color: var(--ink-3);
+  text-align: center;
+  text-wrap: pretty;
 }
 
 .quiet {
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
 .good {
@@ -128,7 +153,6 @@
    carries its own dark-theme value, so there is no second rule here. */
 .warn {
   color: var(--warn);
-  background: var(--warn-soft);
 }
 
 /* ==========================================================================
@@ -569,12 +593,6 @@
   line-height: 1.6;
   text-wrap: pretty;
   margin-top: var(--space-3);
-}
-
-.link {
-  color: var(--sky-text);
-  font-weight: 700;
-  text-decoration: underline;
 }
 
 .code {

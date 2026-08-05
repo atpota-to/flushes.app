@@ -33,7 +33,7 @@
 import type { MetadataRoute } from 'next';
 
 const DESCRIPTION =
-  "The Internet's Bathroom. Post your flushes, see who else is in there, and keep every record in your own AT Protocol repo.";
+  "The Internet's Bathroom. Post your flushes, see who else is in there, and keep every record in your own Atmosphere account.";
 
 /** Matches GROUND.light in layout.tsx and --sky-soft in globals.css. */
 const GROUND_LIGHT = '#dceefb';
