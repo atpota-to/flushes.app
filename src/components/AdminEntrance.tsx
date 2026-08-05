@@ -9,6 +9,8 @@ import { errorMessage } from '@/lib/fetch-json';
 import { SCOPE_UPGRADE_REQUIRED } from '@/lib/scope-error';
 import {
   DEFAULT_CONFIG,
+  hasDoorkey,
+  setDoorkey,
   DOOR_LABELS,
   DOOR_STYLES,
   decorationsFor,
@@ -34,11 +36,13 @@ import {
  * and not only on the next deploy. Closing the site is the one case where that
  * gap is visible: somebody already on the page keeps reading it for a moment.
  *
- * Closing is soft on purpose. It puts tape and a sign on the door and refuses
- * the first knock, then offers a way in underneath. A component that ships to
- * the browser cannot keep anybody out, and drawing a lock that can be deleted
- * from the console would be theatre. If something must be unreachable, take it
- * off the edge, not off the door.
+ * Closing is a real gate. `middleware.ts` rewrites every page request to
+ * /closed while it is set, so the feed's markup stops being served — not a lid
+ * over a page that still exists, but the page not existing. It applies on every
+ * route and ignores whether somebody has been here before.
+ *
+ * Which is why the doorkey below matters: close the site without taking one and
+ * the only ways back are /admin, which is exempt, and a redeploy.
  */
 
 const BLANK_ITEM: UpdateNoteItem = { lead: '', body: '' };
@@ -78,6 +82,7 @@ export default function AdminEntrance() {
   const [previewNote, setPreviewNote] = useState<UpdateNote | null>(null);
   const [previewDoor, setPreviewDoor] = useState<EntranceSnapshot | null>(null);
 
+  const [doorkey, setKey] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savingNote, setSavingNote] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -107,6 +112,7 @@ export default function AdminEntrance() {
      about to change it. */
   useEffect(() => {
     void refresh();
+    setKey(hasDoorkey());
   }, [refresh]);
 
   /** What the door would look like if Save were pressed now. */
@@ -255,10 +261,26 @@ export default function AdminEntrance() {
             <span>Tape the door up and turn people away</span>
           </label>
           <p className={styles.help}>
-            The door refuses the first knock and shows the sign. A way in appears
-            underneath it — this is a request, not a lock, because a component in
-            the browser cannot be one. Anything that has to be unreachable
-            belongs behind the edge.
+            Every page is rewritten to the door — all routes, everyone, whether
+            or not they have been here before — and the feed stops being served
+            at all. Knocking gets a refusal and nothing else. It is not a
+            security boundary: the records are public and reachable without this
+            site. It is a closed door.
+          </p>
+          <label className={styles.toggle}>
+            <input
+              type="checkbox"
+              checked={doorkey}
+              onChange={(event) => {
+                setDoorkey(event.target.checked);
+                setKey(event.target.checked);
+              }}
+            />
+            <span>Keep a doorkey on this browser</span>
+          </label>
+          <p className={styles.help}>
+            A cookie that walks you past the gate for a day. Take one before you
+            close the site, or the only ways back in are this page and a deploy.
           </p>
           {closed && (
             <div className={styles.fields}>

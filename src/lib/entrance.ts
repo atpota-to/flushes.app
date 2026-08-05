@@ -23,7 +23,16 @@ export const ENTRANCE_STORAGE_KEY = 'flushes-entrance-seen';
 export const ENTRANCE_VERSION = '1';
 
 /**
- * The one route the entrance is allowed to cover.
+ * The cookie that lets the person who closed the site back into it.
+ *
+ * Set from /admin, read by the middleware, and deliberately not a secret: the
+ * gate exists to turn ordinary visitors away, and anybody who can read this
+ * constant out of a bundle and set a cookie by hand was never who it was for.
+ */
+export const ENTRANCE_BYPASS_COOKIE = 'flushes-doorkey';
+
+/**
+ * The one route the entrance is allowed to cover when the site is open.
  *
  * A door is the front of a building, not the front of every room in it — a
  * visitor arriving on a shared flush permalink clicked that link to read that
@@ -31,9 +40,20 @@ export const ENTRANCE_VERSION = '1';
  * welcome. First-time visitors who land deep get the entrance the next time
  * they come to the top, which is the right trade.
  *
- * The one exception is a closed door: see `isClosed` below.
+ * A closed door ignores this entirely and covers everything. A welcome is a
+ * thing you show at the front; a locked door is a property of the building.
  */
 export const ENTRANCE_PATH = '/';
+
+/**
+ * Where the middleware sends everything while the site is shut.
+ *
+ * The page there renders the door itself, so the copy of Entrance that the
+ * root layout mounts on every page has to stand down when it is looking at
+ * this route — otherwise the closed page carries two doors, one on top of the
+ * other, and the knock lands on whichever won the stacking context.
+ */
+export const ENTRANCE_CLOSED_PATH = '/closed';
 
 export type DoorStyle = 'oak' | 'paint' | 'public';
 
@@ -64,12 +84,18 @@ const DECORATIONS: readonly Decoration[] = ['tape', 'oos', 'note'];
 export interface EntranceConfig {
   door: DoorStyle;
   /**
-   * Barrier tape, a sign, and a door that does not open when you knock.
+   * Barrier tape, a sign, and no way in.
    *
-   * Soft: the visitor can still let themselves in — a second knock puts a way
-   * through under the sign — but they have to mean it, and they have read the
-   * sign by the time they do. A hard gate belongs at the edge, not in a
-   * component that ships to the browser and can be deleted from the console.
+   * A gate rather than a mood. It applies on every route, ignores whether the
+   * visitor has been here before, ignores reduced motion, and has no button
+   * underneath it — knocking gets a refusal and that is all.
+   *
+   * The part that makes it real is not in the browser. `middleware.ts` rewrites
+   * every page request to /closed while this is set, so the feed's markup is
+   * never sent; the component is the second layer, for a client-side navigation
+   * the middleware has already answered. Somebody determined can still reach
+   * the data — it is a public API over a public firehose, and always was — but
+   * they will have to want to.
    */
   closed: boolean;
   closedTitle: string;
@@ -208,10 +234,17 @@ export function decorationsFor(snapshot: EntranceSnapshot): Decoration[] {
  * link round, not three builds. Neither is persisted and neither is trusted:
  * an unrecognised value falls back rather than reaching a class name.
  */
-export function readDoorOverrides(search: string): {
+export function readDoorOverrides(
+  search: string,
+  closed = false,
+): {
   style: DoorStyle | null;
   deco: Decoration[] | null;
 } {
+  /* Not while the site is shut. `?deco=` replaces the list outright, so an
+     empty one would take the tape and the sign off a door that is supposed to
+     be carrying them — a bypass of the message, if not of the lock. */
+  if (closed) return { style: null, deco: null };
   let style: DoorStyle | null = null;
   let deco: Decoration[] | null = null;
   try {
@@ -250,19 +283,47 @@ export function readDoorOverrides(search: string): {
  */
 export function shouldShowEntrance(closed: boolean): boolean {
   if (typeof window === 'undefined') return false;
+
+  /* A closed door answers first and answers everything. Not the path, because
+     the gate is on the building rather than the front step. Not the seen flag,
+     because that remembers a welcome and this is not one. Not reduced motion
+     either: that setting asks for less movement, not for the lock to come off,
+     and a door that never opens has no sequence to run. */
+  if (closed) return !hasDoorkey();
+
   try {
     if (new URLSearchParams(window.location.search).get('entrance') === '1') {
       return true;
     }
     if (window.location.pathname !== ENTRANCE_PATH) return false;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
-    if (closed) return true;
     return window.localStorage.getItem(ENTRANCE_STORAGE_KEY) !== ENTRANCE_VERSION;
   } catch {
     /* Private mode, or storage disabled. Somebody who cannot be remembered
        should not be met by the same door on every single visit. */
     return false;
   }
+}
+
+/** Whether this browser is carrying the doorkey. */
+export function hasDoorkey(): boolean {
+  if (typeof document === 'undefined') return false;
+  return document.cookie
+    .split(';')
+    .some((part) => part.trim() === `${ENTRANCE_BYPASS_COOKIE}=1`);
+}
+
+/**
+ * Take or drop the doorkey.
+ *
+ * A day, because a gate somebody forgot they were holding a key to is a gate
+ * they will swear is broken.
+ */
+export function setDoorkey(held: boolean): void {
+  if (typeof document === 'undefined') return;
+  document.cookie = held
+    ? `${ENTRANCE_BYPASS_COOKIE}=1; path=/; max-age=86400; samesite=lax`
+    : `${ENTRANCE_BYPASS_COOKIE}=; path=/; max-age=0; samesite=lax`;
 }
 
 /** Remembers that the door has been opened. Safe where storage throws. */

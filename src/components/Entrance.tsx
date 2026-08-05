@@ -84,10 +84,19 @@ const STYLE_CLASS: Record<DoorStyle, string> = {
 export default function Entrance({
   preview,
   onPreviewEnd,
+  standalone = false,
 }: {
   /** Drive from these settings and skip every storage check. /admin only. */
   preview?: EntranceSnapshot;
   onPreviewEnd?: () => void;
+  /**
+   * This IS the page — app/closed, where the middleware sends everything while
+   * the site is shut. It shows regardless of what the settings say, because by
+   * the time a browser is looking at this route the decision has been made
+   * upstream and a component that changed its mind here would flash the door
+   * away over a blank page.
+   */
+  standalone?: boolean;
 } = {}) {
   const { play } = useSound();
   const published = useEntranceConfig();
@@ -97,6 +106,8 @@ export default function Entrance({
   const [open, setOpen] = useState(false);
   const [door, setDoor] = useState<DoorStyle>(config.door);
   const [deco, setDeco] = useState<Decoration[]>(() => decorationsFor(snapshot));
+  /** A door with no way through it: shut, or standing in for the whole page. */
+  const locked = standalone || config.closed;
   /* Set once a shut door has been knocked on. It is what puts the way in under
      the sign — the visitor has read it by then, which is the whole point of a
      gate that is soft. */
@@ -135,22 +146,27 @@ export default function Entrance({
       return;
     }
     if (open) return;
+    if (standalone) {
+      setOpen(true);
+      return;
+    }
     if (!shouldShowEntrance(config.closed)) {
       document.documentElement.removeAttribute('data-entrance');
       return;
     }
     setOpen(true);
-  }, [preview, open, config.closed]);
+  }, [preview, open, standalone, config.closed]);
 
   /* Settings win, and the query string wins over settings. The overrides exist
      so a change can be looked at before it is published. */
   useEffect(() => {
     const { style, deco: stuck } = readDoorOverrides(
       typeof window === 'undefined' ? '' : window.location.search,
+      locked,
     );
     setDoor(style ?? config.door);
     setDeco(stuck ?? decorationsFor(snapshot));
-  }, [config.door, snapshot]);
+  }, [config.door, snapshot, locked]);
 
   /* The count on the plate. Deliberately not awaited: the door opens on its
      own schedule and a slow stats response must never be able to hold it
@@ -225,11 +241,11 @@ export default function Entrance({
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (reading) setReading(false);
-      else skip();
+      else if (!locked) skip();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, reading, skip]);
+  }, [open, reading, skip, locked]);
 
   /**
    * One impact, drawn at the point of contact.
@@ -281,15 +297,11 @@ export default function Entrance({
     (x: number, y: number) => {
       if (knocked.current) return;
 
-      /* A shut door takes the knock and does not open.
-       *
-       * The gate is soft by construction: the sign is already on the slab, the
-       * knock proves somebody is there, and a way through appears underneath.
-       * That is the honest shape for a gate that lives in a component the
-       * browser could delete — it is a request, not a lock, and pretending
-       * otherwise would be security theatre with a door drawn on it. Anything
-       * that must actually be unreachable belongs behind the edge. */
-      if (config.closed && !refused) {
+      if (locked) {
+        /* Knock all you like. The sign jolts, the knuckle leaves a mark, and
+           the door stays shut — there is no beat after this one and no button
+           underneath. Whoever closed the site carries a cookie past the
+           middleware instead; see lib/entrance. */
         setRefused(true);
         impact(x, y);
         play('knock');
@@ -297,6 +309,9 @@ export default function Entrance({
           impact(x + (Math.random() * 24 - 12), y + (Math.random() * 20 - 10));
           play('knock');
         }, BEATS.second);
+        /* Re-armed, so the next knock lands too. A door that could only be
+           knocked on once would read as broken rather than as shut. */
+        window.setTimeout(() => setRefused(false), 900);
         return;
       }
 
@@ -329,7 +344,7 @@ export default function Entrance({
       });
       after(BEATS.clear, finish);
     },
-    [after, config.closed, door, finish, impact, play, refused],
+    [after, locked, door, finish, impact, play],
   );
 
   /* Kept current so the way-in button, which renders above this in the file,
@@ -371,7 +386,7 @@ export default function Entrance({
 
   const stageClass = `${styles.doorway} ${STYLE_CLASS[door]} ${stateClass}`;
 
-  const [big, small] = config.closed ? CLOSED_PROMPT : PROMPTS[door];
+  const [big, small] = locked ? CLOSED_PROMPT : PROMPTS[door];
   const isPublic = door === 'public';
   const showNote = deco.includes('note') && note !== null;
 
@@ -517,27 +532,10 @@ export default function Entrance({
       <p className={styles.prompt}>
         <span className={styles.promptBig}>{big}</span>
         <span className={styles.promptSmall}>{small}</span>
-        {config.closed && refused && (
-          <button
-            type="button"
-            className={styles.anyway}
-            onPointerUp={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.stopPropagation();
-              /* Not `skip`: they asked to come in, so they get the door
-                 opening rather than the frame being cut away. */
-              knocked.current = false;
-              setRefused(false);
-              const box = event.currentTarget.getBoundingClientRect();
-              knockRef.current(box.left + box.width / 2, box.top);
-            }}
-          >
-            Let me in anyway
-          </button>
-        )}
       </p>
 
-      <button
+      {!locked && (
+        <button
         type="button"
         className={styles.skip}
         onPointerUp={(event) => event.stopPropagation()}
@@ -547,7 +545,8 @@ export default function Entrance({
         }}
       >
         Skip
-      </button>
+        </button>
+      )}
     </div>
   );
 }

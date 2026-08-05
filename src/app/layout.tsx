@@ -24,7 +24,6 @@ import Waterline from '@/components/Waterline';
 import ButtonSounds from '@/components/ButtonSounds';
 import ServiceWorkerRegistrar from '@/components/ServiceWorkerRegistrar';
 import { EMOJI_LIFT_STORAGE_KEY } from '@/lib/emoji-lift';
-import Entrance from '@/components/Entrance';
 import {
   ENTRANCE_PATH,
   ENTRANCE_STORAGE_KEY,
@@ -356,12 +355,6 @@ export default function RootLayout({
                     announced as page content, and this is site furniture. It
                     sets its own measure — see the module. */}
                 <SiteFooter />
-                {/* Last inside the providers because it wants the sound
-                    preference, and outside <main> because it is not page
-                    content — it is a lid over the whole app for a second and
-                    a half on a first visit, and renders nothing on every
-                    visit after that. */}
-                <Entrance />
               </CascadeProvider>
               </PreferencesProvider>
             </SoundProvider>
