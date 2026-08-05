@@ -236,6 +236,12 @@ The `NEXT_PUBLIC_` prefix on the first is a misnomer worth fixing: nothing in
 the browser bundle reads it. Renaming it means updating the Vercel project
 settings at the same time, so it has been left alone for now.
 
+A fourth is read at build time rather than by a route, and only on production
+deploys: `LEXICON_PUBLISH_APP_PASSWORD`, which publishes `lexicons/` to the
+brand account's repo. Unset, the build skips that step and says so, which is
+what happens locally and in every fork. See
+[Publishing the lexicons](#publishing-the-lexicons).
+
 Sign-in works on localhost without a tunnel. The OAuth client uses the
 loopback client ID the atproto spec provides for `127.0.0.1`, so no
 publicly-reachable metadata document is needed in development. Use the IP
@@ -324,9 +330,15 @@ palette as it is today, so every emoji added later would arrive already switched
 off for everyone holding a record — and switched off invisibly, because nothing
 in the record would say it was written before that emoji existed.
 
+A seventh file in that directory, `im.flushing.authApp`, defines no record at
+all: it is a `permission-set`, the OAuth scope this app asks for expressed as
+one resolvable name. See [The permission set](#the-permission-set).
+
 Nothing validates a written record against these files at runtime; the lexicons
 document the shape, the writers in `src/lib/api-client.ts` construct it by hand.
-That gap predates this work and is still open in `TODO.md`.
+That gap predates this work and is still open in `TODO.md`. All seven are
+published to the network as `com.atproto.lexicon.schema` records, which is
+[its own section](#publishing-the-lexicons).
 
 ### Why these are read through Constellation
 
@@ -350,6 +362,102 @@ holds optimistic state and does not let a later read overwrite something it just
 wrote. For the same reason the client library keeps "zero" and "we could not ask"
 strictly apart: a real zero is `0`, every failure is `null`, and the routes
 below carry that distinction into their responses.
+
+## Publishing the lexicons
+
+A schema file in this repo is documentation until somebody puts it somewhere
+addressable, so every file in `lexicons/` is also published into the
+`flushes.app` account's repo as a `com.atproto.lexicon.schema` record, at a
+record key that is the NSID itself:
+
+```
+at://did:plc:omyqslmybfah7a5shue7hnqz/com.atproto.lexicon.schema/im.flushing.reaction
+```
+
+Anything that wants to know what shape a Flushes record has can read that,
+rather than cloning this repo or trusting a copy pasted into a gist. The whole
+set is browsable at
+[aturi.to](https://aturi.to/explore/flushes.app/com.atproto.lexicon.schema).
+
+`scripts/publish-lexicons.mjs` keeps the two in step. It runs from `npm run
+build`, so a deploy that changes a schema publishes it, and it can be run by
+hand:
+
+```bash
+npm run publish-lexicons -- --dry-run   # diff the tree against the live repo
+npm run publish-lexicons                # write the difference
+```
+
+Four things about it are deliberate:
+
+- **Only production Vercel deploys publish.** A preview build would otherwise
+  overwrite the live schemas with whatever is being tried out on that branch.
+  `VERCEL_ENV` decides; `--force` overrides it for a run by hand.
+- **A record is only written when it changed.** The comparison sorts object
+  keys first, because the round-trip through CBOR does not preserve their
+  order, and a byte comparison would rewrite all seven records on every deploy.
+- **Deletion is bounded to `im.flushing`.** A file removed from the tree gets
+  its record deleted, but a record in that collection under any other namespace
+  is named in the log and left alone. That account's repo is not this script's
+  alone to sweep.
+- **A failure does not fail the deploy.** The build passes `--soft`, which logs
+  the error and exits 0. A schema that did not publish is worth shouting about
+  in the build log and is not worth taking the site down for. Run by hand, the
+  script exits non-zero as usual.
+
+Publishing needs an app password for the brand account, which is the only new
+secret:
+
+| Variable | Used for |
+|---|---|
+| `LEXICON_PUBLISH_APP_PASSWORD` | An app password for the publishing account. Unset means the build skips publishing, which is what every fork and every local build does |
+| `LEXICON_PUBLISH_IDENTIFIER` | Who to publish as. Optional; defaults to `flushes.app` |
+| `LEXICON_PUBLISH_PDS` | Skip identity resolution and use this host. Optional, for testing against a scratch PDS |
+
+`--dry-run` needs none of them: listing what is published is a public read, so
+anybody can check the live schemas against this tree.
+
+### The DNS records this still needs
+
+Publishing puts the schemas in a repo. It does not by itself make them
+*authoritative*, because a resolver finds the authority for an NSID through
+DNS: reverse the NSID minus its last segment, and look for a TXT record at
+`_lexicon.` plus that. Two are needed here, and neither exists yet:
+
+| Name | Value | Covers |
+|---|---|---|
+| `_lexicon.flushing.im` | `did=did:plc:omyqslmybfah7a5shue7hnqz` | `im.flushing.reaction`, `.reply`, `.preferences`, `.fundraiser`, `.donor`, `.authApp` |
+| `_lexicon.right.flushing.im` | `did=did:plc:omyqslmybfah7a5shue7hnqz` | `im.flushing.right.now` |
+
+The second is not redundant. Resolution does not walk up the tree, so
+`im.flushing.right.now` has an authority domain of `right.flushing.im` and gets
+no answer from the record one level up. `flushing.im` is registered and on
+Namecheap's nameservers, so both are two TXT records away.
+
+### The permission set
+
+`im.flushing.authApp` is the one lexicon here that describes no record. It is a
+`permission-set`: one named bundle of the four collections a session writes,
+which an authorization server can resolve instead of the client spelling out
+four `repo:` grants.
+
+`im.flushing.fundraiser` and `im.flushing.donor` are deliberately not in it.
+Both are written from `/admin` by the single account that runs the site, and
+listing them would put two collections on every user's consent screen that
+nobody but that account will ever write. `SCOPE` carries them anyway, and has
+to: a scope is fixed at authorization time and cannot be asked for per account,
+so the same string serves both the site's account and everybody else's. A
+permission set is under no such constraint. It is a description of what the app
+does, resolved by name, and nothing about the site's own account belongs in it.
+
+`SCOPE` in `src/lib/oauth/scopes.ts` still asks for the six `repo:` grants
+individually rather than `include:im.flushing.authApp`, and has to until the
+DNS above exists: resolving the set is the authorization server's job, it
+resolves by NSID, and an NSID with no `_lexicon` record resolves to nothing.
+Switching first would break sign-in for everyone rather than degrade it.
+Nothing is lost by waiting, because the two spellings authorize the same
+writes; what the set buys is a consent screen that names the app instead of
+enumerating its storage.
 
 ## OAuth
 
@@ -627,7 +735,9 @@ src/lib/donors.ts           donor verifications; read the header first
 src/lib/donations.ts        donation rows, switched off; read the header first
 src/lib/jetstream.ts        browser firehose client
 src/lib/fetch-json.ts       every HTTP read, with cancellation
-lexicons/                   the six im.flushing.* record types
+lexicons/                   the six im.flushing.* record types, plus the
+                            im.flushing.authApp permission set
+scripts/publish-lexicons.mjs  publishes lexicons/ to the brand PDS, from build
 scripts/                    icon and tile-wall generators, both run by hand
 ```
 

@@ -9,11 +9,12 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && node scripts/publish-lexicons.mjs --soft",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "publish-lexicons": "node scripts/publish-lexicons.mjs"
   },
   "dependencies": {
     "@atproto/api": "^0.13.22",
