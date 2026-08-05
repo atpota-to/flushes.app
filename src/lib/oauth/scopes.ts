@@ -135,6 +135,42 @@ export const PREFERENCES_NSID = 'im.flushing.preferences';
 export const SCOPE = `atproto repo:${FLUSHING_NSID} repo:${REACTION_NSID} repo:${REPLY_NSID} repo:${FUNDRAISER_NSID} repo:${PREFERENCES_NSID}`;
 
 /**
+ * The same permissions under one name, published as a Lexicon.
+ *
+ * `lexicons/im/flushing/authApp.json` is a `permission-set`: the collections
+ * above, minus `im.flushing.fundraiser`, expressed as a bundle an
+ * authorization server can resolve by NSID. `scripts/publish-lexicons.mjs`
+ * puts it in the brand account's repo alongside the record schemas, and
+ * `scopes.test.ts` fails if the two ever disagree about which collections a
+ * session writes.
+ *
+ * `SCOPE` does not use it yet, and cannot until DNS says who `im.flushing`
+ * belongs to. A client asks for a set with `include:im.flushing.authApp`, the
+ * authorization server resolves that NSID before it can show a consent screen,
+ * and resolution starts at a TXT record on `_lexicon.flushing.im` that does
+ * not exist. Publishing the set is what makes adding that record worth doing;
+ * until it is added, asking for the set would fail sign-in outright, where
+ * spelling the grants out works everywhere today. The two authorize identical
+ * writes, so nothing is lost by waiting. See the README, under Publishing the
+ * lexicons.
+ */
+export const PERMISSION_SET_NSID = 'im.flushing.authApp';
+
+/**
+ * The collections the permission set covers: everything a normal session
+ * writes. `im.flushing.fundraiser` is left out because /admin is the only
+ * thing that writes it, from the one account that runs the site, and a
+ * collection nobody else will ever write does not belong on everybody's
+ * consent screen.
+ */
+export const PERMISSION_SET_COLLECTIONS = [
+  FLUSHING_NSID,
+  REACTION_NSID,
+  REPLY_NSID,
+  PREFERENCES_NSID,
+] as const;
+
+/**
  * Does a granted scope string cover writes to `collection`?
  *
  * The point of this is to be able to ask the question *before* attempting the

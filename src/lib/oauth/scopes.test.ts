@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   FLUSHING_NSID,
+  FUNDRAISER_NSID,
+  PERMISSION_SET_COLLECTIONS,
+  PERMISSION_SET_NSID,
   PREFERENCES_NSID,
   REACTION_NSID,
   SCOPE,
   grantsCollection,
 } from './scopes';
+// The published article rather than a copy of it: this is the file that
+// scripts/publish-lexicons.mjs uploads, so a test against it is a test against
+// what the network will see.
+import authApp from '../../../lexicons/im/flushing/authApp.json';
 
 /** What a session issued before the preferences collection existed carries. */
 const OLD_GRANT =
@@ -76,5 +83,44 @@ describe('SCOPE', () => {
     expect(tokens.slice(1).every((t) => t.startsWith('repo:im.flushing.'))).toBe(true);
     expect(SCOPE).not.toContain('*');
     expect(SCOPE).not.toContain('app.bsky');
+  });
+});
+
+describe('im.flushing.authApp', () => {
+  const permissions = authApp.defs.main.permissions;
+
+  it('is the lexicon the constant names', () => {
+    expect(authApp.id).toBe(PERMISSION_SET_NSID);
+    expect(authApp.lexicon).toBe(1);
+    expect(authApp.defs.main.type).toBe('permission-set');
+  });
+
+  // The drift this exists to catch: adding a sixth collection to SCOPE and
+  // leaving the published set describing five. Both sides list the same
+  // collections or this fails, and the fundraiser is excluded on purpose.
+  it('grants what SCOPE grants, minus the fundraiser', () => {
+    const granted = permissions.flatMap((permission) => permission.collection ?? []);
+    expect(granted).toEqual([...PERMISSION_SET_COLLECTIONS]);
+
+    for (const collection of granted) {
+      expect(grantsCollection(SCOPE, collection)).toBe(true);
+    }
+    expect(granted).not.toContain(FUNDRAISER_NSID);
+    expect(grantsCollection(SCOPE, FUNDRAISER_NSID)).toBe(true);
+  });
+
+  it('asks for repo writes and nothing wider', () => {
+    // A permission set may only name resources inside its own NSID group, and
+    // `blob:*/*` cannot go in one at all, so anything here that is not a
+    // repo permission on an im.flushing.* collection would be rejected by the
+    // authorization server rather than quietly ignored.
+    for (const permission of permissions) {
+      expect(permission.type).toBe('permission');
+      expect(permission.resource).toBe('repo');
+      expect(permission.action).toEqual(['create', 'update', 'delete']);
+      for (const collection of permission.collection ?? []) {
+        expect(collection.startsWith('im.flushing.')).toBe(true);
+      }
+    }
   });
 });
