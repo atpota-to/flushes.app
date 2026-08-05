@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import styles from './SwipeToReact.module.css';
 import { prefersReducedMotion, tick } from '@/lib/motion';
+import { blowBubbles } from '@/lib/soap';
 import { useSound } from '@/lib/sound-context';
 import type { ReactionEmoji } from '@/lib/reaction-emoji';
 
@@ -51,6 +52,12 @@ const HINT_DELAY_MS = 1100;
 /** Matches the keyframe in the module. */
 const HINT_MS = 1250;
 
+/**
+ * How long the mark left by a committed swipe stays on screen. Matches the
+ * longer of the two keyframes in the module.
+ */
+const CONFIRM_MS = 900;
+
 /** Writes the flag, swallowing a storage failure. Worst case the hint runs
  *  once more on a device that cannot remember anything. */
 function markHintSeen(): void {
@@ -62,6 +69,32 @@ function markHintSeen(): void {
 }
 
 type Side = 'left' | 'right';
+
+/**
+ * The mark a committed swipe leaves behind.
+ *
+ * Without one, a release that crossed the mark and a release that did not look
+ * exactly alike: the row springs home either way and the well fades either way,
+ * so the only difference between "reacted" and "nearly reacted" was a haptic
+ * tick that half the phones in the world cannot produce and a sound most people
+ * have muted. The gesture worked and could not be seen to have worked.
+ *
+ * So a commit gets a beat of its own, drawn over the row while it settles
+ * rather than under it — the well is covered again the moment the card is home,
+ * which is precisely when the eye goes looking for the answer.
+ *
+ * `seq` is the key the glyph is rendered under, so two commits in quick
+ * succession restart the animation instead of the second inheriting whatever
+ * frame the first had reached.
+ */
+interface Confirmation {
+  seq: number;
+  /** Which edge it came off, so the mark appears where the finger left. */
+  side: Side;
+  /** Adding a reaction, or taking one back. They must not look alike either. */
+  kind: 'add' | 'remove';
+  emoji: ReactionEmoji;
+}
 
 interface SwipeToReactProps {
   children: ReactNode;
@@ -108,13 +141,19 @@ export default function SwipeToReact({
   const [swiping, setSwiping] = useState(false);
   const [settling, setSettling] = useState(false);
   const [hinting, setHinting] = useState(false);
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
 
   // Refs rather than state for everything the pointer handlers read: a move
   // handler that depended on rendered state would act on the previous frame's
   // numbers at 120Hz.
   const hostRef = useRef<HTMLDivElement>(null);
+  /** The glyph in the well, which is where the soap comes off. */
+  const wellEmojiRef = useRef<HTMLSpanElement>(null);
   const startX = useRef(0);
   const startY = useRef(0);
+  /** Counts commits, so each one gets a fresh mark. See `Confirmation`. */
+  const confirmSeq = useRef(0);
+  const confirmTimer = useRef(0);
   /** A pending write, coalesced into one per frame. */
   const frame = useRef(0);
   /**
@@ -168,14 +207,27 @@ export default function SwipeToReact({
   useEffect(
     () => () => {
       if (frame.current) cancelAnimationFrame(frame.current);
+      if (confirmTimer.current) window.clearTimeout(confirmTimer.current);
     },
     [],
   );
 
   const emojiFor = (which: Side) => (which === 'left' ? LEFT_EMOJI : RIGHT_EMOJI);
 
-  /** Whether releasing now would take a reaction back rather than add one. */
-  const removes = armed && currentEmoji === emojiFor(side);
+  /**
+   * Whether releasing now would take a reaction back rather than add one — and,
+   * once released, whether that is what just happened.
+   *
+   * The second half is not decoration. `armed` is cleared the instant the finger
+   * lifts, so the well used to drop its removal colour in the very frame the
+   * removal was committed and spend the whole settle showing the coral that
+   * means "this adds one" — the row contradicting itself at exactly the moment
+   * it was being read. Bounded by `settling`, which ends when the card is home
+   * and the well is covered anyway.
+   */
+  const removes =
+    (armed && currentEmoji === emojiFor(side)) ||
+    (settling && confirmation?.kind === 'remove');
 
   const reset = useCallback(() => {
     pressed.current = false;
@@ -259,6 +311,39 @@ export default function SwipeToReact({
     }
   };
 
+  /**
+   * Says the swipe landed, at the moment it lands.
+   *
+   * Deliberately not waiting on the write, and not merely as an optimisation:
+   * the question this answers is "did my finger go far enough", which was
+   * settled before the request was sent and has nothing to do with what the PDS
+   * says a second later. The feed marks the row itself — the reaction that
+   * appears beside its timestamp — and that mark is where a failure eventually
+   * shows up, by quietly going away again.
+   *
+   * Soap only for a reaction being added. Bubbles are this app's word for
+   * something arriving, and a burst of them over a reaction being *withdrawn*
+   * would be the flourish contradicting the act.
+   */
+  const showConfirmation = (which: Side, emoji: ReactionEmoji, kind: Confirmation['kind']) => {
+    const seq = confirmSeq.current + 1;
+    confirmSeq.current = seq;
+    setConfirmation({ seq, side: which, kind, emoji });
+
+    if (confirmTimer.current) window.clearTimeout(confirmTimer.current);
+    confirmTimer.current = window.setTimeout(() => {
+      confirmTimer.current = 0;
+      // Guarded, because a second commit may have replaced this one already and
+      // clearing it here would cut that newer mark short.
+      setConfirmation((current) => (current?.seq === seq ? null : current));
+    }, CONFIRM_MS);
+
+    // Off the well's glyph rather than the whole card: the bubbles want to come
+    // from the place the eye is already looking, which is the edge the row was
+    // pulled away from, not a full-width spray across a row of text.
+    if (kind === 'add') blowBubbles(wellEmojiRef.current, { count: 10, rise: 130, size: [7, 17] });
+  };
+
   const finish = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.pointerId !== activeId.current) return;
     pressed.current = false;
@@ -276,7 +361,8 @@ export default function SwipeToReact({
     }
 
     const commit = armedRef.current;
-    const emoji = emojiFor(offsetRef.current < 0 ? 'left' : 'right');
+    const committedSide: Side = offsetRef.current < 0 ? 'left' : 'right';
+    const emoji = emojiFor(committedSide);
     const takeBack = currentEmoji === emoji;
 
     // Spring the row home first, so the card is back under the finger before
@@ -300,6 +386,7 @@ export default function SwipeToReact({
       // well as when the hint runs, so a person who finds the gesture on their
       // own is never demonstrated to afterwards.
       markHintSeen();
+      showConfirmation(committedSide, emoji, takeBack ? 'remove' : 'add');
       void (takeBack ? onUnreact() : onReact(emoji));
     }
   };
@@ -413,7 +500,24 @@ export default function SwipeToReact({
           data-remove={removes ? '' : undefined}
           aria-hidden="true"
         >
-          <span className={styles.wellEmoji}>{emojiFor(side)}</span>
+          <span className={styles.wellEmoji} ref={wellEmojiRef}>
+            {emojiFor(side)}
+          </span>
+        </span>
+      )}
+      {/* The mark a committed swipe leaves. Above the sliding layer rather than
+          under it — the well it came out of is covered again as soon as the card
+          is home, and this has to still be legible then. Keyed on the
+          commit, so a second swipe restarts it rather than joining it late. */}
+      {confirmation && (
+        <span
+          key={confirmation.seq}
+          className={styles.stamp}
+          data-side={confirmation.side}
+          data-kind={confirmation.kind}
+          aria-hidden="true"
+        >
+          <span className={styles.stampGlyph}>{confirmation.emoji}</span>
         </span>
       )}
       {/* The part that moves. A wrapper rather than a transform on the row

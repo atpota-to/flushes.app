@@ -91,9 +91,16 @@
   border-radius: var(--r-xl);
   padding: 0 var(--space-5);
   opacity: 0;
-  transition:
-    opacity var(--dur-2) var(--ease-out),
-    background-color var(--dur-2) var(--ease-out);
+  /* Colour transitions; opacity does not, and that is a fix rather than an
+     omission. Both the well's visibility and the moving layer's own ground are
+     switched by .swiping/.settling, so they used to leave together — except the
+     well left over 220ms and the ground left in a single frame, and for those
+     220ms the row was a transparent sheet with a coral panel showing through
+     it. Every swipe ended with the whole card flashing orange, committed or
+     not, which is a loud thing to say about nothing having happened.
+     Instant is also invisible: the moment the well is stood down is the moment
+     the row is home on top of it, so there is nothing left to fade. */
+  transition: background-color var(--dur-2) var(--ease-out);
   pointer-events: none;
 }
 
@@ -126,8 +133,18 @@
 
 /* Releasing here takes the reaction back rather than adding one. Off the
    colour entirely — a removal that looked like a commit is the one confusion
-   worth spending a token on. */
-.well[data-remove] {
+   worth spending a token on.
+
+   Written against the side as well, which is the whole reason it paints. This
+   used to be a bare `.well[data-remove]`: one class and one attribute, against
+   the two attributes the armed rules above carry. It lost the cascade every
+   time it mattered — the component only ever sets data-remove alongside
+   data-armed — so for as long as this file has had a removal colour, a swipe
+   that was about to take a reaction back looked exactly like one about to add
+   one. Naming the side here makes the two pairs equal on specificity, and these
+   come second. */
+.well[data-remove][data-side='left'],
+.well[data-remove][data-side='right'] {
   background-color: var(--sky-softer);
 }
 
@@ -150,6 +167,114 @@
 }
 
 /* ==========================================================================
+   The mark a commit leaves
+
+   The one thing that told a committed swipe apart from a swipe that fell short
+   used to be a haptic tick — which iOS cannot produce at all — and a sound most
+   people have muted. Both releases looked identical: the row springs home, the
+   well fades, and whether the reaction went is something you find out later
+   from the count.
+
+   So the glyph comes back out over the row while it settles. Above .slide, not
+   under it: the well is buried again the instant the card is home, and home is
+   exactly when the eye arrives looking for the answer.
+   ========================================================================== */
+.stamp {
+  position: absolute;
+  inset: 0;
+  /* Over the moving layer. .slide is positioned but takes no z-index of its
+     own, so a positive one here paints above it whatever the DOM order. */
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  /* The well's padding, so the mark starts exactly where the glyph it grew out
+     of was standing rather than a few pixels off it. */
+  padding: 0 var(--space-5);
+  pointer-events: none;
+}
+
+/* Same pairing as the well: a leftward swipe uncovers the right-hand edge. */
+.stamp[data-side='left'] {
+  justify-content: flex-end;
+}
+
+.stamp[data-side='right'] {
+  justify-content: flex-start;
+}
+
+.stampGlyph {
+  font-size: var(--text-2xl);
+  line-height: 1;
+  /* The measured optical correction every emoji in the app carries. */
+  padding-top: var(--emoji-pad-top);
+  padding-bottom: var(--emoji-pad-bottom);
+  /* Which way "into the row" is. The mark drifts inward as it lifts, so it
+     reads as the reaction being pressed onto the flush rather than escaping off
+     the side of it — and, on a left swipe, so it moves away from the timestamp
+     and the count instead of climbing over them. That corner is the one the
+     gesture uncovers and the one the mark it leaves behind lands in, so the
+     travel is mostly sideways: a taller lift puts the flourish on top of the
+     very thing it is announcing. */
+  --stamp-drift: -30px;
+}
+
+.stamp[data-side='right'] .stampGlyph {
+  --stamp-drift: 30px;
+}
+
+/* Added. Punches past full size and then lifts away — the overshoot is the
+   whole signal, because a glyph that merely appeared at its final size would
+   read as a static badge and get mistaken for part of the row. */
+.stamp[data-kind='add'] .stampGlyph {
+  animation: stampAdd 900ms var(--ease-out) forwards;
+}
+
+@keyframes stampAdd {
+  0% {
+    transform: translate(0, 0) scale(0.85);
+    opacity: 0;
+  }
+  16% {
+    transform: translate(calc(var(--stamp-drift) * 0.15), -1px) scale(1.5);
+    opacity: 1;
+  }
+  44% {
+    transform: translate(calc(var(--stamp-drift) * 0.5), -6px) scale(1.24);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--stamp-drift), -18px) scale(1.08);
+    opacity: 0;
+  }
+}
+
+/* Taken back. The mirror of the above and deliberately so — it shrinks instead
+   of swelling, sinks instead of rising, and greys out on the way down. A
+   removal that looked like a commit is the one confusion worth spending a
+   keyframe on, which is the same argument the well's remove colour makes. */
+.stamp[data-kind='remove'] .stampGlyph {
+  animation: stampRemove 620ms var(--ease-in) forwards;
+}
+
+@keyframes stampRemove {
+  0% {
+    transform: translate(0, 0) scale(1.2);
+    opacity: 0;
+    filter: grayscale(0.6);
+  }
+  22% {
+    transform: translate(0, 0) scale(1);
+    opacity: 0.85;
+    filter: grayscale(0.6);
+  }
+  100% {
+    transform: translate(0, 12px) scale(0.35);
+    opacity: 0;
+    filter: grayscale(1);
+  }
+}
+
+/* ==========================================================================
    Reduced motion
 
    The row still follows the finger, and that is the point of the setting
@@ -161,6 +286,13 @@
    globals.css collapses every duration to 0.01ms under this query, so the
    settle lands instantly and the transitionend that clears the state still
    fires. Nothing here needs to restate that; the transform stands, on purpose.
+
+   The commit mark goes with the rest of the decoration — collapsed to 0.01ms it
+   lands on its last keyframe, which is transparent, so nothing flashes. That is
+   not the confirmation being taken away: the reaction the feed prints beside the
+   row's timestamp appears in the same instant and is a state change rather than
+   a movement, so somebody who has asked for less motion is told the swipe landed
+   by the row itself rather than by a glyph flying off it.
    ========================================================================== */
 @media (prefers-reduced-motion: reduce) {
   .well[data-armed] .wellEmoji {
