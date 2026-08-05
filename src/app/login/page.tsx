@@ -2,10 +2,17 @@
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Boxes, ChevronRight, Cloud, Globe, MapPin, Server, Users } from 'lucide-react';
+import { Boxes, ChevronRight, Cloud, Globe, MapPin, Server, Users, X } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
+import { fetchJson, isAbortError } from '@/lib/fetch-json';
 import { normalizeHandle, useActorTypeahead } from '@/lib/useActorTypeahead';
 import { PDS_HOSTS, type PdsHost } from '@/lib/pds-hosts';
+import {
+  forgetRecentAccount,
+  readRecentAccounts,
+  refreshRecentHandles,
+  type RecentAccount,
+} from '@/lib/recent-accounts';
 import styles from './login.module.css';
 
 /** Names in the host list, resolved to components here so the data stays data. */
@@ -38,6 +45,20 @@ export default function LoginPage() {
   // is in flight. Null on the sign-in face and whenever nothing is pending.
   const [redirectingTo, setRedirectingTo] = useState<PdsHost | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // The accounts that have signed in on this browser. Null until storage has
+  // been read, which cannot happen during render: this page is prerendered at
+  // build time and localStorage does not exist there, so reading it in a
+  // useState initializer would hydrate to different markup than the server
+  // sent. Null is therefore "we do not know yet" rather than "none", and the
+  // difference matters to the focus effect below.
+  const [recent, setRecent] = useState<RecentAccount[] | null>(null);
+  // Avatars for those rows, keyed by DID. Held here rather than stored: they
+  // are CDN URLs that go stale, and a broken image is worse than a plain
+  // coloured circle. Empty until the lookup lands, which the rows survive.
+  const [avatars, setAvatars] = useState<Record<string, string>>({});
+  // Which remembered account is being signed in to, so its row can say so.
+  const [continuingAs, setContinuingAs] = useState<RecentAccount | null>(null);
 
   // Nobody remembers whether they are alice.bsky.social or alice.com, and a
   // typo here costs a full round trip to a PDS that does not exist. The same
@@ -74,10 +95,91 @@ export default function LoginPage() {
     const restore = () => {
       setIsLoading(false);
       setRedirectingTo(null);
+      setContinuingAs(null);
     };
     window.addEventListener('pageshow', restore);
     return () => window.removeEventListener('pageshow', restore);
   }, []);
+
+  // Read once, on mount, for the reason given where `recent` is declared.
+  useEffect(() => {
+    setRecent(readRecentAccounts());
+  }, []);
+
+  /**
+   * Put faces and current handles on the remembered rows.
+   *
+   * The rows work without this — the stored handle is what they render, and
+   * sign-in goes by DID either way — so it is enrichment and never a
+   * dependency: any failure leaves the list exactly as it was drawn.
+   *
+   * The same unauthenticated directory the typeahead uses, for the same reason:
+   * there is no session yet to ask anything with. It answers with the account's
+   * handle as well as its avatar, which is worth taking — a stored handle is a
+   * snapshot from the last sign-in, and handles move.
+   *
+   * Keyed on the DIDs rather than on `recent`, so writing those fresher handles
+   * back does not retrigger the lookup that produced them.
+   */
+  const recentDids = recent?.map((account) => account.did).join(' ') ?? '';
+  useEffect(() => {
+    if (!recentDids) return;
+
+    const controller = new AbortController();
+
+    void (async () => {
+      try {
+        const query = recentDids
+          .split(' ')
+          .map((did) => `actors=${encodeURIComponent(did)}`)
+          .join('&');
+
+        const data = await fetchJson<{
+          profiles?: { did?: string; handle?: string; avatar?: string | null }[];
+        }>(`https://public.api.bsky.app/xrpc/app.bsky.actor.getProfiles?${query}`, {
+          signal: controller.signal,
+        });
+
+        if (!Array.isArray(data.profiles)) return;
+
+        const faces: Record<string, string> = {};
+        const handles = new Map<string, string>();
+        for (const profile of data.profiles) {
+          if (typeof profile?.did !== 'string') continue;
+          if (typeof profile.avatar === 'string') faces[profile.did] = profile.avatar;
+          if (typeof profile.handle === 'string') handles.set(profile.did, profile.handle);
+        }
+
+        setAvatars(faces);
+        setRecent(refreshRecentHandles(handles));
+      } catch (err) {
+        // Cancelled, offline, or an account this directory has never indexed —
+        // which is every account on a PDS Bluesky does not crawl. The rows
+        // still say who they are and still sign in.
+        if (isAbortError(err)) return;
+        console.warn('Could not load remembered accounts:', err);
+      }
+    })();
+
+    return () => controller.abort();
+  }, [recentDids]);
+
+  /**
+   * Focus the handle field, but only when it is the way in.
+   *
+   * This used to be the input's `autoFocus`, which fires at mount — before
+   * storage has been read, so it would pop a phone keyboard over the very rows
+   * this change added and leave somebody scrolling to find the account they
+   * came here to press. Waiting for `recent` to stop being null costs a tick
+   * nobody can perceive and gets the question right.
+   *
+   * Re-runs when the list empties, so forgetting the last account hands focus
+   * to the only thing left to type in.
+   */
+  useEffect(() => {
+    if (view !== 'signin' || recent === null || recent.length > 0) return;
+    inputRef.current?.focus();
+  }, [view, recent]);
 
   const closeSuggestions = useCallback(() => {
     dismiss();
@@ -171,6 +273,45 @@ export default function LoginPage() {
     }
   };
 
+  /**
+   * Sign back in as somebody this browser already knows.
+   *
+   * By DID rather than by the handle on the row, for the reason the settings
+   * page's re-authorization gives: the resolver checks `isAtprotoDid` first and
+   * skips handle resolution entirely, and the stored handle is a claim from the
+   * last sign-in that may have moved since. The DID is the account. It also
+   * means the row keeps working for somebody who changed their handle and does
+   * not remember what it used to be — which is one of the reasons to keep this
+   * list at all.
+   *
+   * Nothing else is saved: the server still asks whatever it asks. What is
+   * skipped is remembering, typing, and mistyping the handle.
+   */
+  const continueAs = async (account: RecentAccount) => {
+    closeSuggestions();
+    setIsLoading(true);
+    setContinuingAs(account);
+    setError(null);
+
+    try {
+      await signIn(account.did);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : `Could not start a login for @${account.handle}.`,
+      );
+      setIsLoading(false);
+      setContinuingAs(null);
+    }
+  };
+
+  // Forgetting is immediate and needs no confirmation: it removes a shortcut,
+  // not an account, and the way back is to sign in with the handle once.
+  const forget = (account: RecentAccount) => {
+    setRecent(forgetRecentAccount(account.did));
+  };
+
   // The same call as signing in, given a server instead of a person. The
   // server's own page takes it from there — choose a handle, agree to their
   // terms, pass whatever checks they run — and sends the finished account back
@@ -214,6 +355,7 @@ export default function LoginPage() {
     setError(null);
     setIsLoading(false);
     setRedirectingTo(null);
+    setContinuingAs(null);
     setView(next);
   };
 
@@ -308,6 +450,91 @@ export default function LoginPage() {
           </div>
         ) : (
           <form onSubmit={handleLogin} className={styles.form}>
+            {/* Inside the form rather than beside it, which is not only about
+                markup: on desktop the card is a two-column grid and .form owns
+                the whole right-hand column, so a sibling here would be placed
+                by the grid and would land in the greeting's column. Nothing in
+                it submits — every button is type="button". */}
+            {recent && recent.length > 0 && (
+              <div className={styles.accounts}>
+                <h2 className={styles.accountsHeading}>Continue as</h2>
+
+                <ul className={styles.accountList}>
+                  {recent.map((account) => {
+                    const isContinuing = continuingAs?.did === account.did;
+                    const avatar = avatars[account.did];
+
+                    return (
+                      // Two controls, side by side rather than nested: a button
+                      // inside a button is not valid HTML, and forgetting an
+                      // account must not be reachable by aiming at the row.
+                      <li key={account.did} className={styles.accountRow}>
+                        <button
+                          type="button"
+                          className={styles.accountItem}
+                          onClick={() => continueAs(account)}
+                          disabled={isLoading}
+                        >
+                          {avatar ? (
+                            // A plain <img> for the same reason the suggestion
+                            // list uses one: next/image would need the Bluesky
+                            // CDN in next.config.js remotePatterns. alt="" —
+                            // the handle is right beside it.
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={avatar}
+                              alt=""
+                              className={styles.accountAvatar}
+                              width={40}
+                              height={40}
+                            />
+                          ) : (
+                            <span className={styles.accountAvatarPlaceholder} aria-hidden="true" />
+                          )}
+
+                          <span className={styles.accountHandle}>@{account.handle}</span>
+
+                          <span className={styles.accountChevron} aria-hidden="true">
+                            {isContinuing ? (
+                              <span className={styles.spinner}></span>
+                            ) : (
+                              <ChevronRight size={18} strokeWidth={2.5} />
+                            )}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          className={styles.forgetButton}
+                          onClick={() => forget(account)}
+                          disabled={isLoading}
+                          aria-label={`Forget @${account.handle}`}
+                          title={`Forget @${account.handle}`}
+                        >
+                          <X size={18} strokeWidth={2.5} aria-hidden="true" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                {/* Mounted whether or not it has anything to say, so the region
+                    is already there to announce into when it does. */}
+                <p className={styles.accountsStatus} role="status">
+                  {continuingAs ? `Signing you in as @${continuingAs.handle}…` : ''}
+                </p>
+
+                <p className={styles.accountsNote}>
+                  Remembered in this browser, never on our servers. Forget one
+                  with ✕.
+                </p>
+
+                {/* No rule, per rule 2 — space and one small word separate the
+                    shortcut from the long way round. */}
+                <p className={styles.divider}>or</p>
+              </div>
+            )}
+
             <div className={styles.inputGroup}>
               <label htmlFor="handle" className={styles.label}>
                 Username
@@ -342,7 +569,8 @@ export default function LoginPage() {
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
-                  autoFocus
+                  // Focus is handled by an effect rather than by autoFocus; see
+                  // the note on it above.
                 />
 
                 {/* Always mounted, hidden rather than unmounted, so the listbox
