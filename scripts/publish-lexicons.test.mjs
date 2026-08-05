@@ -149,6 +149,7 @@ describe('loadLexicons', () => {
       'im.flushing.reply',
       'im.flushing.preferences',
       'im.flushing.fundraiser',
+      'im.flushing.donor',
     ]) {
       expect(nsids).toContain(collection);
     }
@@ -156,7 +157,7 @@ describe('loadLexicons', () => {
 });
 
 describe('im.flushing.authApp', () => {
-  it('grants writes on everything a session writes except the fundraiser', async () => {
+  it('grants writes on everything a session writes, and nothing /admin writes', async () => {
     const lexicons = await loadLexicons();
     const set = lexicons.find((l) => l.nsid === 'im.flushing.authApp');
     const [permission, ...rest] = set.record.defs.main.permissions;
@@ -170,10 +171,10 @@ describe('im.flushing.authApp', () => {
       'im.flushing.reply',
       'im.flushing.preferences',
     ]);
-    // The one collection deliberately left out: it is written from /admin by
-    // the account that runs the site, and belongs on nobody else's consent
-    // screen.
+    // The two deliberately left out. Both are written from /admin by the
+    // account that runs the site, and belong on nobody else's consent screen.
     expect(permission.collection).not.toContain('im.flushing.fundraiser');
+    expect(permission.collection).not.toContain('im.flushing.donor');
   });
 
   // A permission set may only name resources inside its own NSID group; a set

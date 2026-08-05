@@ -535,6 +535,84 @@
    Rows are pills carrying a rank badge. The top three differ by badge size and
    fill as well as by row colour, so the ordering is never colour alone.
    ========================================================================== */
+
+/* The heading and the window toggle on one line, wrapping to two when there is
+   not room — which is most of the time in the narrow right-hand column this
+   section sits in from 1080px. */
+.boardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+/* The shared `.leaderboardSection h2` rule above carries the section's bottom
+   margin; here the wrapper carries it, and two of them would put the toggle a
+   full step further from the board than from the heading it belongs to. Same
+   specificity as that rule and later in the file, which is what makes it win. */
+.boardHead h2 {
+  margin-bottom: 0;
+}
+
+/* ==========================================================================
+   The window toggle
+   Lifted from the theme control in settings.module.css rather than shared: CSS
+   modules scope per file, and the alternative to restating twenty lines is a
+   global class that any module could reach into.
+   ========================================================================== */
+.segmented {
+  display: inline-flex;
+  flex: 0 0 auto;
+  padding: 3px;
+  gap: 3px;
+  border-radius: var(--r-pill);
+  background: var(--sky-softer);
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
+}
+
+/* Resets what globals.css gives a bare <button> — the sky fill, the drop, the
+   44px floor — because the chosen state is what wears that fill here, and a
+   two-segment control where both halves look chosen says nothing. The 44px
+   comes back on the group: 3px of padding either side of a 38px segment. */
+.segment {
+  appearance: none;
+  border: 0;
+  min-height: 38px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-pill);
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+/* Doubled class to outrank `button:hover:not(:disabled)`, which would otherwise
+   repaint an unchosen segment in the same fill the chosen one wears. */
+.segmented .segment:hover:not(:disabled) {
+  background-color: var(--panel);
+  color: var(--ink);
+}
+
+.segmented .segmentOn,
+.segmented .segmentOn:hover:not(:disabled) {
+  background-color: var(--sky);
+  color: var(--on-sky);
+  box-shadow: 0 2px 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+}
+
+.segmented .segment:active:not(:disabled) {
+  transform: none;
+}
+
 .leaderboard {
   display: flex;
   flex-direction: column;
@@ -737,6 +815,49 @@
   font-weight: 700;
 }
 
+/* The runners-up disclosure. Same object as the one under the trends list
+   (components/EmojiTrends.module.css), restated here because CSS modules do not
+   share. Full width, so it reads as the end of the board rather than as a
+   stray control beside it. */
+.moreButton {
+  width: 100%;
+  margin-top: var(--space-3);
+  /* min-height is what reaches 44px — the label alone is about 39px. */
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  background-image: none;
+  color: var(--sky-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  box-shadow: var(--sh-2);
+  transition:
+    transform var(--dur-2) var(--spring),
+    box-shadow var(--dur-2) var(--spring),
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+/* Without this the bare-button hover in globals.css would repaint the face
+   --sky and leave --sky-text on top of it at 1.9:1. */
+.moreButton:hover:not(:disabled) {
+  background-color: var(--sky-soft);
+  color: var(--sky-text-hover);
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
+}
+
+/* The squish: the face sinks by exactly the amount the shadow loses, so the
+   bottom edge stays put. */
+.moreButton:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
+}
+
 /* ==========================================================================
    Emoji usage
    The same circles as the feed rows, so an emoji looks like itself in both
@@ -812,6 +933,67 @@
   font-size: var(--text-sm);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   The "•••" card
+   A cell of the same grid, so the control sits where the list stops rather than
+   after the whitespace of a ragged final row. It is a real <button> wearing
+   .emojiCard, which means undoing what globals.css gives a bare one — the sky
+   fill, the drop shadow, the pill radius, the 44px floor and the inset — none
+   of which belong on a card whose only painted surface is the well inside it.
+   ========================================================================== */
+.emojiMore {
+  appearance: none;
+  border: 0;
+  min-height: 0;
+  padding: 0;
+  /* Not --r-pill: this is the shape the focus ring traces, and a pill drawn
+     round a tall card is a lozenge with the corners cut off. */
+  border-radius: var(--r-lg);
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* Doubled class to outrank `button:hover:not(:disabled)` and
+   `button:active:not(:disabled)`, both of which are one pseudo-class heavier
+   than a single class here. The lift and the press stay — they come from
+   .emojiCard:hover and the global active rule respectively — and only the fill
+   they would drag in is refused. */
+.emojiCard.emojiMore:hover:not(:disabled),
+.emojiCard.emojiMore:active:not(:disabled) {
+  background-color: transparent;
+  box-shadow: none;
+}
+
+/* The one well on the page with no emoji in it, so it keeps the plain --sky
+   fill the tone map would otherwise replace: solid sky is what every chosen
+   control in the app wears, and that is the difference between this cell and
+   the data cells beside it. --on-sky for the dots at 5.23:1. */
+.emojiMore .emoji {
+  background-color: var(--sky);
+  color: var(--on-sky);
+  /* Three bullets set at --text-2xl run wider than the well. Down one step and
+     tracked out, they read as a row of dots rather than as an ellipsis that
+     ran out of room. */
+  font-size: var(--text-lg);
+  letter-spacing: 0.12em;
+  /* The glyph is centred as text here, not lifted the way an emoji is: the
+     --emoji-lift pair is measured against the optical centre of a colour emoji
+     and would push a bullet or a triangle off-centre. */
+  padding-top: 0;
+  padding-bottom: 0;
+  /* Cancels the tracking's trailing gap, which would otherwise sit the dots
+     half a space left of centre. */
+  text-indent: 0.12em;
+}
+
+.emojiMore .emojiCount {
+  color: var(--sky-text);
 }
 
 /* ==========================================================================
@@ -1132,7 +1314,12 @@
   .homeLink:active,
   .logoutButton:hover,
   .logoutButton:active,
-  .loginButton:active {
+  .loginButton:active,
+  .moreButton:hover:not(:disabled),
+  .moreButton:active:not(:disabled),
+  /* The press on the "•••" card comes from the global button rule rather than
+     from anything in this file, so it has to be named to be cancelled. */
+  .emojiCard.emojiMore:active:not(:disabled) {
     transform: none;
   }
 

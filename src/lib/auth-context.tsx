@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { OAuthSession } from '@atproto/oauth-client-browser';
 import { isAbortError } from './fetch-json';
+import { rememberRecentAccount } from './recent-accounts';
 
 interface AuthContextType {
   session: OAuthSession | null;
@@ -145,6 +146,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
    * whenever a token is refreshed: the handle behind a given DID does not
    * change often enough to be worth re-asking every time that happens. Signing
    * out drops the DID, which clears the handle on the way through.
+   *
+   * It is also where the login page's shortcut list is written, because this is
+   * the only moment the app holds both halves of what that list needs: a DID
+   * that has actually completed sign-in, and a handle that has been verified to
+   * point back at it. Doing it at the point of resolution rather than at the
+   * point of sign-in also covers the session that was already there when the
+   * tab opened, which is the ordinary case — most sessions end by expiring, not
+   * by anyone pressing anything.
    */
   const did = session?.sub;
   useEffect(() => {
@@ -166,7 +175,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
         if (!response.ok) return;
 
         const data = await response.json();
-        if (typeof data.handle === 'string' && data.handle) setHandle(data.handle);
+        if (typeof data.handle === 'string' && data.handle) {
+          setHandle(data.handle);
+          // Kept across sign-out on purpose: the whole point is to still be
+          // there when the session is not. Nothing is stored but the DID and
+          // this handle, and /login can forget any of them — see
+          // `recent-accounts`.
+          rememberRecentAccount(did, data.handle);
+        }
       } catch (error) {
         if (isAbortError(error)) return;
         console.warn('Failed to resolve handle:', error);

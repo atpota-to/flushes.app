@@ -12,12 +12,22 @@ import type {
   StrongRef,
 } from './types/interactions';
 import {
+  DONOR_NSID,
   FLUSHING_NSID,
   FUNDRAISER_NSID,
   PREFERENCES_NSID,
   REACTION_NSID,
   REPLY_NSID,
 } from './oauth/scopes';
+import {
+  DONOR_MAX_PAGES,
+  DONOR_PAGE_LIMIT,
+  byNewestFirst,
+  isDid,
+  isHandle,
+  parseDonorRecord,
+  type DonorVerification,
+} from './donors';
 import {
   PREFERENCES_RKEY,
   parsePreferences,
@@ -803,4 +813,177 @@ export async function writeFundraiserTotal(
   }
 
   return { raisedUsd, goalUsd, updatedAt: record.updatedAt };
+}
+
+/* -------------------------------------------------------------------------
+ * Donor verifications
+ *
+ * The other thing the site's own account does, and the only one of these three
+ * groups whose records are about somebody else. `im.flushing.donor`, one record
+ * per verified account, keyed by TID because there is no singleton here — the
+ * fundraiser has one total and any number of donors.
+ *
+ * All three refuse to run as anybody but ADMIN_DID, for the reason
+ * `writeFundraiserTotal` gives about the fundraiser record and one more
+ * besides. The PDS is still the real boundary — it will not let anybody write
+ * to a repo that is not theirs — but a UI bug that rendered /admin to the wrong
+ * account would here write a *claim about a third party* into a stranger's
+ * repo. That record would be inert (nothing reads any repo but ADMIN_DID's) and
+ * would still be a public statement, signed by somebody who did not make it,
+ * about somebody who did not ask. So it fails loudly instead.
+ * ---------------------------------------------------------------------- */
+
+/**
+ * The check above, in one place, so a fourth donor function cannot forget it.
+ *
+ * Not a security boundary and not pretending to be one; see the note on the
+ * group. It is an assertion about which account this code is running as, and
+ * the message says so rather than saying "forbidden", because the only person
+ * who will ever read it is the one person allowed to be here, seeing it because
+ * something else went wrong.
+ */
+function assertAdmin(session: OAuthSession): void {
+  if (session.sub !== ADMIN_DID) {
+    throw new Error('Only the Flushes account can record fundraiser donors.');
+  }
+}
+
+/**
+ * Every donor verification in the site's repo, newest first.
+ *
+ * Walked to the end rather than to the first page: the admin list is the list,
+ * and a screen that showed the newest hundred and quietly dropped the rest
+ * would make the delete button lie about what exists. The page cap is in
+ * lib/donors with the reasoning; reaching it means the oldest verifications
+ * stop appearing here, which matches what `/api/donors` does with them.
+ *
+ * A record the parser rejects is skipped, not fatal. This collection is written
+ * by one client, so a malformed record means somebody wrote one by hand — and
+ * dropping the whole list over one of those would take the working ones with
+ * it.
+ */
+export async function listDonorVerifications(
+  session: OAuthSession,
+): Promise<DonorVerification[]> {
+  if (typeof window === 'undefined') {
+    throw new Error('API client can only be used on the client side');
+  }
+  assertAdmin(session);
+
+  const agent = new Agent(session);
+  const donors: DonorVerification[] = [];
+  let cursor: string | undefined;
+
+  for (let page = 0; page < DONOR_MAX_PAGES; page += 1) {
+    const { data } = await agent.com.atproto.repo.listRecords({
+      repo: session.sub,
+      collection: DONOR_NSID,
+      limit: DONOR_PAGE_LIMIT,
+      cursor,
+    });
+
+    for (const record of data.records) {
+      const parsed = parseDonorRecord(record.value);
+      if (parsed) donors.push({ ...parsed, uri: record.uri });
+    }
+
+    // Stop on no cursor, and on one that did not move — the same guard
+    // `listMyReactions` carries, against a PDS that echoes its cursor forever.
+    if (!data.cursor || data.cursor === cursor) break;
+    cursor = data.cursor;
+  }
+
+  // Sorted here rather than relying on the PDS's own order, which is by record
+  // key: TIDs are time-ordered, so it usually agrees, and "usually" is not
+  // something a list ordered by date should rest on.
+  return donors.sort(byNewestFirst);
+}
+
+/**
+ * Mark an account as a fundraiser donor.
+ *
+ * `handle` is stored as a label for whoever reads the list later and is
+ * optional in the lexicon, so a handle this build cannot recognise is dropped
+ * rather than written — a bad label is worth less than no label, and the
+ * subject is what the record is for.
+ *
+ * `createdAt` is stamped here, and it means "when this was recorded", not when
+ * the donation happened. The gap between those two is real and this app has no
+ * access to the second one: it is told that somebody gave, by them.
+ *
+ * Nothing here checks whether the subject is already marked. That check lives
+ * in /admin, against the list it already holds, because it is a question about
+ * the whole collection rather than about this record — and a duplicate is
+ * harmless anyway: `/api/donors` collects subjects into a set.
+ */
+export async function createDonorVerification(
+  session: OAuthSession,
+  donor: { subject: string; handle?: string },
+): Promise<DonorVerification> {
+  if (typeof window === 'undefined') {
+    throw new Error('API client can only be used on the client side');
+  }
+  assertAdmin(session);
+
+  if (!isDid(donor.subject)) {
+    throw new Error('A donor has to be recorded against a DID.');
+  }
+
+  const createdAt = new Date().toISOString();
+  const handle = isHandle(donor.handle) ? donor.handle : undefined;
+
+  const record = {
+    $type: DONOR_NSID,
+    subject: donor.subject,
+    createdAt,
+    ...(handle ? { handle } : {}),
+  };
+
+  try {
+    const result = await new Agent(session).com.atproto.repo.createRecord({
+      repo: session.sub,
+      collection: DONOR_NSID,
+      record,
+    });
+    return { subject: donor.subject, createdAt, uri: result.data.uri, ...(handle ? { handle } : {}) };
+  } catch (error) {
+    console.error('Failed to record a donor:', error);
+    // Every session issued before this collection joined SCOPE lands here,
+    // including the site's own — it was signed in before the collection
+    // existed. rethrowWrite turns that into the message /admin explains.
+    rethrowWrite(error);
+  }
+}
+
+/**
+ * Take a verification back.
+ *
+ * The URI is asserted to be in this collection before it is used, for the
+ * reason `repoTarget`'s `expectedCollection` exists: `deleteRecord` does not
+ * care what it is pointed at, and the one other at:// URI on this screen is the
+ * fundraiser record. `repo` comes from the URI rather than from `session.sub`,
+ * so a stale URI belonging to some other repo fails at the PDS instead of
+ * deleting a same-rkey record out of this one.
+ */
+export async function deleteDonorVerification(
+  session: OAuthSession,
+  donorUri: string,
+): Promise<void> {
+  if (typeof window === 'undefined') {
+    throw new Error('API client can only be used on the client side');
+  }
+  assertAdmin(session);
+
+  const { repo, rkey } = repoTarget(donorUri, DONOR_NSID);
+
+  try {
+    await new Agent(session).com.atproto.repo.deleteRecord({
+      repo,
+      collection: DONOR_NSID,
+      rkey,
+    });
+  } catch (error) {
+    console.error('Failed to remove a donor verification:', error);
+    rethrowWrite(error);
+  }
 }

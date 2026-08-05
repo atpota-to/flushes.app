@@ -21,6 +21,7 @@ import EngagementDrawer from '@/components/EngagementDrawer';
 import FlushSheet from '@/components/FlushSheet';
 import { Skeleton, FeedRowSkeleton } from '@/components/Skeleton';
 import StreakBadge from '@/components/StreakBadge';
+import DonorBadge from '@/components/DonorBadge';
 import ContributionGraph from '@/components/ContributionGraph';
 import AchievementGrid from '@/components/AchievementGrid';
 import { useSoapTap } from '@/lib/useSoapTap';
@@ -50,6 +51,7 @@ import type {
 } from '@/lib/types/interactions';
 import type { ProfileStats } from '@/lib/types/stats';
 import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
+import { useDonors } from '@/lib/useDonors';
 import { useFlushActions } from '@/lib/useFlushActions';
 import { toneFor } from '@/lib/emoji-tone';
 
@@ -365,6 +367,16 @@ export default function ProfilePage() {
   const { session, isAuthenticated } = useAuth();
 
   const activityHeadingId = useId();
+
+  /**
+   * Everybody marked as a fundraiser donor; see lib/useDonors.
+   *
+   * The header asks it one question about one DID. The rows below deliberately
+   * do not ask it anything: every flush on this page is by the same person, so
+   * a sticker per row would be the same sentence repeated down the column, and
+   * the badge in the header has already said it once.
+   */
+  const donors = useDonors();
 
   const [entries, setEntries] = useState<FlushEntry[]>([]);
   const [visibleCount, setVisibleCount] = useState(FEED_PAGE_SIZE);
@@ -1555,6 +1567,13 @@ export default function ProfilePage() {
                   )}
                 </div>
               )}
+              {/* Only once the DID is resolved, which is what the record names
+                  — a badge keyed to the handle in the URL would follow the name
+                  rather than the person. Absent while the set is still loading
+                  and absent if it never arrives: saying nothing about somebody
+                  is the right answer to "we could not ask". */}
+              {did && donors.dids.has(did) && <DonorBadge />}
+
               {profileLoading && (
                 <span role="status" className={styles.visuallyHidden}>
                   Loading profile

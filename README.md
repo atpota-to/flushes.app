@@ -120,17 +120,17 @@ answer it now, tried in this order:
 
 Both are transcriptions of a total the charity holds. Neither is a ledger.
 
-That record is why the OAuth scope names four collections rather than three.
-Every session carries the grant because a scope is fixed at authorization time
-and cannot be asked for per account; what keeps anyone else's total out of the
-site is that the reader only ever looks in one DID. Anybody can write an
-`im.flushing.fundraiser` record into their own repo, and nothing here would ever
-read it.
+That record, and the donor records below, are why the OAuth scope names two
+collections that only one account will ever write. Every session carries both
+grants because a scope is fixed at authorization time and cannot be asked for
+per account; what keeps anyone else's total out of the site is that the reader
+only ever looks in one DID. Anybody can write an `im.flushing.fundraiser` record
+into their own repo, and nothing here would ever read it.
 
-`/admin` is the entire admin surface, one form with two number fields, and its
-gate is a UI gate and nothing else. The write is a `putRecord` against the
+`/admin` is the entire admin surface — the form below and the donor list after
+it — and its gate is a UI gate and nothing else. Every write goes to the
 signer's own repo, so a person who edited the check out of the console would
-gain a record that nothing reads. There is no admin password on this site to
+gain records that nothing reads. There is no admin password on this site to
 leak, because there is no admin account, only an atproto account the site
 happens to read from.
 
@@ -142,6 +142,48 @@ load-bearing: the live read is a `no-store` fetch, which a prerender is not
 allowed to make, so the build-time attempt threw, the catch swallowed it, and
 the answer baked into the build was the fallback record. It looked like it
 worked, which is the bad kind of wrong.
+
+### Donor verifications
+
+`im.flushing.donor` is a statement by the account that runs the site that a
+named account gave to the fundraiser: one record per person, a `subject` DID, an
+optional `handle` as a label, a `createdAt`. It is `app.bsky.graph.verification`
+with the subject changed — one repo asserting something about another account,
+publicly, where anybody can go and read the record — because on a network with
+no server in the middle that is the only way to say "this account is that
+thing".
+
+Someone marked wears a 💜 sticker on their flushes, on the same five hashed
+slots the milestone stickers use, and a badge on their profile. A flush that is
+both a milestone and a donor's wears two, and `secondStickerPlacementFor` in
+`src/lib/sticker-placement.ts` puts the second on the opposite edge of the card
+— two labels drawn independently from five slots overlap about a third of the
+time, and avoiding the same *slot* is not enough when three of the five hang off
+the same edge.
+
+**Where the fact comes from is the whole design.** This app never learns who
+donated: the boundary is in the header of `src/lib/donations.ts` and it did not
+move for this. A record exists because a person said they gave and asked to be
+credited, so the copy on the badge names Flushes as the one making the claim
+rather than presenting it as something certified, `/admin` states the consent
+rule beside the control, and removing a record is one click and a confirmation.
+The picker on that screen has no free-text field: a donor is recorded against a
+DID chosen out of the directory, so no handle typed one character wrong can
+become a public claim about a stranger.
+
+**There is no table for this, and that is deliberate.** Every other index this
+app reads is filled by the shared consumer described above, because those
+collections are written by hundreds of accounts to hundreds of servers. This one
+is written by one account to one server, which is a `listRecords` call:
+`/api/donors` makes it, caches for five minutes at the edge, and answers with
+the DIDs alone. A Postgres mirror would be a copy this repo cannot write, could
+only ever be staler than the record it copied, and would fail by leaving a badge
+on somebody who had since been unmarked — the same lesson as the deleted
+`scripts/firehose-worker.mjs`.
+
+The browser fetches that list once per page load and shares it (`src/lib/
+useDonors.ts`), so a feed row answers "is this author a donor" without touching
+the network — a request per row is the shape the batch routes exist to prevent.
 
 ### Donation rows, and why they are switched off
 
@@ -239,7 +281,7 @@ asking this app. That is the point.
 
 ## Reactions and replies
 
-Four further collections live in `lexicons/im/flushing/`. Two of them carry
+Five further collections live in `lexicons/im/flushing/`. Two of them carry
 interactions, and both are deliberate copies of a Bluesky shape rather than new
 inventions:
 
@@ -261,11 +303,11 @@ work. It is schema-legal to like anything, but the Bluesky AppView only hydrates
 likes whose subject is a post, so the counts come back zero — and the reaction
 shows up in the user's Likes tab, which is not where a toilet emoji belongs.
 
-The third, `im.flushing.fundraiser`, is not an interaction and is written by one
-account rather than by everybody. It is covered under
-[The fundraiser](#the-fundraiser).
+The third and fourth, `im.flushing.fundraiser` and `im.flushing.donor`, are not
+interactions and are written by one account rather than by everybody. Both are
+covered under [The fundraiser](#the-fundraiser).
 
-The fourth, `im.flushing.preferences`, is the one collection whose contents are
+The fifth, `im.flushing.preferences`, is the one collection whose contents are
 of no interest to anybody but its author: one record at rkey `self` holding that
 person's settings — which emoji each picker offers, whether each picker opens on
 a random one, the two swipe reactions, the theme and the sound. It is in a repo
@@ -288,13 +330,13 @@ palette as it is today, so every emoji added later would arrive already switched
 off for everyone holding a record — and switched off invisibly, because nothing
 in the record would say it was written before that emoji existed.
 
-Alongside those five is `im.flushing.authApp`, which defines no record at all:
-it is a `permission-set`, the OAuth scope this app asks for expressed as one
-resolvable name. See [The permission set](#the-permission-set).
+A seventh file in that directory, `im.flushing.authApp`, defines no record at
+all: it is a `permission-set`, the OAuth scope this app asks for expressed as
+one resolvable name. See [The permission set](#the-permission-set).
 
 Nothing validates a written record against these files at runtime; the lexicons
 document the shape, the writers in `src/lib/api-client.ts` construct it by hand.
-That gap predates this work and is still open in `TODO.md`. All six are
+That gap predates this work and is still open in `TODO.md`. All seven are
 published to the network as `com.atproto.lexicon.schema` records, which is
 [its own section](#publishing-the-lexicons).
 
@@ -353,7 +395,7 @@ Four things about it are deliberate:
   `VERCEL_ENV` decides; `--force` overrides it for a run by hand.
 - **A record is only written when it changed.** The comparison sorts object
   keys first, because the round-trip through CBOR does not preserve their
-  order, and a byte comparison would rewrite all six records on every deploy.
+  order, and a byte comparison would rewrite all seven records on every deploy.
 - **Deletion is bounded to `im.flushing`.** A file removed from the tree gets
   its record deleted, but a record in that collection under any other namespace
   is named in the log and left alone. That account's repo is not this script's
@@ -384,7 +426,7 @@ DNS: reverse the NSID minus its last segment, and look for a TXT record at
 
 | Name | Value | Covers |
 |---|---|---|
-| `_lexicon.flushing.im` | `did=did:plc:omyqslmybfah7a5shue7hnqz` | `im.flushing.reaction`, `.reply`, `.preferences`, `.fundraiser`, `.authApp` |
+| `_lexicon.flushing.im` | `did=did:plc:omyqslmybfah7a5shue7hnqz` | `im.flushing.reaction`, `.reply`, `.preferences`, `.fundraiser`, `.donor`, `.authApp` |
 | `_lexicon.right.flushing.im` | `did=did:plc:omyqslmybfah7a5shue7hnqz` | `im.flushing.right.now` |
 
 The second is not redundant. Resolution does not walk up the tree, so
@@ -394,15 +436,21 @@ Namecheap's nameservers, so both are two TXT records away.
 
 ### The permission set
 
-`im.flushing.authApp` is a sixth lexicon that describes no record. It is a
+`im.flushing.authApp` is the one lexicon here that describes no record. It is a
 `permission-set`: one named bundle of the four collections a session writes,
 which an authorization server can resolve instead of the client spelling out
-four `repo:` grants. `im.flushing.fundraiser` is deliberately not in it. That
-one is written from `/admin` by the single account that runs the site, and
-listing it here would put a collection on every user's consent screen that
-nobody but that account will ever write.
+four `repo:` grants.
 
-`SCOPE` in `src/lib/oauth/scopes.ts` still asks for the five `repo:` grants
+`im.flushing.fundraiser` and `im.flushing.donor` are deliberately not in it.
+Both are written from `/admin` by the single account that runs the site, and
+listing them would put two collections on every user's consent screen that
+nobody but that account will ever write. `SCOPE` carries them anyway, and has
+to: a scope is fixed at authorization time and cannot be asked for per account,
+so the same string serves both the site's account and everybody else's. A
+permission set is under no such constraint. It is a description of what the app
+does, resolved by name, and nothing about the site's own account belongs in it.
+
+`SCOPE` in `src/lib/oauth/scopes.ts` still asks for the six `repo:` grants
 individually rather than `include:im.flushing.authApp`, and has to until the
 DNS above exists: resolving the set is the authorization server's job, it
 resolves by NSID, and an NSID with no `_lexicon` record resolves to nothing.
@@ -449,9 +497,10 @@ is the same call with the same result.
 
 ### The wider OAuth scope, and what it breaks
 
-`SCOPE` in `src/lib/oauth/scopes.ts` now names four collections instead of one:
+`SCOPE` in `src/lib/oauth/scopes.ts` now names six collections instead of one:
 `repo:im.flushing.right.now`, `repo:im.flushing.reaction`,
-`repo:im.flushing.reply` and `repo:im.flushing.fundraiser`. There is no
+`repo:im.flushing.reply`, `repo:im.flushing.fundraiser`,
+`repo:im.flushing.donor` and `repo:im.flushing.preferences`. There is no
 `repo:im.flushing.*` wildcard, because the scope grammar matches collections
 literally and the consent screen should enumerate exactly what it grants.
 
@@ -463,13 +512,25 @@ which their PDS refuses. `api-client.ts` detects that refusal and throws
 `api-client.ts` so importing the constant does not drag the AT Protocol SDK into
 a page bundle), and the UI turns it into a prompt to sign out and back in.
 
-The fourth collection was the cheap one to add, and it is worth writing down
-why. Widening the string does not take anything away from a grant already
-issued: the three collections above are still in every old one, so everybody
-keeps flushing, reacting and replying without noticing. The only write an old
-session cannot make is to `im.flushing.fundraiser`, and exactly one account ever
-makes it. That account signed out and back in once. The consent screen has
-enumerated four collections since.
+The two admin-only collections were the cheap ones to add, and it is worth
+writing down why. Widening the string does not take anything away from a grant
+already issued: the three collections above are still in every old one, so
+everybody keeps flushing, reacting and replying without noticing. The only
+writes an old session cannot make are to `im.flushing.fundraiser` and
+`im.flushing.donor`, and exactly one account ever makes either. That account
+signs out and back in once per addition; nobody else is affected.
+
+Both do cost every user a line on the consent screen for a write they will never
+make, which is the trade a fixed scope forces. The alternative — a second OAuth
+client, with its own metadata document, used only for signing in as the site's
+account — buys a shorter consent screen at the price of a second client to keep
+correct. Two lines is cheaper.
+
+`im.flushing.preferences` is the one addition every user meets, and it is
+designed for the failure rather than merely tolerating it: `/settings` works
+entirely from `localStorage`, so somebody on an old session sees their settings
+apply immediately and is told once, on that page, that signing out and back in
+is what makes them follow to another device.
 
 ## New routes
 
@@ -495,6 +556,13 @@ other four routes all wrap their payload in a key.
 `/api/fundraiser/total` is its own case and reads a third party plus a PDS. It
 answers `200` whatever happens, with `total: null` when there is nothing to
 show; see [The fundraiser](#the-fundraiser).
+
+`/api/donors` reads one collection out of one repo and follows the
+Constellation routes' convention rather than the database ones': always `200`
+with `{ dids, available }`, where `available` is `indexAvailable` under a
+shorter name. An empty list with `available: false` means we could not ask and
+is sent `no-store`; a complete one is cached for five minutes. Both render as no
+badges, so no caller has to branch on it.
 
 One trap worth naming, because the home page calls both from the same loop:
 `/api/flush/interactions` takes a **repeated** `uri` parameter, while
@@ -522,7 +590,23 @@ used to sanitise `created_at` against `indexed_at` — one live row claims the y
   milestone badges on the feed and the permalink are computed from.
 - `get_flushing_stats()` gained one key, `emojiTrends`: each emoji's use in the
   last 30 days against the 30 before, with a null percentage where there is no
-  baseline to divide by.
+  baseline to divide by. It has since gained three more, all of them things
+  `/stats` used to decide for you rather than offer: `newFlushers`, people whose
+  *first* flush landed in the last 30 days — who arrived lately, as against
+  `monthlyActiveFlushers`, who flushed lately; `leaderboard30d`, the board
+  counted over the same window; and ten more rows on `leaderboard` itself, which
+  returns twenty so the page can keep ten on screen and put the runners-up
+  behind a disclosure. Both boards apply the same exclusion list. `newFlushers`
+  does not, because it is read on the same tile grid as `totalFlushers`, which
+  counts every distinct DID in the table — two population figures side by side
+  disagreeing about who counts as a person is worse than either convention.
+
+The three keys the page added last are typed optional in `src/lib/types/stats.ts`
+and in the route, on purpose: Postgres and Vercel deploy separately, so in the
+window between them — in either direction — the payload is one version of the
+function and the page is another. The page renders the sixth stat tile only when
+the number is really there and offers the window toggle only when the second
+board is, rather than printing `undefined` or claiming a confident zero.
 
 ## Domains
 
@@ -628,7 +712,8 @@ fetches its own data), `/flush/[handle]/[rkey]` every minute, and
 `/api/flush/interactions` every thirty seconds.
 
 Rendered per request: `/api/bluesky/feed-simple`, `/api/bluesky/profile`,
-`/api/flush/reactions`, `/api/flush/replies`, `/api/fundraiser/total`,
+`/api/donors`, `/api/flush/reactions`, `/api/flush/replies`,
+`/api/fundraiser/total`,
 `/oauth-client-metadata.json` (which reads the Host header), and both
 `opengraph-image` routes, which draw a card for whoever the URL names.
 
@@ -639,17 +724,18 @@ Nothing about the ingest pipeline deploys from here.
 ```
 src/app/                    routes; /api/bluesky/* are the read endpoints
 src/app/manifest.ts         the web app manifest
-src/app/admin/              the one form that publishes the fundraiser total
+src/app/admin/              the fundraiser total, and who is marked as a donor
 public/sw.js                the service worker
 public/offline.html         the offline fallback, self-contained on purpose
 src/lib/site-url.ts         the host allowlist and this deployment's origin
 src/lib/oauth/              client, scopes, and the shared redirect constant
 src/lib/api-client.ts       the only code that writes to a PDS
 src/lib/fundraiser.ts       the campaign's facts and every line of its copy
+src/lib/donors.ts           donor verifications; read the header first
 src/lib/donations.ts        donation rows, switched off; read the header first
 src/lib/jetstream.ts        browser firehose client
 src/lib/fetch-json.ts       every HTTP read, with cancellation
-lexicons/                   the five im.flushing.* record types, plus the
+lexicons/                   the six im.flushing.* record types, plus the
                             im.flushing.authApp permission set
 scripts/publish-lexicons.mjs  publishes lexicons/ to the brand PDS, from build
 scripts/                    icon and tile-wall generators, both run by hand

@@ -20,6 +20,9 @@
  *   listRecords   im.flushing.reaction    (which flushes you already reacted to)
  *   getRecord     im.flushing.preferences (your settings, on a new device)
  *   putRecord     im.flushing.preferences (your settings, after you change one)
+ *   listRecords   im.flushing.donor       (who is marked as a donor, in /admin)
+ *   createRecord  im.flushing.donor       (mark somebody as a donor)
+ *   deleteRecord  im.flushing.donor       (take that back)
  *
  * So that is exactly what we ask for, and nothing else.
  *
@@ -75,6 +78,22 @@ export const REPLY_NSID = 'im.flushing.reply';
 export const FUNDRAISER_NSID = 'im.flushing.fundraiser';
 
 /**
+ * The collection a fundraiser donor verification lives in.
+ *
+ * Written by the same one account, on the same terms as the total above, and
+ * inert in anybody else's repo for the same reason: `/api/donors` lists this
+ * collection out of `ADMIN_DID` and nowhere else.
+ *
+ * It is the one collection here whose records are a claim about *somebody
+ * else*, which the note on preferences below says a repo has no private half
+ * to hold. That is not a contradiction, it is the reason for the arrangement:
+ * a claim about another person should be public, attributable and revocable,
+ * and a signed record in a named repo is all three. What keeps it honest is
+ * that nobody can write one about themselves and have this app believe it.
+ */
+export const DONOR_NSID = 'im.flushing.donor';
+
+/**
  * The collection a user's own settings live in, one record per repo.
  *
  * The only collection here whose contents are of no interest to anybody else.
@@ -101,6 +120,7 @@ export const PREFERENCES_NSID = 'im.flushing.preferences';
  *   repo:im.flushing.reaction    create, update and delete on that collection
  *   repo:im.flushing.reply       create, update and delete on that collection
  *   repo:im.flushing.fundraiser  create, update and delete on that collection
+ *   repo:im.flushing.donor       create, update and delete on that collection
  *   repo:im.flushing.preferences create, update and delete on that collection
  *
  * Widening this string is a breaking change for sessions already in the wild.
@@ -121,6 +141,14 @@ export const PREFERENCES_NSID = 'im.flushing.preferences';
  * affected, and the consent screen simply enumerates four collections instead
  * of three from here on.
  *
+ * The donor grant is the same argument a second time, and the same account
+ * pays for it. It is worth noticing that both admin-only collections cost every
+ * user a line on the consent screen for a write only one of them will ever
+ * make — that is the trade a fixed scope forces, and the alternative (a second
+ * client id, with its own metadata document, used only for signing in as the
+ * site's account) buys a shorter consent screen for a second OAuth client to
+ * keep correct. Two lines is cheaper.
+ *
  * The preferences grant is the first addition every user meets, so it is worth
  * being just as explicit about that one. It follows the same rule — nothing an
  * old session can already do stops working — but the write it cannot make is
@@ -132,13 +160,13 @@ export const PREFERENCES_NSID = 'im.flushing.preferences';
  * follow to another device. Nobody is stopped from doing anything, and nobody
  * is signed out by us to make a feature we added work.
  */
-export const SCOPE = `atproto repo:${FLUSHING_NSID} repo:${REACTION_NSID} repo:${REPLY_NSID} repo:${FUNDRAISER_NSID} repo:${PREFERENCES_NSID}`;
+export const SCOPE = `atproto repo:${FLUSHING_NSID} repo:${REACTION_NSID} repo:${REPLY_NSID} repo:${FUNDRAISER_NSID} repo:${DONOR_NSID} repo:${PREFERENCES_NSID}`;
 
 /**
  * The same permissions under one name, published as a Lexicon.
  *
  * `lexicons/im/flushing/authApp.json` is a `permission-set`: the collections
- * above, minus `im.flushing.fundraiser`, expressed as a bundle an
+ * above, minus the two only `/admin` writes, expressed as a bundle an
  * authorization server can resolve by NSID. `scripts/publish-lexicons.mjs`
  * puts it in the brand account's repo alongside the record schemas, and
  * `scopes.test.ts` fails if the two ever disagree about which collections a
@@ -158,10 +186,16 @@ export const PERMISSION_SET_NSID = 'im.flushing.authApp';
 
 /**
  * The collections the permission set covers: everything a normal session
- * writes. `im.flushing.fundraiser` is left out because /admin is the only
- * thing that writes it, from the one account that runs the site, and a
- * collection nobody else will ever write does not belong on everybody's
- * consent screen.
+ * writes.
+ *
+ * `im.flushing.fundraiser` and `im.flushing.donor` are left out. Both are
+ * written from /admin by the one account that runs the site, and the note on
+ * `SCOPE` above counts what they cost: two lines on every user's consent
+ * screen for writes only one account will ever make. `SCOPE` pays that,
+ * because a scope is fixed at authorization time and the same string has to
+ * serve both. A permission set does not have to — it is a description of what
+ * the app does, resolved by name, and nothing about the site's own account
+ * belongs in it.
  */
 export const PERMISSION_SET_COLLECTIONS = [
   FLUSHING_NSID,

@@ -24,7 +24,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { FLUSH_EMOJIS, isAllowedEmoji } from '@/lib/flush-emoji';
-import type { EmojiTrend } from '@/lib/types/stats';
+import type { EmojiTrend, LeaderboardEntry } from '@/lib/types/stats';
 
 export const revalidate = 300;
 
@@ -36,14 +36,27 @@ const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
 type EmojiStat = { emoji: string; count: number };
 
+/**
+ * Three of these keys are optional, and all three for the same reason: the RPC
+ * is deployed to Postgres separately from this app, so between the two deploys
+ * — in either order — the payload is one version of `get_flushing_stats()` and
+ * the page is another. Marking them optional makes that window a type error at
+ * every read site rather than an `undefined` rendered as a stat, and the page
+ * hides the tile and the toggle they feed when they are absent.
+ */
 type Stats = {
   totalCount: number;
   flushesPerDay: number;
   chartData: { date: string; count: number }[];
-  leaderboard: { did: string; count: number; handle?: string }[];
+  /** All time, top 20: ten rows plus the ten runners-up behind the disclosure. */
+  leaderboard: LeaderboardEntry[];
+  /** The same board counted over the last 30 days. */
+  leaderboard30d?: LeaderboardEntry[];
   totalFlushers: number;
   monthlyActiveFlushers: number;
   dailyActiveFlushers: number;
+  /** People whose *first* flush landed in the last 30 days. */
+  newFlushers?: number;
   emojiStats: EmojiStat[];
   /** Last 30 days against the 30 before, most-moved first. */
   emojiTrends: EmojiTrend[];
@@ -113,17 +126,21 @@ function mockStats(): Stats {
     totalCount: 42,
     flushesPerDay: 3.5,
     chartData: months,
-    leaderboard: Array.from({ length: 10 }, (_, i) => ({
-      did: `did:plc:mock${i + 1}`,
-      count: 10 - i,
-      handle: `mock${i + 1}.example.com`,
-    })),
+    // Twenty rows, because ten of them sit behind the runners-up disclosure and
+    // a mock that stopped at ten would leave that control unreachable locally.
+    leaderboard: mockBoard(20, 30, 0),
+    // Shorter and offset, so switching the window visibly reorders the board
+    // instead of redrawing the same ten names in the same order.
+    leaderboard30d: mockBoard(13, 14, 3),
     totalFlushers: 28,
     monthlyActiveFlushers: 18,
     dailyActiveFlushers: 5.2,
-    emojiStats: FLUSH_EMOJIS.slice(0, 8).map((emoji, i) => ({
+    newFlushers: 6,
+    // Past the eleven the breakdown shows before it truncates, so the "•••"
+    // card is reachable in local development too.
+    emojiStats: FLUSH_EMOJIS.slice(0, 26).map((emoji, i) => ({
       emoji,
-      count: 20 - i,
+      count: 60 - i * 2,
     })),
     // Covers the three cases the trend UI has to render: a rise, a fall, and
     // an emoji with no prior-window baseline, where `pctChange` is null and
@@ -138,6 +155,23 @@ function mockStats(): Stats {
       [5, 2, 1],
     ]),
   };
+}
+
+/**
+ * `n` placeholder flushers counting down from `top`, so the board is strictly
+ * descending the way the RPC's is. `offset` rotates which mock identity holds
+ * which rank, which is the only thing that makes the two boards distinguishable
+ * from each other on screen.
+ */
+function mockBoard(n: number, top: number, offset: number): LeaderboardEntry[] {
+  return Array.from({ length: n }, (_, i) => {
+    const who = ((i + offset) % 20) + 1;
+    return {
+      did: `did:plc:mock${who}`,
+      count: top - i,
+      handle: `mock${who}.example.com`,
+    };
+  });
 }
 
 /** [emoji index, this window, previous window] -> EmojiTrend, deltas filled in. */

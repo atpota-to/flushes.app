@@ -1106,6 +1106,30 @@
   animation: var(--kf-pop-soft) var(--dur-3) var(--spring-big) backwards;
 }
 
+/* The donor sticker — the author gave to the fundraiser and asked to be
+   credited.
+ *
+ * The same object as the milestone above, at the same size, on the same five
+ * slots, and it differs in exactly one property. That is deliberate: they are
+ * both stickers, and a second shape would be a second thing to learn for a
+ * label two words long.
+ *
+ * The property is the ink, because --warn means "look at this, it happened
+ * once" and this is a standing fact about a person. --ink-2 (6.88:1 on the
+ * panel) is the app's quiet ink, so the 💜 is the only colour on the sticker,
+ * which is the right emphasis for something that appears on every flush its
+ * author writes rather than on one in a hundred.
+ *
+ * No purple, though the glyph is: the palette is two families — the brand blue
+ * and the coral opposite it — plus three semantic colours, and the emoji-well
+ * hues are declared fills that never carry text. A sixth colour for one sticker
+ * is not worth what it costs the rest of the app. Not --sky either: every link,
+ * button and handle here is --sky, and a sticker in the link colour reads as
+ * something to press, which this is as little as the milestone beside it. */
+.donorSticker {
+  color: var(--ink-2);
+}
+
 .stickerEmoji {
   font-size: var(--text-sm);
   line-height: 1;

@@ -10,16 +10,39 @@ import EmojiTrends from '@/components/EmojiTrends';
 import FundraiserBar from '@/components/FundraiserBar';
 import { ORG_NAME, formatUsd } from '@/lib/fundraiser';
 import { useFundraiserTotal } from '@/lib/useFundraiserTotal';
-import type { EmojiTrend } from '@/lib/types/stats';
+import type { EmojiTrend, LeaderboardEntry } from '@/lib/types/stats';
+
+/** Board rows shown before the runners-up disclosure opens. */
+const BOARD_PREVIEW = 10;
+
+/**
+ * Emoji cards shown before the breakdown truncates.
+ *
+ * Eleven rather than a round twelve because the "•••" card takes a cell of the
+ * grid like any other, so twelve is what lands on screen. That is three tidy
+ * rows of four on a phone and a little over two in the desktop column, against
+ * a palette of more than fifty glyphs — enough to see the shape of what people
+ * pick without the tail of ones and twos that the full list ends in.
+ */
+const EMOJI_PREVIEW = 11;
 
 interface StatsData {
   totalCount: number;
   flushesPerDay: number;
   chartData: { date: string; count: number }[];
-  leaderboard: { did: string; count: number; handle?: string; supabaseCount?: number }[];
+  leaderboard: LeaderboardEntry[];
+  /**
+   * The board over the last 30 days. Optional at the type level because the RPC
+   * that produces it deploys separately from this page — see the route's own
+   * note — and absent means the window toggle is not offered at all, rather
+   * than offered and empty.
+   */
+  leaderboard30d?: LeaderboardEntry[];
   totalFlushers: number;
   monthlyActiveFlushers: number;
   dailyActiveFlushers: number;
+  /** First-ever flush in the last 30 days. Optional for the same reason. */
+  newFlushers?: number;
   emojiStats: { emoji: string; count: number }[];
   /**
    * The last 30 days against the 30 before, biggest movers first, already
@@ -149,6 +172,21 @@ export default function StatsPage() {
                 <div className={styles.statValue}>{statsData.dailyActiveFlushers.toLocaleString()}</div>
                 <div className={styles.statLabel}>Daily active flushers (avg)</div>
               </div>
+              {/* The sixth tile, and the one that fills the grid out: five tiles
+                  left a hole in the 3-up row from 768px and an odd one out in
+                  the 2-up phone stack.
+
+                  Rendered only when the number is really there. A missing key
+                  arrives as `undefined`, and `undefined.toLocaleString()` is a
+                  crash that would take the whole page down, while defaulting it
+                  to 0 would state — in the same size type as every true figure
+                  beside it — that nobody new has flushed all month. */}
+              {typeof statsData.newFlushers === 'number' && (
+                <div className={styles.statCard} onPointerDown={soap}>
+                  <div className={styles.statValue}>{statsData.newFlushers.toLocaleString()}</div>
+                  <div className={styles.statLabel}>New flushers (30 days)</div>
+                </div>
+              )}
             </div>
           </section>
 
@@ -236,62 +274,18 @@ export default function StatsPage() {
 
           {/* Leaderboard */}
           <section className={styles.leaderboardSection}>
-            <h2>Top Flushers</h2>
-            {statsData.leaderboard.length > 0 ? (
-              <div className={styles.leaderboard}>
-                <div className={styles.leaderboardHeader}>
-                  <span className={styles.rank}>Rank</span>
-                  <span className={styles.user}>User</span>
-                  <span className={styles.count}>Flushes</span>
-                </div>
-                {statsData.leaderboard.map((item, index) => {
-                  // Determine rank style class based on position
-                  let rankClass = '';
-                  if (index === 0) rankClass = styles.topRank;
-                  else if (index === 1) rankClass = styles.secondRank;
-                  else if (index === 2) rankClass = styles.thirdRank;
-                  
-                  return (
-                    <div key={index} className={`${styles.leaderboardItem} ${rankClass}`}>
-                      <span className={styles.rank}>#{index + 1}</span>
-                      <span className={styles.user}>
-                        {item.handle ? (
-                          <Link href={`/profile/${item.handle}`} title={`@${item.handle}`}>
-                            @{item.handle}
-                          </Link>
-                        ) : (
-                          <span className={styles.unknownUser}>
-                            {item.did.substring(0, 10)}...
-                          </span>
-                        )}
-                      </span>
-                      <span className={styles.count}>{item.count}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className={styles.noDataMessage}>No leaderboard data available</p>
-            )}
+            <TopFlushers
+              allTime={statsData.leaderboard}
+              windowed={
+                Array.isArray(statsData.leaderboard30d) ? statsData.leaderboard30d : null
+              }
+            />
           </section>
-          
+
           {/* Emoji Statistics */}
           <section className={styles.emojiSection}>
             <h2>Emoji Usage</h2>
-            {statsData.emojiStats && statsData.emojiStats.length > 0 ? (
-              <div className={styles.emojiGrid}>
-                {statsData.emojiStats.map((emojiStat, index) => (
-                  <div key={index} className={styles.emojiCard}>
-                    <div className={styles.emoji} data-tone={toneFor(emojiStat.emoji)}>
-                      {emojiStat.emoji}
-                    </div>
-                    <div className={styles.emojiCount}>{emojiStat.count}</div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className={styles.noDataMessage}>No emoji data available</p>
-            )}
+            <EmojiUsage stats={statsData.emojiStats} />
           </section>
 
           {/* Emoji trends.
@@ -344,6 +338,210 @@ export default function StatsPage() {
         <div className={styles.emptyState}>
           <p>No stats data available</p>
         </div>
+      )}
+    </div>
+  );
+}
+
+/** Which window the board is counted over. */
+type BoardRange = 'all' | '30d';
+
+/**
+ * The board, in two dimensions the page used to fix for you: how far down it
+ * goes, and how far back it counts.
+ *
+ * Both stay collapsed by default. Ten rows and all time is the same board this
+ * section has always shown — the runners-up and the 30-day window are answers
+ * to "who else" and "who lately", and neither question is worth the space it
+ * would cost to answer unasked, least of all in the narrow right-hand column
+ * this section occupies from 1080px.
+ *
+ * Its own component rather than more JSX in the page for one reason: it holds
+ * state now. Hoisting that to `StatsPage` would re-render the chart, the
+ * fundraiser and both emoji panels every time somebody flips the window.
+ */
+function TopFlushers({
+  allTime,
+  windowed,
+}: {
+  allTime: LeaderboardEntry[];
+  /** Null when the payload has no windowed board; the toggle is then absent. */
+  windowed: LeaderboardEntry[] | null;
+}) {
+  const listId = useId();
+  const [range, setRange] = useState<BoardRange>('all');
+  const [expanded, setExpanded] = useState(false);
+
+  // One `await res.json()` away from being whatever a failed request left
+  // behind, and `.slice` on a non-array throws and takes the page with it.
+  const rows = (range === '30d' && windowed ? windowed : Array.isArray(allTime) ? allTime : []);
+  const visible = expanded ? rows : rows.slice(0, BOARD_PREVIEW);
+  const runnersUp = Math.max(0, rows.length - BOARD_PREVIEW);
+
+  return (
+    <>
+      <div className={styles.boardHead}>
+        <h2>Top Flushers</h2>
+        {windowed && (
+          <div className={styles.segmented} role="radiogroup" aria-label="Leaderboard window">
+            {(
+              [
+                ['all', 'All time'],
+                ['30d', '30 days'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={range === value}
+                className={`${styles.segment} ${range === value ? styles.segmentOn : ''}`}
+                onClick={() => setRange(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Always rendered when the toggle is, and never only for the 30-day
+          side: a line that appears and disappears would shift the board under
+          the thumb that just tapped the control. It also says what the column
+          of numbers counts, which "Flushes" alone stops doing the moment there
+          are two possible answers. */}
+      {windowed && (
+        <p className={styles.leaderboardNote}>
+          {range === '30d' ? 'Flushes in the last 30 days.' : 'Flushes since the beginning.'}
+        </p>
+      )}
+
+      {rows.length > 0 ? (
+        <>
+          <div className={styles.leaderboard} id={listId}>
+            <div className={styles.leaderboardHeader}>
+              <span className={styles.rank}>Rank</span>
+              <span className={styles.user}>User</span>
+              <span className={styles.count}>Flushes</span>
+            </div>
+            {visible.map((item, index) => {
+              // Determine rank style class based on position. `index` is the
+              // absolute rank because `visible` is a prefix of `rows`, so the
+              // podium stays on the top three however far the list is opened.
+              let rankClass = '';
+              if (index === 0) rankClass = styles.topRank;
+              else if (index === 1) rankClass = styles.secondRank;
+              else if (index === 2) rankClass = styles.thirdRank;
+
+              return (
+                // Keyed by DID, so a row belongs to a person rather than to a
+                // position. The window is in the key as well because the two
+                // boards share most of their names: without it React would
+                // reuse the node of anybody who appears in both and remount
+                // everybody else, so flipping the window would replay the
+                // arrival animation on a scattered half of the rows. With it
+                // the whole board re-deals at once, which is what changing what
+                // is being counted should look like.
+                <div
+                  key={`${range}-${item.did}`}
+                  className={`${styles.leaderboardItem} ${rankClass}`}
+                >
+                  <span className={styles.rank}>#{index + 1}</span>
+                  <span className={styles.user}>
+                    {item.handle ? (
+                      <Link href={`/profile/${item.handle}`} title={`@${item.handle}`}>
+                        @{item.handle}
+                      </Link>
+                    ) : (
+                      <span className={styles.unknownUser}>
+                        {item.did.substring(0, 10)}...
+                      </span>
+                    )}
+                  </span>
+                  <span className={styles.count}>{item.count.toLocaleString()}</span>
+                </div>
+              );
+            })}
+          </div>
+
+          {runnersUp > 0 && (
+            <button
+              type="button"
+              className={styles.moreButton}
+              aria-expanded={expanded}
+              aria-controls={listId}
+              onClick={() => setExpanded((open) => !open)}
+            >
+              {expanded
+                ? `Show top ${BOARD_PREVIEW} only`
+                : `Show ${runnersUp} runner${runnersUp === 1 ? '-up' : 's-up'}`}
+            </button>
+          )}
+        </>
+      ) : (
+        <p className={styles.noDataMessage}>
+          {range === '30d'
+            ? 'Nobody has flushed in the last 30 days'
+            : 'No leaderboard data available'}
+        </p>
+      )}
+    </>
+  );
+}
+
+/**
+ * The emoji breakdown, truncated to a first screenful.
+ *
+ * The full list is every emoji in the palette that anybody has ever posted, and
+ * the palette is over fifty glyphs long — run out in full it is the tallest
+ * thing on the page by some margin, and the tail of it is a column of ones.
+ * The "•••" card is the twelfth cell of the grid rather than a bar underneath
+ * it, so the control sits where the list stops instead of after a run of
+ * whitespace at the end of a ragged final row.
+ */
+function EmojiUsage({ stats }: { stats: { emoji: string; count: number }[] }) {
+  const [expanded, setExpanded] = useState(false);
+
+  const rows = Array.isArray(stats) ? stats : [];
+  if (rows.length === 0) {
+    return <p className={styles.noDataMessage}>No emoji data available</p>;
+  }
+
+  const overflow = Math.max(0, rows.length - EMOJI_PREVIEW);
+  const visible = expanded ? rows : rows.slice(0, EMOJI_PREVIEW);
+
+  return (
+    <div className={styles.emojiGrid}>
+      {visible.map((emojiStat, index) => (
+        <div key={index} className={styles.emojiCard}>
+          <div className={styles.emoji} data-tone={toneFor(emojiStat.emoji)}>
+            {emojiStat.emoji}
+          </div>
+          <div className={styles.emojiCount}>{emojiStat.count.toLocaleString()}</div>
+        </div>
+      ))}
+
+      {overflow > 0 && (
+        // No aria-controls: the button is inside the grid it opens, and a
+        // control pointing at its own container is a circular reference rather
+        // than a useful one. aria-expanded carries the state, and the label
+        // says what pressing it does — the glyph is decoration on top of that,
+        // which is why it is hidden rather than left to be announced as
+        // "bullet bullet bullet".
+        <button
+          type="button"
+          className={`${styles.emojiCard} ${styles.emojiMore}`}
+          aria-expanded={expanded}
+          aria-label={expanded ? 'Show fewer emoji' : `Show ${overflow} more emoji`}
+          onClick={() => setExpanded((open) => !open)}
+        >
+          <span className={styles.emoji} aria-hidden="true">
+            {expanded ? '▲︎' : '•••'}
+          </span>
+          <span className={styles.emojiCount} aria-hidden="true">
+            {expanded ? 'Less' : `+${overflow}`}
+          </span>
+        </button>
       )}
     </div>
   );

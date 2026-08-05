@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DONOR_NSID,
   FLUSHING_NSID,
   FUNDRAISER_NSID,
   PERMISSION_SET_COLLECTIONS,
@@ -24,6 +25,7 @@ describe('grantsCollection', () => {
     expect(grantsCollection(SCOPE, PREFERENCES_NSID)).toBe(true);
     expect(grantsCollection(SCOPE, FLUSHING_NSID)).toBe(true);
     expect(grantsCollection(SCOPE, REACTION_NSID)).toBe(true);
+    expect(grantsCollection(SCOPE, DONOR_NSID)).toBe(true);
   });
 
   it('reports the missing grant on a session issued before this change', () => {
@@ -95,18 +97,23 @@ describe('im.flushing.authApp', () => {
     expect(authApp.defs.main.type).toBe('permission-set');
   });
 
-  // The drift this exists to catch: adding a sixth collection to SCOPE and
-  // leaving the published set describing five. Both sides list the same
-  // collections or this fails, and the fundraiser is excluded on purpose.
-  it('grants what SCOPE grants, minus the fundraiser', () => {
+  // The drift this exists to catch: adding a collection to SCOPE and leaving
+  // the published set describing the old list. Both sides name the same
+  // collections or this fails.
+  it('grants what SCOPE grants, minus the two only /admin writes', () => {
     const granted = permissions.flatMap((permission) => permission.collection ?? []);
     expect(granted).toEqual([...PERMISSION_SET_COLLECTIONS]);
 
     for (const collection of granted) {
       expect(grantsCollection(SCOPE, collection)).toBe(true);
     }
-    expect(granted).not.toContain(FUNDRAISER_NSID);
-    expect(grantsCollection(SCOPE, FUNDRAISER_NSID)).toBe(true);
+
+    // Excluded on purpose, and still in SCOPE: a fixed scope has to cover the
+    // site's own account, a permission set describing the app does not.
+    for (const adminOnly of [FUNDRAISER_NSID, DONOR_NSID]) {
+      expect(granted).not.toContain(adminOnly);
+      expect(grantsCollection(SCOPE, adminOnly)).toBe(true);
+    }
   });
 
   it('asks for repo writes and nothing wider', () => {
