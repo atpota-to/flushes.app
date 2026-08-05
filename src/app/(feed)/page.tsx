@@ -1876,7 +1876,12 @@ export default function Home() {
               <span className={styles.composeTriggerEmoji} aria-hidden="true">
                 🚽
               </span>
-              Post a flush
+              {/* One word, and the app's own verb. "Post a flush" is still the
+                  dialog's heading, where there is room to explain what the
+                  button opens; on the button itself, beside a toilet, the noun
+                  and the article were doing nothing the emoji and the page had
+                  not already said. */}
+              Flush
             </button>
           ) : (
             // The same shape as the compose trigger it stands in for — one

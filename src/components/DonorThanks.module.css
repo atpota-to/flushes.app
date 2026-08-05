@@ -7,11 +7,23 @@
    so there is no "strip" variant and no "wall" variant here — only a cap, which
    the component applies.
 
-   A chip is the app's small-object recipe, the one the donor badge and the
-   milestone stickers use: a --panel face, the wordmark's --halo, a pill radius.
-   It is not the --sky-softer pill the action links use, deliberately — those
-   are things to press, and most of these are a name with a person behind it
-   rather than a control.
+   A chip is the recipe /donate and /about already use for a pill on a --panel
+   card: a --sky-softer face under the --cap gloss, at a pill radius, lifted by
+   its own offset shadow. That is `.actionLink`'s recipe and it is deliberate
+   that they match — these are links on the same white cards, so the same
+   surface should draw them.
+
+   It was a --panel face with the wordmark's --halo, on the reasoning that these
+   are people rather than controls, and that was wrong in a way only a screen
+   shows: all four surfaces that carry these chips are --panel — the fundraiser
+   card, and the two section cards — so the face was the card's own colour and
+   the halo is a ring in that same colour. In light mode --shadow-tint is
+   rgba(27,79,122,0.15), which left a white pill on a white card held together
+   by a 2px whisper. Dark mode never had the problem, because there the tint is
+   near-black at 82% and the bevel is a white highlight along the top edge.
+
+   The halo stays on the avatar, where it now has something to do: a white ring
+   between a round photo and a tinted pill.
    ========================================================================== */
 
 .thanks {
@@ -105,9 +117,9 @@
   min-width: 0;
   padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
   border-radius: var(--r-pill);
-  background-color: var(--panel);
+  background-color: var(--sky-softer);
   background-image: var(--cap);
-  box-shadow: var(--sh-1), var(--halo);
+  box-shadow: var(--sh-1);
   color: var(--ink);
   font-size: var(--text-sm);
   font-weight: 700;
@@ -122,12 +134,12 @@
   color: var(--sky-text);
   text-decoration: none;
   transform: translateY(-2px);
-  box-shadow: var(--sh-2), var(--halo);
+  box-shadow: var(--sh-2);
 }
 
 .chips .chip .link:active {
   transform: translateY(var(--squish));
-  box-shadow: var(--sh-1), var(--halo);
+  box-shadow: var(--sh-1);
 }
 
 /* Not a link: same face, no lift, no pointer. */
@@ -136,7 +148,7 @@
 .chips .chip .link[data-static='true']:active {
   color: var(--ink-2);
   transform: none;
-  box-shadow: var(--sh-1), var(--halo);
+  box-shadow: var(--sh-1);
   cursor: default;
 }
 
@@ -146,8 +158,8 @@
   flex: 0 0 auto;
   border-radius: var(--r-pill);
   object-fit: cover;
-  /* The halo draws the edge against the chip's own --panel face, which is the
-     same colour as most avatars' backgrounds. */
+  /* A --panel ring between the photo and the chip's tinted face. This is the
+     one place the halo still earns its keep now the chip is --sky-softer. */
   box-shadow: var(--halo);
 }
 
