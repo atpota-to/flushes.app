@@ -89,17 +89,67 @@
     position: absolute;
     inset: 74% 0 0 0;
     background-color: var(--corridor-floor);
-    /* The app's own tile, squashed. A 40px square on the wall is a 64x30
-       lozenge on the floor, which is the cheapest honest perspective there is
-       and keeps the corridor made of the same material as the app.
-
-       Blended for luminosity rather than laid on top: the tile is sky blue and
-       the corridor is warm, and a blue floor under a plaster wall read as the
-       app's own wall lying down. This keeps the tile's light and shade and
-       takes its colour from the floor underneath. */
+    /* The far field, flat: the same tile at the size the receding plane has
+       shrunk to by the time it reaches the skirting.
+     *
+     * Without this the last stretch before the wall is bare --corridor-floor,
+     * and bare is visibly darker than tiled — luminosity blending lifts the
+     * floor wherever the tile is over it. That put a grey band under the
+     * skirting with a step at its bottom edge. Matching the backdrop to the
+     * plane's far-end scale makes the two indistinguishable, so the plane can
+     * dissolve into it with nothing to see. */
     background-image: var(--wall);
-    background-size: 64px 30px;
+    background-size: 24px 11px;
     background-blend-mode: luminosity;
+    /* The tiled plane below is far wider and taller than this box, because it
+       is lying down and running away. Clipped here so it can never paint up
+       over the wall. */
+    overflow: hidden;
+  }
+
+  /* The floor proper: the app's own tile, laid flat and tipped away from the
+     camera.
+
+     It used to be the same tile at a fixed 64x30 all the way to the skirting,
+     which is a squashed tile rather than a receding one — every row the same
+     size, so the "floor" read as a second wall below the first and the door
+     stood on the seam between them. Nothing else in the frame can look like it
+     is standing IN a room while the room is two flat bands.
+
+     So: a real plane. rotateX about its near edge, with a perspective short
+     enough that the horizon lands inside the 26vh the floor gets. The tile is
+     62x45 rather than the old 64x30, because the rotation is what flattens it
+     now — 45 x cos(50deg) is 29 tall at the camera, which is the lozenge that
+     was there before. The near field is unchanged; everything behind it now
+     shrinks, which is the whole point.
+
+     50deg and a 48vh camera, together, are the whole geometry. A steeper tip
+     needs a much taller plane to reach the skirting before the horizon, and
+     the plane is already 3 screens wide — perspective narrows it as it goes
+     back, and it has to still reach both far corners once it has.
+
+     Blended for luminosity rather than laid on top: the tile is sky blue and
+     the corridor is warm, and a blue floor under a plaster wall read as the
+     app's own wall lying down. This keeps the tile's light and shade and takes
+     its colour from the floor underneath. */
+  .floor::before {
+    content: '';
+    position: absolute;
+    left: -100%;
+    right: -100%;
+    bottom: 0;
+    height: 104vh;
+    transform-origin: 50% 100%;
+    transform: perspective(48vh) rotateX(50deg);
+    background-color: var(--corridor-floor);
+    background-image: var(--wall);
+    background-size: 62px 45px;
+    background-blend-mode: luminosity;
+    /* The last stretch dissolves into the flat far field on .floor rather than
+       ending on an edge. Short, because the two are the same tile at the same
+       scale by then and there is nothing to hide. */
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 6%);
+    mask-image: linear-gradient(180deg, transparent 0%, #000 6%);
   }
 
   /* The light getting out under the door, on the floor in front of it. The
@@ -110,9 +160,11 @@
     display: block;
     position: absolute;
     left: 50%;
-    bottom: 0;
+    /* Starting at the threshold rather than at the bottom of the screen —
+       light comes out under the door, not out of the skirting board. */
+    bottom: 8vh;
     width: min(46vh, 470px);
-    height: 15vh;
+    height: 18vh;
     transform: translateX(-50%);
     background: radial-gradient(60% 100% at 50% 0%, var(--entrance-spill), transparent 72%);
     opacity: 0.4;
@@ -126,15 +178,28 @@
     height: 19vh;
   }
 
-  .floor::before {
+  /* Shade at the foot of the wall, over the tiles rather than under them —
+     hence ::after. This is where the receding plane fades out, so the two meet
+     in the dark and there is no line to see. */
+  .floor::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(180deg, rgba(10, 20, 30, 0.34), rgba(10, 20, 30, 0.04) 42%, transparent);
+    background: linear-gradient(
+      180deg,
+      rgba(10, 20, 30, 0.3) 0%,
+      rgba(10, 20, 30, 0.1) 13%,
+      rgba(10, 20, 30, 0.03) 38%,
+      transparent 68%
+    );
   }
 
+  /* The door's base lands just below where the wall meets the floor, which is
+     where a doorway in that wall would be. It was 12vh, which put the
+     threshold a seventh of the screen out into the room and made the whole
+     thing read as a slab propped against the wall rather than a hole in it. */
   .room {
-    padding-bottom: 12vh;
+    padding-bottom: 26vh;
   }
 }
 
@@ -161,16 +226,63 @@
   .doorway {
     position: relative;
     inset: auto;
-    height: min(74vh, 760px);
+    /* Shorter than it was, so there is wall above the head of the frame. A
+       door that runs to the top of the screen has nothing to be set into. */
+    height: min(64vh, 660px);
     /* A door is about 2m by 0.9m. Anything squarer stops reading as one. */
-    width: calc(min(74vh, 760px) * 0.46);
-    border-radius: 4px 4px 0 0;
-    /* Cast onto the floor it is standing on. */
-    filter: drop-shadow(0 18px 26px rgba(8, 18, 28, 0.45));
+    width: calc(min(64vh, 660px) * 0.46);
+    /* Square. An opening cut in a wall does not have rounded corners, and the
+       4px was enough to read as the edge of a panel. */
+    border-radius: 0;
+    /* Was a drop-shadow on all four sides, which is what an object floating in
+       front of a wall casts. A doorway casts almost nothing: a centimetre of
+       trim standing proud of plaster, and a contact wedge where the lining
+       meets the floor.
+
+       Both belong here rather than on .casing. This element is `overflow:
+       hidden`, which clips a child's outer shadow but never the element's own,
+       so the version of this that lived on the casing was drawing nothing. */
+    box-shadow:
+      0 2px 5px rgba(8, 18, 28, 0.26),
+      0 7px 16px -5px rgba(8, 18, 28, 0.5);
   }
 
+  /* The architrave, in trim rather than in the door's own colour.
+   *
+   * This is the change that puts the door in the wall. A frame painted the
+   * same as the slab reads as part of the slab — one object, standing there —
+   * where trim matching the skirting reads as joinery fixed to the wall, with
+   * the door inside it. The skirting now dies into it on both sides, which is
+   * what a skirting board does when it meets a door lining. */
   .doorway .casing {
-    border-radius: 4px 4px 0 0;
+    border-radius: 0;
+    /* A border rather than an inset ring, for one reason: a door lining has no
+       bottom member. The ring drew trim across the threshold too, and a
+       four-sided frame standing on a floor is a picture frame. Three sides and
+       an open bottom is a doorway. */
+    border: 14px solid var(--corridor-trim);
+    border-bottom: none;
+    /* The reveal — the thickness of the wall the door is set back into.
+     *
+     * This is the other half of putting the door in the wall, and it is why a
+     * flat frame around a flat slab still reads as a mat around a picture: in
+     * a picture everything is on one plane. Here the head of the lining throws
+     * down onto the top of the slab and the right-hand jamb throws across it,
+     * because the slab's own gradient is lit from the left and the reveal has
+     * to agree with it. Asymmetry is the tell; a shadow ringing all four sides
+     * evenly is a vignette, not a reveal.
+     *
+     * Inset shadows draw inside the PADDING box, so all of these land on the
+     * slab rather than on the 14px of trim. */
+    box-shadow:
+      /* The arris where the trim turns and steps back. */
+      inset 0 0 0 1px rgba(0, 0, 0, 0.34),
+      /* The head, throwing down. */
+      inset 0 20px 18px -14px rgba(10, 20, 30, 0.55),
+      /* The shaded jamb, and the lit one just catching. */
+      inset -15px 0 15px -11px rgba(10, 20, 30, 0.42),
+      inset 13px 0 13px -11px rgba(10, 20, 30, 0.2),
+      inset 0 0 26px 6px rgba(0, 0, 0, 0.14);
   }
 }
 
