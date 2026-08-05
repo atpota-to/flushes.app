@@ -133,3 +133,36 @@ export const PREFERENCES_NSID = 'im.flushing.preferences';
  * is signed out by us to make a feature we added work.
  */
 export const SCOPE = `atproto repo:${FLUSHING_NSID} repo:${REACTION_NSID} repo:${REPLY_NSID} repo:${FUNDRAISER_NSID} repo:${PREFERENCES_NSID}`;
+
+/**
+ * Does a granted scope string cover writes to `collection`?
+ *
+ * The point of this is to be able to ask the question *before* attempting the
+ * write. A session carries the grant it was issued, not the one `SCOPE`
+ * currently names, so a session older than the line above cannot write
+ * preferences — and the only way anybody found that out was by changing a
+ * setting and having the save fail. `OAuthSession.getTokenInfo()` reports the
+ * scope the authorization server actually issued, so the app can say so on
+ * arrival instead.
+ *
+ * Matching is per space-separated token, and a token counts if it is the bare
+ * `repo:<nsid>` or that followed by `?`. Both spellings exist: this client asks
+ * for the bare form, which grants all three actions, but the parameterised form
+ * (`repo:<nsid>?action=create`) is equally legal and is what an authorization
+ * server echoes back if it chooses to normalise differently. A prefix test
+ * without the `?` check would be wrong in the other direction — it would let
+ * `repo:im.flushing.right.nowhere` satisfy a query about
+ * `im.flushing.right.now`.
+ *
+ * A narrower grant than we asked for is reported honestly: an
+ * `?action=create`-only grant returns true here, because it is a grant on the
+ * collection, and this function answers "was this collection named", not "may
+ * every action be performed". The write path's own refusal handling is what
+ * catches the rest, and no atproto server issues partial action sets today.
+ */
+export function grantsCollection(granted: string, collection: string): boolean {
+  const prefix = `repo:${collection}`;
+  return granted
+    .split(/\s+/)
+    .some((token) => token === prefix || token.startsWith(`${prefix}?`));
+}

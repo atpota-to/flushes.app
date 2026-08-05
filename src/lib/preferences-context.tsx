@@ -261,6 +261,31 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
 
     void (async () => {
       try {
+        // Ask what this session is actually allowed to do before doing it.
+        //
+        // A session carries the grant it was issued, so every session older
+        // than the day `repo:im.flushing.preferences` joined SCOPE cannot write
+        // the record. Without this check the only way anybody discovered that
+        // was to change a setting and watch the save fail, which put the
+        // explanation after the mistake rather than before it. Asking costs one
+        // local read of the token the client is already holding.
+        //
+        // A failure here is not treated as "no grant": `getTokenInfo` can throw
+        // for reasons that have nothing to do with scope, and claiming somebody
+        // needs to reconnect when they do not is worse than finding out at the
+        // write, which still handles the refusal properly.
+        const { grantsCollection, PREFERENCES_NSID } = await import('./oauth/scopes');
+        try {
+          const { scope } = await session.getTokenInfo();
+          if (cancelled) return;
+          if (typeof scope === 'string' && !grantsCollection(scope, PREFERENCES_NSID)) {
+            setSyncState('upgrade');
+            return;
+          }
+        } catch (error) {
+          console.warn('Could not read the session scope:', error);
+        }
+
         const { readPreferences } = await import('./api-client');
         const remote = await readPreferences(session);
         if (cancelled) return;

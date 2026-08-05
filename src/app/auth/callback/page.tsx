@@ -18,17 +18,23 @@ import styles from './callback.module.css';
  */
 function CallbackHandler() {
   const router = useRouter();
-  const { session, isLoading } = useAuth();
+  const { session, isLoading, postSignInPath } = useAuth();
   const [error, setError] = useState<string | null>(null);
 
-  // Home, the moment there is a session. replace() rather than push(): the
-  // callback URL carries the OAuth response in its fragment and is not
-  // somewhere the back button should be able to return to.
+  // Home, the moment there is a session — unless whatever started the flow
+  // asked to come back somewhere, which is what /settings does when it sends
+  // somebody to widen an old grant. Landing them on the feed after that would
+  // make a one-tap fix into a fix plus a hunt for the page they were on.
+  //
+  // replace() rather than push(): the callback URL carries the OAuth response
+  // in its fragment and is not somewhere the back button should return to.
+  // `postSignInPath` is already checked to be a same-origin path in
+  // auth-context; see the note there for why that check exists.
   useEffect(() => {
     if (session && !isLoading) {
-      router.replace('/');
+      router.replace(postSignInPath ?? '/');
     }
-  }, [session, isLoading, router]);
+  }, [session, isLoading, postSignInPath, router]);
 
   // Handle cases where the OAuth flow fails
   useEffect(() => {

@@ -45,8 +45,8 @@ const SYNC_COPY: Record<SyncState, { tone: 'quiet' | 'good' | 'warn'; text: stri
   upgrade: {
     tone: 'warn',
     text:
-      'Saved in this browser. Syncing needs permission to write one more kind of record, ' +
-      'and permissions are only granted at sign-in. Sign out and back in to switch it on.',
+      'Saved in this browser. This session was granted its permissions before settings ' +
+      'existed, so it cannot write them to your account yet.',
   },
   error: {
     tone: 'warn',
@@ -57,11 +57,35 @@ const SYNC_COPY: Record<SyncState, { tone: 'quiet' | 'good' | 'warn'; text: stri
 };
 
 export default function SettingsPage() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, reauthorize } = useAuth();
   const { preferences, update, reset, syncState } = usePreferences();
   const [confirmingReset, setConfirmingReset] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
+  const [reconnectError, setReconnectError] = useState<string | null>(null);
 
   const sync = SYNC_COPY[isAuthenticated ? syncState : 'local'];
+
+  /**
+   * Send them to their own server to approve the wider grant, and come back.
+   *
+   * `reauthorize` resolves by navigating away, so the busy state it sets is
+   * never cleared on the way out; it is cleared only when the call rejects,
+   * which is the one path where this page is still on screen afterwards.
+   */
+  const reconnect = async () => {
+    setReconnecting(true);
+    setReconnectError(null);
+    try {
+      await reauthorize('/settings');
+    } catch (error) {
+      setReconnecting(false);
+      setReconnectError(
+        error instanceof Error && error.message
+          ? error.message
+          : 'Could not reach your server. Try again in a moment.',
+      );
+    }
+  };
 
   return (
     <div className={styles.container}>
@@ -72,9 +96,36 @@ export default function SettingsPage() {
         </p>
       </header>
 
-      <p className={`${styles.sync} ${styles[sync.tone]}`} role="status">
-        {sync.text}
-      </p>
+      <div className={`${styles.sync} ${styles[sync.tone]}`}>
+        <p role="status">{sync.text}</p>
+
+        {/* Only on the one state it fixes. A reconnect button standing beside a
+            sync line that says everything is fine is an invitation to re-run an
+            authorization for no reason. */}
+        {isAuthenticated && syncState === 'upgrade' && (
+          <div className={styles.syncAction}>
+            <button
+              type="button"
+              className={styles.reconnect}
+              data-sound="tap"
+              disabled={reconnecting}
+              onClick={() => void reconnect()}
+            >
+              {reconnecting ? 'Taking you there…' : 'Reconnect your account'}
+            </button>
+            <p className={styles.syncHint}>
+              Opens your server, asks it to approve one more kind of record, and brings
+              you back to this page. Your settings are kept either way.
+            </p>
+          </div>
+        )}
+
+        {reconnectError && (
+          <p className={styles.syncHint} role="alert">
+            {reconnectError}
+          </p>
+        )}
+      </div>
 
       <Section
         title="Appearance"

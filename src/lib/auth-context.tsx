@@ -9,8 +9,29 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   signIn: (handle: string) => Promise<void>;
+  /**
+   * Ask the user's own server to widen this session's grant, and come back.
+   *
+   * Not a sign-out followed by a sign-in, which is what the settings page used
+   * to have to tell people to do by hand. It is one authorization request for
+   * the account already signed in, named by DID, carrying the scope this build
+   * asks for. Two things follow from starting it without revoking anything
+   * first: somebody who changes their mind at their server's consent screen
+   * still has the session they arrived with, and the new grant simply replaces
+   * the old one under the same `sub` when they do not.
+   *
+   * Resolves by navigating away, so nothing after the await runs on success.
+   * Rejects if there is no session to widen.
+   */
+  reauthorize: (returnTo: string) => Promise<void>;
   signOut: () => Promise<void>;
   restoreSession: (did: string) => Promise<OAuthSession>;
+  /**
+   * Where to go once a sign-in completes, if the flow that started it asked to
+   * come back somewhere in particular. Null for an ordinary sign-in, which
+   * lands on the feed.
+   */
+  postSignInPath: string | null;
   // Legacy compatibility properties for existing code
   accessToken: string | null;
   refreshToken: string | null;
@@ -42,6 +63,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [handle, setHandle] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isClient, setIsClient] = useState(false);
+  const [postSignInPath, setPostSignInPath] = useState<string | null>(null);
 
   // Track if we're on the client side
   useEffect(() => {
@@ -78,6 +100,20 @@ export function AuthProvider({ children }: AuthProviderProps) {
         if (cancelled) return;
         if (result) {
           setSession(result.session);
+          // Only ever a path this app put there itself before redirecting, and
+          // it comes back out of the client's own local state store rather than
+          // off the returning URL. Validated all the same: this value ends up in
+          // router.replace(), and the one shape that must never reach it is
+          // something that navigates off-origin. `//evil.example` is a
+          // protocol-relative URL that a naive "starts with /" test would pass.
+          const returnTo = result.state;
+          setPostSignInPath(
+            typeof returnTo === 'string' &&
+              returnTo.startsWith('/') &&
+              !returnTo.startsWith('//')
+              ? returnTo
+              : null,
+          );
         }
       } catch (error) {
         console.error('Failed to initialize OAuth client:', error);
@@ -152,6 +188,31 @@ export function AuthProvider({ children }: AuthProviderProps) {
     // signIn resolves by navigating away, so nothing after this runs.
   };
 
+  /**
+   * Re-run authorization for the account already signed in.
+   *
+   * By DID rather than by `handle`: the resolver checks `isAtprotoDid` first
+   * and skips handle resolution entirely, and the handle here is a claim
+   * resolved a round trip after sign-in that can be null or stale. The DID is
+   * the account.
+   *
+   * Nothing is revoked first. A session that is never replaced is better than
+   * no session at all, which is what a sign-out would leave anybody who
+   * abandoned the consent screen.
+   */
+  const handleReauthorize = async (returnTo: string) => {
+    if (!isClient) {
+      throw new Error('Reauthorize can only be called on the client side');
+    }
+    if (!did) {
+      throw new Error('There is no session to reauthorize');
+    }
+
+    const { signIn } = await import('./oauth/client');
+    await signIn(did, { returnTo });
+    // Resolves by navigating away, so nothing after this runs.
+  };
+
   const handleSignOut = async () => {
     if (!isClient) {
       throw new Error('Sign out can only be called on the client side');
@@ -190,8 +251,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
     isAuthenticated: !!session,
     isLoading: isLoading || !isClient, // Keep loading until client-side hydration
     signIn: handleSignIn,
+    reauthorize: handleReauthorize,
     signOut: handleSignOut,
     restoreSession: handleRestoreSession,
+    postSignInPath,
     // Legacy compatibility - provide basic properties
     accessToken: session ? 'available' : null, // Session manages tokens internally
     refreshToken: session ? 'available' : null, // Session manages tokens internally

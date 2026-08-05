@@ -173,10 +173,26 @@ export async function initializeOAuthClient() {
 /**
  * Begin the OAuth flow. Resolves by navigating away to the user's PDS, so
  * nothing after the await runs on success.
+ *
+ * `input` is a handle, a DID, or a PDS URL. The resolver branches on
+ * `isAtprotoDid` before it tries anything else, so handing it the `sub` of a
+ * session already in hand skips handle resolution entirely — which is what the
+ * re-authorization path in /settings does, since it knows exactly whose grant
+ * it is trying to widen and a handle is a claim that can have moved since.
+ *
+ * `returnTo` is carried through the redirect as the OAuth request's app state:
+ * the client stores it locally against the state nonce before navigating and
+ * hands it back from `init()` on the way in. It never travels through the
+ * authorization server, and it is not read from the returning URL, so it is
+ * this app's own value coming back rather than anything a redirect could
+ * supply. The callback screen still validates it before navigating; see there.
  */
-export async function signIn(input: string) {
+export async function signIn(input: string, options?: { returnTo?: string }) {
   const c = await getOauthClient();
-  await c.signIn(input, { scope: SCOPE });
+  await c.signIn(input, {
+    scope: SCOPE,
+    ...(options?.returnTo ? { state: options.returnTo } : {}),
+  });
 }
 
 export async function restoreSession(did: string) {
