@@ -312,6 +312,256 @@
 }
 
 /* ==========================================================================
+   Continue as
+
+   The accounts this browser has signed in as, above the field they would
+   otherwise have to retype into. Sits at the top of the sign-in face because
+   it is the fast path for the person it applies to, and is absent entirely for
+   everybody else — a first visit sees exactly the card it saw before.
+   ========================================================================== */
+.accounts {
+  margin-bottom: var(--space-5);
+  animation: var(--kf-spring-up) var(--dur-3) var(--spring-soft) both;
+}
+
+/* Sized and centred like .label, which is the other thing on this face that
+   names the control under it. It is an h2 rather than a label because the rows
+   are not a form control, and it must not out-shout the h1 on the card. */
+.accountsHeading {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--ink);
+}
+
+.accountList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* The row is two controls, not one: the account, and the ✕ that forgets it.
+   Nesting them would be invalid markup and would also put a destructive target
+   inside the one everybody is aiming at. */
+.accountRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Same plate as .hostItem, one line shorter — an avatar and a handle rather
+   than a name, an address and a region. Inflated rather than recessed, for the
+   same reason: the field is somewhere to put something, and this is a thing to
+   press. --sheen rather than the --cap globals gives a <button>, because a cap
+   is a dome drawn for pills and this is a flat plate. */
+.accountItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: 1;
+  min-width: 0;
+  min-height: 56px;
+  /* Tighter inline padding than .hostItem, and the reason is the handle: at
+     360px, with the ✕ beside it, a row padded to --space-4 has 116px of text
+     column and `@alice.bsky.social` wants 141. Every few pixels here is a
+     couple of characters that do not have to become an ellipsis. */
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-lg);
+  background-color: var(--sky-softer);
+  background-image: var(--sheen);
+  color: var(--ink);
+  text-align: left;
+  box-shadow: var(--sh-2);
+  animation: var(--kf-squish-in) var(--dur-3) var(--spring-soft) backwards;
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring),
+    background-color var(--dur-2) var(--ease-out);
+}
+
+/* Staggered arrival, same cadence as the host list. Five is the cap the store
+   enforces, so there is no sixth rule to write. */
+.accountList li:nth-child(2) .accountItem { animation-delay: 45ms; }
+.accountList li:nth-child(3) .accountItem { animation-delay: 90ms; }
+.accountList li:nth-child(4) .accountItem { animation-delay: 135ms; }
+.accountList li:nth-child(5) .accountItem { animation-delay: 180ms; }
+
+/* The :not(:disabled) is load-bearing here exactly as it is on .hostItem: a
+   bare .accountItem:hover ties globals' button:hover:not(:disabled) on class
+   count and loses on the type selector, so the row would repaint sky blue. */
+.accountItem:hover:not(:disabled) {
+  background-color: var(--sky-soft);
+  transform: translateY(-2px);
+  box-shadow: var(--sh-3);
+}
+
+.accountItem:active:not(:disabled) {
+  transform: translateY(var(--squish));
+  box-shadow: var(--sh-press);
+}
+
+.accountItem:disabled {
+  background-color: var(--sky-softer);
+  color: var(--ink-3);
+  box-shadow: var(--sh-1);
+  cursor: progress;
+}
+
+/* 36px, the size the typeahead draws a face at. The two lists are the same
+   kind of object — an account with a handle, one tap from being chosen — and
+   sizing them alike is worth more than the four pixels of presence, which the
+   text column needs more than the avatar does. */
+.accountAvatar {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-pill);
+  object-fit: cover;
+  flex-shrink: 0;
+  box-shadow: var(--halo);
+}
+
+/* Candy fills cycled by position, the same treatment the suggestion list and
+   the host icons get. Stands in until the directory answers with a face, and
+   stands in permanently for an account it has never indexed — which is every
+   account on a PDS Bluesky does not crawl. It carries no text, which is the
+   only reason these hues are allowed. */
+.accountAvatarPlaceholder {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-pill);
+  background-color: var(--grape);
+  flex-shrink: 0;
+  box-shadow: var(--halo);
+}
+
+.accountList li:nth-child(4n + 1) .accountAvatarPlaceholder { background-color: var(--gum); }
+.accountList li:nth-child(4n + 2) .accountAvatarPlaceholder { background-color: var(--mint); }
+.accountList li:nth-child(4n + 3) .accountAvatarPlaceholder { background-color: var(--lemon); }
+
+/* --sky-text is 5.39:1 on the panel; the logo blue itself would be 2.42:1.
+   Sized like .suggestionHandle and bolder, because here it is the label of the
+   thing being pressed: --text-base fits fewer characters than the common
+   `name.bsky.social` needs on a narrow phone, and a handle that reads
+   `@alice.bsky.s…` on the row you are about to trust is a worse trade than two
+   points of type. Truncated rather than wrapped — the distinguishing end of a
+   handle is the front, and a wrapping row would change height per account. */
+.accountHandle {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--sky-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.accountItem:disabled .accountHandle {
+  color: var(--ink-3);
+}
+
+/* Narrower than .hostChevron and holding a smaller glyph, for the same reason
+   the padding is tighter: this column is competing with the handle. */
+.accountChevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 20px;
+  color: var(--sky-text);
+}
+
+.accountItem:disabled .accountChevron {
+  color: var(--ink-3);
+}
+
+/* Quiet by default and never a plate: this is the one control on the card that
+   takes something away, and it must not read as a second thing to press on
+   every row. It only picks up the warning colour once it is aimed at. Square
+   rather than a pill so a 44px target does not look like a button. */
+.forgetButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: var(--r-md);
+  background-color: transparent;
+  background-image: none;
+  color: var(--ink-3);
+  box-shadow: none;
+  transition:
+    transform var(--dur-1) var(--spring),
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+.forgetButton:hover:not(:disabled),
+.forgetButton:focus-visible {
+  background-color: var(--bad-soft);
+  color: var(--bad);
+}
+
+.forgetButton:active:not(:disabled) {
+  transform: scale(0.88);
+}
+
+.forgetButton:disabled {
+  background-color: transparent;
+  color: var(--ink-3);
+  opacity: 0.5;
+}
+
+/* Announced, and drawn only when there is something to draw — the same
+   treatment .chooserStatus gets on the other face. */
+.accountsStatus {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--sky-text);
+}
+
+.accountsStatus:not(:empty) {
+  margin-top: var(--space-3);
+}
+
+/* Where the list lives and how to be rid of it. Smaller than .hint and quieter
+   than the rows, because it is a fact about the shortcut rather than a step in
+   signing in. */
+.accountsNote {
+  margin: var(--space-3) 0 0;
+  padding-inline: var(--space-3);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: pretty;
+  color: var(--ink-3);
+}
+
+/* One word and a lot of air. Rule 2 rules out the hairline-through-the-middle
+   version, and it turns out not to be needed: the rows are plates and the
+   field below is a well, so the two halves already look like different
+   things. */
+.divider {
+  margin: var(--space-5) 0 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: center;
+  color: var(--ink-3);
+}
+
+/* ==========================================================================
    Get an account
 
    The card's other face. It takes the same slot as .form, so everything here
@@ -696,6 +946,9 @@
 @media (prefers-reduced-motion: reduce) {
   .backButton:active:not(:disabled),
   .altButton:active:not(:disabled),
+  .accountItem:hover:not(:disabled),
+  .accountItem:active:not(:disabled),
+  .forgetButton:active:not(:disabled),
   .hostItem:hover:not(:disabled),
   .hostItem:active:not(:disabled),
   .suggestion:hover,
