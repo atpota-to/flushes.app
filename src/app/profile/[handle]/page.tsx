@@ -389,8 +389,10 @@ export default function ProfilePage() {
     handleUpdate: handleUpdateFlush,
     handleDelete: handleDeleteFlush,
   } = useFlushActions({
+    // One list on this surface, so the state setter's own functional form is
+    // the whole of the update.
+    updateEntries: setEntries,
     session,
-    setEntries,
     // This surface shows its own total, so it has to follow the deletion.
     onDeleted: () => setTotalCount((n) => Math.max(0, n - 1)),
   });

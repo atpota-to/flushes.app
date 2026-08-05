@@ -128,6 +128,22 @@ function insertReply(list: readonly HydratedReply[], reply: HydratedReply): Hydr
 }
 
 /**
+ * The author's handle when there is one worth printing, or null.
+ *
+ * Two kinds of row arrive without one. The firehose worker denormalises
+ * `handle` onto the indexed row and writes 'unknown' when it could not resolve
+ * one, and `toFlushEntry` passes that through. A flush this tab has just
+ * written falls back to the author's DID when the viewer's own handle has not
+ * resolved yet — see `handlePost`. Neither is a name, and neither is a profile
+ * address, so both are treated as absent.
+ */
+function printableHandle(entry: FlushEntry): string | null {
+  const handle = entry.authorHandle;
+  if (!handle || handle === 'unknown' || handle.startsWith('did:')) return null;
+  return handle;
+}
+
+/**
  * The drawer trigger's accessible name.
  *
  * The trigger is the whole row and carries no visible text of its own, so it
@@ -140,10 +156,8 @@ function insertReply(list: readonly HydratedReply[], reply: HydratedReply): Hydr
  * a name that changes with it is announced as a second, contradictory answer.
  */
 function engagementLabel(entry: FlushEntry, reactions: number, replies: number): string {
-  const whose =
-    entry.authorHandle && entry.authorHandle !== 'unknown'
-      ? `@${entry.authorHandle}’s flush`
-      : 'this flush';
+  const handle = printableHandle(entry);
+  const whose = handle ? `@${handle}’s flush` : 'this flush';
 
   const parts: string[] = [];
   if (reactions > 0) {
@@ -161,17 +175,20 @@ function engagementLabel(entry: FlushEntry, reactions: number, replies: number):
  * Where a flush lives, or null when it cannot be linked to.
  *
  * The permalink is `/flush/<handle>/<rkey>`, so it needs both a parseable
- * at:// URI and a handle. The feed's own rows can be missing the second: the
- * firehose worker denormalises `handle` onto the row and writes 'unknown' when
- * it could not resolve one, and `toFlushEntry` passes that through. Linking to
- * `/flush/unknown/<rkey>` would be a guaranteed 404, so those rows keep a plain
- * timestamp.
+ * at:// URI and a handle. Linking to `/flush/unknown/<rkey>` would be a
+ * guaranteed 404, so a row without one keeps a plain timestamp.
+ *
+ * Deliberately not gated on whether the index has the flush yet: the permalink
+ * page reads the record straight from the author's PDS when the firehose
+ * consumer has not caught up, which is exactly the case a flush written a
+ * second ago is in.
  */
 function permalinkFor(entry: FlushEntry): string | null {
   const parsed = parseAtUri(entry.uri);
   if (!parsed || parsed.collection !== FLUSHING_NSID) return null;
-  if (!entry.authorHandle || entry.authorHandle === 'unknown') return null;
-  return `/flush/${encodeURIComponent(entry.authorHandle)}/${encodeURIComponent(parsed.rkey)}`;
+  const handle = printableHandle(entry);
+  if (!handle) return null;
+  return `/flush/${encodeURIComponent(handle)}/${encodeURIComponent(parsed.rkey)}`;
 }
 
 /**
@@ -182,9 +199,7 @@ function permalinkFor(entry: FlushEntry): string | null {
  * leading "is " is dropped for handles that already end in it.
  */
 function displayText(entry: FlushEntry): string {
-  const handleEndsWithIs = Boolean(
-    entry.authorHandle && entry.authorHandle.endsWith('.is'),
-  );
+  const handleEndsWithIs = Boolean(printableHandle(entry)?.endsWith('.is'));
 
   if (!entry.text) {
     return handleEndsWithIs ? 'flushing' : 'is flushing';
@@ -249,8 +264,8 @@ function timeOf(iso: string): number {
  *
  * Optimistic rows are held at the head untouched. They are pinned to the top of
  * the feed by `visibleEntries` regardless of their timestamps — a flush you just
- * wrote belongs at the top while it is still "Posting…" — and merging by time
- * would drop a donation above one.
+ * wrote belongs at the top until the index returns it in its proper place — and
+ * merging by time would drop a donation above one.
  *
  * Donations older than the oldest loaded flush are dropped rather than parked at
  * the bottom. The list only holds the newest handful of donations, so an old one
@@ -309,7 +324,15 @@ function mergeFeedRows(
 }
 
 export default function Home() {
-  const { isAuthenticated, isLoading: authLoading, session } = useAuth();
+  const {
+    isAuthenticated,
+    isLoading: authLoading,
+    session,
+    // Resolved once by the auth context. A flush written here is stamped with
+    // it so the row that goes up carries the same identity the indexed copy
+    // will arrive with, rather than standing in for it with "You".
+    handle: viewerHandle,
+  } = useAuth();
   const did = session?.sub;
 
   // The composer is a dialog, so all it needs from the page is whether it is
@@ -371,11 +394,26 @@ export default function Home() {
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Flushes this tab has written but the feed API has not returned yet. They
-  // render immediately at reduced opacity and are reconciled by uri on the next
-  // fetch, which is why rows are keyed by uri: the optimistic row and the
-  // confirmed row share one, so React updates in place instead of unmounting
-  // one row and mounting another that looks identical.
+  /**
+   * Flushes this tab has written but the feed API has not returned yet.
+   *
+   * A separate list rather than a prepend into `entries`, because a refresh
+   * replaces `entries` wholesale with what the index knows — which for the few
+   * seconds after writing a flush does not include it, so the row would appear,
+   * then vanish, then come back.
+   *
+   * Rows are keyed by uri, so the optimistic row and the confirmed row share a
+   * key and React updates in place instead of unmounting one row and mounting
+   * another that looks identical. They look identical on purpose: the record
+   * exists on the author's PDS before any of this runs — `handlePost` only adds
+   * the row once the write has come back — so the row is not a guess, and the
+   * only thing still catching up is our own index. These rows used to be drawn
+   * recessed and captioned "Posting…", which said "not yet real" about a flush
+   * that was already real and left the author reading "You" until a refresh.
+   * What they do NOT have is anything derived from the index: the reaction
+   * counts and the ordinal behind the milestone sticker are skipped until the
+   * row is confirmed, because the index has no answer for them yet.
+   */
   const [pendingEntries, setPendingEntries] = useState<FlushEntry[]>([]);
   const [newEntryUris, setNewEntryUris] = useState<Set<string>>(new Set());
   /**
@@ -407,6 +445,65 @@ export default function Home() {
   // Whether the placeholder rows have already been handed over to real ones.
   const revealedRef = useRef(false);
 
+  /**
+   * Every flush this tab has written, by uri, for as long as the page is open.
+   *
+   * A write comes back down Jetstream a second or two later like anyone else's,
+   * and without this the row you just posted re-announces itself: it re-runs
+   * the droplet, wears the arrival halo a second time and plays the drip, all
+   * for a flush that has been sitting at the top of the feed since you wrote
+   * it. The refresh path already declined to highlight our own rows; the stream
+   * path did not.
+   *
+   * A ref rather than derived from `pendingEntries`, because the row is removed
+   * from that list at the moment the stream confirms it — which is the exact
+   * moment this needs to be answered — and because it must stay true for the
+   * rest of the session in case the same uri is replayed on a reconnect.
+   */
+  const ownWrites = useRef<Set<string>>(new Set());
+
+  /**
+   * Mark a row as having just landed: the arrival halo for four seconds, and
+   * the droplet for the length of its animation.
+   *
+   * Shared by the two ways a row can appear under someone who is looking at the
+   * feed — a live arrival, and a flush written in this tab. The drip sound is
+   * not in here: the composer plays the flush itself on release, and a drop
+   * landing on top of it is one sound too many for a single action.
+   */
+  const flagArrival = useCallback((uri: string) => {
+    setNewEntryUris((current) => {
+      const next = new Set(current);
+      next.add(uri);
+      return next;
+    });
+    // Cleared once the animation is over rather than left on the row: the class
+    // is what starts it, so a row still wearing it would replay the landing on
+    // the next render that touched the list.
+    setDropletUris((current) => {
+      const next = new Set(current);
+      next.add(uri);
+      return next;
+    });
+    setTimeout(() => {
+      setDropletUris((current) => {
+        if (!current.has(uri)) return current;
+        const next = new Set(current);
+        next.delete(uri);
+        return next;
+      });
+    }, DROPLET_MS);
+    // Let the highlight fade rather than pinning it forever.
+    setTimeout(() => {
+      setNewEntryUris((current) => {
+        if (!current.has(uri)) return current;
+        const next = new Set(current);
+        next.delete(uri);
+        return next;
+      });
+    }, 4000);
+  }, []);
+
   // Live flushes. The feed used to be a Refresh button and a cachebuster; this
   // is the same stream the firehose worker consumes, opened in the visitor's
   // own browser so it costs the deployment nothing. The HTTP fetch below still
@@ -436,43 +533,19 @@ export default function Home() {
         // after the server stopped doing it.
         current.some((e) => e.uri === entry.uri) ? current : insertByRecency(current, entry),
       );
-      setNewEntryUris((current) => {
-        const next = new Set(current);
-        next.add(entry.uri);
-        return next;
-      });
-      // Falls in as a drop. Cleared once the animation is over rather than
-      // left on the row: the class is what starts it, so a row still wearing
-      // it would replay the landing on the next render that touched the list.
-      setDropletUris((current) => {
-        const next = new Set(current);
-        next.add(entry.uri);
-        return next;
-      });
-      setTimeout(() => {
-        setDropletUris((current) => {
-          if (!current.has(entry.uri)) return current;
-          const next = new Set(current);
-          next.delete(entry.uri);
-          return next;
-        });
-      }, DROPLET_MS);
+
+      // Our own flush has already landed — `handlePost` put it on screen and
+      // ran the arrival then. Everything below announces a row as new, and
+      // announcing this one again reads as having posted twice.
+      if (ownWrites.current.has(entry.uri)) return;
+
+      flagArrival(entry.uri);
 
       const now = Date.now();
       if (now - lastDripAt.current > DRIP_THROTTLE_MS) {
         lastDripAt.current = now;
         playSound('drop');
       }
-
-      // Let the highlight fade rather than pinning it forever.
-      setTimeout(() => {
-        setNewEntryUris((current) => {
-          if (!current.has(entry.uri)) return current;
-          const next = new Set(current);
-          next.delete(entry.uri);
-          return next;
-        });
-      }, 4000);
     },
     onUpdate: (uri, text, emoji) => {
       setEntries((current) =>
@@ -485,6 +558,24 @@ export default function Home() {
     },
   });
 
+  /**
+   * Apply an edit or a delete to every list this page holds flushes in.
+   *
+   * Both of them, because the pencil is live on a flush the moment it is
+   * written and a flush written a moment ago lives in `pendingEntries`. Given
+   * only `setEntries`, deleting one removed it from a list it was not in and
+   * left the row on screen, still showing text that no longer existed in the
+   * repo. A uri appears in at most one of the two, so running the transform
+   * over both is a no-op on whichever does not hold it.
+   */
+  const updateEntries = useCallback(
+    (transform: (list: FlushEntry[]) => FlushEntry[]) => {
+      setEntries(transform);
+      setPendingEntries(transform);
+    },
+    [],
+  );
+
   const {
     editingFlush,
     setEditingFlush,
@@ -492,7 +583,7 @@ export default function Home() {
     actionSuccess,
     handleUpdate: handleUpdateFlush,
     handleDelete: handleDeleteFlush,
-  } = useFlushActions({ session, setEntries });
+  } = useFlushActions({ session, updateEntries });
 
   // The /api/bluesky/stats seed that used to run here is gone with the
   // masthead counter it fed: one fetch on every home page view, for a number
@@ -532,6 +623,26 @@ export default function Home() {
     return () => feedRequest.current?.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /**
+   * Put the viewer's handle on a row they wrote before it had resolved.
+   *
+   * The lookup runs on page load and a flush cannot be written until somebody
+   * has typed one, so a row normally has the handle from the moment it exists.
+   * This covers the narrow case where it does not — a very fast first flush, or
+   * a slow identity lookup — by filling it in when the answer lands, rather than
+   * leaving that row labelled "You" until the index returns it.
+   */
+  useEffect(() => {
+    if (!viewerHandle || !did) return;
+    setPendingEntries((current) => {
+      if (!current.some((entry) => entry.authorDid === did && entry.authorHandle !== viewerHandle))
+        return current;
+      return current.map((entry) =>
+        entry.authorDid === did ? { ...entry, authorHandle: viewerHandle } : entry,
+      );
+    });
+  }, [viewerHandle, did]);
 
   // The list as rendered: optimistic rows first, then the server's, minus any
   // optimistic row the server has since confirmed, minus anything wearing an
@@ -588,8 +699,11 @@ export default function Home() {
    *
    * The first confirmed flush in the list, by uri rather than by index, so a
    * live arrival prepending itself does not hand the demonstration to a
-   * different row halfway through it. Donations are not swipeable and
-   * optimistic rows have no record to react to, so neither can be it.
+   * different row halfway through it. Donations are not swipeable, so they
+   * cannot be it. Nor can a flush this tab has just written — that row is
+   * reactable like any other now, but it appears behind a composer that is
+   * still closing over it, and a demonstration that runs once per device should
+   * not be spent under a sheet.
    */
   const hintUri = useMemo(() => {
     for (const row of feedRows) {
@@ -1025,7 +1139,12 @@ export default function Home() {
    * the reader tapped Close would flash blank on the way down.
    */
   const sheetUri = openUri ?? closingUri;
-  const sheetEntry = sheetUri ? entries.find((entry) => entry.uri === sheetUri) ?? null : null;
+  // Searched over the rendered list rather than over `entries`, because a flush
+  // written in this tab is openable before the index has returned it and is not
+  // in `entries` yet — the sheet came up titled "Flush" with nothing in it.
+  const sheetEntry = sheetUri
+    ? visibleEntries.find(({ entry }) => entry.uri === sheetUri)?.entry ?? null
+    : null;
 
   const toggleDrawer = (uri: string) => {
     const opening = openUri !== uri;
@@ -1250,16 +1369,20 @@ export default function Home() {
       throw new Error(`Couldn\u2019t post that flush: ${errorMessage(err)}`);
     }
 
-    // createPost hands back the created record's uri and cid, which is
-    // everything a feed row needs except the handle — and pending rows are
-    // labelled "You" rather than linking to a profile, so the handle here is
-    // only a placeholder until the real row arrives.
+    // createPost hands back the created record's uri and cid, and the handle is
+    // the one the auth context resolved for this session — so the row carries
+    // everything a feed row needs, is drawn like every other row, and is
+    // indistinguishable from the indexed copy that replaces it. The two
+    // fallbacks are for a lookup that has not landed: a handle off an earlier
+    // flush of the viewer's own, then the bare DID, which reads as "You" rather
+    // than being printed. See `printableHandle`.
     const optimistic: FlushEntry = {
       id: result.data.uri,
       uri: result.data.uri,
       cid: result.data.cid,
       authorDid: session.sub,
       authorHandle:
+        viewerHandle ??
         entries.find((entry) => entry.authorDid === session.sub)?.authorHandle ??
         session.sub,
       text: formattedText,
@@ -1267,11 +1390,23 @@ export default function Home() {
       createdAt,
     };
 
+    // Written down before the row goes up, so the copy of this flush that comes
+    // back down Jetstream in a second or two is recognised as already-landed
+    // rather than announced as an arrival.
+    ownWrites.current.add(optimistic.uri);
+
     // No success banner and no timers. The row is the confirmation: the dialog
     // closes as soon as this resolves and the flush is already on screen behind
     // it, where the old flow showed a banner, waited 2s, then waited another
     // 500ms and replaced the whole feed with a spinner.
     setPendingEntries((current) => [optimistic, ...current]);
+
+    // And it lands the way any other flush lands. The row is drawn the instant
+    // this resolves — under a composer that takes a moment to close — so
+    // without the halo the sheet would slide away from a feed that looked
+    // exactly as it did before, with the new row simply *there*. The halo runs
+    // for four seconds, which outlasts the close.
+    flagArrival(optimistic.uri);
 
     // Post-action, and only ever here: this is the moment somebody has just
     // done the thing the site is for, which is the one place an ask is worth
@@ -1620,12 +1755,19 @@ export default function Home() {
                       );
                     }
 
-                    const { entry, pending } = row;
+                    // `pending` is now only about the index: the record itself
+                    // exists on the author's PDS either way, so nothing below
+                    // holds a control back on it. What it does gate is the two
+                    // things the index is the only source of — the reaction
+                    // counts and the ordinal behind the milestone sticker — and
+                    // those are simply absent until it has them.
+                    const { entry } = row;
 
                     // All of this is a lookup in a map the batch effects above
                     // filled. Nothing here fetches.
                     const relative = formatRelativeTime(entry.createdAt);
-                    const permalink = pending ? null : permalinkFor(entry);
+                    const permalink = permalinkFor(entry);
+                    const handle = printableHandle(entry);
                     // null is "not counted yet", which is what the drawer's
                     // ReactionBar renders a placeholder for, and what keeps the
                     // at-rest line below silent rather than printing a nought
@@ -1669,20 +1811,18 @@ export default function Home() {
                     // them a square, right hands them a plunger. A shortcut to
                     // the reaction bar in the sheet rather than a replacement —
                     // the bar is still the only route a keyboard can take, and
-                    // nothing this adds is in the accessibility tree. Inert
-                    // while signed out or while the record is still being
-                    // written, because there is nothing to react to yet.
+                    // nothing this adds is in the accessibility tree. Inert only
+                    // while signed out: a reaction is a record pointing at this
+                    // flush's uri and cid, both of which exist from the moment
+                    // the write comes back.
                     return (
                       <SwipeToReact
                         key={entry.uri}
-                        busy={pending}
-                        disabled={!isAuthenticated || pending}
+                        disabled={!isAuthenticated}
                         currentEmoji={myReactions[entry.uri]?.emoji ?? null}
-                        // Only the topmost real flush ever demonstrates the
-                        // gesture, and only once per device — SwipeToReact owns
-                        // the "once" and every other condition. A donation row
-                        // is not swipeable and an optimistic one has no record
-                        // to react to, so neither is eligible.
+                        // Only one row ever demonstrates the gesture, and only
+                        // once per device — SwipeToReact owns the "once" and
+                        // every other condition. See `hintUri` for which row.
                         hint={entry.uri === hintUri}
                         onReact={(emoji) => handleReact(entry, emoji)}
                         onUnreact={() => handleUnreact(entry)}
@@ -1691,8 +1831,6 @@ export default function Home() {
                         } ${milestone ? styles.milestoneItem : ''} ${
                           newEntryUris.has(entry.uri) ? styles.newFeedItem : ''
                         } ${dropletUris.has(entry.uri) ? styles.dropletItem : ''} ${
-                          pending ? styles.pendingItem : ''
-                        } ${
                           isOpen ? styles.openItem : ''
                         }`}
                       >
@@ -1733,45 +1871,51 @@ export default function Home() {
                               It is stretched over the head of the card by a
                               pseudo-element's worth of absolute positioning, so
                               the handle, the timestamp and the edit control can
-                              sit on top of it and keep their own targets.
-                              Optimistic rows get none of it — there is nothing
-                              to react to until the record exists. */}
-                          {!pending && (
-                            <button
-                              type="button"
-                              className={styles.rowToggle}
-                              // aria-haspopup rather than aria-controls: what
-                              // this opens is a modal sheet in the top layer,
-                              // not a region inside the row, and there is no id
-                              // in this subtree for aria-controls to point at.
-                              // aria-expanded still carries whether it is up.
-                              aria-haspopup="dialog"
-                              aria-expanded={isOpen}
-                              onClick={() => toggleDrawer(entry.uri)}
-                            >
-                              <span className={styles.visuallyHidden}>
-                                {engagementLabel(entry, reactions, replies)}
-                              </span>
-                            </button>
-                          )}
+                              sit on top of it and keep their own targets. */}
+                          <button
+                            type="button"
+                            className={styles.rowToggle}
+                            // aria-haspopup rather than aria-controls: what
+                            // this opens is a modal sheet in the top layer,
+                            // not a region inside the row, and there is no id
+                            // in this subtree for aria-controls to point at.
+                            // aria-expanded still carries whether it is up.
+                            aria-haspopup="dialog"
+                            aria-expanded={isOpen}
+                            onClick={() => toggleDrawer(entry.uri)}
+                          >
+                            <span className={styles.visuallyHidden}>
+                              {engagementLabel(entry, reactions, replies)}
+                            </span>
+                          </button>
 
                           <div className={styles.content}>
                             <div className={styles.contentLeft}>
                               <span className={styles.emoji} data-tone={toneFor(entry.uri)}>
                                 {entry.emoji}
                               </span>
-                              {pending ? (
-                                // No handle is available for a record this tab just
-                                // wrote, and linking to a profile that does not list
-                                // it yet would be a dead end.
-                                <span className={styles.authorSelf}>You</span>
-                              ) : (
+                              {handle ? (
                                 <Link
-                                  href={`/profile/${entry.authorHandle}`}
+                                  href={`/profile/${handle}`}
                                   className={styles.authorLink}
                                 >
-                                  @{entry.authorHandle}
+                                  @{handle}
                                 </Link>
+                              ) : (
+                                // Nothing nameable: either the worker could not
+                                // resolve this author and wrote 'unknown', or
+                                // the viewer's own handle has not landed yet on
+                                // a flush they wrote a second ago. Their own row
+                                // says "You", which is true and is a name;
+                                // anyone else's prints what the row carries.
+                                // Not a link either way — /profile/unknown is
+                                // the same guaranteed 404 that keeps these rows
+                                // off a permalink, see `permalinkFor`.
+                                <span className={styles.authorSelf}>
+                                  {isOwnFlush(entry.authorDid)
+                                    ? 'You'
+                                    : `@${entry.authorHandle || 'unknown'}`}
+                                </span>
                               )}
                               <span className={styles.text}>{displayText(entry)}</span>
                             </div>
@@ -1786,9 +1930,7 @@ export default function Home() {
                                   left: handle beside time, flush beside counts,
                                   in height the row was already spending. */}
                               <div className={styles.meta}>
-                                {pending ? (
-                                  <span className={styles.pendingLabel}>Posting...</span>
-                                ) : permalink ? (
+                                {permalink ? (
                                   // The timestamp is the way in to the flush's own
                                   // page. Its own label rather than the bare "4m
                                   // ago" the eye reads: a link announced as a
@@ -1811,14 +1953,14 @@ export default function Home() {
                                     quiet thing in the card. aria-hidden because
                                     the drawer trigger's name already carries the
                                     numbers, in more detail than this line. */}
-                                {!pending && engagement > 0 && (
+                                {engagement > 0 && (
                                   <span className={styles.counts} aria-hidden="true">
                                     {engagement.toLocaleString('en-US')}{' '}
                                     {engagement === 1 ? 'reaction' : 'reactions'}
                                   </span>
                                 )}
                               </div>
-                              {!pending && isOwnFlush(entry.authorDid) && isAuthenticated && (
+                              {isOwnFlush(entry.authorDid) && isAuthenticated && (
                                 <button
                                   className={styles.editButton}
                                   onClick={() => setEditingFlush(entry)}

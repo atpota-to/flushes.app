@@ -12,7 +12,6 @@ import SoundToggle from './SoundToggle';
 import FundraiserBar from './FundraiserBar';
 import { useAuth } from '@/lib/auth-context';
 import { blowBubbles } from '@/lib/soap';
-import { isAbortError } from '@/lib/fetch-json';
 import { ADMIN_DID, ASK_CTA, TRANS_FLAG } from '@/lib/fundraiser';
 
 /** The fixed destinations, in bar order. Profile is appended when signed in. */
@@ -25,8 +24,11 @@ const DESTINATIONS = [
 
 export default function NavigationBar() {
   const pathname = usePathname();
-  const { isAuthenticated, signOut, session } = useAuth();
-  const [handle, setHandle] = useState<string | null>(null);
+  // The handle is resolved once by the auth context and read here, rather than
+  // fetched again per surface: the feed needs the same answer the moment a
+  // flush is written, and two lookups of the same DID would drift apart on a
+  // handle change.
+  const { isAuthenticated, signOut, session, handle } = useAuth();
 
   // Destinations, search, theme and auth are more than one line can hold on a
   // phone — laid out flat they wrapped the bar to two crowded rows. Below
@@ -39,43 +41,6 @@ export default function NavigationBar() {
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   const panelId = useId();
-
-  // Fetch user's handle when authenticated
-  useEffect(() => {
-    if (!isAuthenticated || !session?.sub || handle) return;
-    const controller = new AbortController();
-    fetchUserHandle(session.sub, controller.signal);
-    return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated, session?.sub, handle]);
-
-  // Resolve the signed-in DID to a handle for display.
-  //
-  // /api/bluesky/profile does the resolution server-side and verifies the
-  // handle points back at this DID before returning it. Reading the DID
-  // document straight from the browser was the previous first attempt, but it
-  // took `alsoKnownAs[0]` at face value — that field is written by whoever
-  // controls the DID, so it is a claim rather than proof. One round trip to
-  // our own origin is also more reliable than a cross-origin read of
-  // plc.directory, which is subject to CORS and doesn't cover did:web at all.
-  const fetchUserHandle = async (did: string, signal?: AbortSignal) => {
-    try {
-      const response = await fetch('/api/bluesky/profile', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ did }),
-        signal,
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        if (data.handle) setHandle(data.handle);
-      }
-    } catch (error) {
-      if (isAbortError(error)) return;
-      console.warn('Failed to resolve handle:', error);
-    }
-  };
 
   // A completed navigation means the menu has done its job.
   useEffect(() => {
@@ -122,7 +87,6 @@ export default function NavigationBar() {
   const handleLogout = async () => {
     setMenuOpen(false);
     await signOut();
-    setHandle(null); // Clear handle on logout
   };
 
   // Check if a link is active

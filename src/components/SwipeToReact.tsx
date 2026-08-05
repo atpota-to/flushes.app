@@ -67,12 +67,14 @@ interface SwipeToReactProps {
   children: ReactNode;
   /** Classes for the card itself — this component renders it. */
   className?: string;
-  /** Passed through; the feed marks optimistic rows busy. */
-  busy?: boolean;
   /**
-   * No session, or a row whose record does not exist yet. The gesture is
-   * inert — not merely uncommitted — so a signed-out visitor never drags a row
-   * to a login prompt they did not ask for.
+   * No session. The gesture is inert — not merely uncommitted — so a signed-out
+   * visitor never drags a row to a login prompt they did not ask for.
+   *
+   * This used to also cover a row the feed had just written, which set
+   * `aria-busy` alongside it. Both are gone: a flush is on screen only once its
+   * record has been written, so there has never been a moment where the row was
+   * there and the thing to react to was not.
    */
   disabled?: boolean;
   /** The viewer's reaction on this row, if any. Swiping it again takes it back. */
@@ -93,7 +95,6 @@ interface SwipeToReactProps {
 export default function SwipeToReact({
   children,
   className = '',
-  busy,
   disabled = false,
   currentEmoji = null,
   hint = false,
@@ -383,7 +384,6 @@ export default function SwipeToReact({
   return (
     <div
       className={hostClass}
-      aria-busy={busy || undefined}
       ref={hostRef}
       onPointerDown={disabled ? undefined : onPointerDown}
       onPointerMove={disabled ? undefined : onPointerMove}

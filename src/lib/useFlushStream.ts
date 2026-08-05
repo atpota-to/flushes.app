@@ -24,19 +24,36 @@ import type { FlushEntry } from './types/flush';
 export type FlushStreamStatus = 'connecting' | 'live' | 'offline';
 
 /**
+ * How long a failed resolution is remembered before the DID is asked about
+ * again. See `handleCache`.
+ */
+const RESOLVE_MISS_TTL_MS = 60_000;
+
+/**
  * DID -> handle, shared across mounts.
  *
  * Jetstream commits identify the author by DID only. Resolving goes through
  * /api/bluesky/profile, which checks the handle resolves back to the DID rather
  * than trusting the DID document's claim — the same verification the nav bar
- * and the worker use. Misses are cached as null so a DID that cannot be
- * resolved is not retried on every one of its flushes.
+ * and the worker use.
+ *
+ * Misses are cached as well, so a DID that cannot be resolved is not retried on
+ * every one of its flushes — but they expire, where they used to be kept for
+ * the life of the page. A miss is as often a slow plc.directory hitting the
+ * route's five-second deadline as it is a DID with no verifiable handle, and
+ * one such timeout against the viewer's *own* DID took their own flushes out of
+ * the live feed until they reloaded: every subsequent write was skipped here,
+ * so the row the feed had already put on screen was never confirmed and never
+ * picked up its reaction counts or its number. A minute is long enough that a
+ * genuinely unresolvable DID flushing repeatedly still costs one request.
  */
-const handleCache = new Map<string, string | null>();
+const handleCache = new Map<string, { handle: string | null; at: number }>();
 
 async function resolveHandle(did: string, signal: AbortSignal): Promise<string | null> {
   const cached = handleCache.get(did);
-  if (cached !== undefined) return cached;
+  if (cached && (cached.handle !== null || Date.now() - cached.at < RESOLVE_MISS_TTL_MS)) {
+    return cached.handle;
+  }
 
   try {
     const res = await fetch('/api/bluesky/profile', {
@@ -47,8 +64,8 @@ async function resolveHandle(did: string, signal: AbortSignal): Promise<string |
     });
     if (!res.ok) return null;
     const data = await res.json();
-    const handle = typeof data.handle === 'string' ? data.handle : null;
-    handleCache.set(did, handle);
+    const handle = typeof data.handle === 'string' && data.handle ? data.handle : null;
+    handleCache.set(did, { handle, at: Date.now() });
     return handle;
   } catch {
     // Aborted or offline: don't poison the cache, so it retries next time.
