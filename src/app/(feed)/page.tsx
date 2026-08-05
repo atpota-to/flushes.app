@@ -24,12 +24,14 @@ import SwipeToReact from '@/components/SwipeToReact';
 import FundraiserBar from '@/components/FundraiserBar';
 import { FeedRowSkeleton } from '@/components/Skeleton';
 import { DONATIONS_ENABLED, parseDonations, type Donation } from '@/lib/donations';
+import { DONOR_BADGE_TITLE, DONOR_EMOJI, DONOR_STICKER_LABEL } from '@/lib/donors';
 import { ALL_GENDER_LINE } from '@/lib/fundraiser';
 import { isAllowedEmoji, type FlushEmoji } from '@/lib/flush-emoji';
 import { toneFor } from '@/lib/emoji-tone';
 import { milestoneFor } from '@/lib/milestones';
 import { FLUSHING_NSID } from '@/lib/oauth/scopes';
-import { stickerPlacementFor } from '@/lib/sticker-placement';
+import { secondStickerPlacementFor, stickerPlacementFor } from '@/lib/sticker-placement';
+import { useDonors } from '@/lib/useDonors';
 import {
   REACTION_EMOJI_LABELS,
   toReactionEmoji,
@@ -351,6 +353,16 @@ export default function Home() {
     handle: viewerHandle,
   } = useAuth();
   const did = session?.sub;
+
+  /**
+   * Who has been marked as a fundraiser donor.
+   *
+   * One request for the whole page, shared with every other consumer on it —
+   * see lib/useDonors. A row asks this a question it can answer without
+   * touching the network, which is the only shape a per-row lookup is allowed
+   * to take on this page.
+   */
+  const donors = useDonors();
 
   // The composer is a dialog, so all it needs from the page is whether it is
   // open; its own text, emoji, error and submitting state live inside it.
@@ -1991,6 +2003,21 @@ export default function Home() {
                     // somebody flushed.
                     const sticker = milestone ? stickerPlacementFor(entry.uri) : null;
 
+                    // Their author gave to the fundraiser and asked to be
+                    // credited for it — see lib/donors. Unlike the milestone
+                    // this is a fact about the person rather than about the
+                    // flush, so it is on every row they write, and it is drawn
+                    // from a set fetched once for the whole page rather than
+                    // from anything per-row.
+                    //
+                    // Placed clear of the milestone's edge rather than
+                    // scattered independently: a donor's hundredth flush wears
+                    // both, and two labels drawn from the same five slots land
+                    // on top of each other about a third of the time.
+                    const donorSticker = donors.dids.has(entry.authorDid)
+                      ? secondStickerPlacementFor(entry.uri, sticker)
+                      : null;
+
                     // The viewer's own reaction on this row, as they believe it
                     // to be. It is what the swipe reads to know which way the
                     // next one goes, and what the row prints beside its count.
@@ -2057,6 +2084,33 @@ export default function Home() {
                               </span>
                               <span className={styles.visuallyHidden}>This was their </span>
                               {milestone.label}
+                            </span>
+                          )}
+
+                          {/* The donor sticker, on the same terms: stuck on,
+                              inert, and hanging off whichever edge the
+                              milestone left free. The visible word is "donor"
+                              and the announced sentence names who is saying it
+                              — a bare "donor" read out of a feed row would be
+                              a platform asserting a fact, and this is one
+                              account saying something about another. */}
+                          {donorSticker && (
+                            <span
+                              className={`${styles.sticker} ${styles.donorSticker}`}
+                              data-slot={donorSticker.slot}
+                              style={
+                                {
+                                  '--sticker-tilt': `${donorSticker.rotation}deg`,
+                                } as CSSProperties
+                              }
+                            >
+                              <span aria-hidden="true" className={styles.stickerEmoji}>
+                                {DONOR_EMOJI}
+                              </span>
+                              <span aria-hidden="true">{DONOR_STICKER_LABEL}</span>
+                              <span className={styles.visuallyHidden}>
+                                {DONOR_BADGE_TITLE}
+                              </span>
                             </span>
                           )}
 

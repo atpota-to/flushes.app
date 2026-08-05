@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import styles from './admin.module.css';
+import DonorPanel from './DonorPanel';
 import FundraiserBar from '@/components/FundraiserBar';
 import { useAuth } from '@/lib/auth-context';
 import { errorMessage } from '@/lib/fetch-json';
@@ -20,25 +21,30 @@ import {
 } from '@/lib/fundraiser';
 
 /**
- * Publish the fundraiser's running total.
+ * The fundraiser's running total, and who has been marked as a donor.
  *
- * The whole admin surface of this site, and it is one form with two number
- * fields. That is deliberate: the only thing about Flushes that needs changing
- * more often than a deploy is this figure, so this page does that and nothing
- * else. There is no user management here, no moderation queue, no settings —
- * adding any of them would make this a control panel that has to be secured
- * like one.
+ * The whole admin surface of this site, and it is two panels: a form with two
+ * number fields, and a list. Both are about the fundraiser, which is the rule
+ * this page is held to — the only things about Flushes that need changing more
+ * often than a deploy are the figure and the people who asked to be credited
+ * for it. There is still no moderation queue here and no settings, and nothing
+ * on this page can touch a flush, a reaction or a reply.
+ *
+ * The second panel is a claim about somebody else, which is a different kind of
+ * thing from the first and is treated as one: see the header of DonorPanel for
+ * the two mistakes it is arranged around, and lib/donors for why the record
+ * exists at all.
  *
  * On which: the gate below is a UI gate and nothing more. Every check here is
  * in the browser and could be edited out by anybody who opened the console —
- * and it would gain them nothing, because the write goes to
- * `com.atproto.repo.putRecord` against the signer's OWN repo, and every read
- * in the app looks only in ADMIN_DID's. Somebody who defeated this gate could
- * write a fundraiser record into their own repo, where nothing would ever read
- * it. The real boundary is the PDS, it was never ours, and that is the good
- * version of this: there is no admin password on this site to leak, because
- * there is no admin account on this site — only an atproto account that happens
- * to be the one the site reads from.
+ * and it would gain them nothing, because every write goes to the signer's OWN
+ * repo, and every read in the app looks only in ADMIN_DID's. Somebody who
+ * defeated this gate could write a fundraiser record, or a record naming
+ * somebody a donor, into their own repo, where nothing would ever read it. The
+ * real boundary is the PDS, it was never ours, and that is the good version of
+ * this: there is no admin password on this site to leak, because there is no
+ * admin account on this site — only an atproto account that happens to be the
+ * one the site reads from.
  */
 export default function AdminPage() {
   const { isAuthenticated, isLoading: authLoading, session } = useAuth();
@@ -335,6 +341,11 @@ export default function AdminPage() {
           )}
         </div>
       </form>
+
+      {/* `session &&` rather than the `isAdmin` above it, which TypeScript
+          cannot narrow a nullable session through — and the panel needs the
+          session itself, not the verdict about it. */}
+      {session && <DonorPanel session={session} />}
     </div>
   );
 }
