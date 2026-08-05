@@ -28,10 +28,19 @@ import { DONOR_BADGE_LABEL, DONOR_BADGE_TITLE, DONOR_EMOJI } from '@/lib/donors'
  * wherever its importer does — today that is the profile page, which is a
  * client component, and it would server-render unchanged if that ever stopped
  * being true.
+ *
+ * `className` is for the ground it lands on and nothing else. The face is
+ * --panel and the ring is --halo, which is also --panel: on the blue page
+ * ground that reads as a small white object resting on the header, and on a
+ * white card it reads as nothing at all. The profile's tile passes a class that
+ * re-fills it there. Shape, ink and copy stay this file's to decide.
  */
-export default function DonorBadge() {
+export default function DonorBadge({ className }: { className?: string }) {
   return (
-    <p className={styles.badge} title={DONOR_BADGE_TITLE}>
+    <p
+      className={className ? `${styles.badge} ${className}` : styles.badge}
+      title={DONOR_BADGE_TITLE}
+    >
       <span aria-hidden="true" className={styles.emoji}>
         {DONOR_EMOJI}
       </span>

@@ -1523,18 +1523,29 @@ export default function ProfilePage() {
         <div className={styles.profileInfo}>
           <div className={styles.identity}>
             {profileLoading ? (
-              // --r-pill, not the old --radius-full alias; 64px is the avatar's
-              // own intrinsic size, so nothing reflows when it lands.
-              <Skeleton width="64px" height="64px" radius="var(--r-pill)" />
+              // --r-pill, not the old --radius-full alias. The size is the
+              // module's own --avatar-size, inherited from .identity, so the
+              // placeholder is exactly the disc that replaces it at every
+              // breakpoint — 64px on the ground, 96px in the tile — and nothing
+              // reflows when the profile lands.
+              <Skeleton
+                width="var(--avatar-size)"
+                height="var(--avatar-size)"
+                radius="var(--r-pill)"
+              />
             ) : profileData?.avatar ? (
-              // Fixed intrinsic size: the avatar is fetched over the network and
-              // would otherwise reflow the heading next to it when it lands.
+              // 96 is the largest --avatar-size any breakpoint asks for, and it
+              // is the source size rather than the rendered one: .avatar sizes
+              // the element, this sizes what next/image fetches. Asking for the
+              // largest means the 64px case is a downscale rather than a blur,
+              // and the 2x srcset Next derives from it covers a retina screen at
+              // either size.
               <Image
                 className={styles.avatar}
                 src={profileData.avatar}
                 alt=""
-                width={64}
-                height={64}
+                width={96}
+                height={96}
               />
             ) : (
               <span className={styles.avatarFallback} aria-hidden="true">
@@ -1572,7 +1583,12 @@ export default function ProfilePage() {
                   rather than the person. Absent while the set is still loading
                   and absent if it never arrives: saying nothing about somebody
                   is the right answer to "we could not ask". */}
-              {did && donors.dids.has(did) && <DonorBadge />}
+              {did && donors.dids.has(did) && (
+                // The badge is a white pill with a white halo, which is exactly
+                // right on the page ground and invisible on the tile the header
+                // becomes at 768; the class is what re-fills it there.
+                <DonorBadge className={styles.donorBadge} />
+              )}
 
               {profileLoading && (
                 <span role="status" className={styles.visuallyHidden}>
@@ -1590,26 +1606,30 @@ export default function ProfilePage() {
             <p className={`${styles.description} font-regular`}>{profileData.description}</p>
           )}
 
-     <div>
-           View account on{' '}
-           <a
-             href={profileData ? `https://anisota.net/profile/${profileData.handle}` : `https://anisota.net/profile/${handle}`}
-             target="_blank"
-             rel="noopener noreferrer"
-             className={styles.viewOnBluesky}
-           >
-             Anisota
-           </a>
-           {' '}or{' '}
-           <a
-             href={profileData ? `https://bsky.app/profile/${profileData.handle}` : `https://bsky.app/profile/${handle}`}
-             target="_blank"
-             rel="noopener noreferrer"
-             className={styles.viewOnBluesky}
-           >
-             Bluesky
-           </a>
-         </div>
+          {/* Last in the source, and last in the column on a phone, where this
+              is a footer under the bio. The desktop tile lifts it to the top
+              right of the identity row by grid placement rather than by `order`
+              — see .externalLinks — so the reading order stays the one below. */}
+          <div className={styles.externalLinks}>
+            View account on{' '}
+            <a
+              href={profileData ? `https://anisota.net/profile/${profileData.handle}` : `https://anisota.net/profile/${handle}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.viewOnBluesky}
+            >
+              Anisota
+            </a>
+            {' '}or{' '}
+            <a
+              href={profileData ? `https://bsky.app/profile/${profileData.handle}` : `https://bsky.app/profile/${handle}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.viewOnBluesky}
+            >
+              Bluesky
+            </a>
+          </div>
         </div>
       </div>
 
