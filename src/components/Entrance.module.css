@@ -46,7 +46,8 @@
    ========================================================================== */
 .wall,
 .floor,
-.pool {
+.pool,
+.board {
   display: none;
 }
 
@@ -200,6 +201,16 @@
      thing read as a slab propped against the wall rather than a hole in it. */
   .room {
     padding-bottom: 26vh;
+    /* The door's size, declared once on the room so the things hanging beside
+       it can be placed off it. A board positioned in raw vw drifts away from
+       the architrave as the window changes shape; one positioned off the
+       door's own width keeps its gap. */
+    --door-h: min(62vh, 645px);
+    /* Was 0.46, which is about a real 2032x813 door and read as too tall and
+       thin at this distance — a real door is seen from two feet away, filling
+       your vision, not centred in a corridor with wall all round it. 0.56 is
+       wider than any door you own and is the one that looks right here. */
+    --door-w: calc(var(--door-h) * 0.56);
   }
 }
 
@@ -226,11 +237,11 @@
   .doorway {
     position: relative;
     inset: auto;
-    /* Shorter than it was, so there is wall above the head of the frame. A
-       door that runs to the top of the screen has nothing to be set into. */
-    height: min(64vh, 660px);
-    /* A door is about 2m by 0.9m. Anything squarer stops reading as one. */
-    width: calc(min(64vh, 660px) * 0.46);
+    /* Shorter than the screen, so there is wall above the head of the frame. A
+       door that runs to the top has nothing to be set into. Both of these are
+       declared on .room — see the note there. */
+    height: var(--door-h);
+    width: var(--door-w);
     /* Square. An opening cut in a wall does not have rounded corners, and the
        4px was enough to read as the edge of a panel. */
     border-radius: 0;
@@ -283,6 +294,244 @@
       inset -15px 0 15px -11px rgba(10, 20, 30, 0.42),
       inset 13px 0 13px -11px rgba(10, 20, 30, 0.2),
       inset 0 0 26px 6px rgba(0, 0, 0, 0.14);
+  }
+}
+
+/* ==========================================================================
+   On the wall
+
+   A notice board on one side of the door and something framed on the other.
+   The corridor was two empty planes with a door in the middle, which reads as
+   unfinished rather than as quiet — a hallway outside a bathroom has things
+   on it.
+
+   Both hang off the door rather than off the viewport: `--door-w` is on .room,
+   so the gap to the architrave holds as the window changes shape instead of
+   drifting closed at one size and open at another.
+
+   Wider than 1150px only. Below that the gutters beside the door are narrower
+   than a board, and the honest answer to "there is no room for this" is not to
+   shrink it until it is unreadable.
+   ========================================================================== */
+@media (min-width: 1150px) and (min-height: 620px) {
+  .board {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    position: absolute;
+    /* Level with the top of the door, a tenth of its height down: hung where
+       a person would hang it, and tied to the door so it stays there. */
+    top: calc(74% - var(--door-h) * 0.9);
+    width: min(25vh, 250px);
+    padding: 11px 11px 9px;
+    border-radius: 3px;
+    font-family: var(--font-round);
+    /* Not a tap target. The overlay is one, and a board that swallowed the
+       click would be a hole in "anywhere on the slab counts". */
+    pointer-events: none;
+    animation: boardIn 620ms var(--ease-out) both;
+  }
+
+  .cork {
+    right: calc(50% + var(--door-w) / 2 + 6.5vh);
+    background-color: #b5854f;
+    /* Cork is chipped bark pressed flat: no grain, no direction, just crumb.
+     *
+     * Every one of these layers is a perfect lattice on its own — a
+     * radial-gradient tiles at its background-size and cannot do otherwise.
+     * What stops it reading as pegboard is that there are five of them, at
+     * mutually prime sizes with no shared factor, each offset differently, so
+     * the combined pattern only repeats after 17x23x29x37x43 pixels and the
+     * eye never finds it. Three at 13/19/29 was not enough: the rows were
+     * still visible, which is exactly what a notice board must not look like.
+     *
+     * The last layer is tonal rather than crumb — pressed cork is blotchy at a
+     * far bigger scale than its grain, and without that it looks printed. */
+    background-image:
+      radial-gradient(circle at 32% 44%, rgba(88, 53, 20, 0.2) 0 1.1px, transparent 1.5px),
+      radial-gradient(circle at 68% 24%, rgba(255, 231, 190, 0.2) 0 0.9px, transparent 1.3px),
+      radial-gradient(circle at 22% 71%, rgba(120, 74, 30, 0.16) 0 1.5px, transparent 2px),
+      radial-gradient(circle at 79% 63%, rgba(70, 42, 15, 0.14) 0 1.3px, transparent 1.8px),
+      radial-gradient(circle at 51% 12%, rgba(255, 224, 178, 0.16) 0 1.7px, transparent 2.3px),
+      radial-gradient(ellipse 70% 55% at 26% 32%, rgba(255, 226, 180, 0.16), transparent 70%),
+      radial-gradient(ellipse 60% 70% at 78% 74%, rgba(88, 53, 20, 0.14), transparent 72%),
+      linear-gradient(168deg, rgba(255, 226, 180, 0.2), rgba(90, 55, 22, 0.18));
+    background-size:
+      17px 17px, 23px 23px, 29px 29px, 37px 37px, 43px 43px,
+      100% 100%, 100% 100%, 100% 100%;
+    /* The pine batten it is set into, drawn as a frame rather than a border so
+       the corners meet on the diagonal like a real mitre would. */
+    border: 8px solid transparent;
+    border-image: linear-gradient(158deg, #dcb07a, #a97a45 46%, #8b6135) 8;
+    box-shadow:
+      inset 0 2px 7px rgba(60, 34, 10, 0.4),
+      0 12px 20px -12px rgba(8, 18, 28, 0.62),
+      0 2px 4px rgba(8, 18, 28, 0.2);
+  }
+
+  .framed {
+    left: calc(50% + var(--door-w) / 2 + 6.5vh);
+    background: linear-gradient(168deg, #ffffff, #eaf3fa 62%, #dbe9f4);
+    border: 7px solid transparent;
+    /* Painted trim rather than pine: this side is the app's own furniture, and
+       two brown boards facing each other would read as a matched pair rather
+       than as two things somebody put up at different times. */
+    border-image: linear-gradient(158deg, #fdfefe, #d9e4ec 52%, #b4c6d3) 7;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      0 12px 20px -12px rgba(8, 18, 28, 0.62),
+      0 2px 4px rgba(8, 18, 28, 0.2);
+  }
+
+  .boardTitle {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+
+  .cork .boardTitle {
+    color: #fff2dd;
+    text-shadow: 0 1px 1px rgba(60, 34, 10, 0.55);
+  }
+
+  .framed .boardTitle {
+    color: var(--sky-text);
+  }
+
+  /* --- the cork board ---------------------------------------------------- */
+  .slips {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  /* Torn-off slips, pinned. Paper, not table rows: the counts do not line up
+     in a column and are not meant to — this is a thing on a wall. */
+  .slip {
+    position: relative;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 4px 7px 4px 15px;
+    background: linear-gradient(172deg, #fffdf5, #f4ecda);
+    box-shadow: 0 2px 4px -1px rgba(60, 34, 10, 0.45);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #4a5b67;
+  }
+
+  /* Each one hung slightly differently, because nobody pins five things
+     straight. Fixed per position rather than random — the same wall twice
+     should be the same wall. */
+  .slip:nth-child(1) { transform: rotate(-1.1deg); }
+  .slip:nth-child(2) { transform: rotate(0.7deg); }
+  .slip:nth-child(3) { transform: rotate(-0.4deg); }
+  .slip:nth-child(4) { transform: rotate(1.2deg); }
+  .slip:nth-child(5) { transform: rotate(-0.8deg); }
+
+  .pin {
+    position: absolute;
+    left: 4px;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    margin-top: -3.5px;
+    border-radius: var(--r-pill);
+    background: radial-gradient(circle at 32% 28%, #ffffff 0%, var(--sky) 46%, var(--sky-shadow) 100%);
+    box-shadow: 0 1px 2px rgba(60, 34, 10, 0.5);
+  }
+
+  .slip:nth-child(2) .pin {
+    background: radial-gradient(circle at 32% 28%, #ffffff 0%, #f2a2b4 46%, #c66a80 100%);
+  }
+
+  .slip:nth-child(4) .pin {
+    background: radial-gradient(circle at 32% 28%, #ffffff 0%, #f6cf6a 46%, #d9a13d 100%);
+  }
+
+  .who {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tally {
+    flex: 0 0 auto;
+    font-weight: 700;
+    color: var(--sky-text);
+  }
+
+  /* --- the framed chart -------------------------------------------------- */
+  .bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    height: 74px;
+    padding: 0 1px;
+  }
+
+  .bar {
+    flex: 1 1 0;
+    height: var(--h);
+    min-height: 2px;
+    border-radius: 2px 2px 0 0;
+    /* --sky rather than --sky-soft at the top: the board's own face fades to
+       #dbe9f4 at its foot, and a pale bar on it disappears in exactly the
+       months where the bar is shortest and most worth seeing.
+     *
+     * Not --cap for the sheen, for the same reason .paint does not use it: that
+     * gradient ends in a hard 1% cut, which on a bar rules a line straight
+     * across the middle of the chart and reads as a rendering fault rather
+     * than as a highlight. Same idea, same direction, no terminator. */
+    background-color: var(--sky);
+    background-image: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.36) 0%,
+      rgba(255, 255, 255, 0.16) 30%,
+      rgba(255, 255, 255, 0.04) 62%,
+      rgba(255, 255, 255, 0) 100%
+    );
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  }
+
+  /* This month, which is the only one still moving and is always short. */
+  .bar:last-child {
+    background-color: var(--sky-shadow);
+  }
+
+  .axis {
+    display: flex;
+    justify-content: space-between;
+    padding-top: 5px;
+    border-top: 1px solid rgba(27, 79, 122, 0.16);
+    font-size: 10px;
+    font-weight: 700;
+    font-style: normal;
+    letter-spacing: 0.04em;
+    color: var(--ink-3);
+  }
+
+  .axis i {
+    font-style: normal;
+  }
+
+  @keyframes boardIn {
+    from {
+      opacity: 0;
+      transform: translateY(7px);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board {
+    animation: none;
   }
 }
 

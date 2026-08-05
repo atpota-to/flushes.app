@@ -81,6 +81,49 @@ const STYLE_CLASS: Record<DoorStyle, string> = {
   public: styles.publicDoor,
 };
 
+/* ==========================================================================
+   What is on the wall
+
+   The corridor was two empty planes with a door in the middle, which reads as
+   unfinished rather than as quiet. A hallway outside a bathroom has things on
+   it: a notice board somebody keeps up to date, and something framed.
+
+   Both are scenery, not UI. They are `aria-hidden` and nothing in them is
+   clickable, because the whole overlay is one tap target — a link on the wall
+   would be a hole in "click anywhere to knock", and every number here is on
+   /stats already, spelled out properly, on a page that is not a lid.
+   ========================================================================== */
+
+/** Slips on the cork board. Five fits the frame without crowding the pins. */
+const BOARD_ROWS = 5;
+
+/** Bars on the chart. The tail of the series, so it ends at this month. */
+const BOARD_BARS = 9;
+
+type Leader = { did: string; count: number; handle?: string };
+type Month = { date: string; count: number };
+
+type StatsPayload = {
+  totalCount?: number;
+  leaderboard?: Leader[];
+  chartData?: Month[];
+};
+
+/**
+ * `2025-03` or `2025-03-01` to `Mar`.
+ *
+ * Parsed by hand rather than through `new Date(string)`: a bare `YYYY-MM-DD`
+ * is parsed as UTC and then printed in local time, which in any negative
+ * offset moves the first of the month back into the one before it — the chart
+ * would be labelled a month early for everybody west of Greenwich.
+ */
+function monthLabel(date: string): string {
+  const [year, month] = date.split('-');
+  const index = Number(month) - 1;
+  if (!year || Number.isNaN(index) || index < 0 || index > 11) return '';
+  return new Date(Number(year), index, 1).toLocaleDateString('en-US', { month: 'short' });
+}
+
 export default function Entrance({
   preview,
   onPreviewEnd,
@@ -113,6 +156,10 @@ export default function Entrance({
      gate that is soft. */
   const [refused, setRefused] = useState(false);
   const [total, setTotal] = useState<number | null>(null);
+  /* What is hanging on the corridor wall. Desktop only, and only once it has
+     arrived — see the boards below. */
+  const [leaders, setLeaders] = useState<Leader[]>([]);
+  const [months, setMonths] = useState<Month[]>([]);
   const [reading, setReading] = useState(false);
   /* Cumulative: once a beat is on it stays on, so one class list describes the
      whole sequence and there is no state machine to get out of order. */
@@ -168,17 +215,32 @@ export default function Entrance({
     setDeco(stuck ?? decorationsFor(snapshot));
   }, [config.door, snapshot, locked]);
 
-  /* The count on the plate. Deliberately not awaited: the door opens on its
-     own schedule and a slow stats response must never be able to hold it
-     shut. If it lands late the plate simply never shows a number. */
+  /* The count on the plate, and what is hanging either side of the door.
+     Deliberately not awaited: the door opens on its own schedule and a slow
+     stats response must never be able to hold it shut. If it lands late the
+     plate simply never shows a number and the wall stays bare.
+
+     One request for all three. /api/bluesky/stats already answers with the
+     leaderboard and the monthly counts alongside the total, so the boards cost
+     nothing over the number that was being fetched here anyway. */
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
-    fetchJson<{ totalCount?: number }>('/api/bluesky/stats', {
+    fetchJson<StatsPayload>('/api/bluesky/stats', {
       signal: controller.signal,
     })
       .then((data) => {
         if (typeof data.totalCount === 'number') setTotal(data.totalCount);
+        if (Array.isArray(data.leaderboard)) {
+          setLeaders(
+            data.leaderboard
+              .filter((row): row is Leader => typeof row?.count === 'number')
+              .slice(0, BOARD_ROWS),
+          );
+        }
+        if (Array.isArray(data.chartData)) {
+          setMonths(data.chartData.filter((row): row is Month => typeof row?.count === 'number'));
+        }
       })
       .catch((error) => {
         if (!isAbortError(error)) {
@@ -404,6 +466,29 @@ export default function Entrance({
         <div className={styles.floor} aria-hidden="true" />
         <div className={styles.pool} aria-hidden="true" />
 
+        {/* Rendered only once there is something to put on them. A frame that
+            appears empty and fills in a beat later is a loading state, and the
+            wall was bare a moment ago anyway — better it stays bare until
+            there is a board, then the board arrives whole. */}
+        {leaders.length > 0 && (
+          <div className={`${styles.board} ${styles.cork}`} aria-hidden="true">
+            <span className={styles.boardTitle}>Top flushers</span>
+            <ol className={styles.slips}>
+              {leaders.map((row, index) => (
+                <li key={row.did} className={styles.slip}>
+                  <span className={styles.pin} />
+                  <span className={styles.who}>
+                    {row.handle ? `@${row.handle}` : `#${index + 1}`}
+                  </span>
+                  <span className={styles.tally}>{row.count.toLocaleString('en-US')}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+
+        {months.length > 1 && <ChartBoard months={months} />}
+
         <div className={stageClass} ref={stageRef}>
           <div className={styles.jamb}>
             <div className={styles.lining} />
@@ -547,6 +632,41 @@ export default function Entrance({
         Skip
         </button>
       )}
+    </div>
+  );
+}
+
+/**
+ * The framed one, on the other side of the door.
+ *
+ * The tail of the series rather than the whole of it: twelve bars across a
+ * 250px frame is a comb, and the shape worth hanging on a wall is the recent
+ * one. Its own component only because the peak has to be computed before the
+ * bars can be drawn, and that is three statements the door does not need.
+ */
+function ChartBoard({ months }: { months: Month[] }) {
+  const bars = months.slice(-BOARD_BARS);
+  /* Never zero: an all-empty series would divide every bar by nothing. */
+  const peak = Math.max(...bars.map((month) => month.count), 1);
+
+  return (
+    <div className={`${styles.board} ${styles.framed}`} aria-hidden="true">
+      <span className={styles.boardTitle}>Flushes by month</span>
+      <div className={styles.bars}>
+        {bars.map((month) => (
+          <i
+            key={month.date}
+            className={styles.bar}
+            /* Floored at 4%, so a quiet month is a mark on the baseline rather
+               than a gap the eye reads as missing data. */
+            style={{ '--h': `${Math.max(4, (month.count / peak) * 100)}%` } as CSSProperties}
+          />
+        ))}
+      </div>
+      <span className={styles.axis}>
+        <i>{monthLabel(bars[0].date)}</i>
+        <i>{monthLabel(bars[bars.length - 1].date)}</i>
+      </span>
     </div>
   );
 }
