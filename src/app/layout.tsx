@@ -25,6 +25,7 @@ import ButtonSounds from '@/components/ButtonSounds';
 import ServiceWorkerRegistrar from '@/components/ServiceWorkerRegistrar';
 import { EMOJI_LIFT_STORAGE_KEY } from '@/lib/emoji-lift';
 import {
+  ENTRANCE_ENABLED,
   ENTRANCE_PATH,
   ENTRANCE_STORAGE_KEY,
   ENTRANCE_VERSION,
@@ -135,6 +136,7 @@ const emojiLiftScript = `(function(){try{var v=localStorage.getItem(${JSON.strin
 const entranceScript = `(function(){try{
 var p=new URLSearchParams(location.search);
 var forced=p.get('entrance')==='1';
+if(!${JSON.stringify(ENTRANCE_ENABLED)}&&!forced)return;
 if(!forced){
 if(location.pathname!==${JSON.stringify(ENTRANCE_PATH)})return;
 if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;

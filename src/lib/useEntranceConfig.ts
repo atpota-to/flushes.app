@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { fetchJson, isAbortError } from './fetch-json';
+import { fetchJson } from './fetch-json';
 import { ENTRANCE_SNAPSHOT } from './entrance-snapshot';
 import {
   isNewer,
@@ -28,36 +28,55 @@ import {
  * a 500, a record full of nonsense — because the snapshot is always a valid
  * door and the worst outcome here is showing yesterday's.
  */
+/**
+ * The in-flight read, shared by every consumer on the page.
+ *
+ * There are two of them now — the door and the what's-new popup — and they
+ * want the same record. Module scope rather than a context: the answer does
+ * not change for the life of the page, so the second caller wants the first
+ * one's promise and nothing else needs to be threaded anywhere.
+ *
+ * Deliberately not abortable. A shared request cannot be cancelled by whichever
+ * consumer happens to unmount first without stranding the other, and the
+ * consumers guard their own setState instead.
+ */
+let pending: Promise<EntranceSnapshot | null> | null = null;
+
+function readPublished(): Promise<EntranceSnapshot | null> {
+  pending ??= (async () => {
+    try {
+      const data = await fetchJson<{ config?: unknown; note?: unknown }>(
+        '/api/entrance',
+      );
+      if (!data.config) return null;
+
+      const config = parseEntranceConfig(data.config);
+      if (!isNewer(config, ENTRANCE_SNAPSHOT.config)) return null;
+
+      const note =
+        config.noteUri && data.note
+          ? parseUpdateNote(config.noteUri, data.note)
+          : null;
+      return { config, note };
+    } catch {
+      /* Stay on the snapshot. It is a door either way. */
+      return null;
+    }
+  })();
+  return pending;
+}
+
 export function useEntranceConfig(): EntranceSnapshot {
   const [snapshot, setSnapshot] = useState<EntranceSnapshot>(ENTRANCE_SNAPSHOT);
 
   useEffect(() => {
-    const controller = new AbortController();
-
-    void (async () => {
-      try {
-        const data = await fetchJson<{ config?: unknown; note?: unknown }>(
-          '/api/entrance',
-          { signal: controller.signal },
-        );
-        if (!data.config) return;
-
-        const config = parseEntranceConfig(data.config);
-        if (!isNewer(config, ENTRANCE_SNAPSHOT.config)) return;
-
-        const note =
-          config.noteUri && data.note
-            ? parseUpdateNote(config.noteUri, data.note)
-            : null;
-        setSnapshot({ config, note });
-      } catch (error) {
-        if (!isAbortError(error)) {
-          /* Stay on the snapshot. It is a door either way. */
-        }
-      }
-    })();
-
-    return () => controller.abort();
+    let live = true;
+    void readPublished().then((next) => {
+      if (live && next) setSnapshot(next);
+    });
+    return () => {
+      live = false;
+    };
   }, []);
 
   return snapshot;

@@ -1,6 +1,6 @@
 'use client';
 
-import styles from './Entrance.module.css';
+import styles from './EntranceNote.module.css';
 import type { UpdateNote } from '@/lib/entrance';
 
 /**
@@ -11,10 +11,14 @@ import type { UpdateNote } from '@/lib/entrance';
  * wrong page — this is the same markup and the same stylesheet, so what the
  * editor shows is what gets taped to the door.
  *
- * It draws the card and nothing around it. Positioning, the scrim and the way
- * in belong to whoever is presenting it, because those differ: on the door it
- * springs up off a slab that is about to rotate, and in the admin panel it
- * just sits there.
+ * It draws what is written on the paper and nothing around it. The paper
+ * itself, the scrim and the way in belong to whoever is presenting it, because
+ * those differ: on the door it springs up off a slab that is about to rotate,
+ * in /admin it just sits there, and on the feed it drops in over the page.
+ *
+ * The type comes from this component's own stylesheet rather than each
+ * presenter's, which is the difference between one note and three drawings of
+ * one — see EntranceNote.module.css.
  */
 export default function EntranceNote({
   note,
@@ -32,10 +36,10 @@ export default function EntranceNote({
 
   return (
     <>
-      <h2>{heading}</h2>
-      <ul>
+      <h2 className={styles.title}>{heading}</h2>
+      <ul className={styles.items}>
         {note.items.map((item, index) => (
-          <li key={`${item.lead}-${index}`}>
+          <li key={`${item.lead}-${index}`} className={styles.item}>
             {item.lead && <b>{item.lead}</b>}
             {item.lead && item.body ? ' ' : ''}
             {item.body}
@@ -45,7 +49,7 @@ export default function EntranceNote({
       {onClose && (
         <button
           type="button"
-          className={styles.noteClose}
+          className={styles.close}
           onClick={(event) => {
             event.stopPropagation();
             onClose();

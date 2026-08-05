@@ -1,4 +1,5 @@
 import Entrance from '@/components/Entrance';
+import UpdateNotePopup from '@/components/UpdateNotePopup';
 
 /**
  * The home route, and the only one that gets a welcome.
@@ -19,7 +20,14 @@ export default function FeedLayout({ children }: { children: React.ReactNode }) 
   return (
     <>
       {children}
+      {/* Switched off for everybody but `?entrance=1` — see ENTRANCE_ENABLED.
+          Still mounted, because that override has to have something to open,
+          and because the day it ships this file should not need editing. */}
       <Entrance />
+      {/* Here rather than in the root layout for the same reason as the door:
+          a note about what changed belongs where somebody arrives, not on top
+          of the permalink they were sent. */}
+      <UpdateNotePopup />
     </>
   );
 }

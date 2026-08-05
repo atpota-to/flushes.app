@@ -11,8 +11,42 @@
  * cover before React exists), and the component.
  */
 
+/**
+ * The master switch for the door.
+ *
+ * The entrance — the door, the corridor, the boards, and the gate behind it —
+ * is finished enough to look at and not finished enough to ship, so it is off.
+ *
+ * Off means no visitor meets it on any route: the blocking script never covers
+ * the page, the component never opens, and the middleware never rewrites
+ * anything to /closed even if the published settings say the site is shut.
+ *
+ * Off does not mean gone. `?entrance=1` still opens it and /admin still
+ * previews it, which is how the rest of the work gets done. Neither is
+ * something an ordinary visitor arrives at by accident, which is the whole
+ * definition of "users should not see this yet".
+ *
+ * What is NOT switched off: the update notes. Those are published, edited and
+ * read exactly as before — they simply arrive in a popup now rather than taped
+ * to a door. See UpdateNotePopup.
+ */
+export const ENTRANCE_ENABLED = false;
+
 /** Where "you have already been let in" is remembered. */
 export const ENTRANCE_STORAGE_KEY = 'flushes-entrance-seen';
+
+/**
+ * Where "this browser has been here before" is remembered.
+ *
+ * Written on the first visit and never read for anything else. It exists so
+ * the what's-new popup can tell a returning visitor from a new one: somebody
+ * arriving for the first time has nothing to catch up on, and a changelog is
+ * the worst possible first thing to show them.
+ */
+export const VISITOR_STORAGE_KEY = 'flushes-visitor';
+
+/** The at-uri of the last update note this browser dismissed. */
+export const NOTE_STORAGE_KEY = 'flushes-note-seen';
 
 /**
  * Bumped when the entrance changes enough to be worth showing again.
@@ -284,6 +318,13 @@ export function readDoorOverrides(
 export function shouldShowEntrance(closed: boolean): boolean {
   if (typeof window === 'undefined') return false;
 
+  /* While the feature is off, `?entrance=1` is the only way in and it answers
+     before anything else — including the gate, which is switched off with the
+     rest of it. Deliberately above the `closed` check rather than below it, so
+     that whoever is still working on this can look at a shut door without
+     first having to publish one. */
+  if (!ENTRANCE_ENABLED) return isForced();
+
   /* A closed door answers first and answers everything. Not the path, because
      the gate is on the building rather than the front step. Not the seen flag,
      because that remembers a welcome and this is not one. Not reduced motion
@@ -292,9 +333,7 @@ export function shouldShowEntrance(closed: boolean): boolean {
   if (closed) return !hasDoorkey();
 
   try {
-    if (new URLSearchParams(window.location.search).get('entrance') === '1') {
-      return true;
-    }
+    if (isForced()) return true;
     if (window.location.pathname !== ENTRANCE_PATH) return false;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
     return window.localStorage.getItem(ENTRANCE_STORAGE_KEY) !== ENTRANCE_VERSION;
@@ -303,6 +342,36 @@ export function shouldShowEntrance(closed: boolean): boolean {
        should not be met by the same door on every single visit. */
     return false;
   }
+}
+
+/** `?entrance=1`, read safely. The one way past the switch above. */
+function isForced(): boolean {
+  try {
+    return new URLSearchParams(window.location.search).get('entrance') === '1';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether a returning visitor should be shown this note.
+ *
+ * Pure, and takes the two stored values rather than reading them, so the rule
+ * can be stated in one place and tested without a browser. The caller does the
+ * writing — see UpdateNotePopup.
+ *
+ * Three ways to answer no, and the middle one is the point of the whole
+ * thing: somebody on their first visit has not missed anything, and a "what's
+ * new" popup is a strange way to say hello.
+ */
+export function shouldShowNote(
+  note: UpdateNote | null,
+  known: boolean,
+  lastSeen: string | null,
+): boolean {
+  if (!note) return false;
+  if (!known) return false;
+  return lastSeen !== note.uri;
 }
 
 /** Whether this browser is carrying the doorkey. */

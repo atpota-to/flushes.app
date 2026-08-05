@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { ENTRANCE_SNAPSHOT } from '@/lib/entrance-snapshot';
-import { ENTRANCE_BYPASS_COOKIE, ENTRANCE_CLOSED_PATH } from '@/lib/entrance';
+import { ENTRANCE_BYPASS_COOKIE, ENTRANCE_CLOSED_PATH, ENTRANCE_ENABLED } from '@/lib/entrance';
 
 /**
  * The gate.
@@ -90,6 +90,16 @@ async function isClosed(origin: string): Promise<boolean> {
 }
 
 export async function middleware(request: NextRequest) {
+  /* The entrance is switched off, so the gate behind it is too — a site that
+     nobody can be shown the door to cannot be shut with one either. First,
+     before the cookie and long before the fetch, so that while this is false
+     the middleware costs one comparison and never touches the network.
+
+     A published `closed: true` is therefore inert until the switch goes back
+     on. That is the right way round: the setting says what should happen when
+     the feature ships, and the switch says whether it has. */
+  if (!ENTRANCE_ENABLED) return NextResponse.next();
+
   // The doorkey, set from /admin. Checked before anything is fetched, so the
   // person who closed the site never waits on the lookup that would turn them
   // away.
