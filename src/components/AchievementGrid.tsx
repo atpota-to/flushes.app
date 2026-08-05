@@ -1,6 +1,6 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { useSoapTap } from '@/lib/useSoapTap';
 import { Skeleton } from './Skeleton';
 import styles from './AchievementGrid.module.css';
@@ -102,22 +102,84 @@ function AchievementTile({
   );
 }
 
+/**
+ * One group's worth of badges, most of them usually folded away.
+ *
+ * Nine, which is three rows in the desktop main column and enough of a sample
+ * to show what a group holds without the fifty-badge grid becoming the whole
+ * page. The card that opens the rest spans the row rather than taking a cell —
+ * see `.moreTile`, where the reasoning is a layout one.
+ *
+ * The whole list is always rendered when expanded — no windowing, no lazy
+ * mount. Fifty tiles of static markup is nothing, and the alternative costs a
+ * scroll listener and the browser's own find-in-page.
+ */
+const COLLAPSED_TILES = 9;
+
 function AchievementList({
   items,
   baseId,
+  groupLabel,
 }: {
   items: Achievement[];
   baseId: string;
+  /** "unlocked" or "locked" — goes into the card's accessible name, which is
+   *  otherwise identical between the two grids on the page. */
+  groupLabel: string;
 }): JSX.Element {
+  const [expanded, setExpanded] = useState(false);
+  const listId = `${baseId}-${groupLabel}-list`;
+
+  // Folding away a single tile is worse than showing it: the card costs a cell
+  // of its own, so the collapsed grid would be the same size as the open one
+  // and the press would gain the reader nothing.
+  const foldable = items.length > COLLAPSED_TILES + 1;
+  const visible = foldable && !expanded ? items.slice(0, COLLAPSED_TILES) : items;
+  const folded = items.length - visible.length;
+
+  // A card is a card, and the tiles beside it answer a press with bubbles.
+  // This one does something, so it gets the smaller burst — the flourish is
+  // not the point of it.
+  const soap = useSoapTap(5);
+
   return (
-    <ul className={styles.grid}>
-      {items.map((achievement) => (
+    <ul className={styles.grid} id={listId}>
+      {visible.map((achievement) => (
         <AchievementTile
           key={achievement.id}
           achievement={achievement}
           nameId={`${baseId}-${achievement.id}`}
         />
       ))}
+
+      {foldable && (
+        <li className={styles.moreTile}>
+          <button
+            type="button"
+            className={styles.moreButton}
+            aria-expanded={expanded}
+            aria-controls={listId}
+            onPointerDown={soap}
+            onClick={() => setExpanded((open) => !open)}
+          >
+            <span className={styles.moreCount} aria-hidden="true">
+              {expanded ? '−' : `+${folded}`}
+            </span>
+            {/* The visible label is the short one; the spoken name says which
+                of the two grids this card belongs to, since "Show all" twice
+                on one page tells a screen reader reader nothing about where
+                either one goes. */}
+            <span className={styles.moreLabel} aria-hidden="true">
+              {expanded ? 'Show fewer' : 'Show all'}
+            </span>
+            <span className={styles.visuallyHidden}>
+              {expanded
+                ? `Show fewer ${groupLabel} achievements`
+                : `Show all ${items.length} ${groupLabel} achievements`}
+            </span>
+          </button>
+        </li>
+      )}
     </ul>
   );
 }
@@ -202,7 +264,7 @@ export default function AchievementGrid({ achievements, loading = false }: Achie
           {unlocked.length > 0 ? (
             <>
               <h3 className={styles.groupHeading}>Unlocked</h3>
-              <AchievementList items={unlocked} baseId={baseId} />
+              <AchievementList items={unlocked} baseId={baseId} groupLabel="unlocked" />
             </>
           ) : (
             <p className={styles.empty}>Nothing unlocked yet. The first flush takes care of that one.</p>
@@ -211,7 +273,7 @@ export default function AchievementGrid({ achievements, loading = false }: Achie
           {locked.length > 0 && (
             <>
               <h3 className={styles.groupHeading}>Locked</h3>
-              <AchievementList items={locked} baseId={baseId} />
+              <AchievementList items={locked} baseId={baseId} groupLabel="locked" />
             </>
           )}
         </>
