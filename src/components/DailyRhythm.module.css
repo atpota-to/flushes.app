@@ -81,10 +81,17 @@
 
 /* Square by construction — the viewBox is square and this only sets a width, so
    the height follows. The ceiling is what stops a dial in a full-width card on
-   a phone from becoming a 340px clock face with a heading balanced on top. */
+   a phone from becoming a 380px clock face with a heading balanced on top.
+
+   16rem, not the 13.75rem it was: the viewBox grew from 240 units to 280 to
+   make room for the hour labels beside the ring, and the rendered width grew
+   with it in the same proportion so the ring itself is the same size on screen
+   as before — and so a 13-unit label still sets at just under 12px. It fits the
+   narrowest place the card is used: 20rem of column less --space-6 a side
+   leaves 17rem. */
 .dial {
   width: 100%;
-  max-width: 13.75rem;
+  max-width: 16rem;
   height: auto;
   overflow: visible;
 }
