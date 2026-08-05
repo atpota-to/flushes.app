@@ -66,7 +66,7 @@
   .wall {
     display: block;
     position: absolute;
-    inset: 0 0 26% 0;
+    inset: 0 0 19% 0;
     background:
       radial-gradient(120% 90% at 50% 106%, rgba(255, 255, 255, 0.16), transparent 62%),
       linear-gradient(180deg, var(--corridor-hi), var(--corridor));
@@ -88,7 +88,7 @@
   .floor {
     display: block;
     position: absolute;
-    inset: 74% 0 0 0;
+    inset: 81% 0 0 0;
     background-color: var(--corridor-floor);
     /* The far field, flat: the same tile at the size the receding plane has
        shrunk to by the time it reaches the skirting.
@@ -100,7 +100,7 @@
      * plane's far-end scale makes the two indistinguishable, so the plane can
      * dissolve into it with nothing to see. */
     background-image: var(--wall);
-    background-size: 24px 11px;
+    background-size: 34px 16px;
     background-blend-mode: luminosity;
     /* The tiled plane below is far wider and taller than this box, because it
        is lying down and running away. Clipped here so it can never paint up
@@ -118,7 +118,7 @@
      is standing IN a room while the room is two flat bands.
 
      So: a real plane. rotateX about its near edge, with a perspective short
-     enough that the horizon lands inside the 26vh the floor gets. The tile is
+     enough that the horizon lands inside the 19vh the floor gets. The tile is
      62x45 rather than the old 64x30, because the rotation is what flattens it
      now — 45 x cos(50deg) is 29 tall at the camera, which is the lozenge that
      was there before. The near field is unchanged; everything behind it now
@@ -163,9 +163,9 @@
     left: 50%;
     /* Starting at the threshold rather than at the bottom of the screen —
        light comes out under the door, not out of the skirting board. */
-    bottom: 8vh;
+    bottom: 2vh;
     width: min(46vh, 470px);
-    height: 18vh;
+    height: 16vh;
     transform: translateX(-50%);
     background: radial-gradient(60% 100% at 50% 0%, var(--entrance-spill), transparent 72%);
     opacity: 0.4;
@@ -176,7 +176,7 @@
   .unlatched .pool,
   .opening .pool {
     opacity: 0.85;
-    height: 19vh;
+    height: 17vh;
   }
 
   /* Shade at the foot of the wall, over the tiles rather than under them —
@@ -200,12 +200,12 @@
      threshold a seventh of the screen out into the room and made the whole
      thing read as a slab propped against the wall rather than a hole in it. */
   .room {
-    padding-bottom: 26vh;
+    padding-bottom: 19vh;
     /* The door's size, declared once on the room so the things hanging beside
        it can be placed off it. A board positioned in raw vw drifts away from
        the architrave as the window changes shape; one positioned off the
        door's own width keeps its gap. */
-    --door-h: min(62vh, 645px);
+    --door-h: min(70vh, 780px);
     /* Was 0.46, which is about a real 2032x813 door and read as too tall and
        thin at this distance — a real door is seen from two feet away, filling
        your vision, not centred in a corridor with wall all round it. 0.56 is
@@ -321,7 +321,7 @@
     position: absolute;
     /* Level with the top of the door, a tenth of its height down: hung where
        a person would hang it, and tied to the door so it stays there. */
-    top: calc(74% - var(--door-h) * 0.9);
+    top: calc(81% - var(--door-h) * 0.9);
     /* A floor as well as a ceiling. At 25vh alone a 620px-tall window gives a
        155px board, which wraps the title onto two lines and cuts every handle
        off after eight characters — a board nobody can read is worse than no
@@ -698,30 +698,6 @@
   height: 27%;
 }
 
-/* --- the sign, public only ----------------------------------------------- */
-.sign {
-  display: grid;
-  place-items: center;
-  position: absolute;
-  left: 50%;
-  /* Higher than the plate sits on the other two faces, because this is taller
-     than the plate is and the ring below it has to clear both. */
-  top: 7%;
-  width: min(78px, 7.5vh);
-  height: min(96px, 9.2vh);
-  margin-left: calc(min(78px, 7.5vh) / -2);
-  border-radius: min(14px, 1.6vh);
-  background: linear-gradient(168deg, var(--dr-metal-hi), var(--dr-metal));
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-}
-
-.sign img {
-  width: min(46px, 4.4vh);
-  height: auto;
-  display: block;
-  filter: drop-shadow(0 1px 1px rgba(20, 40, 56, 0.25));
-}
-
 /* --- the maker's plate ---------------------------------------------------
    Mark, roll and the live total on one screwed-on plate. Every door in the
    world says whose it is somewhere, and a plate is the one place a running
@@ -764,10 +740,14 @@
   top: 11%;
 }
 
+/* At the top, where the sign used to be, and wide enough to read as a band
+   rather than a badge. The mark and the count are one object here now: a
+   nameplate low on the leaf and a roll high on it were two things saying the
+   same thing, and the low one was the wrong half to keep. */
 .publicDoor .plate {
   left: 10%;
   right: 10%;
-  bottom: 14%;
+  top: 8%;
 }
 
 .pmark {
@@ -787,12 +767,6 @@
 
 .pwm {
   width: min(74px, 8.2vh);
-}
-
-/* The eye-height sign already carries the roll on a public door; twice is a
-   logo sheet, not a door. */
-.publicDoor .proll {
-  display: none;
 }
 
 .odo {
@@ -996,10 +970,6 @@
 .oak .knock,
 .paint .knock {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-}
-
-.publicDoor .knock {
-  top: 37%;
 }
 
 .knock:focus-visible {

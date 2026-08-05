@@ -500,12 +500,10 @@ export default function Entrance({
                   <div className={`${styles.panel} ${styles.panelLower}`} />
                 </>
               )}
-              {isPublic && (
-                <span className={styles.sign} aria-hidden="true">
-                  <Image src="/flushes-roll.png" alt="" width={46} height={51} priority />
-                </span>
-              )}
-
+              {/* The public face used to carry a separate roll on a placard up
+                  at eye height, with the plate down near the threshold. Two
+                  objects saying one thing. The plate now takes the placard's
+                  place and its roll, and there is only the one mark. */}
               <span className={styles.plate}>
                 <span className={styles.pmark}>
                   <Image
