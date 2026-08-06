@@ -27,7 +27,7 @@ import AchievementGrid from '@/components/AchievementGrid';
 import DailyRhythm from '@/components/DailyRhythm';
 import { useSoapTap } from '@/lib/useSoapTap';
 import FlushBuddies from '@/components/FlushBuddies';
-import { computeAchievements } from '@/lib/achievements';
+import { computeAchievements, isCustomFlushText } from '@/lib/achievements';
 import {
   buildActivityChart,
   dayKey,
@@ -1465,12 +1465,34 @@ export default function ProfilePage() {
     return `/flush/${encodeURIComponent(permalinkHandle)}/${encodeURIComponent(rkey)}`;
   };
 
-  // Recomputed only when the stats change, not on every page of the crawl:
-  // fifty badges over six arrays is cheap, but the crawl re-renders this
-  // component once per hundred records.
+  /**
+   * The one thing the badges cannot get from the index.
+   *
+   * No column in `get_flusher_profile_stats` carries the text of a flush, and
+   * this page is already holding the records themselves — which is the better
+   * source anyway, since the crawl is the author's own repo and this page has
+   * measured the index drifting from it in both directions. `entries` is the
+   * whole crawl rather than the paged `visibleEntries`, because "how many
+   * flushes did they write something on" is a question about the history and
+   * not about what is currently on screen.
+   */
+  const authoredText = useMemo(
+    () => ({
+      custom: entries.reduce(
+        (count, entry) => count + (isCustomFlushText(entry?.text) ? 1 : 0),
+        0,
+      ),
+      counted: entries.length,
+    }),
+    [entries],
+  );
+
+  // Recomputed when the stats change or the crawl advances. Forty-nine badges
+  // over six arrays plus one pass over at most MAX_PROFILE_RECORDS entries is
+  // cheap; the memo is what keeps it off the renders that change neither.
   const achievements = useMemo(
-    () => (profileStats ? computeAchievements(profileStats) : []),
-    [profileStats],
+    () => (profileStats ? computeAchievements(profileStats, undefined, authoredText) : []),
+    [profileStats, authoredText],
   );
 
   /**

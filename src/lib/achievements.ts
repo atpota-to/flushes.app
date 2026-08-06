@@ -48,11 +48,174 @@ export interface Achievement {
   name: string;
   description: string;
   emoji: string;
+  /**
+   * The ladder this badge is a rung of, or absent when it stands alone.
+   *
+   * Every ladder reads one rising number against ascending targets — the seven
+   * flush-count badges are all `totalCount`, the six streak badges are all
+   * `longestStreak` — which is what makes them stackable: the unlocked tiers are
+   * always a prefix, so "how far up" is a single number and the top one is the
+   * one worth showing. Round the Clock and Full Week look like a pair and are
+   * not one: they read different histograms and neither implies the other, so
+   * they stay separate cards.
+   */
+  group?: string;
   /** 0..1 */
   progress: number;
   unlocked: boolean;
   /** Human-readable progress, e.g. "62 / 100 flushes". */
   detail: string;
+}
+
+/**
+ * One tile in the grid: a whole ladder, or a single badge that has no ladder.
+ *
+ * Forty-nine badges is a lot of squares, and most of them are restatements —
+ * somebody with 1,054 flushes has six near-identical tiles all reading "1,054
+ * flushes" against a different target. Stacking collapses each ladder to the
+ * rung its holder is standing on, which takes the grid from forty-nine tiles to
+ * nineteen without hiding a single badge: the pips carry the ones below and the
+ * progress bar carries the one above.
+ */
+export interface AchievementCard {
+  /** The ladder's name, or the badge's id when it stands alone. Stable across
+   *  renders, and the React key. */
+  id: string;
+  /**
+   * The badge whose face the card wears: the highest unlocked rung, or the
+   * lowest rung when none are unlocked yet.
+   */
+  face: Achievement;
+  /** Every rung, in ascending order. A single entry for a standalone badge. */
+  tiers: Achievement[];
+  /** How many rungs are unlocked. */
+  reached: number;
+  /**
+   * The rung being climbed towards, or null when the ladder is finished.
+   *
+   * This is what the card's progress bar draws, and it is the reason a stack
+   * says more than the tiles it replaces rather than less: one tile now carries
+   * both what somebody has done and what is next, where the flat grid put those
+   * two facts in different halves of the page under different headings.
+   */
+  next: Achievement | null;
+}
+
+/**
+ * Fold a badge list into cards, one per ladder.
+ *
+ * Grouping is by first appearance rather than by consecutive run, so a ladder
+ * stays one card even if the display order is ever rearranged around it. Order
+ * is otherwise preserved exactly: a ladder sits where its lowest rung sat,
+ * which keeps the tracks in the sequence `computeAchievements` lays them out
+ * in.
+ *
+ * `face` falls back to the lowest rung rather than to nothing when a ladder is
+ * untouched, so an unstarted card still shows the thing to go and do — First
+ * Flush rather than an empty socket.
+ */
+export function toAchievementCards(achievements: Achievement[]): AchievementCard[] {
+  const cards: AchievementCard[] = [];
+  const byGroup = new Map<string, AchievementCard>();
+
+  for (const achievement of Array.isArray(achievements) ? achievements : []) {
+    if (!achievement) continue;
+
+    const group = achievement.group;
+    if (!group) {
+      cards.push({
+        id: achievement.id,
+        face: achievement,
+        tiers: [achievement],
+        reached: achievement.unlocked ? 1 : 0,
+        next: achievement.unlocked ? null : achievement,
+      });
+      continue;
+    }
+
+    const existing = byGroup.get(group);
+    if (existing) {
+      existing.tiers.push(achievement);
+      continue;
+    }
+
+    const card: AchievementCard = {
+      id: group,
+      face: achievement,
+      tiers: [achievement],
+      reached: 0,
+      next: null,
+    };
+    byGroup.set(group, card);
+    cards.push(card);
+  }
+
+  for (const card of cards) {
+    // Computed by scanning rather than assumed from the prefix property. The
+    // ladders all satisfy it today, and a future one that reads two different
+    // numbers would break it silently — a scan costs nothing and cannot be
+    // wrong.
+    const unlocked = card.tiers.filter((tier) => tier.unlocked);
+    card.reached = unlocked.length;
+    card.face = unlocked.length > 0 ? unlocked[unlocked.length - 1] : card.tiers[0];
+    card.next = card.tiers.find((tier) => !tier.unlocked) ?? null;
+  }
+
+  return cards;
+}
+
+/**
+ * What the author actually wrote, counted from their own repo.
+ *
+ * Every other number in this module comes from the index. This one cannot: no
+ * column in `get_flusher_profile_stats` carries the text of a flush, and the
+ * profile page is already crawling the author's PDS for the flush list itself
+ * — which the page treats as the authoritative answer to "what did they write",
+ * the index having been measured drifting from the repo in both directions.
+ *
+ * So the badges below are fed from the crawl rather than from a new aggregate,
+ * and that is the better source rather than a workaround. The crawl stops at
+ * 2,000 records and the busiest account in existence has around 1,050, so today
+ * it reaches every author's whole history; `counted` is carried anyway so a
+ * future account past the ceiling is visible as a floor rather than mistaken
+ * for a complete answer.
+ *
+ * Absent while the crawl is still running, which is why it is optional: the
+ * badges read zero until the records land, in a section that is already showing
+ * skeletons at that point.
+ */
+export interface AuthoredText {
+  /** Flushes whose text is something other than the default. */
+  custom: number;
+  /** How many records that was counted over. */
+  counted: number;
+}
+
+/**
+ * Is this the text somebody typed, or the one the composer writes when they
+ * type nothing?
+ *
+ * The stored default is `is flushing`, and the composer guarantees the "is "
+ * prefix on everything else — it prepends one when the text does not already
+ * start with it, and substitutes the whole default string for an empty box or a
+ * bare "is". The prefix is therefore not a distinguishing feature and is
+ * stripped before comparing, which also catches the older records that stored
+ * `flushing` with no prefix at all.
+ *
+ * Case-folded, so "is Flushing" is the default too. Somebody who typed the
+ * default word themselves has still said nothing the composer would not have
+ * said for them, and a badge that counted the shift key would be a strange
+ * thing to hold.
+ */
+export function isCustomFlushText(text: unknown): boolean {
+  if (typeof text !== 'string') return false;
+  const trimmed = text.trim().toLowerCase();
+  // A bare "is" is one of the two things the composer swaps for the default
+  // outright, so it has to be caught before the prefix strip below — stripping
+  // needs the trailing space and would leave this one standing as "is".
+  if (trimmed === '' || trimmed === 'is') return false;
+  const body = trimmed.startsWith('is ') ? trimmed.slice(3).trim() : trimmed;
+  return body !== '' && body !== 'flushing';
 }
 
 const MS_PER_DAY = 86_400_000;
@@ -65,23 +228,6 @@ const LANDMARK_DAYS = 730;
 
 /** How long a silence has to be before returning from it is a comeback. */
 const COMEBACK_GAP_DAYS = 30;
-
-/**
- * How many flushes it takes before "you always use the same emoji" is a claim
- * about a person rather than about a small sample.
- *
- * Without a floor, One True Emoji unlocks for everybody who has ever posted a
- * single flush — one flush is trivially 100% one emoji — and Fickle unlocks for
- * nobody, which is the worst of both. Fifty is above the 95th percentile of
- * flush counts, so both badges stay rare and both mean what they say.
- */
-const EMOJI_CHARACTER_MINIMUM = 50;
-
-/** Share of a person's flushes one emoji must carry to be their One True one. */
-const DEVOTION_SHARE = 0.9;
-
-/** Share no single emoji may exceed for somebody to count as Fickle. */
-const FICKLE_SHARE = 0.2;
 
 /** The flags in the palette that are pride flags. `🏳️` is in the same group but
  *  is a white flag — it is not one of these, and a badge that counted it would
@@ -98,6 +244,8 @@ interface Definition {
   name: string;
   description: string;
   emoji: string;
+  /** The ladder this is a rung of. See `Achievement.group`. */
+  group?: string;
 }
 
 /** Singular and plural of the thing being counted, so "1 / 3 days" does not
@@ -113,7 +261,6 @@ const EMOJI: Unit = { one: 'emoji', many: 'emoji' };
 const BUDDIES: Unit = { one: 'buddy', many: 'buddies' };
 const HOURS: Unit = { one: 'hour', many: 'hours' };
 const WEEKDAYS: Unit = { one: 'weekday', many: 'weekdays' };
-const SYNCS: Unit = { one: 'sync', many: 'syncs' };
 
 /** Everything that reaches this module has been through JSON and, before
  *  that, through a table of records other people wrote. A negative or NaN
@@ -310,20 +457,30 @@ function usedAny(used: Set<string>, wanted: string[]): number {
 }
 
 /**
- * The fifty badges, in display order.
+ * The forty-nine badges, in display order.
  *
  * Ordered by track and then by tier within it — every flush-count badge
  * together, ascending, then every streak badge, and so on. The grid partitions
  * this into unlocked and locked but preserves source order inside each group,
  * so the ladder somebody is climbing reads in order on both sides of the split.
  *
+ * Every badge here is completable, and that is a property worth keeping rather
+ * than an accident. It was briefly untrue: One True Emoji wanted 90% of your
+ * flushes on one glyph while Fickle wanted nothing above 20%, so no account
+ * could hold both and "N of N unlocked" was a promise the counter could not
+ * keep. Both are gone, along with two buddy tiers that asked for more people
+ * than the network has. The test that guards this hands one account enough of
+ * everything and asserts it clears the whole list.
+ *
  * `now` is a parameter with a default so the time-relative badges (the tenure
- * ladder) can be tested against a fixed clock. Pass nothing and it behaves as
- * the signature in the spec describes.
+ * ladder) can be tested against a fixed clock. `authored` is optional because
+ * it comes from the profile page's crawl rather than from the index, and the
+ * crawl is still running when this first renders — see `AuthoredText`.
  */
 export function computeAchievements(
   stats: ProfileStats,
   now: Date = new Date(),
+  authored: AuthoredText = { custom: 0, counted: 0 },
 ): Achievement[] {
   const total = nonNegative(stats.totalCount);
   const longestStreak = nonNegative(stats.longestStreak);
@@ -343,30 +500,7 @@ export function computeAchievements(
   const usedEmoji = new Set(emojiStats.map((e) => e.emoji));
   const distinctEmoji = usedEmoji.size;
 
-  /**
-   * The emoji tallies are their own denominator, deliberately.
-   *
-   * `totalCount` counts flushes; this counts flushes whose emoji survived the
-   * allowlist filter in the profile-stats route, which is a smaller number for
-   * anyone holding a record written with an emoji we never offered. Dividing a
-   * filtered numerator by an unfiltered total would under-report every share
-   * and would make "does one emoji carry 90% of your flushes" answerable "no"
-   * for reasons that have nothing to do with the person's emoji habits.
-   */
-  const emojiTotal = emojiStats.reduce((sum, e) => sum + nonNegative(e.count), 0);
-  const topEmojiCount = emojiStats.reduce((most, e) => Math.max(most, nonNegative(e.count)), 0);
-  const topEmojiShare = emojiTotal > 0 ? topEmojiCount / emojiTotal : 0;
-  const enoughForCharacter = emojiTotal >= EMOJI_CHARACTER_MINIMUM;
-  const sharePercent = `${Math.round(topEmojiShare * 100)}%`;
-  // Below the floor the share is not the blocker and saying "top emoji 100%" on
-  // a locked tile would be actively misleading. Say what is actually missing.
-  const characterDetail = enoughForCharacter
-    ? `top emoji ${sharePercent}`
-    : `${fmt(emojiTotal)} / ${fmt(EMOJI_CHARACTER_MINIMUM)} flushes`;
-
-  const buddies = asArray(stats.buddies);
-  const buddyCount = buddies.length;
-  const closestBuddy = buddies.reduce((most, b) => Math.max(most, nonNegative(b?.syncCount)), 0);
+  const buddyCount = asArray(stats.buddies).length;
 
   const activeDays = days.length;
   const bestDay = busiestDay(days);
@@ -423,6 +557,7 @@ export function computeAchievements(
         name: 'First Flush',
         description: 'Post your first flush',
         emoji: '🚽',
+        group: 'flushes',
       },
       total,
       1,
@@ -434,6 +569,7 @@ export function computeAchievements(
         name: 'Getting Started',
         description: '10 flushes',
         emoji: '🌱',
+        group: 'flushes',
       },
       total,
       10,
@@ -445,6 +581,7 @@ export function computeAchievements(
         name: 'Century Club',
         description: '100 flushes',
         emoji: '💯',
+        group: 'flushes',
       },
       total,
       100,
@@ -456,6 +593,7 @@ export function computeAchievements(
         name: 'Frequent Flusher',
         description: '250 flushes',
         emoji: '✈️',
+        group: 'flushes',
       },
       total,
       250,
@@ -467,6 +605,7 @@ export function computeAchievements(
         name: 'Regular',
         description: '500 flushes',
         emoji: '🏆',
+        group: 'flushes',
       },
       total,
       500,
@@ -478,6 +617,7 @@ export function computeAchievements(
         name: 'Porcelain Legend',
         description: '1,000 flushes',
         emoji: '👑',
+        group: 'flushes',
       },
       total,
       1000,
@@ -489,6 +629,7 @@ export function computeAchievements(
         name: 'Sewer Dragon',
         description: '2,500 flushes',
         emoji: '🐉',
+        group: 'flushes',
       },
       total,
       2500,
@@ -505,6 +646,7 @@ export function computeAchievements(
         name: 'Clocked In',
         description: 'Flush on 50 separate days',
         emoji: '📊',
+        group: 'days',
       },
       activeDays,
       50,
@@ -516,6 +658,7 @@ export function computeAchievements(
         name: 'Hundred Days',
         description: 'Flush on 100 separate days',
         emoji: '📈',
+        group: 'days',
       },
       activeDays,
       100,
@@ -527,6 +670,7 @@ export function computeAchievements(
         name: 'The Daily Grind',
         description: 'Flush on 365 separate days',
         emoji: '⚙️',
+        group: 'days',
       },
       activeDays,
       365,
@@ -540,6 +684,7 @@ export function computeAchievements(
         name: 'On a Roll',
         description: '3-day streak',
         emoji: '🧻',
+        group: 'streak',
       },
       longestStreak,
       3,
@@ -551,6 +696,7 @@ export function computeAchievements(
         name: 'Week Long',
         description: '7-day streak',
         emoji: '📅',
+        group: 'streak',
       },
       longestStreak,
       7,
@@ -562,6 +708,7 @@ export function computeAchievements(
         name: 'Fortnight',
         description: '14-day streak',
         emoji: '🌗',
+        group: 'streak',
       },
       longestStreak,
       14,
@@ -573,6 +720,7 @@ export function computeAchievements(
         name: 'Iron Constitution',
         description: '30-day streak',
         emoji: '🛡️',
+        group: 'streak',
       },
       longestStreak,
       30,
@@ -584,6 +732,7 @@ export function computeAchievements(
         name: 'Century Streak',
         description: '100-day streak',
         emoji: '🔥',
+        group: 'streak',
       },
       longestStreak,
       100,
@@ -595,6 +744,7 @@ export function computeAchievements(
         name: 'Perfect Year',
         description: '365-day streak',
         emoji: '🗓️',
+        group: 'streak',
       },
       longestStreak,
       365,
@@ -608,6 +758,7 @@ export function computeAchievements(
         name: 'Rough Day',
         description: '5 flushes in a single day',
         emoji: '😵‍💫',
+        group: 'busy-day',
       },
       bestDay,
       5,
@@ -619,6 +770,7 @@ export function computeAchievements(
         name: 'Blowout',
         description: '10 flushes in a single day',
         emoji: '💥',
+        group: 'busy-day',
       },
       bestDay,
       10,
@@ -632,6 +784,7 @@ export function computeAchievements(
         name: 'Early Bird',
         description: '10 flushes between 5am and 8am UTC',
         emoji: '🌅',
+        group: 'early',
       },
       earlyMorning,
       10,
@@ -643,6 +796,7 @@ export function computeAchievements(
         name: 'Sunrise Regular',
         description: '50 flushes between 5am and 8am UTC',
         emoji: '☀️',
+        group: 'early',
       },
       earlyMorning,
       50,
@@ -654,6 +808,7 @@ export function computeAchievements(
         name: 'First Light',
         description: '100 flushes between 5am and 8am UTC',
         emoji: '🌄',
+        group: 'early',
       },
       earlyMorning,
       100,
@@ -665,6 +820,7 @@ export function computeAchievements(
         name: 'Night Owl',
         description: '10 flushes between midnight and 4am UTC',
         emoji: '🦉',
+        group: 'night',
       },
       smallHours,
       10,
@@ -676,6 +832,7 @@ export function computeAchievements(
         name: 'Moonlighter',
         description: '50 flushes between midnight and 4am UTC',
         emoji: '🌙',
+        group: 'night',
       },
       smallHours,
       50,
@@ -687,6 +844,7 @@ export function computeAchievements(
         name: 'Small Hours',
         description: '100 flushes between midnight and 4am UTC',
         emoji: '🌌',
+        group: 'night',
       },
       smallHours,
       100,
@@ -722,6 +880,7 @@ export function computeAchievements(
         name: 'Dabbler',
         description: 'Use 5 different emoji',
         emoji: '🎭',
+        group: 'emoji',
       },
       distinctEmoji,
       5,
@@ -733,6 +892,7 @@ export function computeAchievements(
         name: 'Emoji Collector',
         description: 'Use 15 different emoji',
         emoji: '🎨',
+        group: 'emoji',
       },
       distinctEmoji,
       15,
@@ -748,6 +908,7 @@ export function computeAchievements(
         // name true would make this the second badge that can be revoked.
         description: 'Use 30 different emoji',
         emoji: '🎪',
+        group: 'emoji',
       },
       distinctEmoji,
       30,
@@ -762,6 +923,7 @@ export function computeAchievements(
         // disagreed with the target would be the first thing to go stale.
         description: `Use all ${FLUSH_EMOJIS.length} emoji`,
         emoji: '🌈',
+        group: 'emoji',
       },
       distinctEmoji,
       FLUSH_EMOJIS.length,
@@ -788,25 +950,46 @@ export function computeAchievements(
       usedAny(usedEmoji, PRIDE_EMOJI) > 0,
       usedAny(usedEmoji, PRIDE_EMOJI) > 0 ? 'Flag flown' : 'No flag yet',
     ),
-    binary(
+    // ---- What you wrote ----
+    // Fed from the crawl rather than the index; see `AuthoredText`. Three tiers
+    // and the first is one, because the thing worth marking is the habit
+    // starting at all: the composer writes "is flushing" for you, so the first
+    // flush that says anything else is a decision rather than a default.
+    threshold(
       {
-        id: 'one-true-emoji',
-        name: 'One True Emoji',
-        description: `One emoji on ${Math.round(DEVOTION_SHARE * 100)}% of your flushes`,
-        emoji: '🎯',
+        id: 'said-something',
+        name: 'Said Something',
+        description: 'Post a flush with your own words',
+        emoji: '✍️',
+        group: 'text',
       },
-      enoughForCharacter && topEmojiShare >= DEVOTION_SHARE,
-      characterDetail,
+      authored.custom,
+      1,
+      FLUSHES,
     ),
-    binary(
+    threshold(
       {
-        id: 'fickle',
-        name: 'Fickle',
-        description: `No emoji on more than ${Math.round(FICKLE_SHARE * 100)}% of your flushes`,
-        emoji: '🌀',
+        id: 'chatty',
+        name: 'Chatty',
+        description: '10 flushes with your own words',
+        emoji: '💬',
+        group: 'text',
       },
-      enoughForCharacter && topEmojiShare <= FICKLE_SHARE,
-      characterDetail,
+      authored.custom,
+      10,
+      FLUSHES,
+    ),
+    threshold(
+      {
+        id: 'storyteller',
+        name: 'Storyteller',
+        description: '50 flushes with your own words',
+        emoji: '📝',
+        group: 'text',
+      },
+      authored.custom,
+      50,
+      FLUSHES,
     ),
 
     // ---- When in the week ----
@@ -816,6 +999,7 @@ export function computeAchievements(
         name: 'Weekend Warrior',
         description: '25 weekend flushes',
         emoji: '🎉',
+        group: 'weekend',
       },
       weekendFlushes,
       25,
@@ -827,6 +1011,7 @@ export function computeAchievements(
         name: 'Weekend Regular',
         description: '100 weekend flushes',
         emoji: '🏖️',
+        group: 'weekend',
       },
       weekendFlushes,
       100,
@@ -838,6 +1023,7 @@ export function computeAchievements(
         name: 'Long Weekend',
         description: '250 weekend flushes',
         emoji: '🏝️',
+        group: 'weekend',
       },
       weekendFlushes,
       250,
@@ -849,6 +1035,7 @@ export function computeAchievements(
         name: 'Company Time',
         description: '25 flushes on a weekday between 9am and 5pm UTC',
         emoji: '💼',
+        group: 'company',
       },
       companyTime,
       25,
@@ -860,6 +1047,7 @@ export function computeAchievements(
         name: 'On the Clock',
         description: '100 flushes on a weekday between 9am and 5pm UTC',
         emoji: '🏢',
+        group: 'company',
       },
       companyTime,
       100,
@@ -867,12 +1055,20 @@ export function computeAchievements(
     ),
 
     // ---- Other people ----
+    // Two tiers, where there were four. Networked at 25 buddies and In Sync at
+    // ten syncs with one person were both retired rather than reclassified:
+    // there are 257 accounts in the index and most have flushed once or twice,
+    // so the pool that could ever become a buddy is small enough that those two
+    // were facts about the size of the network rather than about the person.
+    // Five and ten are reachable by anybody who flushes at the times other
+    // people do.
     threshold(
       {
         id: 'social',
         name: 'Social Flusher',
         description: 'Flush within 5 minutes of 5 different people, twice each',
         emoji: '🤝',
+        group: 'buddies',
       },
       buddyCount,
       5,
@@ -884,35 +1080,22 @@ export function computeAchievements(
         name: 'Well Connected',
         description: 'Reach 10 flush buddies',
         emoji: '👯',
+        group: 'buddies',
       },
       buddyCount,
       10,
       BUDDIES,
-    ),
-    threshold(
-      {
-        id: 'social-25',
-        name: 'Networked',
-        description: 'Reach 25 flush buddies',
-        emoji: '🌐',
-      },
-      buddyCount,
-      25,
-      BUDDIES,
-    ),
-    threshold(
-      {
-        id: 'in-sync',
-        name: 'In Sync',
-        description: 'Sync with one person 10 times',
-        emoji: '🫂',
-      },
-      closestBuddy,
-      10,
-      SYNCS,
     ),
 
     // ---- Dates on the calendar ----
+    // All three are flair, and each for its own reason. The two dates cannot be
+    // worked towards — you were either flushing that day or you were not, and
+    // February 29th offers the chance once every fourth year, so a badge that
+    // sat in the completable list would be unreachable for up to 1,460 days at
+    // a stretch through nobody's fault. The Comeback is stranger still: it is
+    // the one badge awarded for *not* using the app, which puts it directly at
+    // odds with the six streak badges above it. Worth having, not worth
+    // telling somebody to go and get.
     binary(
       {
         id: 'resolution',
@@ -953,6 +1136,7 @@ export function computeAchievements(
         name: 'Settled In',
         description: 'Flushing for a month',
         emoji: '🪑',
+        group: 'tenure',
       },
       tenure,
       SETTLED_DAYS,
@@ -964,6 +1148,7 @@ export function computeAchievements(
         name: 'Seasoned',
         description: 'Flushing for 100 days',
         emoji: '🧂',
+        group: 'tenure',
       },
       tenure,
       SEASONED_DAYS,
@@ -982,6 +1167,7 @@ export function computeAchievements(
         name: 'Old Faithful',
         description: 'Flushing for over a year',
         emoji: '⛲',
+        group: 'tenure',
       },
       tenure,
       OLD_FAITHFUL_DAYS,
@@ -993,6 +1179,7 @@ export function computeAchievements(
         name: 'Landmark',
         description: 'Flushing for two years',
         emoji: '🏛️',
+        group: 'tenure',
       },
       tenure,
       LANDMARK_DAYS,
