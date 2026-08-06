@@ -324,52 +324,6 @@
   text-align: left;
 }
 
-/* ==========================================================================
-   Fundraiser
-   One sentence in a recessed well, with the bar under it. This used to hold
-   the flush odometer beside the sentence; the count is back in the stats grid
-   above, because a tally of flushes standing next to a sum of dollars reads as
-   a rate however carefully the sentence is worded.
-   ========================================================================== */
-.fundraiserTie {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-4);
-  margin-bottom: var(--space-5);
-  padding: var(--space-5) var(--space-4);
-  border-radius: var(--r-lg);
-  /* The recessed well the chart and the emoji reel use, so the sentence reads
-     as a readout rather than as a stray paragraph in a card. */
-  background-color: var(--sky-softer);
-  box-shadow: var(--sh-2);
-  text-align: center;
-}
-
-/* Wider measure than it had beside the tiles, and one step up in size: it is
-   the only thing in the well now, so it carries the section. */
-.fundraiserRaised {
-  margin: 0;
-  max-width: 40ch;
-  font-size: var(--text-lg);
-  font-weight: 600;
-  line-height: 1.5;
-  color: var(--ink-2);
-  text-wrap: balance;
-  overflow-wrap: break-word;
-}
-
-/* --sky-text rather than --sky: the logo blue is a ground and a fill, and this
-   is the one word in the sentence carrying a number. */
-.fundraiserAmount {
-  font-size: var(--text-xl);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--sky-text);
-  font-variant-numeric: tabular-nums lining-nums;
-  white-space: nowrap;
-}
-
 .leaderboardNote {
   color: var(--ink-3);
   font-size: var(--text-sm);
@@ -455,7 +409,7 @@
   /* --r-lg, not --r-md: this is the same object the profile page's hourly
      chart is — a --sky-softer well of bars inside an --r-xl section — and it
      was the only one of the two at --r-md. It was also the only recessed well
-     on this page not at --r-lg; .statCard, .fundraiserTie and EmojiTrends'
+     on this page not at --r-lg; .statCard and EmojiTrends'
      rows all sit inside the same --r-xl sections at --r-lg. */
   border-radius: var(--r-lg);
   background-color: var(--sky-softer);

@@ -113,6 +113,37 @@ export const DONATE_URL: string = FUNDRAISER_URL ?? ORG_URL;
  */
 export const GOAL_USD = 1_000;
 
+/**
+ * Whether the bar draws a goal at all.
+ *
+ * False, and this is the switch that says so in one place. The $1,000 goal was
+ * met and the campaign is carrying on indefinitely rather than being wound up
+ * or given a new target, and a progress bar is the wrong shape for that: a
+ * track needs a far end, and inventing one — rounding up to the next
+ * five-thousand so the bar has somewhere to fill toward — would be a target
+ * nobody actually set, drawn as though somebody had.
+ *
+ * So the total stands on its own. The number is the news, it only ever goes
+ * up, and there is nothing left for it to be a share of.
+ *
+ * Everything the goal needs is still here and still read: `goalUsd` off both
+ * sources, `pastGoalsUsd` off the record, the /admin panel that maintains
+ * them, `progressPercent` and `goalCheckpoints`. None of it is deleted,
+ * because "we are running a push to $10,000 through December" is a thing this
+ * site might want to say again, and flipping this back is how it says it. What
+ * the goal stops doing is being drawn.
+ *
+ * The met goals are not lost either — see `metGoals`, which is what puts
+ * "Past our $1,000 goal." under a bar that no longer has a bar.
+ *
+ * Annotated `boolean` rather than inferred, for the reason FUNDRAISER_URL
+ * above is annotated: inferred, this is the literal type `false`, and every
+ * progress branch in the bar becomes provably unreachable — which is exactly
+ * the code that has to stay compiled and checked for the flip to be a
+ * one-character change rather than an archaeology exercise.
+ */
+export const SHOW_PROGRESS: boolean = false;
+
 /* ==========================================================================
    The running total
    ==========================================================================
@@ -469,6 +500,62 @@ export function goalCheckpoints(total: FundraiserTotal | null): GoalCheckpoint[]
 }
 
 /**
+ * Every goal this campaign has ever declared that the money has reached,
+ * ascending.
+ *
+ * This is `goalCheckpoints` for a bar with no bar. The two differ on one
+ * thing, and it is the current goal: a checkpoint is a mark on a track and the
+ * goal being aimed at is the track's far end rather than a mark on it, so
+ * `goalCheckpoints` excludes it. With nothing being aimed at, that distinction
+ * has nothing to stand on — the $1,000 goal was declared, and met, and the
+ * only reason it would not count as met is that we stopped drawing a bar. So
+ * the current goal joins the past ones here and is judged the same way.
+ *
+ * Which means the $1,000 shows up with no admin action at all. Nobody has to
+ * remember to file the met goal as a past one for the site to say it happened.
+ *
+ * Reached, not passed-and-replaced. The test is the money: a goal that was
+ * raised before it was met is on the record and is not in this list, and it
+ * joins the moment the total gets there.
+ */
+export function metGoals(total: FundraiserTotal | null): number[] {
+  if (total === null) return [];
+
+  const declared = new Set<number>(total.pastGoalsUsd);
+  // A goal of zero is a page with no goal set, which is not a milestone.
+  if (total.goalUsd > 0) declared.add(total.goalUsd);
+
+  return [...declared]
+    .filter((amount) => amount > 0 && total.raisedUsd >= amount)
+    .sort((a, b) => a - b);
+}
+
+/**
+ * "Past our $1,000 goal." — the milestone sentence, from bare figures.
+ *
+ * Shared by the two callers that need it so they cannot word it differently:
+ * `checkpointNote` below, which feeds it the marks on a track, and the bar in
+ * its goal-less mode, which feeds it `metGoals`.
+ *
+ * "Past our …", the same words the update post uses for the same event, so the
+ * site and the posts about it do not describe one milestone two ways.
+ */
+export function goalsNote(amounts: number[]): string | null {
+  if (amounts.length === 0) return null;
+
+  const money = amounts.map((amount) => formatUsd(amount));
+  // Built by hand rather than with Intl.ListFormat, for the reason the money
+  // formatter is pinned to en-US: this string is built once on the server and
+  // again while hydrating, and a host-locale list joins with different words.
+  const list =
+    money.length === 1
+      ? money[0]
+      : `${money.slice(0, -1).join(', ')} and ${money[money.length - 1]}`;
+
+  return `Past our ${list} ${amounts.length === 1 ? 'goal' : 'goals'}.`;
+}
+
+/**
  * The one line that says what the marks on the track mean, or null.
  *
  * A notch with no words beside it is a mystery, and this is the only part of
@@ -485,20 +572,11 @@ export function goalCheckpoints(total: FundraiserTotal | null): GoalCheckpoint[]
  * site and the posts about it do not describe one milestone two ways.
  */
 export function checkpointNote(checkpoints: GoalCheckpoint[]): string | null {
-  const passed = checkpoints.filter((checkpoint) => checkpoint.passed);
-  if (passed.length === 0) return null;
-
-  const amounts = passed.map((checkpoint) => formatUsd(checkpoint.amountUsd));
-  // Built by hand rather than with Intl.ListFormat, for the reason the money
-  // formatter below is pinned to en-US: this string is built once on the
-  // server and again while hydrating, and a host-locale list joins with
-  // different words.
-  const list =
-    amounts.length === 1
-      ? amounts[0]
-      : `${amounts.slice(0, -1).join(', ')} and ${amounts[amounts.length - 1]}`;
-
-  return `Past our ${list} ${passed.length === 1 ? 'goal' : 'goals'}.`;
+  return goalsNote(
+    checkpoints
+      .filter((checkpoint) => checkpoint.passed)
+      .map((checkpoint) => checkpoint.amountUsd),
+  );
 }
 
 /**
@@ -652,6 +730,22 @@ export const FLUSH_NOTE_ASK = `If you’re enjoying Flushes, contribute a few do
  * on /donate, and this is that appeal in three words.
  */
 export const SHORT_ASK = 'Fundraising for trans youth';
+
+/**
+ * What follows the figure once there is no goal after it.
+ *
+ * The word the goal-less bar needs and the progress bar never did. "of $5,000"
+ * said what the figure was a share of, and with nothing to be a share of, a
+ * bare "$1,240" sitting at the end of a line is a quantity of dollars with no
+ * claim attached — it could as easily be what the site costs to run.
+ *
+ * One word, because it is doing one word's worth of work: SHORT_ASK to its
+ * left says what the money is for and the button under it says who it goes to,
+ * so this only has to say that the figure was given rather than spent. The
+ * longer forms — "raised for The Trevor Project", "raised so far" — either
+ * repeat the button or apologise for the number.
+ */
+export const RAISED_SUFFIX = 'raised';
 
 /**
  * Every button that asks for money, in this app's own chrome.

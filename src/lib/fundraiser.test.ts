@@ -3,6 +3,8 @@ import {
   TRANS_FLAG,
   checkpointNote,
   goalCheckpoints,
+  goalsNote,
+  metGoals,
   parseFundraiserRecord,
   parseLiveFundraiser,
   withPastGoals,
@@ -171,5 +173,74 @@ describe('checkpointNote', () => {
 
   it('says nothing at all when there are no marks', () => {
     expect(checkpointNote([])).toBeNull();
+  });
+});
+
+/**
+ * The goal-less bar's version of a milestone.
+ *
+ * The whole difference from `goalCheckpoints` is the current goal. On a track
+ * it is the far end rather than a mark on it; with no track it is simply the
+ * most recent goal to have been met, and excluding it would mean the $1,000
+ * this campaign actually hit showed up nowhere on the site.
+ */
+describe('metGoals', () => {
+  it('counts the current goal once the money reaches it', () => {
+    // The case that matters today: goal met, no past goals filed, nobody has
+    // touched /admin. The site should still say it happened.
+    expect(metGoals({ ...TOTAL, raisedUsd: 1_240, goalUsd: 1_000, pastGoalsUsd: [] })).toEqual([
+      1_000,
+    ]);
+  });
+
+  it('does not count a goal the money has not reached', () => {
+    expect(metGoals({ ...TOTAL, raisedUsd: 900, goalUsd: 1_000, pastGoalsUsd: [] })).toEqual([]);
+  });
+
+  it('counts it exactly at the goal, which is the moment it was met', () => {
+    expect(metGoals({ ...TOTAL, raisedUsd: 1_000, goalUsd: 1_000, pastGoalsUsd: [] })).toEqual([
+      1_000,
+    ]);
+  });
+
+  it('merges the past goals with the current one, ascending and deduped', () => {
+    expect(
+      metGoals({ ...TOTAL, raisedUsd: 6_000, goalUsd: 5_000, pastGoalsUsd: [1_000, 5_000] }),
+    ).toEqual([1_000, 5_000]);
+  });
+
+  it('leaves out a past goal raised before it was met', () => {
+    // $5,000 is on the record and is not a milestone until the money gets
+    // there — unlike goalCheckpoints, which still draws it, ahead of the fill.
+    expect(
+      metGoals({ ...TOTAL, raisedUsd: 1_200, goalUsd: 9_000, pastGoalsUsd: [1_000, 5_000] }),
+    ).toEqual([1_000]);
+  });
+
+  it('ignores a page with no goal set rather than counting zero as met', () => {
+    expect(metGoals({ ...TOTAL, raisedUsd: 900, goalUsd: 0, pastGoalsUsd: [] })).toEqual([]);
+  });
+
+  it('has nothing to report without figures', () => {
+    expect(metGoals(null)).toEqual([]);
+  });
+});
+
+describe('goalsNote', () => {
+  it('is the same sentence both modes print', () => {
+    // checkpointNote delegates here, so the track and the goal-less card
+    // cannot word one milestone two ways.
+    expect(goalsNote([1_000])).toBe('Past our $1,000 goal.');
+    expect(checkpointNote(goalCheckpoints(TOTAL))).toBe(goalsNote([1_000]));
+  });
+
+  it('joins several without an Oxford comma, and pluralises', () => {
+    expect(goalsNote([1_000, 2_500, 5_000])).toBe(
+      'Past our $1,000, $2,500 and $5,000 goals.',
+    );
+  });
+
+  it('is null for nothing to say', () => {
+    expect(goalsNote([])).toBeNull();
   });
 });

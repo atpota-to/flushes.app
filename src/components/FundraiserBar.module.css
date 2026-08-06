@@ -150,6 +150,85 @@
 }
 
 /* ==========================================================================
+   The goal-less layout
+
+   Everything here is a step down, and that is the whole intent. The card was
+   sized for a campaign with something to prove — a full-width track, a figure
+   at --text-lg rising to --text-xl, and the padding to hold them — and the
+   goal has been met. It is not finished, so it does not go away; it stops
+   being the loudest thing in the masthead.
+
+   The layout is otherwise the one that was already here. Dropping the track
+   and the "of $5,000" leaves the same two-ended line the progress bar used —
+   label at one end, figure at the other — so nothing needed re-centring or
+   re-inventing. The line was always the compact form; the track was the part
+   taking the room.
+
+   Only the class is conditional. `SHOW_PROGRESS` in lib/fundraiser decides
+   whether it is applied, and flipping that back restores the full-size card
+   without touching this file.
+   ========================================================================== */
+
+.totalMode {
+  padding: var(--space-3) var(--space-4);
+  /* The card's own rhythm tightens with it. At --space-2 the button sat as far
+     from the figure as the figure did from the top of the card, which reads as
+     three unrelated things stacked rather than one small card. */
+  gap: var(--space-2);
+}
+
+/* One step down from --text-lg. Still the loudest thing in the card — it is
+   the only number in it — but no longer competing with the wordmark above it
+   in the masthead. */
+.totalMode .raised {
+  font-size: var(--text-base);
+}
+
+/* The word after the figure, which is `.goal` doing a second job: with a
+   target it reads "of $5,000", without one it reads "raised". Same box, same
+   quiet ink, so the two modes need no second class. */
+.totalMode .goal {
+  font-size: var(--text-xs);
+}
+
+/* Under the figure rather than under the label, because that is what it is
+   about: "$1,240 raised" and "Past our $1,000 goal." are one readout broken
+   over two lines, and the right edge is what joins them. Left-set it sat under
+   the label instead and read as a second, unrelated caption. */
+.totalMode .note {
+  text-align: right;
+  /* Pulled up under the figure. The card's own gap is sized for the blocks it
+     separates, and this is a continuation of the line above rather than the
+     next block down. */
+  margin-top: calc(var(--space-2) * -0.5);
+}
+
+/* The button stops being a slab. Full width was the right answer when it sat
+   under a full-width track and had the card's whole measure to balance; in a
+   card this size it was most of the surface. Shrink-wrapped and centred, it is
+   a control in a small card rather than the card itself. */
+.totalMode .cta {
+  flex: 0 1 auto;
+  min-height: 38px;
+  padding: var(--space-2) var(--space-5);
+  font-size: var(--text-xs);
+}
+
+.totalMode .foot {
+  justify-content: center;
+  margin-top: 0;
+}
+
+/* The donor row loses the seam and most of the space above it. The rule was
+   there to separate the row from a card with three distinct parts above it;
+   with two, it was drawing a line across a card barely taller than the line
+   was wide. */
+.totalMode .donors {
+  margin-top: 0;
+  padding-top: var(--space-3);
+}
+
+/* ==========================================================================
    The old goals
 
    A goal that has been raised leaves its mark where it fell on the new track:
@@ -322,6 +401,18 @@
 
   .track {
     height: 16px;
+  }
+
+  /* The step up above is for a card carrying a track. This one is not, and the
+     extra room is the thing being given back — so it takes a smaller step, to
+     --space-4, rather than none at all: a card that stayed at its phone
+     padding on a desktop reads as cramped rather than as compact. */
+  .totalMode {
+    padding: var(--space-4) var(--space-5);
+  }
+
+  .totalMode .raised {
+    font-size: var(--text-lg);
   }
 }
 

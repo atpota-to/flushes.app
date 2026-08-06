@@ -9,12 +9,16 @@ import {
   ASK_CTA,
   GOAL_USD,
   ORG_NAME,
+  RAISED_SUFFIX,
   SHORT_ASK,
+  SHOW_PROGRESS,
   TRANS_FLAG,
   checkpointNote,
   formatAsOf,
   formatUsd,
   goalCheckpoints,
+  goalsNote,
+  metGoals,
   progressPercent,
 } from '@/lib/fundraiser';
 import { useFundraiserTotal } from '@/lib/useFundraiserTotal';
@@ -150,7 +154,17 @@ export default function FundraiserBar({
    * bar as it stands today. See `goalCheckpoints` for what earns a mark.
    */
   const checkpoints = goalCheckpoints(total);
-  const note = checkpointNote(checkpoints);
+  /**
+   * The milestone line, from whichever definition of "milestone" this mode
+   * has.
+   *
+   * With a track, a milestone is a mark on it that the fill has gone past, and
+   * the goal being aimed at is the far end rather than a mark — so the current
+   * goal is excluded. Without one, there is nothing being aimed at and the
+   * current goal is just the most recent goal to have been met, so it counts
+   * like the rest. See `metGoals`.
+   */
+  const note = SHOW_PROGRESS ? checkpointNote(checkpoints) : goalsNote(metGoals(total));
 
   // Composed rather than branched: the surface and the measure are two
   // separate decisions, and .flat happens to drop the measure as well because a
@@ -159,6 +173,11 @@ export default function FundraiserBar({
     styles.bar,
     surface === 'flat' ? styles.flat : '',
     width === 'full' ? styles.full : '',
+    // A met goal is not news for long, and the card was sized for a campaign
+    // that still had something to prove. Without the track it is three short
+    // things — what this is, how much, and the way to add to it — and the
+    // padding, the figure and the donor chips all come down a step to match.
+    SHOW_PROGRESS ? '' : styles.totalMode,
   ]
     .filter(Boolean)
     .join(' ');
@@ -170,21 +189,33 @@ export default function FundraiserBar({
         {/* The pair of numbers, kept on one line and to the right of the
             label, so the eye finds "of $5,000" without reading the sentence
             again. Before there is a total it is just the goal — "of" needs
-            something to be a share of. */}
+            something to be a share of. Only in the progress layout: without a
+            goal the figure is not a share of anything and moves out of this
+            line to become the thing the card is about. */}
         <span className={styles.amounts}>
           {loading ? (
             // Sized in em against the amounts' own font-size, so it occupies
-            // roughly the box "$1,234 of $5,000" will and the line does not
-            // reflow when the figures land.
-            <Skeleton width="9em" height="1.4em" />
+            // roughly the box the figures will and the line does not reflow
+            // when they land. Narrower without a goal after it.
+            <Skeleton width={SHOW_PROGRESS ? '9em' : '5em'} height="1.4em" />
           ) : !hasTotal ? (
-            // Neither source answered. The goal is the only thing we can still
-            // say truthfully, and "of" needs something to be a share of.
-            <span className={styles.goalOnly}>{goal} goal</span>
+            // Neither source answered.
+            //
+            // With a goal there is still something true to print — the target,
+            // which is a fact about the campaign rather than about the money.
+            // Without one there is nothing: the only figure this card has is
+            // the total, and it does not have it. So the line is the label
+            // alone, and the card is a label and an ask, which is still a
+            // whole thing to show. A $0 here would be a claim.
+            SHOW_PROGRESS ? <span className={styles.goalOnly}>{goal} goal</span> : null
           ) : (
             <>
               <span className={styles.raised}>{raised}</span>
-              <span className={styles.goal}> of {goal}</span>
+              {SHOW_PROGRESS ? (
+                <span className={styles.goal}> of {goal}</span>
+              ) : (
+                <span className={styles.goal}> {RAISED_SUFFIX}</span>
+              )}
             </>
           )}
         </span>
@@ -193,7 +224,7 @@ export default function FundraiserBar({
       {/* The track's slot. A placeholder of the same height while the figures
           are being read, the real thing once they are in — including at zero —
           and nothing at all only when neither source answered. */}
-      {loading ? (
+      {!SHOW_PROGRESS ? null : loading ? (
         <Skeleton width="100%" height="14px" />
       ) : (
         percent !== null &&
@@ -287,6 +318,10 @@ export default function FundraiserBar({
             label={DONOR_THANKS_LEAD}
             moreHref={donorsHref}
             align="center"
+            /* Smaller alongside the smaller card. With a track above them the
+               chips were the right weight for the surface; under a two-line
+               readout they were the largest thing in it. */
+            size={SHOW_PROGRESS ? 'full' : 'compact'}
           />
         </div>
       )}

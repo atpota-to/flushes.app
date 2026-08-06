@@ -8,8 +8,6 @@ import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
 import { toneFor } from '@/lib/emoji-tone';
 import EmojiTrends from '@/components/EmojiTrends';
 import FundraiserBar from '@/components/FundraiserBar';
-import { ORG_NAME, formatUsd } from '@/lib/fundraiser';
-import { useFundraiserTotal } from '@/lib/useFundraiserTotal';
 import type { EmojiTrend, LeaderboardEntry } from '@/lib/types/stats';
 
 /** Board rows shown before the runners-up disclosure opens. */
@@ -62,10 +60,11 @@ export default function StatsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const trendsHeadingId = useId();
-  // The published fundraiser figures. A separate source from the stats above —
-  // that is our own index, this is a record in the site account's repo — and a
-  // separate request, shared with the bar further down the page.
-  const { total: fundraiser } = useFundraiserTotal();
+  // The fundraiser figures were read here too, for a sentence beside the bar
+  // that said the total in the page's own voice. That sentence has gone — see
+  // the fundraiser section below — and with it this page's only direct use of
+  // them. `FundraiserBar` reads the same shared store itself, so the figure is
+  // still one request for the page either way.
 
   useEffect(() => {
     // Abort on unmount so a slow stats response can't land on a dead component.
@@ -202,27 +201,19 @@ export default function StatsPage() {
               What is left is the money and the way to add to it. */}
           <section className={styles.fundraiserSection}>
             <h2>The Fundraiser</h2>
-            <div className={styles.fundraiserTie}>
-              {/* Reads the total through the same shared store the bar below
-                  does, so the two cannot disagree and the page still makes one
-                  request for the figure. While it is loading, and if neither
-                  source answered, this says what is true without a number in it
-                  rather than showing a placeholder — it is a sentence, and half
-                  a sentence is not a loading state. */}
-              <p className={styles.fundraiserRaised}>
-                {fundraiser === null ? (
-                  <>Flushers are raising money for {ORG_NAME}.</>
-                ) : (
-                  <>
-                    Flushers have put{' '}
-                    <span className={styles.fundraiserAmount}>
-                      {formatUsd(fundraiser.raisedUsd)}
-                    </span>{' '}
-                    toward {ORG_NAME}.
-                  </>
-                )}
-              </p>
-            </div>
+            {/* There was a sentence here — "Flushers have put $1,240 toward The
+                Trevor Project." — and it has gone, because the bar under it now
+                says exactly that.
+
+                It was not a duplicate when it was written. The bar showed
+                "$1,240 of $5,000", a share of a target, and the sentence was
+                the plain total beside it; the two were different readings of
+                one figure. With the goal retired the bar IS the plain total,
+                and the page was printing the same amount and the same charity
+                twice, one line apart.
+
+                The bar keeps it rather than the sentence because the bar also
+                carries the ask, and the sentence could not. */}
             {/* Flat: this is already inside a --panel card, and the bar's own
                 capsule would be a white surface on a white surface. */}
             <FundraiserBar href="/donate" surface="flat" />

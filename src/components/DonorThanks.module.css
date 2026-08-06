@@ -216,3 +216,50 @@
     transform: none;
   }
 }
+
+/* ==========================================================================
+   Compact — the strip inside the fundraiser bar
+
+   The chips there are a footnote under an ask, not the content of the page,
+   and the card around them came down a size when the fundraiser met its goal
+   and stopped needing to be the loudest thing in the masthead. These follow
+   it down.
+
+   34px rather than 44px. That is below the AAA target size the full lists
+   keep and above the 24px minimum in WCAG 2.5.8, and it is a considered
+   trade rather than an oversight: every chip here is a link to a profile that
+   is one tap away at full size on /donate, which is where the "+N more" chip
+   in this same row already points.
+
+   Selected through [data-size] on the wrapper rather than a class on each
+   chip, so the specificity lands above `.chips .chip .link` (0,3,0) without
+   restating that whole chain — [data-size] adds an attribute selector to the
+   same descendant path.
+   ========================================================================== */
+
+[data-size='compact'] .chips {
+  gap: var(--space-1);
+}
+
+[data-size='compact'].thanks .chips .chip .link {
+  min-height: 34px;
+  gap: var(--space-1);
+  padding: 2px var(--space-2) 2px 2px;
+  font-size: var(--text-xs);
+}
+
+[data-size='compact'] .avatar,
+[data-size='compact'] .avatarFallback {
+  width: 22px;
+  height: 22px;
+}
+
+/* A shorter cap too. The chips are smaller, so the same 8rem would let one
+   name run to nearly half the row. */
+[data-size='compact'] .name {
+  max-width: 6.5rem;
+}
+
+[data-size='compact'] .label {
+  font-size: var(--text-2xs);
+}

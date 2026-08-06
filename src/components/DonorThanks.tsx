@@ -77,10 +77,25 @@ interface DonorThanksProps {
    * begin on the same left edge as the paragraph above them.
    */
   align?: 'start' | 'center';
+  /**
+   * How much room the chips take.
+   *
+   * 'full' is the default and is what the two standing lists want: a 44px tap
+   * target, a 28px avatar, and the name at --text-sm. Those pages are about
+   * the donors, so the chips are the content.
+   *
+   * 'compact' is for the strip inside the fundraiser bar, where the chips are
+   * a footnote under an ask rather than the point of the surface. It drops to
+   * a 34px chip and a 22px avatar — above the 24px minimum target size in
+   * WCAG 2.5.8, below the 44px AAA figure the full lists keep — because the
+   * same names are one tap away at full size on /donate, which is where the
+   * "+N more" chip already goes.
+   */
+  size?: 'full' | 'compact';
 }
 
 /** Placeholder chips, so the row's height is spent before the names land. */
-function LoadingRow({ count }: { count: number }) {
+function LoadingRow({ count, compact = false }: { count: number; compact?: boolean }) {
   return (
     <ul className={styles.chips} role="list" aria-hidden="true">
       {Array.from({ length: count }, (_, index) => (
@@ -88,7 +103,11 @@ function LoadingRow({ count }: { count: number }) {
           {/* Sized to the chip, not to a name: the widths differ per person and
               a placeholder pretending to know them would shuffle as they
               arrive. What this reserves is the row's height. */}
-          <Skeleton width="7rem" height="2rem" radius="var(--r-pill)" />
+          <Skeleton
+            width={compact ? '5.5rem' : '7rem'}
+            height={compact ? '1.6rem' : '2rem'}
+            radius="var(--r-pill)"
+          />
         </li>
       ))}
     </ul>
@@ -149,6 +168,7 @@ export default function DonorThanks({
   moreHref,
   label,
   align = 'start',
+  size = 'full',
 }: DonorThanksProps) {
   const { loading, list } = useDonors();
   const labelId = useId();
@@ -158,8 +178,8 @@ export default function DonorThanks({
 
   if (loading) {
     return (
-      <div className={styles.thanks} data-align={align}>
-        <LoadingRow count={typeof limit === 'number' ? Math.min(limit, 3) : 3} />
+      <div className={styles.thanks} data-align={align} data-size={size}>
+        <LoadingRow count={typeof limit === 'number' ? Math.min(limit, 3) : 3} compact={size === 'compact'} />
         {label && <p className={styles.label}>{label}</p>}
       </div>
     );
@@ -172,7 +192,7 @@ export default function DonorThanks({
   if (shown.length === 0) return null;
 
   return (
-    <div className={styles.thanks} data-align={align}>
+    <div className={styles.thanks} data-align={align} data-size={size}>
       {/* role="list" because `list-style: none` strips list semantics in
           Safari, and this is exactly the thing a screen reader should announce
           as a list of six.
