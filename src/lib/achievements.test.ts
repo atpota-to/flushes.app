@@ -49,6 +49,107 @@ function run(from: string, length: number, count = 1): DayCount[] {
   }));
 }
 
+describe('what can actually be completed', () => {
+  const earnable = (stats: ProfileStats) =>
+    computeAchievements(stats).filter((a) => a.category !== 'flair');
+
+  it('gives every badge a category', () => {
+    for (const a of computeAchievements(profile())) {
+      expect(['achievement', 'flair']).toContain(a.category);
+    }
+  });
+
+  it('keeps One True Emoji and Fickle out of the completable set', () => {
+    // These two are the reason the split exists: 90% on one glyph and nothing
+    // above 20% are opposite ends of one measurement. If either ever rejoins
+    // the earnable list, "N of N unlocked" becomes unreachable again.
+    const ids = earnable(profile()).map((a) => a.id);
+    expect(ids).not.toContain('one-true-emoji');
+    expect(ids).not.toContain('fickle');
+  });
+
+  it('cannot award both One True Emoji and Fickle to anyone', () => {
+    // The claim behind the split, asserted directly rather than trusted. Walked
+    // across the whole range of concentrations, since the boundary cases are
+    // where a badly written pair of comparisons would let both through.
+    for (let top = 0; top <= 100; top += 1) {
+      const stats = profile({
+        emojiStats: [
+          { emoji: '💩', count: top },
+          // Spread the remainder over four so no *other* glyph accidentally
+          // dominates and changes which badge is being tested.
+          ...['🚽', '🧻', '💨', '🫧'].map((emoji) => ({
+            emoji,
+            count: (100 - top) / 4,
+          })),
+        ],
+      });
+      const badges = computeAchievements(stats);
+      const devoted = badges.find((a) => a.id === 'one-true-emoji')?.unlocked;
+      const fickle = badges.find((a) => a.id === 'fickle')?.unlocked;
+      expect(devoted && fickle).toBeFalsy();
+    }
+  });
+
+  it('classifies the buddy ladder as flair, entry tier included', () => {
+    // A buddy is a stranger's timing. Somebody can want one and have no way to
+    // go and get one, which is the definition this split uses.
+    const flairIds = computeAchievements(profile())
+      .filter((a) => a.category === 'flair')
+      .map((a) => a.id);
+    for (const id of ['social', 'social-10', 'social-25', 'in-sync']) {
+      expect(flairIds).toContain(id);
+    }
+  });
+
+  it('classifies the date-gated and absence badges as flair', () => {
+    const flairIds = computeAchievements(profile())
+      .filter((a) => a.category === 'flair')
+      .map((a) => a.id);
+    // February 29th is up to 1,460 days away through nobody's fault, and The
+    // Comeback rewards a month off, which every streak badge argues against.
+    for (const id of ['leap-day', 'resolution', 'comeback']) {
+      expect(flairIds).toContain(id);
+    }
+  });
+
+  it('leaves every slow-but-monotonic ladder earnable', () => {
+    // Slow is not the same as unreachable. Sewer Dragon is years out for
+    // everybody today and is still a goal: the bar does not move, the progress
+    // only rises, and nothing but persistence is in the way.
+    const ids = earnable(profile()).map((a) => a.id);
+    for (const id of [
+      'twenty-five-hundred',
+      'streak-365',
+      'days-365',
+      'landmark',
+      'round-the-clock',
+      'completionist',
+    ]) {
+      expect(ids).toContain(id);
+    }
+  });
+
+  it('can hand one account every earnable badge at once', () => {
+    // The whole point of the category. An account with enough of everything
+    // must be able to clear the completable list — if any pair in it excludes
+    // any other, this is where that shows up.
+    const maxed = profile({
+      totalCount: 5000,
+      firstFlushAt: '2020-01-01T00:00:00Z',
+      longestStreak: 400,
+      days: [...run('2021-01-01', 400, 12)],
+      hourHistogram: new Array<number>(24).fill(400),
+      weekdayHistogram: new Array<number>(7).fill(400),
+      emojiStats: FLUSH_EMOJIS.map((emoji) => ({ emoji, count: 50 })),
+      buddies: [],
+    });
+
+    const missed = earnable(maxed).filter((a) => !a.unlocked);
+    expect(missed.map((a) => a.name)).toEqual([]);
+  });
+});
+
 describe('the list itself', () => {
   it('carries no duplicate ids', () => {
     // Ids are React keys in the grid and the only handle anything outside this
