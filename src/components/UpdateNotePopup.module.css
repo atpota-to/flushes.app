@@ -1,13 +1,24 @@
 /* ==========================================================================
    The what's-new note, over the feed
 
-   The paper is the door's paper — the same cream gradient, the same strip of
-   tape — because it is the same note; only the way it arrives is different.
-   On the door it springs off a slab that is about to swing. Here it drops in
-   over the page and falls back out when it is dismissed.
+   Not paper here. The note was drawn as cream stock with hard-cut corners
+   because it was taped to a wooden door, and against oak that reads as a
+   sheet of paper somebody stuck up. Over the feed it has nothing to contrast
+   with, and a beige rectangle with 4px corners and a slate button in an app
+   built out of round white panels, sky-blue pills and coloured hard offsets
+   reads as a foreign object rather than as a note.
 
-   What is written on it lives in EntranceNote.module.css. This file is the
-   paper, the scrim, and the two animations.
+   So this one is made of the app: --panel and --sheen, --r-xl, --sh-float,
+   the standard sky button, --ink for the type. Every value is a token, so it
+   follows the theme into dark mode, which the paper version cannot do.
+
+   The one thing kept from the door is the strip of tape. It is what makes
+   this a note somebody put up rather than a dialog the software raised, and
+   it costs one element to say so.
+
+   The door's own version is untouched and stays paper — see the defaults in
+   EntranceNote.module.css. Same note, two surfaces, which is the normal
+   relationship between a poster and a web page.
    ========================================================================== */
 
 .scrim {
@@ -20,7 +31,7 @@
   display: grid;
   place-items: center;
   padding: var(--space-5);
-  background: rgba(8, 20, 30, 0.44);
+  background: var(--scrim);
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
   cursor: pointer;
@@ -30,16 +41,27 @@
 .card {
   position: relative;
   width: min(100%, 380px);
-  padding: 20px 19px 18px;
-  /* Paper does not have a radius; the 4px is the softness of a cut edge, not a
-     rounded corner. Deliberately not --r-* for that reason. */
-  border-radius: 4px;
-  background: linear-gradient(168deg, #fffdf6 0%, #fbf6e9 55%, #f2ebd9 100%);
-  box-shadow:
-    0 26px 54px -14px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
-  color: #3d4d59;
+  padding: var(--space-5) var(--space-5) var(--space-4);
+  border-radius: var(--r-xl);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  box-shadow: var(--sh-float);
   cursor: auto;
+
+  /* What EntranceNote reads. Its defaults are ink on paper; these are the app.
+     Nothing else in this file touches the note's contents. */
+  --note-ink: var(--ink);
+  --note-ink-2: var(--ink-2);
+  --note-title-size: var(--text-xl);
+  --note-body-size: var(--text-sm);
+  --note-gap: var(--space-3);
+  --note-close-gap: var(--space-5);
+  --note-btn: var(--sky);
+  --note-btn-image: var(--cap);
+  --note-btn-ink: var(--on-sky);
+  --note-btn-hover: var(--sky);
+  --note-btn-shadow: 0 2px 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+
   animation: noteIn 620ms var(--spring-big) both;
 }
 
@@ -47,7 +69,7 @@
    button is one Tab away. No ring on it, in either state.
  *
  * Chromium's :focus-visible heuristic fires on a programmatic focus() like
- * this one, so the paper arrived wearing a hard 3px rectangle that read as a
+ * this one, so the card arrived wearing a hard rectangle that read as a
  * rendering fault. Suppressing it is safe here specifically because the card
  * is tabIndex={-1}: nobody can reach it with a key, so there is no keyboard
  * position to lose. The button inside it keeps the browser's own ring. */
@@ -56,21 +78,34 @@
   outline: none;
 }
 
-/* The strip of tape across the top. Same as the door's, and the reason it is
-   an element here rather than a ::before is that the card's own animation
-   moves the box it would be attached to — a pseudo-element would be fine, but
-   an element can be handed to aria-hidden and kept out of the dialog's
-   accessible name. */
+/* The tape, in the app's blue rather than the door's grey-white, and with the
+   corners off it — a hard-cornered strip on a 28px radius is the one detail
+   that would give away where this came from. */
 .tape {
   position: absolute;
-  top: -11px;
+  top: -8px;
   left: 50%;
-  width: 74px;
-  height: 24px;
-  margin-left: -37px;
-  transform: rotate(-2deg);
-  background: rgba(223, 236, 244, 0.78);
-  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.25), inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+  width: 86px;
+  height: 20px;
+  margin-left: -43px;
+  border-radius: 3px;
+  transform: rotate(-2.5deg);
+  /* Translucent, because tape is. At full strength this read as a solid tab
+     stuck on the card — a handle rather than a strip holding something up.
+   *
+   * Two declarations: the literal is the fallback for engines without
+   * color-mix, and the one below it takes over everywhere else so the tape
+   * follows --sky into dark mode rather than staying a light-theme blue on a
+   * dark card. Same pattern as ContributionGraph.module.css. */
+  background: linear-gradient(166deg, rgba(146, 205, 248, 0.44), rgba(91, 173, 240, 0.56));
+  background: linear-gradient(
+    166deg,
+    color-mix(in srgb, var(--sky) 40%, transparent),
+    color-mix(in srgb, var(--sky) 58%, transparent)
+  );
+  box-shadow:
+    0 2px 4px -1px var(--shadow-tint),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
 /* --- leaving -------------------------------------------------------------
@@ -97,12 +132,13 @@
   }
 }
 
-/* In from below and slightly askew, because it is a piece of paper rather than
-   a panel. --spring-big overshoots, which is what settles it. */
+/* In from below and slightly askew, because it is still something that was put
+   up rather than a panel that slid out. --spring-big overshoots, which is what
+   settles it. */
 @keyframes noteIn {
   from {
     opacity: 0;
-    transform: translateY(30px) scale(0.86) rotate(-3deg);
+    transform: translateY(30px) scale(0.88) rotate(-2.5deg);
   }
 }
 

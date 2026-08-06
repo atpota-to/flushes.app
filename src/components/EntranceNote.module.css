@@ -2,30 +2,38 @@
    The what's-new note — what is written on the paper
 
    The card's CONTENTS live here so the places that present it only have to say
-   where the paper goes. There are three of them now: the door, the preview in
-   /admin, and the popup on the feed.
+   where it goes. There are three of them: the door, the preview in /admin, and
+   the popup on the feed.
 
    Two of those were already restating this block against their own card class,
    each with a comment explaining why it had to be duplicated. A third copy is
    where that stopped being worth it — the note's own component now carries its
-   own type, and the presenters carry the paper, the shadow and the way in.
+   own type, and the presenters carry the surface it is printed on.
 
    Nothing here positions anything: no width, no background, no outer margin.
    Those differ by presenter and belong to the presenter.
 
-   The colours are literals rather than tokens, as they were before, and stay
-   that way for a reason: this is ink on cream paper. The paper is the same
-   paper in dark mode, so the ink cannot re-point with the theme without going
-   invisible on it.
+   --------------------------------------------------------------------------
+   Why every colour is a custom property with a literal default
+
+   The defaults below are ink on cream paper, because that is what this was:
+   a note taped to a wooden door, where a colour that re-points with the theme
+   would go invisible on stock that does not. The door and the /admin preview
+   of the door take them as they are and set nothing.
+
+   The popup on the feed is not on a door, and paper stock and hard-cut corners
+   in a round, glossy, blue app read as a foreign object rather than as a note.
+   It re-points these to the app's own ink and its own button, and the type
+   below does not care which it got. See UpdateNotePopup.module.css.
    ========================================================================== */
 
 .title {
   margin: 0 0 13px;
   font-family: var(--font-round);
-  font-size: 21px;
+  font-size: var(--note-title-size, 21px);
   font-weight: 700;
   letter-spacing: -0.02em;
-  color: #33434f;
+  color: var(--note-ink, #33434f);
 }
 
 .items {
@@ -34,43 +42,44 @@
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: var(--note-gap, 9px);
 }
 
 .item {
-  font-size: 12.5px;
+  font-size: var(--note-body-size, 12.5px);
   font-weight: 500;
-  line-height: 1.4;
-  color: #52626e;
+  line-height: 1.45;
+  color: var(--note-ink-2, #52626e);
 }
 
 .item b {
   font-weight: 700;
-  color: #33434f;
+  color: var(--note-ink, #33434f);
 }
 
 .close {
-  margin-top: 15px;
+  margin-top: var(--note-close-gap, 15px);
   width: 100%;
   min-height: 40px;
   border: none;
   border-radius: var(--r-pill);
-  background-color: #4f6473;
-  background-image: none;
-  color: #fffdf6;
+  background-color: var(--note-btn, #4f6473);
+  background-image: var(--note-btn-image, none);
+  color: var(--note-btn-ink, #fffdf6);
   font-family: var(--font-round);
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 3px 0 #35454f;
-  transition: transform 120ms var(--spring), box-shadow 120ms var(--spring);
+  box-shadow: var(--note-btn-shadow, 0 3px 0 #35454f);
+  transition: transform 120ms var(--spring), box-shadow 120ms var(--spring),
+    background-color var(--dur-2) var(--ease-out);
 }
 
 .close:hover:not(:disabled) {
-  background-color: #5a7181;
+  background-color: var(--note-btn-hover, #5a7181);
 }
 
 .close:active:not(:disabled) {
-  transform: translateY(3px);
-  box-shadow: 0 0 0 #35454f;
+  transform: translateY(var(--squish));
+  box-shadow: none;
 }
