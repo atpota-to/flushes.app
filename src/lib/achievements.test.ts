@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeAchievements, type Achievement } from './achievements';
+import { computeAchievements, isCustomFlushText, type Achievement } from './achievements';
 import { FLUSH_EMOJIS } from './flush-emoji';
 import type { DayCount, ProfileStats } from './types/stats';
 
@@ -48,107 +48,6 @@ function run(from: string, length: number, count = 1): DayCount[] {
     count,
   }));
 }
-
-describe('what can actually be completed', () => {
-  const earnable = (stats: ProfileStats) =>
-    computeAchievements(stats).filter((a) => a.category !== 'flair');
-
-  it('gives every badge a category', () => {
-    for (const a of computeAchievements(profile())) {
-      expect(['achievement', 'flair']).toContain(a.category);
-    }
-  });
-
-  it('keeps One True Emoji and Fickle out of the completable set', () => {
-    // These two are the reason the split exists: 90% on one glyph and nothing
-    // above 20% are opposite ends of one measurement. If either ever rejoins
-    // the earnable list, "N of N unlocked" becomes unreachable again.
-    const ids = earnable(profile()).map((a) => a.id);
-    expect(ids).not.toContain('one-true-emoji');
-    expect(ids).not.toContain('fickle');
-  });
-
-  it('cannot award both One True Emoji and Fickle to anyone', () => {
-    // The claim behind the split, asserted directly rather than trusted. Walked
-    // across the whole range of concentrations, since the boundary cases are
-    // where a badly written pair of comparisons would let both through.
-    for (let top = 0; top <= 100; top += 1) {
-      const stats = profile({
-        emojiStats: [
-          { emoji: '💩', count: top },
-          // Spread the remainder over four so no *other* glyph accidentally
-          // dominates and changes which badge is being tested.
-          ...['🚽', '🧻', '💨', '🫧'].map((emoji) => ({
-            emoji,
-            count: (100 - top) / 4,
-          })),
-        ],
-      });
-      const badges = computeAchievements(stats);
-      const devoted = badges.find((a) => a.id === 'one-true-emoji')?.unlocked;
-      const fickle = badges.find((a) => a.id === 'fickle')?.unlocked;
-      expect(devoted && fickle).toBeFalsy();
-    }
-  });
-
-  it('classifies the buddy ladder as flair, entry tier included', () => {
-    // A buddy is a stranger's timing. Somebody can want one and have no way to
-    // go and get one, which is the definition this split uses.
-    const flairIds = computeAchievements(profile())
-      .filter((a) => a.category === 'flair')
-      .map((a) => a.id);
-    for (const id of ['social', 'social-10', 'social-25', 'in-sync']) {
-      expect(flairIds).toContain(id);
-    }
-  });
-
-  it('classifies the date-gated and absence badges as flair', () => {
-    const flairIds = computeAchievements(profile())
-      .filter((a) => a.category === 'flair')
-      .map((a) => a.id);
-    // February 29th is up to 1,460 days away through nobody's fault, and The
-    // Comeback rewards a month off, which every streak badge argues against.
-    for (const id of ['leap-day', 'resolution', 'comeback']) {
-      expect(flairIds).toContain(id);
-    }
-  });
-
-  it('leaves every slow-but-monotonic ladder earnable', () => {
-    // Slow is not the same as unreachable. Sewer Dragon is years out for
-    // everybody today and is still a goal: the bar does not move, the progress
-    // only rises, and nothing but persistence is in the way.
-    const ids = earnable(profile()).map((a) => a.id);
-    for (const id of [
-      'twenty-five-hundred',
-      'streak-365',
-      'days-365',
-      'landmark',
-      'round-the-clock',
-      'completionist',
-    ]) {
-      expect(ids).toContain(id);
-    }
-  });
-
-  it('can hand one account every earnable badge at once', () => {
-    // The whole point of the category. An account with enough of everything
-    // must be able to clear the completable list — if any pair in it excludes
-    // any other, this is where that shows up.
-    const maxed = profile({
-      totalCount: 5000,
-      firstFlushAt: '2020-01-01T00:00:00Z',
-      longestStreak: 400,
-      days: [...run('2021-01-01', 400, 12)],
-      hourHistogram: new Array<number>(24).fill(400),
-      weekdayHistogram: new Array<number>(7).fill(400),
-      emojiStats: FLUSH_EMOJIS.map((emoji) => ({ emoji, count: 50 })),
-      buddies: [],
-    });
-
-    const missed = earnable(maxed).filter((a) => !a.unlocked);
-    expect(missed.map((a) => a.name)).toEqual([]);
-  });
-});
 
 describe('the list itself', () => {
   it('carries no duplicate ids', () => {
@@ -383,57 +282,118 @@ describe('the emoji ladder', () => {
   });
 });
 
-describe('emoji character badges', () => {
-  it('does not award One True Emoji on a sample of one', () => {
-    // One flush is trivially 100% one emoji, which is the whole reason for the
-    // floor.
-    const single = profile({ totalCount: 1, emojiStats: [{ emoji: '💩', count: 1 }] });
-    const devoted = badge(single, 'one-true-emoji');
-    expect(devoted.unlocked).toBe(false);
-    expect(devoted.detail).toBe('1 / 50 flushes');
-  });
+describe('buddies', () => {
+  const buddies = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      did: `did:plc:${i}`,
+      handle: `b${i}`,
+      syncCount: 2,
+      lastSyncAt: '2026-08-01T00:00:00Z',
+    }));
 
-  it('awards it past the floor at ninety percent', () => {
+  it('counts how many people, not how many syncs', () => {
+    // Somebody with two buddies they sync with constantly still has two.
     const stats = profile({
-      emojiStats: [
-        { emoji: '💩', count: 95 },
-        { emoji: '🚽', count: 5 },
+      buddies: [
+        { did: 'did:plc:a', handle: 'a', syncCount: 40, lastSyncAt: '2026-08-01T00:00:00Z' },
+        { did: 'did:plc:b', handle: null, syncCount: 30, lastSyncAt: '2026-08-02T00:00:00Z' },
       ],
     });
-    expect(badge(stats, 'one-true-emoji').unlocked).toBe(true);
-    expect(badge(stats, 'one-true-emoji').detail).toBe('top emoji 95%');
-    expect(badge(stats, 'fickle').unlocked).toBe(false);
+    expect(badge(stats, 'social').detail).toBe('2 / 5 buddies');
   });
 
-  it('awards Fickle when nothing dominates', () => {
-    const spread = FLUSH_EMOJIS.slice(0, 10).map((emoji) => ({ emoji, count: 10 }));
-    expect(badge(profile({ emojiStats: spread }), 'fickle').unlocked).toBe(true);
-    expect(badge(profile({ emojiStats: spread }), 'fickle').detail).toBe('top emoji 10%');
-  });
-
-  it('divides by the emoji total rather than by totalCount', () => {
-    // The route filters emojiStats through the allowlist, so the two disagree
-    // for anyone holding a record written with an emoji we never offered.
-    // Dividing by the bigger number would under-report every share.
-    const stats = profile({
-      totalCount: 400,
-      emojiStats: [{ emoji: '💩', count: 60 }],
-    });
-    expect(badge(stats, 'one-true-emoji').detail).toBe('top emoji 100%');
-    expect(badge(stats, 'one-true-emoji').unlocked).toBe(true);
+  it('steps at five and ten and stops there', () => {
+    expect(badge(profile({ buddies: buddies(5) }), 'social').unlocked).toBe(true);
+    expect(badge(profile({ buddies: buddies(9) }), 'social-10').unlocked).toBe(false);
+    expect(badge(profile({ buddies: buddies(10) }), 'social-10').unlocked).toBe(true);
+    // Networked at 25 and In Sync were retired: 257 accounts have ever flushed
+    // and most have flushed once, so the pool that could become a buddy is too
+    // small for either to be a thing somebody can go and do.
+    const ids = computeAchievements(profile()).map((a) => a.id);
+    expect(ids).not.toContain('social-25');
+    expect(ids).not.toContain('in-sync');
   });
 });
 
-describe('buddies', () => {
-  it('counts buddies for the social ladder and sync depth for In Sync', () => {
-    const buddies = [
-      { did: 'did:plc:a', handle: 'a', syncCount: 12, lastSyncAt: '2026-08-01T00:00:00Z' },
-      { did: 'did:plc:b', handle: null, syncCount: 2, lastSyncAt: '2026-08-02T00:00:00Z' },
-    ];
-    const stats = profile({ buddies });
-    expect(badge(stats, 'social').detail).toBe('2 / 5 buddies');
-    expect(badge(stats, 'in-sync').unlocked).toBe(true);
-    expect(badge(stats, 'in-sync').detail).toBe('12 syncs');
+describe('what the author wrote', () => {
+  const authored = (custom: number, counted = custom) => ({ custom, counted });
+
+  it('reads zero while the crawl is still out', () => {
+    // The badges render before the records land. Zero, not a crash and not a
+    // guess from the index, which does not carry the text at all.
+    expect(badge(profile({ totalCount: 900 }), 'said-something').unlocked).toBe(false);
+    // "1 flush", not "1 flushes": threshold() pluralises on the target.
+    expect(badge(profile({ totalCount: 900 }), 'said-something').detail).toBe('0 / 1 flush');
+  });
+
+  it('steps at one, ten and fifty', () => {
+    const at = (custom: number, id: string) =>
+      computeAchievements(profile(), NOW, authored(custom)).find((a) => a.id === id)!;
+    expect(at(1, 'said-something').unlocked).toBe(true);
+    expect(at(0, 'said-something').unlocked).toBe(false);
+    expect(at(10, 'chatty').unlocked).toBe(true);
+    expect(at(9, 'chatty').unlocked).toBe(false);
+    expect(at(50, 'storyteller').unlocked).toBe(true);
+    expect(at(49, 'storyteller').detail).toBe('49 / 50 flushes');
+  });
+});
+
+describe('isCustomFlushText', () => {
+  it('treats the composer default as not custom, however it was stored', () => {
+    // 'is flushing' is what the composer writes for an empty box. It also
+    // rewrites a bare 'is' and a typed 'flushing' into the same string, and
+    // older records stored the word with no prefix at all.
+    for (const text of ['is flushing', 'flushing', 'IS FLUSHING', '  is   flushing  ', 'is', '']) {
+      expect(isCustomFlushText(text)).toBe(false);
+    }
+  });
+
+  it('counts anything the author actually typed', () => {
+    for (const text of [
+      'is having a rough one',
+      'is flushing twice',
+      'having a rough one',
+      'is not flushing',
+    ]) {
+      expect(isCustomFlushText(text)).toBe(true);
+    }
+  });
+
+  it('is false for anything that is not a string', () => {
+    for (const value of [null, undefined, 42, {}, []]) {
+      expect(isCustomFlushText(value)).toBe(false);
+    }
+  });
+});
+
+describe('every badge can be earned', () => {
+  it('hands one account enough of everything and expects a clean sweep', () => {
+    // The property the list must keep. It was briefly false: One True Emoji
+    // wanted 90% of your flushes on one glyph while Fickle wanted nothing above
+    // 20%, so no account could hold both and "N of N unlocked" was unreachable
+    // for everybody. Both are gone; this is what stops the next pair like them
+    // from landing quietly.
+    const maxed = profile({
+      totalCount: 5000,
+      firstFlushAt: '2020-01-01T00:00:00Z',
+      longestStreak: 400,
+      // Two runs with a long silence between them: 400 separate days, twelve
+      // flushes on each, a February 29th, a January 1st, and a gap to come back
+      // from.
+      days: [...run('2024-02-29', 200, 12), ...run('2025-01-01', 200, 12)],
+      hourHistogram: new Array<number>(24).fill(400),
+      weekdayHistogram: new Array<number>(7).fill(400),
+      emojiStats: FLUSH_EMOJIS.map((emoji) => ({ emoji, count: 50 })),
+      buddies: Array.from({ length: 12 }, (_, i) => ({
+        did: `did:plc:${i}`,
+        handle: `b${i}`,
+        syncCount: 4,
+        lastSyncAt: '2026-08-01T00:00:00Z',
+      })),
+    });
+
+    const swept = computeAchievements(maxed, NOW, { custom: 60, counted: 5000 });
+    expect(swept.filter((a) => !a.unlocked).map((a) => a.name)).toEqual([]);
   });
 });
 

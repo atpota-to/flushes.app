@@ -58,34 +58,6 @@
   line-height: 1.4;
 }
 
-/* Flair carries a count beside its heading where the other two groups carry
-   none — theirs is already in the section header, and this one is a different
-   number that would be wrong to fold into it. `wrap` because "0 found" beside a
-   heading is the kind of pair that only just fits at 320px. */
-.groupHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-
-.groupCount {
-  margin: 0;
-  font-size: var(--text-sm);
-  font-weight: 700;
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-
-/* One line saying what this group is, because "Flair" alone does not explain
-   why these are not in the count above and why some of them will never come. */
-.groupNote {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--ink-3);
-  line-height: 1.5;
-  max-width: 60ch;
-}
 
 /* Stands in a grid cell's place, so it is a tile too rather than a loose line
    of text under a heading. */

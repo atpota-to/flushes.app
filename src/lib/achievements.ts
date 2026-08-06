@@ -41,39 +41,6 @@ import type { DayCount, ProfileStats } from './types/stats';
  * and would read as decoration rather than as a goal.
  */
 
-/**
- * Which of the two lists a badge belongs to.
- *
- * `achievement` is the completable set, and completable means something
- * specific here: a determined person gets there by flushing, the progress only
- * ever goes up, and nothing but their own persistence stands in the way. Every
- * count, every streak, every tier and the whole tenure ladder is one of these.
- * Slow is fine — Sewer Dragon at 2,500 is years away from anybody today, and it
- * is still a goal, because the bar does not move and nothing can take it back.
- *
- * `flair` is everything a person cannot simply go and earn. Three kinds end up
- * here, and the first is the reason the split exists at all:
- *
- *   1. Badges that exclude each other. One True Emoji wants 90% of your flushes
- *      on one glyph and Fickle wants no glyph above 20%; the two cannot both be
- *      true of one person, ever. While they sat in the same list as the rest,
- *      "50 of 50 unlocked" was a target no account could reach — the counter
- *      was promising something arithmetic forbids.
- *   2. Badges that depend on other people. The buddy ladder is unlocked by
- *      strangers happening to flush within five minutes of you, twice each.
- *      Somebody can want Networked very much and do nothing whatsoever about
- *      it.
- *   3. Badges gated on a date, or on behaviour the app otherwise discourages.
- *      February 29th comes round every fourth year. The Comeback is awarded for
- *      a month away, which is the opposite of what every streak badge asks for.
- *
- * None of that makes them worse — a badge you cannot grind for is the more
- * interesting thing to hold. It makes them a different kind of thing, which is
- * why they are counted separately rather than dropped, and why the intended
- * home for them is decoration the profile can wear rather than a checklist.
- */
-export type AchievementCategory = 'achievement' | 'flair';
-
 /** One badge, unlocked or not. `progress` is what draws the bar on a locked
  *  badge, `detail` is what it says underneath. */
 export interface Achievement {
@@ -81,12 +48,65 @@ export interface Achievement {
   name: string;
   description: string;
   emoji: string;
-  category: AchievementCategory;
   /** 0..1 */
   progress: number;
   unlocked: boolean;
   /** Human-readable progress, e.g. "62 / 100 flushes". */
   detail: string;
+}
+
+/**
+ * What the author actually wrote, counted from their own repo.
+ *
+ * Every other number in this module comes from the index. This one cannot: no
+ * column in `get_flusher_profile_stats` carries the text of a flush, and the
+ * profile page is already crawling the author's PDS for the flush list itself
+ * — which the page treats as the authoritative answer to "what did they write",
+ * the index having been measured drifting from the repo in both directions.
+ *
+ * So the badges below are fed from the crawl rather than from a new aggregate,
+ * and that is the better source rather than a workaround. The crawl stops at
+ * 2,000 records and the busiest account in existence has around 1,050, so today
+ * it reaches every author's whole history; `counted` is carried anyway so a
+ * future account past the ceiling is visible as a floor rather than mistaken
+ * for a complete answer.
+ *
+ * Absent while the crawl is still running, which is why it is optional: the
+ * badges read zero until the records land, in a section that is already showing
+ * skeletons at that point.
+ */
+export interface AuthoredText {
+  /** Flushes whose text is something other than the default. */
+  custom: number;
+  /** How many records that was counted over. */
+  counted: number;
+}
+
+/**
+ * Is this the text somebody typed, or the one the composer writes when they
+ * type nothing?
+ *
+ * The stored default is `is flushing`, and the composer guarantees the "is "
+ * prefix on everything else — it prepends one when the text does not already
+ * start with it, and substitutes the whole default string for an empty box or a
+ * bare "is". The prefix is therefore not a distinguishing feature and is
+ * stripped before comparing, which also catches the older records that stored
+ * `flushing` with no prefix at all.
+ *
+ * Case-folded, so "is Flushing" is the default too. Somebody who typed the
+ * default word themselves has still said nothing the composer would not have
+ * said for them, and a badge that counted the shift key would be a strange
+ * thing to hold.
+ */
+export function isCustomFlushText(text: unknown): boolean {
+  if (typeof text !== 'string') return false;
+  const trimmed = text.trim().toLowerCase();
+  // A bare "is" is one of the two things the composer swaps for the default
+  // outright, so it has to be caught before the prefix strip below — stripping
+  // needs the trailing space and would leave this one standing as "is".
+  if (trimmed === '' || trimmed === 'is') return false;
+  const body = trimmed.startsWith('is ') ? trimmed.slice(3).trim() : trimmed;
+  return body !== '' && body !== 'flushing';
 }
 
 const MS_PER_DAY = 86_400_000;
@@ -99,23 +119,6 @@ const LANDMARK_DAYS = 730;
 
 /** How long a silence has to be before returning from it is a comeback. */
 const COMEBACK_GAP_DAYS = 30;
-
-/**
- * How many flushes it takes before "you always use the same emoji" is a claim
- * about a person rather than about a small sample.
- *
- * Without a floor, One True Emoji unlocks for everybody who has ever posted a
- * single flush — one flush is trivially 100% one emoji — and Fickle unlocks for
- * nobody, which is the worst of both. Fifty is above the 95th percentile of
- * flush counts, so both badges stay rare and both mean what they say.
- */
-const EMOJI_CHARACTER_MINIMUM = 50;
-
-/** Share of a person's flushes one emoji must carry to be their One True one. */
-const DEVOTION_SHARE = 0.9;
-
-/** Share no single emoji may exceed for somebody to count as Fickle. */
-const FICKLE_SHARE = 0.2;
 
 /** The flags in the palette that are pride flags. `🏳️` is in the same group but
  *  is a white flag — it is not one of these, and a badge that counted it would
@@ -132,10 +135,6 @@ interface Definition {
   name: string;
   description: string;
   emoji: string;
-  /** Omitted means `achievement`. Only the handful that cannot be earned by
-   *  effort say otherwise, so the exceptions are the things that stand out in
-   *  the list below rather than a label repeated fifty times. */
-  category?: AchievementCategory;
 }
 
 /** Singular and plural of the thing being counted, so "1 / 3 days" does not
@@ -151,7 +150,6 @@ const EMOJI: Unit = { one: 'emoji', many: 'emoji' };
 const BUDDIES: Unit = { one: 'buddy', many: 'buddies' };
 const HOURS: Unit = { one: 'hour', many: 'hours' };
 const WEEKDAYS: Unit = { one: 'weekday', many: 'weekdays' };
-const SYNCS: Unit = { one: 'sync', many: 'syncs' };
 
 /** Everything that reaches this module has been through JSON and, before
  *  that, through a table of records other people wrote. A negative or NaN
@@ -236,7 +234,7 @@ function threshold(
     ? `${fmt(reached)} ${pluralise(reached, unit)}`
     : `${fmt(reached)} / ${fmt(target)} ${pluralise(target, unit)}`;
 
-  return { ...def, category: def.category ?? 'achievement', progress, unlocked, detail };
+  return { ...def, progress, unlocked, detail };
 }
 
 /**
@@ -250,13 +248,7 @@ function threshold(
  * progress bar's `aria-valuetext`.
  */
 function binary(def: Definition, done: boolean, detail: string): Achievement {
-  return {
-    ...def,
-    category: def.category ?? 'achievement',
-    progress: done ? 1 : 0,
-    unlocked: done,
-    detail,
-  };
+  return { ...def, progress: done ? 1 : 0, unlocked: done, detail };
 }
 
 /** Whole days between an ISO timestamp and `now`, floored, never negative.
@@ -354,20 +346,30 @@ function usedAny(used: Set<string>, wanted: string[]): number {
 }
 
 /**
- * The fifty badges, in display order.
+ * The forty-nine badges, in display order.
  *
  * Ordered by track and then by tier within it — every flush-count badge
  * together, ascending, then every streak badge, and so on. The grid partitions
  * this into unlocked and locked but preserves source order inside each group,
  * so the ladder somebody is climbing reads in order on both sides of the split.
  *
+ * Every badge here is completable, and that is a property worth keeping rather
+ * than an accident. It was briefly untrue: One True Emoji wanted 90% of your
+ * flushes on one glyph while Fickle wanted nothing above 20%, so no account
+ * could hold both and "N of N unlocked" was a promise the counter could not
+ * keep. Both are gone, along with two buddy tiers that asked for more people
+ * than the network has. The test that guards this hands one account enough of
+ * everything and asserts it clears the whole list.
+ *
  * `now` is a parameter with a default so the time-relative badges (the tenure
- * ladder) can be tested against a fixed clock. Pass nothing and it behaves as
- * the signature in the spec describes.
+ * ladder) can be tested against a fixed clock. `authored` is optional because
+ * it comes from the profile page's crawl rather than from the index, and the
+ * crawl is still running when this first renders — see `AuthoredText`.
  */
 export function computeAchievements(
   stats: ProfileStats,
   now: Date = new Date(),
+  authored: AuthoredText = { custom: 0, counted: 0 },
 ): Achievement[] {
   const total = nonNegative(stats.totalCount);
   const longestStreak = nonNegative(stats.longestStreak);
@@ -387,30 +389,7 @@ export function computeAchievements(
   const usedEmoji = new Set(emojiStats.map((e) => e.emoji));
   const distinctEmoji = usedEmoji.size;
 
-  /**
-   * The emoji tallies are their own denominator, deliberately.
-   *
-   * `totalCount` counts flushes; this counts flushes whose emoji survived the
-   * allowlist filter in the profile-stats route, which is a smaller number for
-   * anyone holding a record written with an emoji we never offered. Dividing a
-   * filtered numerator by an unfiltered total would under-report every share
-   * and would make "does one emoji carry 90% of your flushes" answerable "no"
-   * for reasons that have nothing to do with the person's emoji habits.
-   */
-  const emojiTotal = emojiStats.reduce((sum, e) => sum + nonNegative(e.count), 0);
-  const topEmojiCount = emojiStats.reduce((most, e) => Math.max(most, nonNegative(e.count)), 0);
-  const topEmojiShare = emojiTotal > 0 ? topEmojiCount / emojiTotal : 0;
-  const enoughForCharacter = emojiTotal >= EMOJI_CHARACTER_MINIMUM;
-  const sharePercent = `${Math.round(topEmojiShare * 100)}%`;
-  // Below the floor the share is not the blocker and saying "top emoji 100%" on
-  // a locked tile would be actively misleading. Say what is actually missing.
-  const characterDetail = enoughForCharacter
-    ? `top emoji ${sharePercent}`
-    : `${fmt(emojiTotal)} / ${fmt(EMOJI_CHARACTER_MINIMUM)} flushes`;
-
-  const buddies = asArray(stats.buddies);
-  const buddyCount = buddies.length;
-  const closestBuddy = buddies.reduce((most, b) => Math.max(most, nonNegative(b?.syncCount)), 0);
+  const buddyCount = asArray(stats.buddies).length;
 
   const activeDays = days.length;
   const bestDay = busiestDay(days);
@@ -832,31 +811,43 @@ export function computeAchievements(
       usedAny(usedEmoji, PRIDE_EMOJI) > 0,
       usedAny(usedEmoji, PRIDE_EMOJI) > 0 ? 'Flag flown' : 'No flag yet',
     ),
-    // These two are the pair that forced the split. 90% on one glyph and
-    // nothing above 20% are opposite ends of the same measurement, so no
-    // account can hold both and no account can hold every badge. They are a
-    // description of how somebody flushes rather than a thing to go and do.
-    binary(
+    // ---- What you wrote ----
+    // Fed from the crawl rather than the index; see `AuthoredText`. Three tiers
+    // and the first is one, because the thing worth marking is the habit
+    // starting at all: the composer writes "is flushing" for you, so the first
+    // flush that says anything else is a decision rather than a default.
+    threshold(
       {
-        id: 'one-true-emoji',
-        name: 'One True Emoji',
-        description: `One emoji on ${Math.round(DEVOTION_SHARE * 100)}% of your flushes`,
-        emoji: '🎯',
-        category: 'flair',
+        id: 'said-something',
+        name: 'Said Something',
+        description: 'Post a flush with your own words',
+        emoji: '✍️',
       },
-      enoughForCharacter && topEmojiShare >= DEVOTION_SHARE,
-      characterDetail,
+      authored.custom,
+      1,
+      FLUSHES,
     ),
-    binary(
+    threshold(
       {
-        id: 'fickle',
-        name: 'Fickle',
-        description: `No emoji on more than ${Math.round(FICKLE_SHARE * 100)}% of your flushes`,
-        emoji: '🌀',
-        category: 'flair',
+        id: 'chatty',
+        name: 'Chatty',
+        description: '10 flushes with your own words',
+        emoji: '💬',
       },
-      enoughForCharacter && topEmojiShare <= FICKLE_SHARE,
-      characterDetail,
+      authored.custom,
+      10,
+      FLUSHES,
+    ),
+    threshold(
+      {
+        id: 'storyteller',
+        name: 'Storyteller',
+        description: '50 flushes with your own words',
+        emoji: '📝',
+      },
+      authored.custom,
+      50,
+      FLUSHES,
     ),
 
     // ---- When in the week ----
@@ -917,19 +908,19 @@ export function computeAchievements(
     ),
 
     // ---- Other people ----
-    // The whole ladder is flair, entry tier included. A buddy is somebody who
-    // happened to flush within five minutes of you, twice — you can want one
-    // and have no way to go and get one. Networked at 25 is the sharp end of
-    // that: there are 257 accounts in the index and most have flushed once, so
-    // the pool of people who could ever become a buddy is small and the badge
-    // is a fact about the network rather than about the person holding it.
+    // Two tiers, where there were four. Networked at 25 buddies and In Sync at
+    // ten syncs with one person were both retired rather than reclassified:
+    // there are 257 accounts in the index and most have flushed once or twice,
+    // so the pool that could ever become a buddy is small enough that those two
+    // were facts about the size of the network rather than about the person.
+    // Five and ten are reachable by anybody who flushes at the times other
+    // people do.
     threshold(
       {
         id: 'social',
         name: 'Social Flusher',
         description: 'Flush within 5 minutes of 5 different people, twice each',
         emoji: '🤝',
-        category: 'flair',
       },
       buddyCount,
       5,
@@ -941,35 +932,10 @@ export function computeAchievements(
         name: 'Well Connected',
         description: 'Reach 10 flush buddies',
         emoji: '👯',
-        category: 'flair',
       },
       buddyCount,
       10,
       BUDDIES,
-    ),
-    threshold(
-      {
-        id: 'social-25',
-        name: 'Networked',
-        description: 'Reach 25 flush buddies',
-        emoji: '🌐',
-        category: 'flair',
-      },
-      buddyCount,
-      25,
-      BUDDIES,
-    ),
-    threshold(
-      {
-        id: 'in-sync',
-        name: 'In Sync',
-        description: 'Sync with one person 10 times',
-        emoji: '🫂',
-        category: 'flair',
-      },
-      closestBuddy,
-      10,
-      SYNCS,
     ),
 
     // ---- Dates on the calendar ----
@@ -987,7 +953,6 @@ export function computeAchievements(
         name: 'Resolution',
         description: 'Flush on New Year’s Day, UTC',
         emoji: '🎆',
-        category: 'flair',
       },
       flushedOn(days, '01-01'),
       flushedOn(days, '01-01') ? 'January 1st, done' : 'Not on a January 1st yet',
@@ -998,7 +963,6 @@ export function computeAchievements(
         name: 'Leap Day',
         description: 'Flush on February 29th, UTC',
         emoji: '🐸',
-        category: 'flair',
       },
       flushedOn(days, '02-29'),
       flushedOn(days, '02-29') ? 'February 29th, done' : 'Next one comes round rarely',
@@ -1009,7 +973,6 @@ export function computeAchievements(
         name: 'The Comeback',
         description: `Return after ${COMEBACK_GAP_DAYS} days away`,
         emoji: '🔁',
-        category: 'flair',
       },
       biggestGap >= COMEBACK_GAP_DAYS,
       biggestGap >= COMEBACK_GAP_DAYS

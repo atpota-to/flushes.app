@@ -243,34 +243,20 @@ export default function AchievementGrid({ achievements, loading = false }: Achie
   // a failed request left behind; `.filter` on a non-array throws and takes the
   // whole profile page down with it.
   const list = Array.isArray(achievements) ? achievements : [];
-
-  /**
-   * Flair is pulled out before anything is counted, and the counting is why.
-   *
-   * "32 of 50 unlocked" was a target nobody could ever reach: One True Emoji
-   * and Fickle are opposite ends of one measurement, so at most one of them can
-   * be true and 50 of 50 is arithmetically closed. Counting only the completable
-   * set makes the number an honest one again — every badge in it can be had by
-   * somebody willing to keep flushing.
-   *
-   * The flair still shows, below, with its own count and no denominator. There
-   * is nothing to be "of": a leap day and a stranger's timing are not a
-   * checklist.
-   */
-  const earnable = list.filter((achievement) => achievement.category !== 'flair');
-  const flair = list.filter((achievement) => achievement.category === 'flair');
-
-  const unlocked = earnable.filter((achievement) => achievement.unlocked);
-  const locked = earnable.filter((achievement) => !achievement.unlocked);
-  const flairFound = flair.filter((achievement) => achievement.unlocked).length;
+  const unlocked = list.filter((achievement) => achievement.unlocked);
+  const locked = list.filter((achievement) => !achievement.unlocked);
 
   return (
     <section className={styles.section}>
       <div className={styles.header}>
         <h2 className={styles.heading}>Achievements</h2>
-        {earnable.length > 0 && (
+        {/* Every badge in the list is completable, so this denominator is a
+            target somebody can actually reach. Keeping it that way is what the
+            "one account clears the whole list" test in achievements.test.ts is
+            for. */}
+        {list.length > 0 && (
           <p className={styles.count}>
-            {unlocked.length} of {earnable.length} unlocked
+            {unlocked.length} of {list.length} unlocked
           </p>
         )}
       </div>
@@ -292,26 +278,6 @@ export default function AchievementGrid({ achievements, loading = false }: Achie
             <>
               <h3 className={styles.groupHeading}>Locked</h3>
               <AchievementList items={locked} baseId={baseId} groupLabel="locked" />
-            </>
-          )}
-
-          {flair.length > 0 && (
-            <>
-              <div className={styles.groupHead}>
-                <h3 className={styles.groupHeading}>Flair</h3>
-                {/* A count with no denominator, on purpose. These are not a set
-                    to finish — two of them exclude each other outright — so a
-                    "3 of 9" would be inviting somebody to chase a number that
-                    stops before it gets there. */}
-                <p className={styles.groupCount}>
-                  {flairFound === 1 ? '1 found' : `${flairFound} found`}
-                </p>
-              </div>
-              <p className={styles.groupNote}>
-                Not a checklist. These turn up — some depend on other people, some on
-                the date, and a couple rule each other out.
-              </p>
-              <AchievementList items={flair} baseId={baseId} groupLabel="flair" />
             </>
           )}
         </>
