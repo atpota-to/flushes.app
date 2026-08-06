@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { computeAchievements, isCustomFlushText, type Achievement } from './achievements';
+import {
+  computeAchievements,
+  isCustomFlushText,
+  toAchievementCards,
+  type Achievement,
+} from './achievements';
 import { FLUSH_EMOJIS } from './flush-emoji';
 import type { DayCount, ProfileStats } from './types/stats';
 
@@ -363,6 +368,96 @@ describe('isCustomFlushText', () => {
     for (const value of [null, undefined, 42, {}, []]) {
       expect(isCustomFlushText(value)).toBe(false);
     }
+  });
+});
+
+describe('stacking ladders into cards', () => {
+  const cards = (stats: ProfileStats, authored = { custom: 0, counted: 0 }) =>
+    toAchievementCards(computeAchievements(stats, NOW, authored));
+
+  const card = (stats: ProfileStats, id: string) => {
+    const found = cards(stats).find((c) => c.id === id);
+    if (!found) throw new Error(`no card with id ${id}`);
+    return found;
+  };
+
+  it('folds forty-nine badges into nineteen cards', () => {
+    // The point of the exercise. If this number climbs, a ladder has come
+    // apart into loose tiles somewhere.
+    const all = computeAchievements(profile(), NOW);
+    expect(all).toHaveLength(49);
+    expect(cards(profile())).toHaveLength(19);
+  });
+
+  it('loses no badge on the way', () => {
+    const all = computeAchievements(profile(), NOW);
+    const flattened = cards(profile()).flatMap((c) => c.tiers.map((t) => t.id));
+    expect(flattened.slice().sort()).toEqual(all.map((a) => a.id).slice().sort());
+  });
+
+  it('wears the highest rung reached as its face', () => {
+    // 1,054 flushes clears 1, 10, 100, 250, 500 and 1,000 but not 2,500.
+    const flushes = card(profile({ totalCount: 1054 }), 'flushes');
+    expect(flushes.face.name).toBe('Porcelain Legend');
+    expect(flushes.reached).toBe(6);
+    expect(flushes.tiers).toHaveLength(7);
+  });
+
+  it('points at the next rung up, which is what the bar draws', () => {
+    const flushes = card(profile({ totalCount: 1054 }), 'flushes');
+    expect(flushes.next?.name).toBe('Sewer Dragon');
+    expect(flushes.next?.detail).toBe('1,054 / 2,500 flushes');
+  });
+
+  it('shows the lowest rung on an untouched ladder rather than nothing', () => {
+    // An unstarted card still has to say what the thing to go and do is.
+    const flushes = card(profile(), 'flushes');
+    expect(flushes.face.name).toBe('First Flush');
+    expect(flushes.reached).toBe(0);
+    expect(flushes.next?.name).toBe('First Flush');
+  });
+
+  it('has no next rung once a ladder is finished', () => {
+    const finished = card(profile({ totalCount: 99_999 }), 'flushes');
+    expect(finished.reached).toBe(7);
+    expect(finished.face.name).toBe('Sewer Dragon');
+    expect(finished.next).toBeNull();
+  });
+
+  it('leaves a badge with no ladder as a card of one', () => {
+    // Round the Clock and Full Week look like a pair and are not one: they read
+    // different histograms and neither implies the other.
+    for (const id of ['round-the-clock', 'full-week', 'pride', 'leap-day']) {
+      const solo = card(profile(), id);
+      expect(solo.tiers).toHaveLength(1);
+      expect(solo.face.id).toBe(id);
+    }
+  });
+
+  it('keeps a ladder where its lowest rung sat', () => {
+    // Order is the display order, and a stack must not jump the queue.
+    expect(cards(profile())[0].id).toBe('flushes');
+  });
+
+  it('counts rungs by scanning, not by assuming a prefix', () => {
+    // Every ladder today unlocks bottom-up, so `reached` could have been read
+    // off the first locked index. A hand-built list with a hole in it proves
+    // the scan is what runs.
+    const holed: Achievement[] = [
+      { id: 'a', name: 'A', description: '', emoji: '1', group: 'g', progress: 1, unlocked: true, detail: '' },
+      { id: 'b', name: 'B', description: '', emoji: '2', group: 'g', progress: 0, unlocked: false, detail: '' },
+      { id: 'c', name: 'C', description: '', emoji: '3', group: 'g', progress: 1, unlocked: true, detail: '' },
+    ];
+    const [only] = toAchievementCards(holed);
+    expect(only.reached).toBe(2);
+    // The face is the highest unlocked rung, which is C rather than A.
+    expect(only.face.id).toBe('c');
+    // The next one to climb is the lowest still locked.
+    expect(only.next?.id).toBe('b');
+  });
+
+  it('survives a list that is not one', () => {
+    expect(toAchievementCards(undefined as unknown as Achievement[])).toEqual([]);
   });
 });
 

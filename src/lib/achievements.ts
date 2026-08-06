@@ -48,11 +48,120 @@ export interface Achievement {
   name: string;
   description: string;
   emoji: string;
+  /**
+   * The ladder this badge is a rung of, or absent when it stands alone.
+   *
+   * Every ladder reads one rising number against ascending targets — the seven
+   * flush-count badges are all `totalCount`, the six streak badges are all
+   * `longestStreak` — which is what makes them stackable: the unlocked tiers are
+   * always a prefix, so "how far up" is a single number and the top one is the
+   * one worth showing. Round the Clock and Full Week look like a pair and are
+   * not one: they read different histograms and neither implies the other, so
+   * they stay separate cards.
+   */
+  group?: string;
   /** 0..1 */
   progress: number;
   unlocked: boolean;
   /** Human-readable progress, e.g. "62 / 100 flushes". */
   detail: string;
+}
+
+/**
+ * One tile in the grid: a whole ladder, or a single badge that has no ladder.
+ *
+ * Forty-nine badges is a lot of squares, and most of them are restatements —
+ * somebody with 1,054 flushes has six near-identical tiles all reading "1,054
+ * flushes" against a different target. Stacking collapses each ladder to the
+ * rung its holder is standing on, which takes the grid from forty-nine tiles to
+ * nineteen without hiding a single badge: the pips carry the ones below and the
+ * progress bar carries the one above.
+ */
+export interface AchievementCard {
+  /** The ladder's name, or the badge's id when it stands alone. Stable across
+   *  renders, and the React key. */
+  id: string;
+  /**
+   * The badge whose face the card wears: the highest unlocked rung, or the
+   * lowest rung when none are unlocked yet.
+   */
+  face: Achievement;
+  /** Every rung, in ascending order. A single entry for a standalone badge. */
+  tiers: Achievement[];
+  /** How many rungs are unlocked. */
+  reached: number;
+  /**
+   * The rung being climbed towards, or null when the ladder is finished.
+   *
+   * This is what the card's progress bar draws, and it is the reason a stack
+   * says more than the tiles it replaces rather than less: one tile now carries
+   * both what somebody has done and what is next, where the flat grid put those
+   * two facts in different halves of the page under different headings.
+   */
+  next: Achievement | null;
+}
+
+/**
+ * Fold a badge list into cards, one per ladder.
+ *
+ * Grouping is by first appearance rather than by consecutive run, so a ladder
+ * stays one card even if the display order is ever rearranged around it. Order
+ * is otherwise preserved exactly: a ladder sits where its lowest rung sat,
+ * which keeps the tracks in the sequence `computeAchievements` lays them out
+ * in.
+ *
+ * `face` falls back to the lowest rung rather than to nothing when a ladder is
+ * untouched, so an unstarted card still shows the thing to go and do — First
+ * Flush rather than an empty socket.
+ */
+export function toAchievementCards(achievements: Achievement[]): AchievementCard[] {
+  const cards: AchievementCard[] = [];
+  const byGroup = new Map<string, AchievementCard>();
+
+  for (const achievement of Array.isArray(achievements) ? achievements : []) {
+    if (!achievement) continue;
+
+    const group = achievement.group;
+    if (!group) {
+      cards.push({
+        id: achievement.id,
+        face: achievement,
+        tiers: [achievement],
+        reached: achievement.unlocked ? 1 : 0,
+        next: achievement.unlocked ? null : achievement,
+      });
+      continue;
+    }
+
+    const existing = byGroup.get(group);
+    if (existing) {
+      existing.tiers.push(achievement);
+      continue;
+    }
+
+    const card: AchievementCard = {
+      id: group,
+      face: achievement,
+      tiers: [achievement],
+      reached: 0,
+      next: null,
+    };
+    byGroup.set(group, card);
+    cards.push(card);
+  }
+
+  for (const card of cards) {
+    // Computed by scanning rather than assumed from the prefix property. The
+    // ladders all satisfy it today, and a future one that reads two different
+    // numbers would break it silently — a scan costs nothing and cannot be
+    // wrong.
+    const unlocked = card.tiers.filter((tier) => tier.unlocked);
+    card.reached = unlocked.length;
+    card.face = unlocked.length > 0 ? unlocked[unlocked.length - 1] : card.tiers[0];
+    card.next = card.tiers.find((tier) => !tier.unlocked) ?? null;
+  }
+
+  return cards;
 }
 
 /**
@@ -135,6 +244,8 @@ interface Definition {
   name: string;
   description: string;
   emoji: string;
+  /** The ladder this is a rung of. See `Achievement.group`. */
+  group?: string;
 }
 
 /** Singular and plural of the thing being counted, so "1 / 3 days" does not
@@ -446,6 +557,7 @@ export function computeAchievements(
         name: 'First Flush',
         description: 'Post your first flush',
         emoji: '🚽',
+        group: 'flushes',
       },
       total,
       1,
@@ -457,6 +569,7 @@ export function computeAchievements(
         name: 'Getting Started',
         description: '10 flushes',
         emoji: '🌱',
+        group: 'flushes',
       },
       total,
       10,
@@ -468,6 +581,7 @@ export function computeAchievements(
         name: 'Century Club',
         description: '100 flushes',
         emoji: '💯',
+        group: 'flushes',
       },
       total,
       100,
@@ -479,6 +593,7 @@ export function computeAchievements(
         name: 'Frequent Flusher',
         description: '250 flushes',
         emoji: '✈️',
+        group: 'flushes',
       },
       total,
       250,
@@ -490,6 +605,7 @@ export function computeAchievements(
         name: 'Regular',
         description: '500 flushes',
         emoji: '🏆',
+        group: 'flushes',
       },
       total,
       500,
@@ -501,6 +617,7 @@ export function computeAchievements(
         name: 'Porcelain Legend',
         description: '1,000 flushes',
         emoji: '👑',
+        group: 'flushes',
       },
       total,
       1000,
@@ -512,6 +629,7 @@ export function computeAchievements(
         name: 'Sewer Dragon',
         description: '2,500 flushes',
         emoji: '🐉',
+        group: 'flushes',
       },
       total,
       2500,
@@ -528,6 +646,7 @@ export function computeAchievements(
         name: 'Clocked In',
         description: 'Flush on 50 separate days',
         emoji: '📊',
+        group: 'days',
       },
       activeDays,
       50,
@@ -539,6 +658,7 @@ export function computeAchievements(
         name: 'Hundred Days',
         description: 'Flush on 100 separate days',
         emoji: '📈',
+        group: 'days',
       },
       activeDays,
       100,
@@ -550,6 +670,7 @@ export function computeAchievements(
         name: 'The Daily Grind',
         description: 'Flush on 365 separate days',
         emoji: '⚙️',
+        group: 'days',
       },
       activeDays,
       365,
@@ -563,6 +684,7 @@ export function computeAchievements(
         name: 'On a Roll',
         description: '3-day streak',
         emoji: '🧻',
+        group: 'streak',
       },
       longestStreak,
       3,
@@ -574,6 +696,7 @@ export function computeAchievements(
         name: 'Week Long',
         description: '7-day streak',
         emoji: '📅',
+        group: 'streak',
       },
       longestStreak,
       7,
@@ -585,6 +708,7 @@ export function computeAchievements(
         name: 'Fortnight',
         description: '14-day streak',
         emoji: '🌗',
+        group: 'streak',
       },
       longestStreak,
       14,
@@ -596,6 +720,7 @@ export function computeAchievements(
         name: 'Iron Constitution',
         description: '30-day streak',
         emoji: '🛡️',
+        group: 'streak',
       },
       longestStreak,
       30,
@@ -607,6 +732,7 @@ export function computeAchievements(
         name: 'Century Streak',
         description: '100-day streak',
         emoji: '🔥',
+        group: 'streak',
       },
       longestStreak,
       100,
@@ -618,6 +744,7 @@ export function computeAchievements(
         name: 'Perfect Year',
         description: '365-day streak',
         emoji: '🗓️',
+        group: 'streak',
       },
       longestStreak,
       365,
@@ -631,6 +758,7 @@ export function computeAchievements(
         name: 'Rough Day',
         description: '5 flushes in a single day',
         emoji: '😵‍💫',
+        group: 'busy-day',
       },
       bestDay,
       5,
@@ -642,6 +770,7 @@ export function computeAchievements(
         name: 'Blowout',
         description: '10 flushes in a single day',
         emoji: '💥',
+        group: 'busy-day',
       },
       bestDay,
       10,
@@ -655,6 +784,7 @@ export function computeAchievements(
         name: 'Early Bird',
         description: '10 flushes between 5am and 8am UTC',
         emoji: '🌅',
+        group: 'early',
       },
       earlyMorning,
       10,
@@ -666,6 +796,7 @@ export function computeAchievements(
         name: 'Sunrise Regular',
         description: '50 flushes between 5am and 8am UTC',
         emoji: '☀️',
+        group: 'early',
       },
       earlyMorning,
       50,
@@ -677,6 +808,7 @@ export function computeAchievements(
         name: 'First Light',
         description: '100 flushes between 5am and 8am UTC',
         emoji: '🌄',
+        group: 'early',
       },
       earlyMorning,
       100,
@@ -688,6 +820,7 @@ export function computeAchievements(
         name: 'Night Owl',
         description: '10 flushes between midnight and 4am UTC',
         emoji: '🦉',
+        group: 'night',
       },
       smallHours,
       10,
@@ -699,6 +832,7 @@ export function computeAchievements(
         name: 'Moonlighter',
         description: '50 flushes between midnight and 4am UTC',
         emoji: '🌙',
+        group: 'night',
       },
       smallHours,
       50,
@@ -710,6 +844,7 @@ export function computeAchievements(
         name: 'Small Hours',
         description: '100 flushes between midnight and 4am UTC',
         emoji: '🌌',
+        group: 'night',
       },
       smallHours,
       100,
@@ -745,6 +880,7 @@ export function computeAchievements(
         name: 'Dabbler',
         description: 'Use 5 different emoji',
         emoji: '🎭',
+        group: 'emoji',
       },
       distinctEmoji,
       5,
@@ -756,6 +892,7 @@ export function computeAchievements(
         name: 'Emoji Collector',
         description: 'Use 15 different emoji',
         emoji: '🎨',
+        group: 'emoji',
       },
       distinctEmoji,
       15,
@@ -771,6 +908,7 @@ export function computeAchievements(
         // name true would make this the second badge that can be revoked.
         description: 'Use 30 different emoji',
         emoji: '🎪',
+        group: 'emoji',
       },
       distinctEmoji,
       30,
@@ -785,6 +923,7 @@ export function computeAchievements(
         // disagreed with the target would be the first thing to go stale.
         description: `Use all ${FLUSH_EMOJIS.length} emoji`,
         emoji: '🌈',
+        group: 'emoji',
       },
       distinctEmoji,
       FLUSH_EMOJIS.length,
@@ -822,6 +961,7 @@ export function computeAchievements(
         name: 'Said Something',
         description: 'Post a flush with your own words',
         emoji: '✍️',
+        group: 'text',
       },
       authored.custom,
       1,
@@ -833,6 +973,7 @@ export function computeAchievements(
         name: 'Chatty',
         description: '10 flushes with your own words',
         emoji: '💬',
+        group: 'text',
       },
       authored.custom,
       10,
@@ -844,6 +985,7 @@ export function computeAchievements(
         name: 'Storyteller',
         description: '50 flushes with your own words',
         emoji: '📝',
+        group: 'text',
       },
       authored.custom,
       50,
@@ -857,6 +999,7 @@ export function computeAchievements(
         name: 'Weekend Warrior',
         description: '25 weekend flushes',
         emoji: '🎉',
+        group: 'weekend',
       },
       weekendFlushes,
       25,
@@ -868,6 +1011,7 @@ export function computeAchievements(
         name: 'Weekend Regular',
         description: '100 weekend flushes',
         emoji: '🏖️',
+        group: 'weekend',
       },
       weekendFlushes,
       100,
@@ -879,6 +1023,7 @@ export function computeAchievements(
         name: 'Long Weekend',
         description: '250 weekend flushes',
         emoji: '🏝️',
+        group: 'weekend',
       },
       weekendFlushes,
       250,
@@ -890,6 +1035,7 @@ export function computeAchievements(
         name: 'Company Time',
         description: '25 flushes on a weekday between 9am and 5pm UTC',
         emoji: '💼',
+        group: 'company',
       },
       companyTime,
       25,
@@ -901,6 +1047,7 @@ export function computeAchievements(
         name: 'On the Clock',
         description: '100 flushes on a weekday between 9am and 5pm UTC',
         emoji: '🏢',
+        group: 'company',
       },
       companyTime,
       100,
@@ -921,6 +1068,7 @@ export function computeAchievements(
         name: 'Social Flusher',
         description: 'Flush within 5 minutes of 5 different people, twice each',
         emoji: '🤝',
+        group: 'buddies',
       },
       buddyCount,
       5,
@@ -932,6 +1080,7 @@ export function computeAchievements(
         name: 'Well Connected',
         description: 'Reach 10 flush buddies',
         emoji: '👯',
+        group: 'buddies',
       },
       buddyCount,
       10,
@@ -987,6 +1136,7 @@ export function computeAchievements(
         name: 'Settled In',
         description: 'Flushing for a month',
         emoji: '🪑',
+        group: 'tenure',
       },
       tenure,
       SETTLED_DAYS,
@@ -998,6 +1148,7 @@ export function computeAchievements(
         name: 'Seasoned',
         description: 'Flushing for 100 days',
         emoji: '🧂',
+        group: 'tenure',
       },
       tenure,
       SEASONED_DAYS,
@@ -1016,6 +1167,7 @@ export function computeAchievements(
         name: 'Old Faithful',
         description: 'Flushing for over a year',
         emoji: '⛲',
+        group: 'tenure',
       },
       tenure,
       OLD_FAITHFUL_DAYS,
@@ -1027,6 +1179,7 @@ export function computeAchievements(
         name: 'Landmark',
         description: 'Flushing for two years',
         emoji: '🏛️',
+        group: 'tenure',
       },
       tenure,
       LANDMARK_DAYS,
