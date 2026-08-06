@@ -150,6 +150,53 @@
 }
 
 /* ==========================================================================
+   The old goals
+
+   A goal that has been raised leaves its mark where it fell on the new track:
+   $1,000 on a $5,000 campaign notches the well a fifth of the way along. The
+   idiom is a gap in the surface rather than a line drawn on top of it — the
+   same move as the track's own inset shadow, and rule 2 again, no outlines.
+
+   Two pixels wide, and it stays two pixels at every breakpoint while the track
+   grows from 14px to 16px. A mark that scaled with the well would start
+   reading as a segment of the bar rather than as a division in it.
+   ========================================================================== */
+
+.checkpoint {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  /* Centred on its own position, so the mark straddles the figure it stands
+     for instead of starting at it. The track clips whatever hangs over the
+     ends, and a checkpoint is always strictly inside them anyway. */
+  transform: translateX(-50%);
+  /* Ahead of the fill: a goal raised before it was met. Quiet, because it is
+     an announcement of something that has not happened — the logo blue on the
+     porcelain well, which reads as a division rather than as progress. */
+  background-color: var(--sky);
+  opacity: 0.35;
+}
+
+/* Behind the fill: a goal that was actually met. The panel's own white cut
+   through the blue, at full strength — this is the mark that is worth seeing,
+   and it is the whole reason the checkpoint exists. */
+.checkpointPassed {
+  background-color: var(--panel);
+  opacity: 0.9;
+}
+
+/* The sentence under the track that says what the notches are.
+   Small, and the same ink as the "Updated …" caveat: it is a footnote about
+   the bar's history rather than part of the ask. */
+.note {
+  margin: 0;
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+/* ==========================================================================
    The line below the track
    ========================================================================== */
 

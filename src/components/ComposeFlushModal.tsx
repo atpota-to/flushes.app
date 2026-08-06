@@ -16,6 +16,7 @@ import {
   type FlushEmoji,
 } from '@/lib/flush-emoji';
 import { usePreferences } from '@/lib/preferences-context';
+import { useAuth } from '@/lib/auth-context';
 
 /** Longest flush text we accept, counting the "is " prefix. */
 export const MAX_FLUSH_LENGTH = 59;
@@ -62,6 +63,12 @@ export default function ComposeFlushModal({
   // below render from it, so hiding an emoji hides it on a phone and a laptop
   // alike.
   const { preferences, flushEmojis: EMOJIS } = usePreferences();
+  // Whose account this lands in. A flush is written into your own repository
+  // and is public the moment it does, and this browser can hold sessions for
+  // more than one account — /login remembers them and switches between them —
+  // so the sheet says which one it is about to post as rather than leaving it
+  // to be inferred from the nav bar behind the scrim.
+  const { handle } = useAuth();
   // Stored with the "is " prefix, the way the record is written; the field
   // shows and edits only the part after it.
   const [text, setText] = useState('is ');
@@ -84,6 +91,7 @@ export default function ComposeFlushModal({
 
   const baseId = useId();
   const titleId = `${baseId}-title`;
+  const bylineId = `${baseId}-byline`;
   const emojiLabelId = `${baseId}-emoji-label`;
   const fieldId = `${baseId}-text`;
 
@@ -220,6 +228,10 @@ export default function ComposeFlushModal({
       ref={dialogRef}
       className={`${styles.dialog} ${closing ? styles.closing : ''}`}
       aria-labelledby={titleId}
+      // The account reaches a screen reader as the dialog's description, so
+      // opening it announces "Post a flush, as @handle" rather than burying the
+      // one bit of context that is not obvious in the body of the sheet.
+      aria-describedby={handle ? bylineId : undefined}
       // Escape and the backdrop both mean "close"; without this the dialog
       // would close natively while React still thought it was open.
       onCancel={(event) => {
@@ -238,9 +250,20 @@ export default function ComposeFlushModal({
         className={`${styles.sheet} ${closing ? styles.closing : ''}`}
       >
         <div className={styles.header}>
-          <h2 id={titleId} className={styles.title}>
-            Post a flush
-          </h2>
+          <div className={styles.headerText}>
+            <h2 id={titleId} className={styles.title}>
+              Post a flush
+            </h2>
+            {/* Nothing at all until the handle resolves, and nothing for a DID
+                whose handle will not resolve: a line that says "as @…" and then
+                changes under you is worse than a header that never had one, and
+                the sheet's own layout does not depend on it being there. */}
+            {handle && (
+              <p id={bylineId} className={styles.byline}>
+                as @{handle}
+              </p>
+            )}
+          </div>
           <button
             type="button"
             className={styles.closeButton}

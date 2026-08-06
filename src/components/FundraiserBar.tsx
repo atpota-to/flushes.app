@@ -11,8 +11,10 @@ import {
   ORG_NAME,
   SHORT_ASK,
   TRANS_FLAG,
+  checkpointNote,
   formatAsOf,
   formatUsd,
+  goalCheckpoints,
   progressPercent,
 } from '@/lib/fundraiser';
 import { useFundraiserTotal } from '@/lib/useFundraiserTotal';
@@ -139,6 +141,16 @@ export default function FundraiserBar({
   // stamping today's date on it every day would be noise dressed as rigour.
   // `updatedAt` is absent for `source: 'live'`, so this falls out on its own.
   const asOf = formatAsOf(total?.updatedAt ?? null);
+  /**
+   * The goals this campaign has already had, as marks on the track it is
+   * running now.
+   *
+   * Empty for a campaign whose goal has never moved, which is the state this
+   * renders in until the day the goal is raised — so nothing below changes the
+   * bar as it stands today. See `goalCheckpoints` for what earns a mark.
+   */
+  const checkpoints = goalCheckpoints(total);
+  const note = checkpointNote(checkpoints);
 
   // Composed rather than branched: the surface and the measure are two
   // separate decisions, and .flat happens to drop the measure as well because a
@@ -203,9 +215,47 @@ export default function FundraiserBar({
                 number in this component that cannot be written in a
                 stylesheet. */}
             <span className={styles.fill} style={{ width: `${percent}%` }} />
+
+            {/* The old goals, notched into the well where they fall on the
+                current one. aria-hidden as a set: each mark is a picture of
+                the sentence under the track, not a second fact, and a screen
+                reader announcing "$1,000" twice from one bar would be reading
+                the illustration out loud.
+
+                Keyed by the amount, which is unique — `toPastGoals` dedupes —
+                and stable when the goal moves again, so React keeps the
+                existing marks in place and animates only the fill past them. */}
+            {checkpoints.map((checkpoint) => (
+              <span
+                key={checkpoint.amountUsd}
+                aria-hidden="true"
+                className={[
+                  styles.checkpoint,
+                  checkpoint.passed ? styles.checkpointPassed : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                /* Inline for the same reason the fill's width is: a position
+                   along the track is data. Two decimals because the raw share
+                   is a repeating fraction often enough — $1,000 of $3,000 is
+                   33.333333333333336 — and that is a silly thing to put in the
+                   DOM to place a two-pixel mark. */
+                style={{ left: `${checkpoint.percent.toFixed(2)}%` }}
+              />
+            ))}
           </div>
         )
       )}
+
+      {/* What the marks mean, and the only form of them a screen reader gets.
+          Absent entirely until a goal has actually been passed — see
+          `checkpointNote`, which prints nothing for a mark the money has not
+          reached yet, and nothing at all while the figures are still loading,
+          because a total of null has no history to have passed. No skeleton
+          under the track for the same reason: this line is usually absent, so
+          reserving its height on every bar would leave a gap on the campaigns
+          that never move their goal. */}
+      {note && <p className={styles.note}>{note}</p>}
 
       {/* Rendered only when it holds something. An always-on wrapper would
           leave its own gap under the track on the surface that passes no href

@@ -20,6 +20,12 @@
             "minimum": 1,
             "description": "Whole US dollars the fundraiser is aiming at."
           },
+          "pastGoalsUsd": {
+            "type": "array",
+            "items": { "type": "integer", "minimum": 1 },
+            "description": "Every goal this fundraiser has previously declared, in whole US dollars. The fundraiser platform reports only the goal in force today, so raising the goal would otherwise erase the one that was met; this is the record of them, and the progress bar marks each one that falls below the current goal.",
+            "maxLength": 20
+          },
           "updatedAt": {
             "type": "string",
             "format": "datetime",
