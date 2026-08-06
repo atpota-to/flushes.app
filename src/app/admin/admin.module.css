@@ -327,6 +327,102 @@
 }
 
 /* ==========================================================================
+   Past goals
+
+   The same recessed row the donor list uses, for the same reason: a list of
+   things inside a panel, each one a stated fact with a way to take it back.
+   The difference is that a donor row is read and this one is edited, so the
+   figure is a box rather than a name and the sentence under it changes as the
+   box does.
+   ========================================================================== */
+
+.goalList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.goalRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-md);
+  background-color: var(--sky-soft);
+  box-shadow: inset 0 2px 0 var(--shadow-tint);
+}
+
+/* The box and its verdict, as one column. `flex: 1 1 12rem` so the Remove
+   button holds the right edge while the sentence under the box wraps — the
+   same split the donor row makes between who and the button. */
+.goalWho {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+
+/* What the figure above will do, which is the whole reason these are rows and
+   not a comma-separated field. The smallest type on the panel: it is a
+   consequence of the number, not a second number. */
+.goalNote {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ink-3);
+}
+
+/* The same sentence when the row cannot be published. --bad rather than a red
+   border on the input: the ring is what .removeConfirm uses for "this one is
+   loaded", and a border here would be the outline this app does not draw. */
+.goalNoteBad {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--bad);
+}
+
+/* Shrink-wrapped, unlike the Publish button below it. `.block` is a flex
+   column, so a button in it stretches to the panel's full width by default —
+   which on a wide screen made "Add a past goal" the largest control on the
+   panel and a bigger target than the one that actually writes the record. */
+.goalAdd {
+  align-self: flex-start;
+}
+
+/* The one decision on this panel that is not a figure. Laid out as a row so
+   the box sits beside the sentence rather than above it, and aligned to the
+   top because the sentence runs to three lines on a phone. */
+.fileOutgoing {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.fileOutgoing input {
+  /* Big enough to hit on a phone without a wrapper, and nudged down onto the
+     first line's baseline rather than its box top. */
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  flex: none;
+  accent-color: var(--sky);
+}
+
+/* ==========================================================================
    Flushes update
 
    A writing surface, so it is laid out to be read down: what goes in, then

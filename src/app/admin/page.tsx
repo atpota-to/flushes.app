@@ -4,12 +4,20 @@ import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import styles from './admin.module.css';
 import DonorPanel from './DonorPanel';
+import PastGoalsField from './PastGoalsField';
 import UpdatePanel from './UpdatePanel';
 import FundraiserBar from '@/components/FundraiserBar';
 import { useAuth } from '@/lib/auth-context';
 import { errorMessage } from '@/lib/fetch-json';
 import { SCOPE_UPGRADE_REQUIRED } from '@/lib/scope-error';
 import { refreshFundraiserTotal, useFundraiserTotal } from '@/lib/useFundraiserTotal';
+import {
+  formatGoalList,
+  goalRowFigures,
+  toGoalRows,
+  wholeDollars,
+  type GoalRow,
+} from '@/lib/past-goals';
 import {
   ADMIN_DID,
   ADMIN_HANDLE,
@@ -53,41 +61,6 @@ import {
  * admin account on this site — only an atproto account that happens to be the
  * one the site reads from.
  */
-/** The past-goals list as one editable field. */
-function formatGoalList(goals: number[]): string {
-  return goals.join(', ');
-}
-
-/**
- * That field back into figures, or null if any part of it is not one.
- *
- * All-or-nothing on purpose. This is the one field on the page whose contents
- * are a list, and silently dropping the entry somebody mistyped would publish a
- * shorter history than the box they are looking at claims — the failure mode
- * where the screen and the record disagree and only the record is real.
- *
- * An empty field is a valid empty list, which is what a campaign whose goal has
- * never moved has.
- */
-function parseGoalList(value: string): number[] | null {
-  const trimmed = value.trim();
-  if (trimmed === '') return [];
-
-  const goals: number[] = [];
-  for (const part of trimmed.split(',')) {
-    const amount = Number(part.trim());
-    // A thousands separator is the trap here: the comma is the separator, so
-    // "1,000" arrives as "1" and "000", and the second of those is rejected by
-    // the `< 1` below. That is the right outcome — the alternative is filing a
-    // goal of one dollar — and the message the caller shows names it, because
-    // typing a comma into a figure is a habit rather than a mistake.
-    if (part.trim() === '' || !Number.isFinite(amount) || amount < 1) return null;
-    goals.push(Math.floor(amount));
-  }
-
-  return goals;
-}
-
 export default function AdminPage() {
   const { isAuthenticated, isLoading: authLoading, session } = useAuth();
   const isAdmin = Boolean(session && session.sub === ADMIN_DID);
@@ -109,14 +82,26 @@ export default function AdminPage() {
   const [raised, setRaised] = useState('');
   const [goal, setGoal] = useState('');
   /**
-   * The goals this campaign has had before, comma-separated.
+   * The goals this campaign has had before, one row each.
    *
    * Maintained automatically — publishing a changed goal files the outgoing
    * one here — and editable anyway, because an automatic list with no way to
    * correct it is a list that is wrong forever the first time somebody fat-
    * fingers the goal field and publishes.
    */
-  const [pastGoals, setPastGoals] = useState('');
+  const [pastGoals, setPastGoals] = useState<GoalRow[]>([]);
+  /**
+   * Whether publishing a changed goal files the outgoing one.
+   *
+   * On by default, because filing it is the point of the whole feature and
+   * having to remember a checkbox to get it would defeat that. It can be turned
+   * off for the one case where the goal is changing but no goal was ever really
+   * held: correcting a figure that was published by mistake. Filing $5,000 as a
+   * goal this campaign passed, because $5,000 was briefly in the box by
+   * accident, would put a permanent mark on the bar for something that never
+   * happened.
+   */
+  const [fileOutgoing, setFileOutgoing] = useState(true);
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -137,7 +122,7 @@ export default function AdminPage() {
       setCurrent(total);
       setRaised(total === null ? '' : String(total.raisedUsd));
       setGoal(String(total?.goalUsd ?? GOAL_USD));
-      setPastGoals(formatGoalList(total?.pastGoalsUsd ?? []));
+      setPastGoals(toGoalRows(total?.pastGoalsUsd ?? []));
       setReading(false);
     })();
 
@@ -145,6 +130,29 @@ export default function AdminPage() {
       cancelled = true;
     };
   }, [isAdmin, session]);
+
+  /* --------------------------------------------------------------------
+   * What the boxes currently say, read once
+   *
+   * Derived above the handler rather than inside it, so the notice the page
+   * shows and the figure the write files come from the same expression and
+   * cannot drift apart. Every one of these is null while its box holds
+   * something that is not a figure yet, which is every keystroke of typing one.
+   * ----------------------------------------------------------------- */
+
+  const typedRaised = wholeDollars(raised, 0);
+  const typedGoal = wholeDollars(goal, 1);
+
+  /**
+   * The goal that pressing Publish would file as a past one, or null.
+   *
+   * Null when nothing has been published yet: without a record there is no
+   * outgoing goal, only a first one.
+   */
+  const outgoingGoal =
+    current !== null && typedGoal !== null && typedGoal !== current.goalUsd
+      ? current.goalUsd
+      : null;
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -168,11 +176,11 @@ export default function AdminPage() {
       return;
     }
 
-    const typedPastGoals = parseGoalList(pastGoals);
+    const typedPastGoals = goalRowFigures(pastGoals);
     if (typedPastGoals === null) {
-      setError(
-        'Past goals has to be whole dollar figures separated by commas, like "1000, 5000" — no commas inside a figure.',
-      );
+      // Which row is wrong is said under the row itself; this only has to say
+      // that something is, and that nothing was written.
+      setError('One of the past goals is not a whole dollar figure. Nothing was published.');
       return;
     }
 
@@ -185,8 +193,8 @@ export default function AdminPage() {
     // a mark at or past the current goal — so recording it costs nothing today
     // and is the honest history if the goal ever climbs back over it.
     const pastGoalsUsd =
-      current !== null && current.goalUsd !== goalUsd
-        ? [...typedPastGoals, current.goalUsd]
+      outgoingGoal !== null && fileOutgoing
+        ? [...typedPastGoals, outgoingGoal]
         : typedPastGoals;
 
     setSaving(true);
@@ -199,10 +207,14 @@ export default function AdminPage() {
       });
 
       setCurrent(total);
-      // Written back from the saved record rather than left as typed, because
-      // the write path dedupes, sorts and drops the current goal — so this is
-      // the one place the box can be shown the list that actually exists.
-      setPastGoals(formatGoalList(total.pastGoalsUsd));
+      // Rebuilt from the saved record rather than left as typed, because the
+      // write path dedupes, sorts and drops the current goal — so this is the
+      // one moment the rows can be made to show the list that actually exists.
+      setPastGoals(toGoalRows(total.pastGoalsUsd));
+      // The outgoing goal has now been filed, and the record it was outgoing
+      // FROM is the one just written. Left on, the checkbox would be armed
+      // against a goal that is no longer going anywhere.
+      setFileOutgoing(true);
       // Ask the route again, past its cache, rather than assuming the figures
       // just saved are the ones the site will show. With the automatic read
       // working they are not — the record is the fallback — and this page is
@@ -274,24 +286,6 @@ export default function AdminPage() {
    * ----------------------------------------------------------------- */
 
   const publishedAt = formatAsOf(current?.updatedAt ?? null);
-
-  /**
-   * The goal that pressing Publish would file as a past one, or null.
-   *
-   * Read from the same two values the submit handler uses, so the notice and
-   * the write cannot disagree. Null while the box holds something that is not a
-   * figure yet, which is every keystroke of typing a new goal — a notice that
-   * appeared and vanished per character would be noise.
-   */
-  const typedGoal = Number(goal.trim());
-  const goalWillBeFiled =
-    current !== null &&
-    goal.trim() !== '' &&
-    Number.isFinite(typedGoal) &&
-    typedGoal >= 1 &&
-    Math.floor(typedGoal) !== current.goalUsd
-      ? current.goalUsd
-      : null;
 
   return (
     <div className={styles.container}>
@@ -384,9 +378,13 @@ export default function AdminPage() {
             fall back to.
           </p>
         ) : (
+          /* What is on the record right now, past goals included — so the rows
+             below can be compared against what they would replace rather than
+             being the only version of the list on screen. */
           <p className={styles.muted}>
             Currently {formatUsd(current.raisedUsd)} of{' '}
-            {formatUsd(current.goalUsd)}
+            {formatUsd(current.goalUsd)}, past goals{' '}
+            {formatGoalList(current.pastGoalsUsd)}
             {publishedAt ? <>, saved {publishedAt}</> : null}
           </p>
         )}
@@ -423,33 +421,42 @@ export default function AdminPage() {
             />
           </label>
 
-          <label className={styles.field}>
-            <span className={styles.fieldLabel}>Past goals (USD)</span>
-            {/* Maintained by the form and editable anyway. Publishing a changed
-                goal appends the outgoing one; this box is how a wrong entry
-                gets taken back out. */}
-            <input
-              className={styles.input}
-              type="text"
-              value={pastGoals}
-              onChange={(event) => setPastGoals(event.target.value)}
-              placeholder="none yet"
-              disabled={saving || reading}
-            />
-          </label>
         </div>
 
-        {/* Says what Publish is about to file, before it files it. The goal
-            moving is rare and consequential — it is the one edit here that
-            changes what the bar has drawn in the past, not just what it draws
-            now — so it should not happen as a silent side effect of a number
-            changing in a box. */}
-        <div aria-live="polite">
-          {goalWillBeFiled !== null && (
-            <p className={styles.muted}>
-              Publishing will record {formatUsd(goalWillBeFiled)} as a past goal
-              and mark it on the bar.
-            </p>
+        {/* The list itself, and every row says where it lands on the track and
+            whether the money is past it. Outside .fields, which is the
+            two-column grid the pair above sit in — this is a stack of rows and
+            wants the panel's full width. */}
+        <PastGoalsField
+          rows={pastGoals}
+          onChange={setPastGoals}
+          goalUsd={typedGoal}
+          raisedUsd={typedRaised}
+          disabled={saving || reading}
+        />
+
+        {/* Says what Publish is about to file, before it files it, and offers
+            the way out. The goal moving is rare and consequential — it is the
+            one edit here that changes what the bar says about the past, not
+            just what it shows now — so it should neither happen as a silent
+            side effect of a number changing in a box nor be impossible to
+            decline. */}
+        <div aria-live="polite" className={styles.block}>
+          {outgoingGoal !== null && (
+            <label className={styles.fileOutgoing}>
+              <input
+                type="checkbox"
+                checked={fileOutgoing}
+                onChange={(event) => setFileOutgoing(event.target.checked)}
+                disabled={saving || reading}
+              />
+              <span>
+                File {formatUsd(outgoingGoal)} as a past goal. Leave this on
+                unless the goal on the record was wrong — a figure published by
+                mistake was never a goal this campaign held, and filing it would
+                mark the bar for something that did not happen.
+              </span>
+            </label>
           )}
         </div>
 
