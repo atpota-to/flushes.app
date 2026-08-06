@@ -774,7 +774,7 @@ export async function readFundraiserTotal(
  */
 export async function writeFundraiserTotal(
   session: OAuthSession,
-  figures: { raisedUsd: number; goalUsd: number },
+  figures: { raisedUsd: number; goalUsd: number; pastGoalsUsd?: number[] },
 ): Promise<FundraiserRecord> {
   if (typeof window === 'undefined') {
     throw new Error('API client can only be used on the client side');
@@ -789,10 +789,28 @@ export async function writeFundraiserTotal(
     throw new Error('Both figures have to be whole numbers of dollars.');
   }
 
+  // Cleaned to the same rules the read side applies, so a list that survives a
+  // round trip through the PDS comes back identical rather than reordered. The
+  // current goal is filtered out on the way in: it is not a past goal until it
+  // has been replaced, and letting it sit in both places would put a mark at
+  // the very end of the track the day the goal next moves.
+  const pastGoalsUsd = [
+    ...new Set(
+      (figures.pastGoalsUsd ?? [])
+        .filter((amount) => Number.isFinite(amount) && amount >= 1)
+        .map((amount) => Math.floor(amount))
+        .filter((amount) => amount !== goalUsd),
+    ),
+  ].sort((a, b) => a - b);
+
   const record = {
     $type: FUNDRAISER_NSID,
     raisedUsd,
     goalUsd,
+    // Omitted rather than written empty. The field is optional in the lexicon,
+    // and a campaign whose goal has never moved should not carry an empty list
+    // explaining that it has not.
+    ...(pastGoalsUsd.length > 0 ? { pastGoalsUsd } : {}),
     updatedAt: new Date().toISOString(),
     source: FUNDRAISER_SOURCE,
   };
@@ -812,7 +830,7 @@ export async function writeFundraiserTotal(
     rethrowWrite(error);
   }
 
-  return { raisedUsd, goalUsd, updatedAt: record.updatedAt };
+  return { raisedUsd, goalUsd, pastGoalsUsd, updatedAt: record.updatedAt };
 }
 
 /* -------------------------------------------------------------------------

@@ -99,12 +99,19 @@ export const DONATE_URL: string = FUNDRAISER_URL ?? ORG_URL;
  * What the campaign is aiming at, in whole dollars, when nothing better is
  * known.
  *
- * $5,000, which is what the fundraiser page itself declares — it is the
- * `goal_normalized` on FUNDRAISER_SOURCE. It is only a fallback: the published
- * record below carries its own `goalUsd`, and that wins wherever it exists, so
- * the goal moving does not need a deploy either.
+ * $1,000, which is what the fundraiser page itself declares — it is `goal` on
+ * FUNDRAISER_SOURCE, and `raw_goal` says the same thing as "1000.000". (Not
+ * `goal_normalized`, which this said for a while and which that endpoint
+ * answers with null.)
+ *
+ * It is only a fallback, and it is the least accurate number in this file by
+ * design: both live sources carry their own goal and either one wins wherever
+ * it exists, so this is read only in the seconds before the first fetch lands
+ * and in the case where nothing answered at all. It still wants to be right —
+ * it sat at $5,000 while the page said $1,000, which made the bar's pre-fetch
+ * state understate a 90% campaign as an 18% one.
  */
-export const GOAL_USD = 5_000;
+export const GOAL_USD = 1_000;
 
 /* ==========================================================================
    The running total
@@ -132,11 +139,18 @@ export const GOAL_USD = 5_000;
    read off is a one-line change to FUNDRAISER_API_URL and the record takes
    over immediately.
 
+   One thing the record holds that the live figure cannot: the goals this
+   campaign has had before this one. GoFundMe Pro reports the goal in force
+   today and nothing about the ones before it, so raising the goal there would
+   erase the one that was met — see `goalCheckpoints`. That is why the route
+   reads the record even when the live figure wins: (1) for the money, (2) for
+   the history behind it.
+
    Nothing here is a database, and nothing here is money. Both sources are
    transcriptions of a total the charity holds; Flushes never touches a penny
    of it.
 
-   Read path:  /api/fundraiser/total -> live, else lib/pds getRecord
+   Read path:  /api/fundraiser/total -> live and lib/pds getRecord, together
    Write path: /admin -> lib/api-client writeFundraiserTotal -> putRecord
    ========================================================================== */
 
@@ -174,6 +188,11 @@ export interface FundraiserRecord {
   raisedUsd: number;
   /** Whole US dollars being aimed at. */
   goalUsd: number;
+  /**
+   * Every goal this campaign has declared before the current one, ascending.
+   * Empty for a campaign whose goal has never moved, which is most of them.
+   */
+  pastGoalsUsd: number[];
   /** When a person transcribed the figures, as an ISO datetime. */
   updatedAt: string;
 }
@@ -193,6 +212,15 @@ export type FundraiserSource = 'live' | 'record';
 export interface FundraiserTotal {
   raisedUsd: number;
   goalUsd: number;
+  /**
+   * The goals this campaign declared before the current one, ascending.
+   *
+   * Always from the record, whichever source the figures came from — see
+   * `withPastGoals`. The fundraiser platform reports the goal in force today
+   * and nothing about the ones before it, so this is the only place the
+   * history exists.
+   */
+  pastGoalsUsd: number[];
   source: FundraiserSource;
   /** Only ever set for `source: 'record'`. */
   updatedAt?: string;
@@ -220,6 +248,37 @@ function toWholeDollars(value: unknown): number | null {
         : NaN;
   if (!Number.isFinite(amount) || amount < 0) return null;
   return Math.floor(amount);
+}
+
+/**
+ * A list of past goals off the wire, cleaned up into something the bar can
+ * draw. Never null — an unreadable list is an empty one.
+ *
+ * Deliberately more forgiving than the figures below, and the asymmetry is the
+ * point. A record whose `raisedUsd` is unreadable is dropped whole, because
+ * half a total is a different number rather than a smaller truth. A past goal
+ * is an annotation on top of a total that is already correct: one bad entry in
+ * the list says nothing about the other entries and nothing at all about the
+ * money, so the bad entry goes and the rest of the record stands. Dropping a
+ * campaign's whole progress bar over a malformed decoration would be the
+ * tail wagging the dog.
+ *
+ * Sorted and deduped here rather than at the call sites, so the bar can draw
+ * the list in the order it arrives and /admin can append to it without
+ * thinking about either.
+ */
+function toPastGoals(value: unknown): number[] {
+  if (!Array.isArray(value)) return [];
+
+  const goals = new Set<number>();
+  for (const entry of value) {
+    // Whole dollars, above zero. A zero or negative goal has no position on a
+    // track, and a non-number is somebody else's bug.
+    if (typeof entry !== 'number' || !Number.isFinite(entry) || entry < 1) continue;
+    goals.add(Math.floor(entry));
+  }
+
+  return [...goals].sort((a, b) => a - b);
 }
 
 /**
@@ -252,6 +311,7 @@ export function parseFundraiserRecord(value: unknown): FundraiserRecord | null {
   return {
     raisedUsd: Math.floor(raised),
     goalUsd: Math.floor(goal),
+    pastGoalsUsd: toPastGoals(body.pastGoalsUsd),
     updatedAt,
   };
 }
@@ -261,9 +321,26 @@ export function recordToTotal(record: FundraiserRecord): FundraiserTotal {
   return {
     raisedUsd: record.raisedUsd,
     goalUsd: record.goalUsd,
+    pastGoalsUsd: record.pastGoalsUsd,
     source: 'record',
     updatedAt: record.updatedAt,
   };
+}
+
+/**
+ * Put the record's goal history onto figures that came from somewhere else.
+ *
+ * The live endpoint answers with the goal in force today and no memory of the
+ * ones before it, so on the path everybody is actually on — live figures, live
+ * goal — the history has to be carried across from the record. That is why
+ * /api/fundraiser/total reads both sources rather than stopping at the first
+ * one that answers.
+ *
+ * Only past goals move: the figures stay exactly as the winning source gave
+ * them, so this can never quietly mix a live total with a transcribed goal.
+ */
+export function withPastGoals(total: FundraiserTotal, pastGoalsUsd: number[]): FundraiserTotal {
+  return { ...total, pastGoalsUsd: toPastGoals(pastGoalsUsd) };
 }
 
 /**
@@ -295,7 +372,10 @@ export function parseLiveFundraiser(value: unknown): FundraiserTotal | null {
   // division by nothing.
   if (goalUsd === null || goalUsd <= 0) return null;
 
-  return { raisedUsd, goalUsd, source: 'live' };
+  // Empty, always. This endpoint knows the goal it is on and nothing about the
+  // ones before it; the route pairs this with the record's history through
+  // `withPastGoals` above.
+  return { raisedUsd, goalUsd, pastGoalsUsd: [], source: 'live' };
 }
 
 /**
@@ -322,7 +402,13 @@ export function parseFundraiserTotal(value: unknown): FundraiserTotal | null {
 
   // A record with no usable date is still a total; it just cannot say how old
   // it is, and the bar prints no "Updated …" for it.
-  return { raisedUsd, goalUsd, source, ...(updatedAt ? { updatedAt } : {}) };
+  return {
+    raisedUsd,
+    goalUsd,
+    pastGoalsUsd: toPastGoals(body.pastGoalsUsd),
+    source,
+    ...(updatedAt ? { updatedAt } : {}),
+  };
 }
 
 /**
@@ -333,6 +419,86 @@ export function parseFundraiserTotal(value: unknown): FundraiserTotal | null {
 export function progressPercent(total: FundraiserTotal | null): number | null {
   if (total === null || total.goalUsd <= 0) return null;
   return Math.max(0, Math.min(100, Math.round((total.raisedUsd / total.goalUsd) * 100)));
+}
+
+/** A goal this campaign used to have, placed on the current track. */
+export interface GoalCheckpoint {
+  /** The goal as it was declared, in whole dollars. */
+  amountUsd: number;
+  /** Where it sits along the track, 0-100. */
+  percent: number;
+  /** Whether the money is actually past it yet. */
+  passed: boolean;
+}
+
+/**
+ * The old goals, as marks on the bar the campaign is running now.
+ *
+ * The problem this solves: the goal is read live, so raising it silently
+ * rewrites the bar. A campaign that had just finished filling a $1,000 track
+ * would drop to a fifth full against $5,000 with nothing on screen saying the
+ * first thousand had ever been asked for — the achievement erased by the
+ * decision to aim higher, which is precisely backwards.
+ *
+ * Two rules decide what gets a mark:
+ *
+ *   Strictly below the current goal. A past goal equal to the current one is
+ *   not past, and one above it has no position inside the track — that is the
+ *   shape of a goal that was LOWERED, which is a real thing an operator might
+ *   do and which this quietly declines to draw rather than pinning to the end
+ *   and implying it was met.
+ *
+ *   Passed is measured against the money, not against the goal being replaced.
+ *   Usually they agree, because a goal is normally raised after it is met. A
+ *   goal raised early — $1,000 becomes $5,000 at $900 raised — leaves a mark
+ *   the fill has not reached, and it is honest for that mark to sit ahead of
+ *   the fill and wait.
+ *
+ * Ascending and deduped, which `toPastGoals` has already guaranteed.
+ */
+export function goalCheckpoints(total: FundraiserTotal | null): GoalCheckpoint[] {
+  if (total === null || total.goalUsd <= 0) return [];
+
+  return total.pastGoalsUsd
+    .filter((amountUsd) => amountUsd > 0 && amountUsd < total.goalUsd)
+    .map((amountUsd) => ({
+      amountUsd,
+      percent: (amountUsd / total.goalUsd) * 100,
+      passed: total.raisedUsd >= amountUsd,
+    }));
+}
+
+/**
+ * The one line that says what the marks on the track mean, or null.
+ *
+ * A notch with no words beside it is a mystery, and this is the only part of
+ * the checkpoint that a screen reader gets — the marks themselves are drawn
+ * aria-hidden, because a tick is a picture of this sentence rather than a
+ * second fact.
+ *
+ * Only the marks the money is actually past. A goal raised before it was met
+ * leaves a mark the fill has not reached, and "past our $5,000 goal" printed
+ * under a bar that is nowhere near $5,000 would be the one plainly false
+ * sentence in this file.
+ *
+ * "Past our …", the same words the update post uses for the same event, so the
+ * site and the posts about it do not describe one milestone two ways.
+ */
+export function checkpointNote(checkpoints: GoalCheckpoint[]): string | null {
+  const passed = checkpoints.filter((checkpoint) => checkpoint.passed);
+  if (passed.length === 0) return null;
+
+  const amounts = passed.map((checkpoint) => formatUsd(checkpoint.amountUsd));
+  // Built by hand rather than with Intl.ListFormat, for the reason the money
+  // formatter below is pinned to en-US: this string is built once on the
+  // server and again while hydrating, and a host-locale list joins with
+  // different words.
+  const list =
+    amounts.length === 1
+      ? amounts[0]
+      : `${amounts.slice(0, -1).join(', ')} and ${amounts[amounts.length - 1]}`;
+
+  return `Past our ${list} ${passed.length === 1 ? 'goal' : 'goals'}.`;
 }
 
 /**
