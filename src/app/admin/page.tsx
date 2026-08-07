@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import styles from './admin.module.css';
 import DonorPanel from './DonorPanel';
+import FeedbackPanel from './FeedbackPanel';
 import UpdatePanel from './UpdatePanel';
 import FundraiserBar from '@/components/FundraiserBar';
 import { useAuth } from '@/lib/auth-context';
@@ -22,22 +23,28 @@ import {
 } from '@/lib/fundraiser';
 
 /**
- * The fundraiser's running total, who has been marked as a donor, and the text
- * of the next update post.
+ * The fundraiser's running total, who has been marked as a donor, the feedback
+ * board, and the text of the next update post.
  *
- * The whole admin surface of this site, and it is three panels: a form of
- * figures, a list, and a composer that writes nothing. The rule this page
- * is held to is that everything on it is either the fundraiser or the way the
- * site talks about itself — the only things about Flushes that need changing
- * more often than a deploy. There is still no moderation queue here and no
- * settings, and nothing on this page can touch a flush, a reaction or a reply.
+ * The whole admin surface of this site, and it is four panels: a form of
+ * figures, a list, a board, and a composer that writes nothing. The rule this
+ * page is held to is that everything on it is either the fundraiser or the way
+ * the site talks about itself — the only things about Flushes that need
+ * changing more often than a deploy. There is still no moderation queue here
+ * and no settings, and nothing on this page can touch a flush, a reaction or a
+ * reply.
  *
  * The second panel is a claim about somebody else, which is a different kind of
  * thing from the first and is treated as one: see the header of DonorPanel for
  * the two mistakes it is arranged around, and lib/donors for why the record
  * exists at all.
  *
- * The third is the odd one out and is the least dangerous thing here. It reads
+ * The third is the newest and is the site talking back rather than talking
+ * about itself. It opens the feedback board and answers what people file on it;
+ * a status is a claim about somebody else's suggestion, so it is arranged the
+ * way the donor list is, and FeedbackPanel's header has the reasoning.
+ *
+ * The fourth is the odd one out and is the least dangerous thing here. It reads
  * two public routes, assembles a string, and hands it to the clipboard or to
  * Bluesky's composer; it has no session, no write path and nothing to get
  * wrong that a person cannot see in the box before they press anything.
@@ -487,6 +494,9 @@ export default function AdminPage() {
           cannot narrow a nullable session through — and the panel needs the
           session itself, not the verdict about it. */}
       {session && <DonorPanel session={session} />}
+
+      {/* The board, on the same `session &&` terms and for the same reason. */}
+      {session && <FeedbackPanel session={session} />}
 
       {/* Last, and takes no session at all: it reads two public routes and
           writes a string. Behind the same gate as the rest of the page only

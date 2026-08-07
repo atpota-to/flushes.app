@@ -1,0 +1,54 @@
+/* ==========================================================================
+   StatusChip — Squish
+
+   Four tones, drawn from the semantic pairs the system already declares —
+   --ok, --warn, --bad and their soft grounds — rather than from new colours.
+   Those pairs exist for exactly this: a small amount of text that has to mean
+   something at a glance and still clear AA on a pale ground.
+
+   'live' is the exception and uses the sky, because "somebody is working on
+   this" is neither good news nor bad news, it is the house colour saying the
+   board owner has picked this up.
+   ========================================================================== */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px var(--space-2);
+  border-radius: var(--r-pill);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  /* No shadow. These sit in a row of tags on a card that already has one, and
+     a second hard offset inside it reads as a button. */
+}
+
+.large {
+  font-size: var(--text-sm);
+  padding: var(--space-1) var(--space-3);
+}
+
+/* Rendered only in the unreachable case where a caller asks for it; the
+   component returns null for `open`. Kept so the map is complete and a future
+   caller that wants the chip everywhere has something to render. */
+.open {
+  background-color: var(--sky-softer);
+  color: var(--ink-3);
+}
+
+.live {
+  background-color: var(--sky-soft);
+  color: var(--sky-text-hover);
+}
+
+.done {
+  background-color: var(--ok-soft);
+  color: var(--ok);
+}
+
+.shut {
+  background-color: var(--warn-soft);
+  color: var(--warn);
+}

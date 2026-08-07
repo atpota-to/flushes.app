@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   DONOR_NSID,
+  FEEDBACK_COLLECTIONS,
+  FEEDBACK_OWNER_COLLECTIONS,
   FLUSHING_NSID,
   FUNDRAISER_NSID,
   PERMISSION_SET_COLLECTIONS,
@@ -82,9 +84,34 @@ describe('SCOPE', () => {
     const tokens = SCOPE.split(' ');
 
     expect(tokens[0]).toBe('atproto');
-    expect(tokens.slice(1).every((t) => t.startsWith('repo:im.flushing.'))).toBe(true);
     expect(SCOPE).not.toContain('*');
     expect(SCOPE).not.toContain('app.bsky');
+
+    // Two namespaces and only two. `im.flushing.*` is this app's own, and
+    // `app.userinput.*` is userinput.app's, written by /feedback because the
+    // board is theirs — see the note above FEEDBACK_COLLECTIONS. A third
+    // prefix appearing here is a collection somebody added without deciding
+    // whose lexicon it belongs to, which is exactly the moment to notice.
+    for (const token of tokens.slice(1)) {
+      expect(
+        token.startsWith('repo:im.flushing.') || token.startsWith('repo:app.userinput.'),
+      ).toBe(true);
+    }
+  });
+
+  it('covers every feedback collection the write path uses', () => {
+    for (const collection of [...FEEDBACK_COLLECTIONS, ...FEEDBACK_OWNER_COLLECTIONS]) {
+      expect(grantsCollection(SCOPE, collection)).toBe(true);
+    }
+  });
+
+  it('leaves a pre-feedback session able to do everything it could before', () => {
+    // The reason nobody is signed out for this. An old grant cannot write a
+    // suggestion — /feedback says so in place — and can still flush, react and
+    // reply, which is every path a user was already on.
+    expect(grantsCollection(OLD_GRANT, FEEDBACK_COLLECTIONS[0])).toBe(false);
+    expect(grantsCollection(OLD_GRANT, FLUSHING_NSID)).toBe(true);
+    expect(grantsCollection(OLD_GRANT, REACTION_NSID)).toBe(true);
   });
 });
 

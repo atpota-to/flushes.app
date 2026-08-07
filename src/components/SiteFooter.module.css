@@ -83,6 +83,39 @@
   color: var(--ink);
 }
 
+/* The two destinations, kept together so they wrap as a pair rather than the
+   feedback link staying beside the credit while the pill drops to its own
+   line. */
+.links {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* A text link beside a pill, on purpose. Both are 44px targets — the padding
+   here is what buys that without a fill — but only one of them is filled, and
+   the filled one is the ask. Same colour reasoning as .credit a above: the
+   waterline passes behind this text, so it takes --sky-text-hover at rest
+   rather than --sky-text, which is the tightest pair in the app at 4.51:1 on a
+   dry ground. */
+.feedback {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: var(--space-2) 0;
+  color: var(--sky-text-hover);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 2px;
+  transition: color var(--dur-2) var(--ease-out);
+}
+
+.feedback:hover {
+  color: var(--ink);
+}
+
 /* A pill, not a link, so it holds a 44px target at the bottom of a long feed
    where a text link would be a thumb-sized guess. --panel rather than --sky:
    this is persistent on every page in the app, and an accent-filled button in

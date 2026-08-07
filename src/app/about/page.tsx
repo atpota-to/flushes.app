@@ -171,15 +171,24 @@ export default function AboutPage() {
       <div className={styles.section}>
         <h2>Bugs and ideas</h2>
         <p>
-          Reply or DM to <a href="https://bsky.app/profile/flushes.app" target="_blank" rel="noopener noreferrer">@flushes.app</a> on Bluesky.
+          <Link href="/feedback">The feedback board</Link> is the place for both. Suggestions
+          there are records in your own repository, they can be voted on, and the answers to
+          them — planned, shipped, not doing this — are records too. It runs on{' '}
+          <a href="https://userinput.app" target="_blank" rel="noopener noreferrer">
+            userinput.app
+          </a>
+          &rsquo;s lexicon, so it is one board with two front doors.
+        </p>
+        <p>
+          If you would rather not, reply or DM to <a href="https://bsky.app/profile/flushes.app" target="_blank" rel="noopener noreferrer">@flushes.app</a> on Bluesky.
         </p>
         <div className={styles.actionLinks}>
-          {/* First in the row because it is the one that belongs to this
-              section — the other three are the page's way onward, and this is
-              where a bug report can go and read the thing it is about. An <a>
-              rather than a <Link>: it leaves the site, and .actionLink is
-              exactly the class `.section a:not(.actionLink)` is written to
-              step aside for. */}
+          {/* The board first, then the code: they are the two places this
+              section is actually about, and the three after them are the
+              page's way onward. The code link is an <a> rather than a <Link>
+              because it leaves the site, and .actionLink is exactly the class
+              `.section a:not(.actionLink)` is written to step aside for. */}
+          <Link href="/feedback" className={styles.actionLink}>Feedback board</Link>
           <a
             href="https://tangled.org/atpota.to/flushes.app"
             target="_blank"

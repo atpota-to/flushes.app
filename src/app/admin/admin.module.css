@@ -631,3 +631,79 @@
     transform: none;
   }
 }
+
+/* ==========================================================================
+   Feedback
+
+   A list of suggestions with a form that opens under whichever one is being
+   answered. Rows on the panel's own ground rather than cards: they are lines
+   in a list, and a card each would make eleven documents out of one screen.
+   ========================================================================== */
+
+.feedbackList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.feedbackRow {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-md);
+  background-color: var(--panel-2);
+}
+
+.feedbackHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.feedbackTitle {
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.feedbackTitle a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.feedbackTitle a:hover {
+  color: var(--sky-text);
+  text-decoration: underline;
+}
+
+/* Tabular, so a column of scores does not jog sideways between rows. */
+.feedbackMeta {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+.feedbackForm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  padding-top: var(--space-2);
+}
+
+.feedbackForm .field {
+  width: 100%;
+}

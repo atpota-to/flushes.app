@@ -1,0 +1,322 @@
+/* ==========================================================================
+   FeedbackComposer — Squish
+
+   A panel card that grows. Collapsed it is one field in a card; focused it is
+   the same card with three more things in it, laid out as a column. No height
+   animation — see the component for why.
+   ========================================================================== */
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--r-lg);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  box-shadow: var(--sh-2);
+}
+
+/* ==========================================================================
+   Fields
+   Wells, not boxes: recessed into the card, no border, the same treatment the
+   vote control gets. An outline would be the only stroke on the page.
+   ========================================================================== */
+.titleField,
+.bodyField {
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: none;
+  border-radius: var(--r-md);
+  background-color: var(--sky-softer);
+  box-shadow: inset 0 2px 4px var(--shadow-tint);
+  font-family: inherit;
+  color: var(--ink);
+  transition: box-shadow var(--dur-2) var(--ease-out);
+}
+
+.titleField {
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 700;
+  /* 44px comes from the padding plus the line box at this size; stated so a
+     change to either does not quietly shrink the target. */
+  min-height: 44px;
+}
+
+.bodyField {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.5;
+  resize: vertical;
+  min-height: 96px;
+}
+
+.titleField::placeholder,
+.bodyField::placeholder {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+
+.titleField:focus-visible,
+.bodyField:focus-visible {
+  outline: 3px solid var(--sky);
+  outline-offset: 2px;
+}
+
+.titleField:disabled,
+.bodyField:disabled {
+  opacity: 0.7;
+}
+
+/* ==========================================================================
+   Tags
+   ========================================================================== */
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+/* A visible legend rather than a hidden one: the question is short, it tells a
+   sighted reader what the row of pills is for, and a fieldset whose legend is
+   only announced leaves everyone else guessing. */
+.tagsLegend {
+  padding: 0;
+  margin-right: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--ink-3);
+}
+
+/* Unpicked, a pale well rather than the sky-filled button the app-wide rule
+   paints — so the fill, the cap and the hard shadow come off, and .tagPicked
+   puts them back. */
+.tagButton {
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-pill);
+  background-color: var(--sky-softer);
+  background-image: none;
+  box-shadow: none;
+  color: var(--sky-text);
+  font-size: var(--text-xs);
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring);
+}
+
+.tagButton:hover:not(:disabled) {
+  background-color: var(--sky-soft);
+}
+
+.tagButton:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+/* Filled, not outlined. `aria-pressed` carries the state for anyone not
+   looking at it; this is the same state for anyone who is. */
+.tagPicked {
+  background-color: var(--sky);
+  background-image: var(--cap);
+  color: var(--on-sky);
+  box-shadow: 0 2px 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+}
+
+.tagPicked:hover:not(:disabled) {
+  background-color: var(--sky);
+  color: var(--on-sky);
+}
+
+/* ==========================================================================
+   Actions
+   ========================================================================== */
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.counter {
+  margin-right: auto;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.counterOver {
+  color: var(--bad);
+}
+
+.cancel,
+.submit {
+  padding: var(--space-2) var(--space-5);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+}
+
+/* A quiet control beside a loud one. The whole app-wide fill comes off; it is
+   the way out of a form, and a second sky pill next to Post it would give the
+   two equal weight. */
+.cancel {
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: var(--ink-3);
+}
+
+.cancel:hover:not(:disabled) {
+  color: var(--ink);
+  background-color: var(--sky-softer);
+}
+
+.cancel:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+/* The submit takes the app-wide button as it comes — the sky fill, the cap,
+   the squish — and adds only the hover lift, which the default does not have
+   and which this one earns by being the one control the form is for. */
+.submit:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 var(--sky-shadow), inset 0 1px 0 var(--bevel);
+}
+
+/* ==========================================================================
+   Signed out
+   ========================================================================== */
+.signedOut {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--r-lg);
+  background-color: var(--panel);
+  background-image: var(--sheen);
+  box-shadow: var(--sh-2);
+}
+
+.signedOutText {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.signInButton {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--r-pill);
+  background-color: var(--sky);
+  color: var(--on-sky);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 4px 0 var(--sky-shadow);
+  transition:
+    transform var(--dur-1) var(--spring),
+    box-shadow var(--dur-1) var(--spring);
+}
+
+.signInButton:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 var(--sky-shadow);
+}
+
+.signInButton:active {
+  transform: translateY(var(--squish));
+  box-shadow: 0 1px 0 var(--sky-shadow);
+}
+
+/* ==========================================================================
+   Messages
+   ========================================================================== */
+.error {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-sm);
+  background-color: var(--bad-soft);
+  color: var(--bad);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--r-md);
+  background-color: var(--warn-soft);
+}
+
+.noticeTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--warn);
+}
+
+.noticeBody {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+/* On the warn ground, so it is a panel-coloured pill rather than a sky one —
+   a sky button inside an amber notice reads as belonging to the form behind
+   it. */
+.noticeButton {
+  padding: var(--space-2) var(--space-4);
+  background-color: var(--panel);
+  background-image: none;
+  box-shadow: var(--sh-1);
+  color: var(--warn);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+}
+
+.noticeButton:hover:not(:disabled) {
+  background-color: var(--panel);
+  color: var(--warn);
+}
+
+.noticeButton:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: var(--sh-press);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tagButton,
+  .cancel,
+  .submit,
+  .signInButton,
+  .noticeButton {
+    transition: none;
+  }
+
+  .submit:hover:not(:disabled),
+  .signInButton:hover,
+  .signInButton:active,
+  .tagButton:active:not(:disabled),
+  .noticeButton:active:not(:disabled) {
+    transform: none;
+  }
+}

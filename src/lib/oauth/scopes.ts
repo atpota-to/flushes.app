@@ -110,6 +110,72 @@ export const DONOR_NSID = 'im.flushing.donor';
  */
 export const PREFERENCES_NSID = 'im.flushing.preferences';
 
+/* -------------------------------------------------------------------------
+ * Somebody else's collections
+ *
+ * The six below are `app.userinput.*`, and this app neither owns nor publishes
+ * them. They belong to userinput.app, whose repo carries the schemas and whose
+ * domain answers the `_lexicon.userinput.app` lookup that makes the NSIDs
+ * resolvable. `/feedback` writes them because the feedback board *is*
+ * userinput.app's board — see `lib/feedback.ts` — so a suggestion filed here is
+ * the same record as one filed there, and the votes are counted together.
+ *
+ * They are re-exported from `lib/userinput.ts` rather than declared here: this
+ * file is the list of what a session may write, and that file is the model of
+ * the lexicon. Only the scope string is decided here.
+ *
+ * ## Why these are not asked for as a permission set
+ *
+ * userinput.app publishes `app.userinput.authBasic`, a `permission-set` naming
+ * exactly the collections an ordinary user writes, and unlike `im.flushing.
+ * authApp` it is *resolvable today*: `_lexicon.userinput.app` has the TXT
+ * record that `_lexicon.flushing.im` still does not. So `include:app.userinput.
+ * authBasic` would work in principle, and would collapse four lines of the
+ * consent screen into one that reads "user input — Start discussions, reply,
+ * vote, and edit your own posts."
+ *
+ * It is not used, for two reasons and neither is permanent. A scope string is
+ * fixed at authorization time and this one already has to carry the
+ * `im.flushing.*` grants written out, so the set would be mixed with bare
+ * `repo:` tokens — a combination that is legal per the spec and is not
+ * something this app can currently verify across the authorization servers its
+ * users actually sign in to. And `authBasic` includes `app.userinput.edit`,
+ * which nothing here writes; asking for a set means asking for all of it. The
+ * moment the whole scope can be expressed as sets, this is worth revisiting.
+ * ---------------------------------------------------------------------- */
+
+/**
+ * The collections a signed-in user writes when they use `/feedback`.
+ *
+ * Four, and each one is something a person does on a feedback board: file a
+ * suggestion, reply to one, vote for one, vote against one. The two directions
+ * are separate collections in this lexicon rather than a field on one record —
+ * see `VOTE_RKEY_RULE` in lib/userinput for what that buys and what it costs.
+ */
+export const FEEDBACK_COLLECTIONS = [
+  'app.userinput.discussion',
+  'app.userinput.reply',
+  'app.userinput.upvote',
+  'app.userinput.downvote',
+] as const;
+
+/**
+ * The two more that only the site's account ever writes.
+ *
+ * `space` is the board itself, created once from /admin. `status` is the
+ * board owner saying "planned" or "shipped" or "not doing this" about a
+ * suggestion, which is the reply a person who filed one actually wants.
+ *
+ * They cost every user two lines on the consent screen for writes only one
+ * account will ever make — the same trade `im.flushing.fundraiser` and
+ * `im.flushing.donor` already make, and the note on `SCOPE` below counts it.
+ * The alternative is a board where the owner cannot answer anybody.
+ */
+export const FEEDBACK_OWNER_COLLECTIONS = [
+  'app.userinput.space',
+  'app.userinput.status',
+] as const;
+
 /**
  * Advertised in the client metadata document and requested at sign-in. These
  * must agree: per the atproto OAuth PAR spec the requested scope has to be a
@@ -122,6 +188,12 @@ export const PREFERENCES_NSID = 'im.flushing.preferences';
  *   repo:im.flushing.fundraiser  create, update and delete on that collection
  *   repo:im.flushing.donor       create, update and delete on that collection
  *   repo:im.flushing.preferences create, update and delete on that collection
+ *   repo:app.userinput.discussion  ... and the same on four collections of
+ *   repo:app.userinput.reply           userinput.app's, which /feedback writes
+ *   repo:app.userinput.upvote          because the board it renders is theirs
+ *   repo:app.userinput.downvote
+ *   repo:app.userinput.space       the board itself; only /admin writes it
+ *   repo:app.userinput.status      the owner's answer; only /admin writes it
  *
  * Widening this string is a breaking change for sessions already in the wild.
  * An existing session carries the grant it was issued, not the one this
@@ -159,8 +231,36 @@ export const PREFERENCES_NSID = 'im.flushing.preferences';
  * once, on the settings page, that signing out and back in is what makes them
  * follow to another device. Nobody is stopped from doing anything, and nobody
  * is signed out by us to make a feature we added work.
+ *
+ * The six feedback grants are the largest single widening this string has had,
+ * and they are the first that name a namespace this app does not own. Both are
+ * worth being deliberate about, and the answer to both is the same: the consent
+ * screen is now telling the truth about a thing the app genuinely does. Somebody
+ * approving Flushes is approving an app that will, if they use `/feedback`,
+ * write records in userinput.app's collections — and the honest way to say that
+ * is to name them. The alternative, `repo:*` or `transition:generic`, is the
+ * thing this file exists to have got away from.
+ *
+ * Existing sessions are handled the way `/settings` handles a session too old
+ * for preferences, and the failure is even softer here. `/feedback` reads
+ * without any grant at all, so an old session sees the whole board, every vote
+ * count and every reply; the only thing it cannot do is write, and
+ * `feedback-client.ts` raises `SCOPE_UPGRADE_REQUIRED` for that, which the page
+ * explains in place. Nobody is signed out to make this work.
  */
-export const SCOPE = `atproto repo:${FLUSHING_NSID} repo:${REACTION_NSID} repo:${REPLY_NSID} repo:${FUNDRAISER_NSID} repo:${DONOR_NSID} repo:${PREFERENCES_NSID}`;
+export const SCOPE = [
+  'atproto',
+  ...[
+    FLUSHING_NSID,
+    REACTION_NSID,
+    REPLY_NSID,
+    FUNDRAISER_NSID,
+    DONOR_NSID,
+    PREFERENCES_NSID,
+    ...FEEDBACK_COLLECTIONS,
+    ...FEEDBACK_OWNER_COLLECTIONS,
+  ].map((collection) => `repo:${collection}`),
+].join(' ');
 
 /**
  * The same permissions under one name, published as a Lexicon.

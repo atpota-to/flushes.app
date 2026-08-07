@@ -27,7 +27,9 @@
  * `replies` comes back in reading order — pre-order depth-first, each reply
  * immediately followed by its own subtree — so a client can render the array as
  * it stands, indenting by `depth`, and get a correct thread. It must not
- * re-sort; see `orderThread`.
+ * re-sort; see `lib/thread-order.ts`, which holds that logic and the reasoning
+ * behind every part of it. It used to live here, and moved out when the
+ * feedback board needed the identical two passes for `app.userinput.reply`.
  *
  * `total` is the count over the whole thread, so it can exceed
  * `replies.length`: replies we filtered and replies past the limit are both
@@ -45,6 +47,7 @@ import { isAllowedEmoji } from '@/lib/flush-emoji';
 import { flushIndex, REPLIES_TABLE, REPLY_COLUMNS, type ReplyRow } from '@/lib/flush-index';
 import { FLUSHING_NSID } from '@/lib/oauth/scopes';
 import { isAllowedReactionEmoji } from '@/lib/reaction-emoji';
+import { buildThread } from '@/lib/thread-order';
 import { parseAtUri } from '@/lib/types/flush';
 import type { HydratedReply } from '@/lib/types/interactions';
 
@@ -102,11 +105,7 @@ export async function GET(request: NextRequest) {
     .map((row) => toReply(rootUri, row))
     .filter((reply): reply is PreDepth => reply !== null);
 
-  const depths = assignDepths(raws, rootUri);
-  const replies = orderThread(
-    raws.map((reply) => ({ ...reply, depth: depths.get(reply.uri) ?? 0 })),
-    rootUri,
-  );
+  const replies = buildThread(raws, rootUri);
 
   return NextResponse.json(
     { replies, total: count ?? replies.length, indexAvailable: true },
@@ -155,131 +154,6 @@ function toReply(rootUri: string, row: ReplyRow): PreDepth | null {
   }
 
   return reply;
-}
-
-/**
- * Work out how deep in the thread each reply sits.
- *
- * A reply is at depth 0 when its parent is the flush itself, or when its
- * parent is not in this page at all — deleted, filtered out, or past the
- * limit. Orphans render unindented rather than vanishing — `orderThread` then
- * places them after the replies that really do answer the flush.
- *
- * The rest is one relaxation pass per level: each pass places the replies
- * whose parent already has a depth. A chain of N replies needs at most N
- * passes, so anything still unplaced when the loop ends is in a parent cycle
- * (A's parent is B, B's parent is A — trivial to write into a repo, and the
- * reason this is not a recursive walk). Those fall back to depth 0 through the
- * lookup at the call site.
- */
-function assignDepths(replies: PreDepth[], rootUri: string): Map<string, number> {
-  const present = new Set(replies.map((reply) => reply.uri));
-  const depths = new Map<string, number>();
-
-  for (const reply of replies) {
-    if (reply.parentUri === rootUri || !present.has(reply.parentUri)) depths.set(reply.uri, 0);
-  }
-
-  for (let pass = 0; pass < replies.length && depths.size < replies.length; pass++) {
-    let placed = false;
-    for (const reply of replies) {
-      if (depths.has(reply.uri)) continue;
-      const parentDepth = depths.get(reply.parentUri);
-      if (parentDepth === undefined) continue;
-      depths.set(reply.uri, parentDepth + 1);
-      placed = true;
-    }
-    if (!placed) break;
-  }
-
-  return depths;
-}
-
-/**
- * Put the thread in reading order: pre-order depth-first, each reply
- * immediately followed by its own subtree, siblings oldest first.
- *
- * The previous ordering was depth-major — every depth 0, then every depth 1 —
- * which the `depth` field alone cannot rescue. A component doing the obvious
- * `replies.map(...)` with an indent per depth rendered every nested reply below
- * the entire flat block of top-level ones, so a reply appeared several screens
- * from the thing it was replying to and the indentation pointed at whichever
- * reply happened to be above it. Emitting the array in tree order makes that
- * naive render correct, which is the render every client will write.
- *
- * `depth` is left exactly as `assignDepths` computed it; this only reorders.
- *
- * A reply is treated as a child only when its parent is on this page *and* the
- * depth pass placed it one level below that parent. That test is what keeps the
- * walk finite: a repo can contain a parent cycle (A's parent is B, B's parent
- * is A) or a reply that is its own parent, `assignDepths` refuses to place
- * either, and neither can therefore be attached as a child of anything. They
- * fall out as roots instead, which is where a thing with no locatable parent
- * belongs.
- *
- * Orphans — a parent that was deleted, filtered or fell past the limit — are
- * depth 0 like real top-level replies but are held back to the end, in time
- * order, so the top of the thread is the replies that genuinely answer the
- * flush.
- */
-function orderThread(replies: HydratedReply[], rootUri: string): HydratedReply[] {
-  const byUri = new Map(replies.map((reply) => [reply.uri, reply]));
-  const children = new Map<string, HydratedReply[]>();
-  const topLevel: HydratedReply[] = [];
-  const orphans: HydratedReply[] = [];
-
-  for (const reply of replies) {
-    const parent = byUri.get(reply.parentUri);
-    if (parent && parent.uri !== reply.uri && reply.depth === parent.depth + 1) {
-      const siblings = children.get(reply.parentUri);
-      if (siblings) siblings.push(reply);
-      else children.set(reply.parentUri, [reply]);
-    } else if (reply.parentUri === rootUri) {
-      topLevel.push(reply);
-    } else {
-      orphans.push(reply);
-    }
-  }
-
-  const oldestFirst = (a: HydratedReply, b: HydratedReply) =>
-    timeValue(a.createdAt) - timeValue(b.createdAt);
-
-  // Sorting every sibling list, rather than the flat array, is what makes the
-  // response stable across requests.
-  topLevel.sort(oldestFirst);
-  orphans.sort(oldestFirst);
-  for (const siblings of children.values()) siblings.sort(oldestFirst);
-
-  const ordered: HydratedReply[] = [];
-  const emitted = new Set<string>();
-
-  const walk = (reply: HydratedReply): void => {
-    if (emitted.has(reply.uri)) return;
-    emitted.add(reply.uri);
-    ordered.push(reply);
-    for (const child of children.get(reply.uri) ?? []) walk(child);
-  };
-
-  for (const reply of topLevel) walk(reply);
-  for (const reply of orphans) walk(reply);
-
-  // Nothing should be left — every reply is a child, a top-level reply or an
-  // orphan — but dropping a reply because of a bookkeeping mistake here would
-  // be worse than appending it, so anything unvisited is emitted rather than
-  // lost.
-  for (const reply of replies) if (!emitted.has(reply.uri)) ordered.push(reply);
-
-  return ordered;
-}
-
-/**
- * Sortable time. These are commit times from our own index rather than
- * strangers' claims, so they parse — but a comparator that returns NaN
- * corrupts the whole sort, and defaulting to 0 costs nothing.
- */
-function timeValue(createdAt: string): number {
-  const parsed = Date.parse(createdAt);
-  return Number.isNaN(parsed) ? 0 : parsed;
 }
 
 function unavailable() {

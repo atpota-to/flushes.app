@@ -1,0 +1,150 @@
+/* ==========================================================================
+   VoteControl — Squish
+
+   A recessed well with two arrows and a number in it. The well matters: this
+   is the one control on a feedback row that is pressed rather than read, and
+   sinking it into the card is what separates it from the title beside it
+   without drawing a border, which this system does not use.
+   ========================================================================== */
+
+.control {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: var(--space-2) var(--space-1);
+  min-width: 52px;
+  border-radius: var(--r-md);
+  background-color: var(--sky-softer);
+  background-image: var(--cap-well);
+  /* Inset rather than the usual hard offset: everything else on the card sits
+     on top of it, and this sits in it. */
+  box-shadow: inset 0 2px 4px var(--shadow-tint);
+  flex-shrink: 0;
+}
+
+.compact {
+  min-width: 44px;
+  padding: var(--space-1);
+}
+
+/* The signed-out form. Same shape, no press: it is a link, so it gets the
+   pointer and the underline suppression a link needs and none of the pressed
+   affordance a button has. */
+.signedOut {
+  text-decoration: none;
+  color: var(--ink-3);
+  transition: transform var(--dur-2) var(--spring), color var(--dur-2) var(--ease-out);
+}
+
+.signedOut:hover {
+  color: var(--sky-text);
+  transform: translateY(-1px);
+}
+
+/* A quiet button, so the whole app-wide <button> recipe — the sky fill, the
+   glass cap, the hard shadow and the 44px floor — is stood down by hand. Same
+   spelling-it-all-out as .dismiss in FirstFlushNote.module.css, and for the
+   same reason: a partial override leaves the cap painting over a transparent
+   background. */
+.arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-sm);
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition:
+    color var(--dur-2) var(--ease-out),
+    background-color var(--dur-2) var(--ease-out),
+    transform var(--dur-1) var(--spring);
+}
+
+/* The board row's arrows are shorter than the 44px floor the rest of the app
+   holds to, and it is a deliberate exception rather than an oversight. Two
+   44px arrows and a number between them is a 110px well, which makes every row
+   on the board 140px tall before it has said anything — a phone shows three
+   suggestions. At 34px the target is still 44px wide, the well's own padding
+   is around it, and every row is *also* a link to a page where the same
+   control is full size. Nothing here is the only way to do anything.
+   The permalink's copy is not compact and keeps the full 44px. */
+.compact .arrow {
+  height: 34px;
+  min-height: 34px;
+}
+
+.arrow:hover:not(:disabled) {
+  color: var(--sky-text);
+  background-color: var(--panel);
+}
+
+.arrow:active:not(:disabled) {
+  transform: translateY(1px) scale(0.94);
+  box-shadow: none;
+}
+
+/* Not greyed out: a vote in flight resolves in well under a second, and fading
+   the control for that long reads as broken. It stops taking presses and keeps
+   its colour, so the app-wide disabled fill is stood down too. */
+.arrow:disabled {
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: var(--ink-3);
+  cursor: progress;
+}
+
+.arrowActive:disabled {
+  color: var(--em-b-3);
+  background-color: var(--panel);
+}
+
+/* Pressed. The coral rather than the sky, so a held vote is legible against a
+   card that is already blue, and so up and down are told apart by more than
+   which arrow is filled. */
+.arrowActive {
+  color: var(--em-b-3);
+  background-color: var(--panel);
+  background-image: none;
+  box-shadow: var(--sh-1);
+}
+
+.arrowActive:hover:not(:disabled) {
+  color: var(--em-b-3);
+  background-color: var(--panel);
+}
+
+.score {
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink);
+  /* Tabular so the column does not jog by a pixel when 9 becomes 10 under a
+     press the user just made. */
+  font-variant-numeric: tabular-nums;
+}
+
+.compact .score {
+  font-size: var(--text-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrow,
+  .signedOut {
+    transition: none;
+  }
+
+  .arrow:active:not(:disabled) {
+    transform: none;
+  }
+}

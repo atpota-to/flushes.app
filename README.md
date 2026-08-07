@@ -404,6 +404,89 @@ wrote. For the same reason the client library keeps "zero" and "we could not ask
 strictly apart: a real zero is `0`, every failure is `null`, and the routes
 below carry that distinction into their responses.
 
+## The feedback board
+
+`/feedback` is where people ask for things, and it is the first surface in this
+app built on a lexicon Flushes does not own.
+
+`app.userinput.*` belongs to [userinput.app](https://userinput.app), whose repo
+carries the schemas as `com.atproto.lexicon.schema` records and whose domain
+answers the `_lexicon.userinput.app` TXT lookup that makes the NSIDs resolvable.
+A suggestion filed here is an `app.userinput.discussion` record in the author's
+own repository pointing at an `app.userinput.space` record in the Flushes
+account's — which is exactly what a suggestion filed on userinput.app is. So the
+board has two front doors onto one set of records: post on either side, and the
+votes, replies and statuses are the same records counted by the same index.
+
+That is the whole argument for not minting `im.flushing.suggestion`. A feedback
+board is not a thing this app is about; it is plumbing every app needs, and the
+version that already has a client, a schema and an index is worth more than the
+version that is ours.
+
+### Where each part of a board comes from
+
+Three sources, each asked the question it is actually authoritative for:
+
+| Thing | Read from | Why not somewhere else |
+| --- | --- | --- |
+| The space, and the owner's statuses and hides | the Flushes account's own PDS, via `listRecords` | These are claims *by* this site about its own board, so they come from the repo that makes them. One listing answers for the whole board where an index would be one request per row. |
+| Which discussions and replies point where | [Constellation](https://constellation.microcosm.blue) | Nothing else knows. The records live in strangers' repos and no listing of ours covers them. |
+| What those records say | [Slingshot](https://slingshot.microcosm.blue) | A firehose-fed record cache, so hydrating 25 discussions by 25 authors is 25 requests to one server that expects them rather than 25 to servers that do not. It also drops deleted records quickly, which matters on a board where withdrawing a suggestion should make it leave. |
+| Who wrote them | the public AppView, `app.bsky.actor.getProfiles` | The same verified handles the rest of the app renders. |
+
+`src/lib/microcosm.ts` is the client for the middle two and is a tenth the size
+of `src/lib/pds.ts`, because there are exactly two hosts and no caller can
+influence which one is contacted — so there is no address-safety section, since
+there is no address to make safe. `src/lib/feedback-server.ts` is the assembly.
+
+Neither index is authoritative and both are treated as caches: every record body
+is `unknown` until `src/lib/userinput.ts` checks it, and `indexAvailable` carries
+"we could not ask" separately from "there is nothing there", exactly as the
+interaction routes do.
+
+### Counting, and the rkey trick
+
+Votes are counted as **distinct DIDs**, not records. The lexicon already makes a
+second vote from the same account overwrite the first — a vote record's key *is
+its subject's key*, so casting is a `putRecord` and pressing the button twice
+writes the same record twice — but that is a promise a well-behaved client
+makes, and this is not a well-behaved network. Counting accounts means a repo
+full of hand-written upvotes at different rkeys is worth one vote, which is what
+it is.
+
+Upvote and downvote are separate collections, so the rkey rule does not stop
+somebody holding both. `castVote` writes one and deletes the other, in that
+order: if the second step fails, the user holds two votes that net to zero and
+is visibly wrong on the next load, where the other order leaves them holding
+none and looks exactly like a vote that silently did not happen.
+
+### The content gate is the read path
+
+A discussion is arbitrary text written by an arbitrary person into their own
+repository, and there is no write path in this codebase it has to come through —
+anyone can write the identical record with `curl`, or on userinput.app, and
+Constellation will index it. So `moderateText` runs in `toBoardItem` and in the
+thread route, on the way out, with the same two tiers as every other read path:
+hate speech and spam drop the record, ordinary profanity renders asterisked.
+`src/lib/feedback-client.ts` deliberately does not filter, for the same reason
+`createReply` does not.
+
+### Opening the board
+
+There is no board until the Flushes account writes an `app.userinput.space`
+record, and until then `/feedback` says so rather than showing an empty list.
+`/admin` has the form. Nothing else has to happen: the page finds the space by
+listing that account's repo, taking the oldest record if there is somehow more
+than one, so there is no environment variable and no deploy between creating the
+board and it appearing.
+
+Answering is the other half of `/admin`. An `app.userinput.status` — planned,
+shipped, not doing this — is a public claim about somebody else's suggestion, so
+the panel is arranged the way the donor list is, with the note field beside the
+state every time: a state on its own is an answer with the reason removed.
+Statuses are appended rather than replaced, so the panel writes history and
+never rewrites it; the board reads the newest and the rest stay in the repo.
+
 ## Publishing the lexicons
 
 A schema file in this repo is documentation until somebody puts it somewhere
@@ -538,12 +621,13 @@ is the same call with the same result.
 
 ### The wider OAuth scope, and what it breaks
 
-`SCOPE` in `src/lib/oauth/scopes.ts` now names six collections instead of one:
-`repo:im.flushing.right.now`, `repo:im.flushing.reaction`,
-`repo:im.flushing.reply`, `repo:im.flushing.fundraiser`,
-`repo:im.flushing.donor` and `repo:im.flushing.preferences`. There is no
-`repo:im.flushing.*` wildcard, because the scope grammar matches collections
-literally and the consent screen should enumerate exactly what it grants.
+`SCOPE` in `src/lib/oauth/scopes.ts` now names twelve collections instead of
+one: the six `im.flushing.*` ones — `right.now`, `reaction`, `reply`,
+`fundraiser`, `donor` and `preferences` — plus the six the feedback board
+writes, `app.userinput.discussion`, `.reply`, `.upvote`, `.downvote`, `.space`
+and `.status`. There is no wildcard anywhere, because the scope grammar matches
+collections literally and the consent screen should enumerate exactly what it
+grants.
 
 A grant is fixed at authorization time. **Sessions created before this change
 carry the old flush-only scope, and refreshing them does not widen it** — those
@@ -572,6 +656,30 @@ designed for the failure rather than merely tolerating it: `/settings` works
 entirely from `localStorage`, so somebody on an old session sees their settings
 apply immediately and is told once, on that page, that signing out and back in
 is what makes them follow to another device.
+
+The six `app.userinput.*` grants are the largest single widening this string has
+had and the first that name a namespace this app does not own. Both are worth
+being deliberate about and the answer to both is the same: the consent screen is
+now telling the truth about something the app genuinely does. Somebody approving
+Flushes is approving an app that will, if they use `/feedback`, write records in
+userinput.app's collections, and the honest way to say that is to name them —
+the alternative, `repo:*` or `transition:generic`, is the thing this file exists
+to have got away from.
+
+The failure is softer here than it was for preferences. `/feedback` reads with no
+grant at all, so an old session sees the whole board, every vote count and every
+reply; the only thing it cannot do is write, and the page offers **reauthorize**
+rather than sign-out-and-back-in — one trip to the user's own server for the
+account already signed in, which `AuthContext.reauthorize` has done since
+`/settings` needed it.
+
+userinput.app publishes `app.userinput.authBasic`, a `permission-set` naming
+exactly the collections an ordinary user writes, and unlike `im.flushing.authApp`
+it is *resolvable today* — `_lexicon.userinput.app` has the TXT record that
+`_lexicon.flushing.im` still does not. It is not used yet: this scope already has
+to spell the `im.flushing.*` grants out, so a set would be mixed with bare
+`repo:` tokens, and `authBasic` also includes `app.userinput.edit`, which nothing
+here writes. Asking for a set means asking for all of it.
 
 ## New routes
 
@@ -609,10 +717,24 @@ One trap worth naming, because the home page calls both from the same loop:
 `/api/flush/interactions` takes a **repeated** `uri` parameter, while
 `/api/flushes/ordinals` takes a **single comma-separated** `uris`. Both cap at 25.
 
+`/api/feedback/board` and `/api/feedback/thread` follow the Constellation
+routes' convention rather than the database ones': always `200` with
+`indexAvailable`, `no-store` when it is false. They have one distinction the
+others do not — `space: null` with `indexAvailable: true` means the board has
+not been opened yet, which is a fact about this site and cacheable, where
+`space: null` with `indexAvailable: false` means we could not reach the repo that
+would say. The page renders four different sentences across those states, which
+is the point of carrying the flag at all.
+
+`/api/feedback/board` reports Constellation's own `total` alongside its `items`,
+so a board past the candidate ceiling in `src/lib/feedback-server.ts` says
+"showing 60 of 140" instead of quietly being wrong about what is on it.
+
 Also new: `/flush/[handle]/[rkey]`, a server-rendered permalink for a single
 flush carrying its reactions and reply thread, with `opengraph-image.tsx` routes
 for both it and `/profile/[handle]` so a shared link unfurls with the flush or
-the flusher's totals rather than the generic card.
+the flusher's totals rather than the generic card. `/feedback/[handle]/[rkey]` is
+the same arrangement for one suggestion.
 
 ## New aggregates in Postgres
 
@@ -765,12 +887,20 @@ Nothing about the ingest pipeline deploys from here.
 ```
 src/app/                    routes; /api/bluesky/* are the read endpoints
 src/app/manifest.ts         the web app manifest
-src/app/admin/              the fundraiser total, and who is marked as a donor
+src/app/admin/              the fundraiser total, who is marked as a donor,
+                            and the feedback board
+src/app/feedback/           the board, and one suggestion at its own address
 public/sw.js                the service worker
 public/offline.html         the offline fallback, self-contained on purpose
 src/lib/site-url.ts         the host allowlist and this deployment's origin
 src/lib/oauth/              client, scopes, and the shared redirect constant
 src/lib/api-client.ts       the only code that writes to a PDS
+src/lib/feedback-client.ts  the other one: the feedback board's writes
+src/lib/userinput.ts        userinput.app's lexicon, modelled and checked
+src/lib/microcosm.ts        Constellation and Slingshot, server-only
+src/lib/feedback-server.ts  assembling a board out of the three sources
+src/lib/feedback.ts         whose board it is, and every line of its copy
+src/lib/thread-order.ts     a flat list of replies into a thread; two callers
 src/lib/fundraiser.ts       the campaign's facts and every line of its copy
 src/lib/donors.ts           donor verifications; read the header first
 src/lib/donations.ts        donation rows, switched off; read the header first
