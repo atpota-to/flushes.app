@@ -621,13 +621,18 @@ is the same call with the same result.
 
 ### The wider OAuth scope, and what it breaks
 
-`SCOPE` in `src/lib/oauth/scopes.ts` now names twelve collections instead of
-one: the six `im.flushing.*` ones — `right.now`, `reaction`, `reply`,
-`fundraiser`, `donor` and `preferences` — plus the six the feedback board
-writes, `app.userinput.discussion`, `.reply`, `.upvote`, `.downvote`, `.space`
-and `.status`. There is no wildcard anywhere, because the scope grammar matches
-collections literally and the consent screen should enumerate exactly what it
-grants.
+`SCOPE` in `src/lib/oauth/scopes.ts` is now ten tokens instead of one:
+
+```
+atproto
+repo:im.flushing.right.now  repo:im.flushing.reaction  repo:im.flushing.reply
+repo:im.flushing.fundraiser repo:im.flushing.donor     repo:im.flushing.preferences
+include:app.userinput.authBasic
+repo:app.userinput.space    repo:app.userinput.status
+```
+
+There is no wildcard anywhere. The scope grammar matches collections literally,
+and the consent screen should enumerate exactly what it grants.
 
 A grant is fixed at authorization time. **Sessions created before this change
 carry the old flush-only scope, and refreshing them does not widen it** — those
@@ -673,13 +678,40 @@ rather than sign-out-and-back-in — one trip to the user's own server for the
 account already signed in, which `AuthContext.reauthorize` has done since
 `/settings` needed it.
 
-userinput.app publishes `app.userinput.authBasic`, a `permission-set` naming
-exactly the collections an ordinary user writes, and unlike `im.flushing.authApp`
-it is *resolvable today* — `_lexicon.userinput.app` has the TXT record that
-`_lexicon.flushing.im` still does not. It is not used yet: this scope already has
-to spell the `im.flushing.*` grants out, so a set would be mixed with bare
-`repo:` tokens, and `authBasic` also includes `app.userinput.edit`, which nothing
-here writes. Asking for a set means asking for all of it.
+The user half of the board is asked for as a **permission set** rather than as
+four `repo:` grants. `app.userinput.authBasic` is published by userinput.app and
+names exactly the collections an ordinary person writes on a board of theirs, so
+the consent screen renders one line carrying the lexicon author's own
+description — "user input — Start discussions, reply, vote, and edit your own
+posts" — instead of four NSIDs a reader has to assemble that sentence out of.
+
+Unlike `im.flushing.authApp` it is *resolvable today*: an authorization server
+resolves an `include:` NSID before it can draw a consent screen, resolution
+starts at a TXT record on `_lexicon.<authority>`, and `_lexicon.userinput.app`
+has one where `_lexicon.flushing.im` still does not. This is not a guess about
+whether the syntax works — userinput.app's own client metadata requests
+`atproto`, then `include:app.userinput.authFull`, then a blob grant, which is the
+same syntax, namespace and mixing of a set with other token types in production.
+
+Two costs, both deliberate. `authBasic` covers `app.userinput.edit`, which
+nothing here writes — asking for a set means asking for all of it, and the
+collection in question is a sidecar revision of your own suggestion. And
+`grantsCollection` cannot see through a set: resolving an NSID is a DNS lookup
+and two HTTP requests, and that function is a synchronous predicate on a render
+path, so it answers `false` for all four. Its one caller asks about
+`im.flushing.preferences`, a literal `repo:` token, and the write path's own
+refusal handling covers the rest.
+
+The set is close to a feature rather than a compromise. The *lexicon's* author
+decides what it contains, so when editing arrives — here or on userinput.app —
+nobody has to reauthorize to get it. A scope is fixed at authorization time, and
+every collection this file has ever added has cost somebody a trip back to their
+own server.
+
+`app.userinput.space` and `app.userinput.status` stay literal. The set that
+covers them is `authFull`, which also grants `member`, `pin`, `hide`, `ban`,
+`lock` and two client-state collections — the whole moderation surface of a
+board, asked of every user, for two writes one account makes.
 
 ## New routes
 

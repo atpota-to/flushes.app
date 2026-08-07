@@ -3,6 +3,7 @@ import {
   DONOR_NSID,
   FEEDBACK_COLLECTIONS,
   FEEDBACK_OWNER_COLLECTIONS,
+  FEEDBACK_PERMISSION_SET,
   FLUSHING_NSID,
   FUNDRAISER_NSID,
   PERMISSION_SET_COLLECTIONS,
@@ -87,29 +88,55 @@ describe('SCOPE', () => {
     expect(SCOPE).not.toContain('*');
     expect(SCOPE).not.toContain('app.bsky');
 
-    // Two namespaces and only two. `im.flushing.*` is this app's own, and
-    // `app.userinput.*` is userinput.app's, written by /feedback because the
-    // board is theirs — see the note above FEEDBACK_COLLECTIONS. A third
-    // prefix appearing here is a collection somebody added without deciding
-    // whose lexicon it belongs to, which is exactly the moment to notice.
+    // Two namespaces and only two, in two token forms. `im.flushing.*` is this
+    // app's own; `app.userinput.*` is userinput.app's, asked for as a set for
+    // the user half and as two literal grants for the admin half — see the
+    // notes above FEEDBACK_PERMISSION_SET and FEEDBACK_OWNER_COLLECTIONS. A
+    // third prefix appearing here is a collection somebody added without
+    // deciding whose lexicon it belongs to, which is the moment to notice.
     for (const token of tokens.slice(1)) {
       expect(
-        token.startsWith('repo:im.flushing.') || token.startsWith('repo:app.userinput.'),
+        token.startsWith('repo:im.flushing.') ||
+          token.startsWith('repo:app.userinput.') ||
+          token === `include:${FEEDBACK_PERMISSION_SET}`,
       ).toBe(true);
     }
   });
 
-  it('covers every feedback collection the write path uses', () => {
-    for (const collection of [...FEEDBACK_COLLECTIONS, ...FEEDBACK_OWNER_COLLECTIONS]) {
+  it('asks for the user half of the board as one permission set', () => {
+    // The whole point of the include: the four collections a person writes on
+    // a board arrive as one line on the consent screen, described by the
+    // lexicon's own author.
+    expect(SCOPE).toContain('include:app.userinput.authBasic');
+    for (const collection of FEEDBACK_COLLECTIONS) {
+      expect(SCOPE).not.toContain(`repo:${collection}`);
+    }
+  });
+
+  it('spells the two owner-only feedback grants out', () => {
+    // Not folded into a set: the one that covers them is authFull, which also
+    // grants the whole moderation surface of a board to every user.
+    for (const collection of FEEDBACK_OWNER_COLLECTIONS) {
       expect(grantsCollection(SCOPE, collection)).toBe(true);
     }
   });
 
+  it('cannot see the set through grantsCollection, and says so', () => {
+    // Not a bug, and worth pinning so nobody "fixes" it into a false positive:
+    // resolving an NSID is a DNS lookup and two HTTP requests, and this is a
+    // synchronous predicate on a render path. Its one caller asks about
+    // im.flushing.preferences, which is a literal repo: token.
+    for (const collection of FEEDBACK_COLLECTIONS) {
+      expect(grantsCollection(SCOPE, collection)).toBe(false);
+    }
+    expect(grantsCollection(SCOPE, PREFERENCES_NSID)).toBe(true);
+  });
+
   it('leaves a pre-feedback session able to do everything it could before', () => {
     // The reason nobody is signed out for this. An old grant cannot write a
-    // suggestion — /feedback says so in place — and can still flush, react and
-    // reply, which is every path a user was already on.
-    expect(grantsCollection(OLD_GRANT, FEEDBACK_COLLECTIONS[0])).toBe(false);
+    // suggestion — /feedback says so in place, and offers to fix it — and can
+    // still flush, react and reply, which is every path a user was already on.
+    expect(OLD_GRANT).not.toContain('include:');
     expect(grantsCollection(OLD_GRANT, FLUSHING_NSID)).toBe(true);
     expect(grantsCollection(OLD_GRANT, REACTION_NSID)).toBe(true);
   });
