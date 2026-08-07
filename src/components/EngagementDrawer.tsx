@@ -273,9 +273,9 @@ export default function EngagementDrawer({
       tally.set(entry.emoji, safeCount(entry.count));
     }
   }
-  // The batch route on the feed returns `byEmoji: []` — it counts, it does not
-  // break the total down. When the page has fetched the reactions themselves,
-  // they carry the same information and the glyphs can be built from those.
+  // Nothing has broken the total down yet. When the page has fetched the
+  // reactions themselves they carry the same information one record at a time,
+  // so the glyphs can be built from those instead.
   if (tally.size === 0) {
     for (const reaction of reactors) {
       if (!reaction || typeof reaction.emoji !== 'string') continue;

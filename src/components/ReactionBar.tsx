@@ -204,6 +204,20 @@ export default function ReactionBar({
     : serverTotal;
 
   /**
+   * One emoji's tally as it should read right now — the index's number, moved
+   * by the viewer's own reaction while the index is still behind it.
+   *
+   * The same adjustment the total gets, applied per emoji, so a chip and the
+   * summary above it cannot disagree about a reaction the viewer just made.
+   */
+  const displayCountFor = (emoji: ReactionEmoji): number => {
+    const base = emojiCounts.get(emoji) ?? 0;
+    return activeChange && activeChange.emoji === emoji
+      ? Math.max(0, base + activeChange.direction)
+      : base;
+  };
+
+  /**
    * The total never goes down on its own.
    *
    * Even with the delta above, two fetches can disagree: Constellation answers
@@ -232,9 +246,10 @@ export default function ReactionBar({
   // so the placeholder must not come back over the top of their own.
   const totalKnown = counts !== null || displayTotal > 0;
 
-  // The leading emoji is only known when the counts were hydrated per-emoji
-  // (the permalink route); the batch route returns `byEmoji: []`, so a feed row
-  // falls back to the viewer's own reaction and then to the first of the set.
+  // The leading emoji is only known once something has broken the total down.
+  // `byEmoji` can arrive empty — an index that does not tally per emoji, a row
+  // whose reactions have not been fetched — so this falls back to the viewer's
+  // own reaction and then to the first of the set.
   // Renderable rather than offered, for the same reason as `mineEmoji`: the
   // most-reacted glyph on a flush can be a retired one, and this is the face
   // the collapsed summary wears.
@@ -294,6 +309,26 @@ export default function ReactionBar({
           emoji === mineEmoji,
       );
   const hiddenCount = offered.length - visibleEmojis.length;
+
+  /**
+   * What this flush has actually collected — the reel filtered down to the
+   * emoji somebody chose, which is the only part of it worth drawing when the
+   * dial is the picker.
+   *
+   * Without this, a phone can read the total ("3 reactions from 2 people") and
+   * has no way to see *which* emoji those were: the reel that carries the
+   * per-emoji tallies is not drawn, and the dial shows the count for one emoji
+   * at a time, so finding the three that landed means spinning past thirty that
+   * did not.
+   *
+   * Palette order rather than most-used-first, matching the reel: these are
+   * live buttons, and a row that resorts itself under the thumb that just
+   * pressed it moves the next chip somewhere new. The viewer's own is admitted
+   * whatever its tally, because pressing it again is how it comes back off.
+   */
+  const tallied: readonly ReactionEmoji[] = RENDERABLE_REACTION_EMOJIS.filter(
+    (emoji) => displayCountFor(emoji) > 0 || emoji === mineEmoji,
+  );
 
   // Picking a reaction takes the popover away, so focus has to be put back on
   // the control that opened it or it falls to <body>.
@@ -399,11 +434,7 @@ export default function ReactionBar({
    * and the 44px target cannot drift between the feed and the permalink.
    */
   const renderReactionButton = (emoji: ReactionEmoji, showCount: boolean) => {
-    const base = emojiCounts.get(emoji) ?? 0;
-    const count =
-      activeChange && activeChange.emoji === emoji
-        ? Math.max(0, base + activeChange.direction)
-        : base;
+    const count = displayCountFor(emoji);
     const pressed = mine && mineEmoji === emoji;
     const name = REACTION_EMOJI_LABELS[emoji];
     const countLabel = count > 0 ? `, ${reactionPhrase(count)}` : '';
@@ -624,6 +655,28 @@ export default function ReactionBar({
             >
               {visibleEmojis.map((emoji) => renderReactionButton(emoji, showPerEmojiCounts))}
               {renderMoreButton()}
+            </div>
+          )}
+
+          {/* The same well, holding only what the flush has: with the reel gone
+              this is the one place the emoji behind the total are named. Chips
+              rather than a static line, because a tally the viewer can join by
+              pressing is what a reaction count is everywhere else in this app —
+              and this is not the second picker the reel would have been, since
+              nothing appears here that somebody has not already chosen.
+
+              Counts unconditionally, unlike the reel: every chip in this row is
+              here *because* it has one. The exception is the viewer's own on a
+              flush whose per-emoji tallies never arrived, which draws bare
+              rather than claiming a number nobody counted. */}
+          {!showPicker && tallied.length > 0 && (
+            <div
+              role="group"
+              aria-label="Reactions on this flush"
+              aria-busy={busy || undefined}
+              className={styles.row}
+            >
+              {tallied.map((emoji) => renderReactionButton(emoji, true))}
             </div>
           )}
 
