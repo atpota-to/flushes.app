@@ -321,6 +321,24 @@
   overflow-wrap: anywhere;
 }
 
+/* The rung ahead, as a footnote.
+
+   No margin-top:auto — .detail above already claimed the free space, so this
+   sits tight under the figures rather than being pushed apart from them. The
+   two lines are one thought: "136 / 250" and then what waits at 250.
+
+   Smallest type on the card and the lightest ink, deliberately. It is the only
+   line here that is about a badge somebody does not have yet, and on a card
+   whose subject is the one they do it should read as an aside. */
+.nextUp {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink-3);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
 /* Announces the loading state while the skeleton tiles stay aria-hidden.
    Duplicated per module, as the other modules in this codebase do. */
 .visuallyHidden {
