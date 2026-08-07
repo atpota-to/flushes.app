@@ -85,8 +85,11 @@ export default function FeedbackThread({ uri }: { uri: string }) {
         <BackLink />
         <p className={styles.notice}>
           {data?.indexAvailable === false || error
-            ? 'Couldn’t reach the index that holds this. Try again in a moment.'
-            : 'There is nothing at that address. It may have been withdrawn.'}
+            ? 'Couldn’t reach the index this page reads from. Try again in a moment.'
+            : // A conditional rather than a hedge. Nothing here can tell a
+              // deleted suggestion from an address that never held one, and
+              // "it may have been withdrawn" says neither.
+              'Nothing is at that address. If a suggestion was here, its author has deleted it.'}
         </p>
       </div>
     );
@@ -172,8 +175,8 @@ export default function FeedbackThread({ uri }: { uri: string }) {
         {discussion.imageCount > 0 && (
           <p className={styles.attachments}>
             {discussion.imageCount === 1
-              ? '1 image is attached to this record. Flushes does not show attachments.'
-              : `${discussion.imageCount} images are attached to this record. Flushes does not show attachments.`}
+              ? '1 image is attached to this record. Flushes doesn’t display it.'
+              : `${discussion.imageCount} images are attached to this record. Flushes doesn’t display them.`}
           </p>
         )}
       </article>
@@ -372,7 +375,7 @@ function ReplyComposer({
       <div role="alert">
         {error === SCOPE_UPGRADE_REQUIRED ? (
           <p className={styles.error}>
-            Your session was not authorised to write replies on this board.{' '}
+            Your session was never granted permission to reply on this board.{' '}
             <button
               type="button"
               className={styles.linkButton}

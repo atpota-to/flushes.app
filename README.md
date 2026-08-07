@@ -423,6 +423,15 @@ board is not a thing this app is about; it is plumbing every app needs, and the
 version that already has a client, a schema and an index is worth more than the
 version that is ours.
 
+Four other pages point at it, each from the moment somebody is most likely to
+want it: `/about` under "Bugs and ideas", `/shortcut` beside the download
+(the shortcut runs on a phone and an iOS version nobody here can see, so a
+broken one has nowhere else to be reported), `/settings` under the last
+footnote (a settings page is where somebody finds out the switch they wanted is
+missing, and that is the only moment they know which switch it was), and the
+footer on every page, as a text link beside the donate pill rather than a second
+pill.
+
 ### Where each part of a board comes from
 
 Three sources, each asked the question it is actually authoritative for:

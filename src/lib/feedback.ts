@@ -75,8 +75,9 @@ export const SPACE_TIE_BREAK = 'the oldest space in the owner repo wins';
 
 export const BOARD_TITLE = 'Feedback';
 
+/** Three things a person can do here, named as three things they can do. */
 export const BOARD_LEAD =
-  'Ask for something, say what is broken, and vote on what other people have asked for.';
+  'Ask for a feature, report a bug, or vote on what other people have asked for.';
 
 /**
  * The one paragraph explaining where a suggestion goes.
@@ -86,30 +87,54 @@ export const BOARD_LEAD =
  * ticket queue this site controls, and deleting it from your repository deletes
  * it from here. Somebody about to type a complaint is entitled to know that
  * before they type it, not after.
+ *
+ * Three sentences, each ending on something a reader could go and check. The
+ * version this replaces called the arrangement "one board with two front
+ * doors", which is a nice image and left somebody who had not already
+ * understood it no better off; what it was standing in for is the third
+ * sentence.
  */
 export const BOARD_EXPLAINER =
-  'Whatever you post here is a record in your own repository, the same as a flush. ' +
-  'It uses userinput.app’s lexicon, so this is one board with two front doors — ' +
-  'post here or post there, the votes and replies are the same records either way.';
+  'What you post here is a record in your own repository, the same as a flush. ' +
+  'Delete it there and it leaves this page. ' +
+  'The board uses userinput.app’s lexicon, so a suggestion filed on either site ' +
+  'shows up on both, carrying the same votes and replies.';
 
-/** Shown when the board exists and nobody has filed anything yet. */
-export const BOARD_EMPTY = 'Nothing filed yet. Be the first.';
+/**
+ * Shown when the board exists and nobody has filed anything yet.
+ *
+ * A statement, not an invitation. This renders directly under the composer, so
+ * "be the first" was a line asking somebody to do a thing they were already
+ * looking at the box for.
+ */
+export const BOARD_EMPTY = 'Nothing has been filed yet.';
 
 /**
  * Shown when there is no space record at all.
  *
- * Written for a visitor rather than for whoever has to fix it: "not set up yet"
+ * Written for a visitor rather than for whoever has to fix it: "not open yet"
  * is a true statement about the site that costs nobody an explanation, where an
  * error about a missing record in a repo is a stack trace with better grammar.
+ * No "check back" after it, because nothing here knows when it will open.
  */
-export const BOARD_UNCONFIGURED = 'The feedback board isn’t open yet. Check back.';
+export const BOARD_UNCONFIGURED = 'The feedback board isn’t open yet.';
 
 /** Shown when the index could not be reached, which is not the same as empty. */
 export const BOARD_UNAVAILABLE =
-  'Couldn’t reach the index that holds the board. This is usually brief — try again in a moment.';
+  'Couldn’t reach the index the board reads from. Try again in a moment.';
 
 export const COMPOSE_TITLE_PLACEHOLDER = 'What should change?';
-export const COMPOSE_BODY_PLACEHOLDER = 'Anything that would help — steps, a screenshot description, why it matters.';
+
+/**
+ * What to put in the box, for the two kinds of thing that get filed here.
+ *
+ * Named rather than gestured at. "Anything that would help" is true of every
+ * box on the internet and tells nobody what to type; the two cases below are
+ * what somebody reading a bug report and somebody reading a feature request
+ * each actually need first.
+ */
+export const COMPOSE_BODY_PLACEHOLDER =
+  'For a bug, what you did and what happened. For a request, what you’d use it for.';
 
 /** The sign-in prompt, on the composer and on the vote controls alike. */
 export const SIGNED_OUT_PROMPT = 'Sign in to post, vote and reply.';

@@ -354,6 +354,15 @@ export default function SettingsPage() {
         Atmosphere account. Anyone can read it, the way anyone can read your flushes,
         so it holds what is on this page and nothing more.
       </p>
+
+      {/* A settings page is where somebody finds out a switch they wanted is
+          not here, and that moment is the only one where they know exactly
+          which switch it was. The pointer belongs at the bottom rather than in
+          a section of its own: it is a note about the page, not a setting. */}
+      <p className={styles.footnote}>
+        If a switch you want is not on this page, ask for it on the{' '}
+        <Link href="/feedback">feedback board</Link>.
+      </p>
     </div>
   );
 }

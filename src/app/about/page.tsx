@@ -171,16 +171,18 @@ export default function AboutPage() {
       <div className={styles.section}>
         <h2>Bugs and ideas</h2>
         <p>
-          <Link href="/feedback">The feedback board</Link> is the place for both. Suggestions
-          there are records in your own repository, they can be voted on, and the answers to
-          them — planned, shipped, not doing this — are records too. It runs on{' '}
+          <Link href="/feedback">The feedback board</Link> takes both. A suggestion there is a
+          record in your own repository, other people can vote it up, and the answer it gets
+          back is a record too: planned, being built, shipped, not doing this.
+        </p>
+        <p>
+          The board runs on{' '}
           <a href="https://userinput.app" target="_blank" rel="noopener noreferrer">
             userinput.app
           </a>
-          &rsquo;s lexicon, so it is one board with two front doors.
-        </p>
-        <p>
-          If you would rather not, reply or DM to <a href="https://bsky.app/profile/flushes.app" target="_blank" rel="noopener noreferrer">@flushes.app</a> on Bluesky.
+          &rsquo;s lexicon rather than one of ours, so anything filed on either site appears on
+          both with the same votes and replies. If you would rather not use it, reply or DM to{' '}
+          <a href="https://bsky.app/profile/flushes.app" target="_blank" rel="noopener noreferrer">@flushes.app</a> on Bluesky.
         </p>
         <div className={styles.actionLinks}>
           {/* The board first, then the code: they are the two places this

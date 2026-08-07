@@ -209,9 +209,9 @@ export default function FeedbackComposer({
               <span aria-hidden="true">🔑</span> One more permission
             </p>
             <p className={styles.noticeBody}>
-              The feedback board writes to a collection your session was not authorised for —
-              it did not exist when you signed in. Approving it at your own server takes one
-              trip and nothing you have posted is affected.
+              The board writes to a collection your session was never granted, because it
+              did not exist when you signed in. Approving it takes one trip to your own
+              server. Nothing you have already posted changes.
             </p>
             <button
               type="button"

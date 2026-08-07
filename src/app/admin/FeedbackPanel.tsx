@@ -219,9 +219,9 @@ export default function FeedbackPanel({ session }: FeedbackPanelProps) {
             </>
           ) : (
             <>
-              There is no board yet, so <Link href="/feedback">/feedback</Link> says it is not open.
-              Writing the record below opens it. Nothing else has to happen — the page finds the
-              space by looking in this account&rsquo;s repo.
+              There is no board yet, so <Link href="/feedback">/feedback</Link> says it is not
+              open. Writing the record below opens it. Nothing else has to happen: the page finds
+              the space by listing this account&rsquo;s repo.
             </>
           )}
         </p>
@@ -262,8 +262,8 @@ export default function FeedbackPanel({ session }: FeedbackPanelProps) {
         <p className={styles.muted}>
           One tag per line. <code>bug</code> on its own is a tag called &ldquo;bug&rdquo;;{' '}
           <code>a11y:Accessibility</code> stores <code>a11y</code> on the record and shows
-          &ldquo;Accessibility&rdquo;. Removing a tag from this list does not touch the suggestions
-          already filed under it — those keep their tag and stay filterable.
+          &ldquo;Accessibility&rdquo;. Removing a tag from this list does not touch the
+          suggestions already filed under it. They keep their tag and stay filterable.
         </p>
 
         <button type="submit" className={styles.save} disabled={savingSpace || !name.trim()}>
@@ -280,8 +280,8 @@ export default function FeedbackPanel({ session }: FeedbackPanelProps) {
         <p className={styles.error}>
           This session was issued before the feedback collections were in the scope Flushes asks
           for, so your server is refusing to store the record. Sign out and back in, or approve the
-          wider grant from <Link href="/settings">Settings</Link>. Nothing already published is
-          affected.
+          wider grant from <Link href="/settings">Settings</Link>. Nothing already published
+          changes.
         </p>
       )}
 
@@ -291,8 +291,8 @@ export default function FeedbackPanel({ session }: FeedbackPanelProps) {
 
           <p className={styles.muted}>
             The newest status wins and the older ones stay in the repo, so this writes history
-            rather than replacing it. The note is what the person who filed the suggestion actually
-            reads — a state on its own is an answer with the reason removed.
+            rather than replacing it. Fill in the note: it is what the person who filed the
+            suggestion reads, and a state on its own is an answer with the reason taken out.
           </p>
 
           {reading ? (

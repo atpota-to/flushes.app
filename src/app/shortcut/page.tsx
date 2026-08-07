@@ -24,6 +24,15 @@ export default function ShortcutPage() {
           The <Link href="/about">About page</Link> has some answers, anything else you
           can DM to <a href="https://bsky.app/profile/flushes.app" target="_blank" rel="noopener noreferrer">@flushes.app</a> on Bluesky.
         </p>
+        {/* The shortcut is the part of Flushes most likely to break in a way
+            nobody here can see: it runs on somebody else's phone, against an
+            iOS version and an NFC tag we have no record of. So this page gets
+            the pointer that says where a broken one can be reported and read
+            by other people who might have the same phone. */}
+        <p>
+          If it stops working, or you want it to do something it doesn&rsquo;t, say so on the{' '}
+          <Link href="/feedback">feedback board</Link>.
+        </p>
       </div>
       </div>
     </div>
