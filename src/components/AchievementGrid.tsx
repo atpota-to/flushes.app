@@ -141,19 +141,30 @@ function AchievementCardTile({
         </div>
       )}
 
-      {/* Two different sentences depending on where the card is.
-          - Climbing a ladder: the rung ahead, named, because "1,054 / 2,500
-            flushes" alone does not say what is at 2,500.
-          - Anywhere else: the badge's own count, as before.
+      {/* The figures, and only the figures.
+          This was one sentence — "Next: Frequent Flusher — 136 / 250 flushes" —
+          which is forty-two characters into a tile a hundred and twenty pixels
+          wide, so it wrapped to three bold lines and became the loudest thing
+          on a card whose subject is the badge at the top. The count goes back to
+          what it was before ladders were stacked, and the name of the rung
+          ahead moves to the quiet line below.
           Hidden from AT whenever the bar above is already saying it, so a
           reader that meets both does not hear it twice. */}
       <p className={styles.detail} aria-hidden={next ? true : undefined}>
-        {next && laddered && started
-          ? `Next: ${next.name} — ${next.detail}`
-          : next
-            ? next.detail
-            : face.detail}
+        {next ? next.detail : face.detail}
       </p>
+
+      {/* Where the rung ahead is named, in the smallest type on the card.
+          Naming it is worth keeping — "136 / 250" does not say what is at 250,
+          and the whole argument for stacking was that one card can carry both
+          where you are and where you are going. What it is not worth is
+          competing with the badge for the eye, so this is --text-xs at --ink-3
+          and reads as a footnote. */}
+      {next && laddered && started && (
+        <p className={styles.nextUp} aria-hidden="true">
+          Next: {next.name}
+        </p>
+      )}
 
       {/* The whole card in one line, for assistive technology only. The pips
           are decorative and the pill is a fragment; this is the sentence that
