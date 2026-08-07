@@ -39,7 +39,12 @@ import {
 } from '@/lib/reaction-emoji';
 import { parseAtUri, type FlushEntry } from '@/lib/types/flush';
 import { insertByRecency } from '@/lib/flush-order';
-import type { HydratedReply, InteractionCounts, StrongRef } from '@/lib/types/interactions';
+import type {
+  HydratedReaction,
+  HydratedReply,
+  InteractionCounts,
+  StrongRef,
+} from '@/lib/types/interactions';
 import { fetchJson, isAbortError, errorMessage, useJsonQuery } from '@/lib/fetch-json';
 import { useFlushActions } from '@/lib/useFlushActions';
 import { useFlushStream } from '@/lib/useFlushStream';
@@ -1286,47 +1291,84 @@ export default function Home() {
   /** Flush uri -> its thread, as this tab knows it. */
   const [replyThreads, setReplyThreads] = useState<Record<string, HydratedReply[]>>({});
   const [repliesLoading, setRepliesLoading] = useState<Record<string, boolean>>({});
-  /** Rows whose replies have been asked for, so reopening one does not re-ask. */
+  /** Flush uri -> who reacted to it, hydrated. Only ever filled for open rows. */
+  const [reactors, setReactors] = useState<Record<string, HydratedReaction[]>>({});
+  /** Rows whose thread has been asked for, so reopening one does not re-ask. */
   const repliesAsked = useRef<Set<string>>(new Set());
 
   /**
-   * One row's thread. The only per-row request on this page, and it is made
-   * when a drawer is opened rather than when a row is rendered — the whole
-   * point of the at-rest counts is that a feed of 25 rows costs the two batch
-   * calls above and nothing else.
+   * One row's thread and its reactors. The only per-row requests on this page,
+   * and they are made when a sheet is opened rather than when a row is
+   * rendered — the whole point of the at-rest counts is that a feed of 25 rows
+   * costs the two batch calls above and nothing else.
+   *
+   * The reactions half is what tells the sheet *which* emoji a flush collected
+   * and who left them. Both are things the batch counts alone cannot show,
+   * which is why the sheet used to be able to say "3 reactions from 2 people"
+   * and nothing whatever about the three. It is one indexed query on our own
+   * database now — the Constellation walk and the PDS round trip per reactor
+   * went with the consumer — so it is a request a deliberately-opened sheet can
+   * afford, and it is CDN-cached for fifteen seconds on top of that.
    *
    * Shares the page's batch controller, so navigating away cancels it too.
    */
-  const loadReplies = useCallback(async (uri: string) => {
+  const loadThread = useCallback(async (uri: string) => {
     const signal = batchAbort.current?.signal;
     setRepliesLoading((current) => ({ ...current, [uri]: true }));
 
-    try {
-      const data = await fetchJson<{ replies?: HydratedReply[] }>(
+    // Caught one by one rather than around the pair: one of these failing is a
+    // sheet that says less, not a sheet that fails, and a rejection reaching
+    // `Promise.all` would throw the good half away with the bad one.
+    const [replyData, reactionData] = await Promise.all([
+      fetchJson<{ replies?: HydratedReply[] }>(
         `/api/flush/replies?uri=${encodeURIComponent(uri)}`,
         { signal },
-      );
-      if (signal?.aborted) return;
-      // Stored exactly as the route ordered it — pre-order depth-first, siblings
-      // oldest first, orphans last. Sorting it here by createdAt or by depth
-      // would flatten the thread and detach every nested reply from its parent.
-      setReplyThreads((current) => ({
-        ...current,
-        [uri]: Array.isArray(data.replies) ? data.replies : [],
-      }));
-    } catch (err) {
-      if (isAbortError(err)) return;
-      // Not worth a banner over the whole feed — ReplyThread shows its empty
-      // state and the row still works. But the row is un-asked, so closing the
-      // drawer and opening it again tries once more rather than showing that
-      // empty state for the rest of the session.
-      console.error('Failed to load replies:', err);
-      repliesAsked.current.delete(uri);
-    } finally {
-      if (!signal?.aborted) {
-        setRepliesLoading((current) => ({ ...current, [uri]: false }));
-      }
+      ).catch((err: unknown) => {
+        if (!isAbortError(err)) console.error('Failed to load replies:', err);
+        return null;
+      }),
+      fetchJson<{ reactions?: HydratedReaction[]; byEmoji?: { emoji: string; count: number }[] }>(
+        `/api/flush/reactions?uri=${encodeURIComponent(uri)}`,
+        { signal },
+      ).catch((err: unknown) => {
+        if (!isAbortError(err)) console.error('Failed to load reactions:', err);
+        return null;
+      }),
+    ]);
+
+    if (signal?.aborted) return;
+
+    // Stored exactly as the route ordered it — pre-order depth-first, siblings
+    // oldest first, orphans last. Sorting it here by createdAt or by depth
+    // would flatten the thread and detach every nested reply from its parent.
+    if (replyData && Array.isArray(replyData.replies)) {
+      setReplyThreads((current) => ({ ...current, [uri]: replyData.replies ?? [] }));
     }
+
+    if (reactionData && Array.isArray(reactionData.reactions)) {
+      setReactors((current) => ({ ...current, [uri]: reactionData.reactions ?? [] }));
+    }
+
+    // Merged into the row's counts rather than passed separately, so the bar has
+    // one source for every number it shows. The aggregate fields are left alone:
+    // this route's `total` counts reaction records, and `reactors` — distinct
+    // DIDs — it does not know at all.
+    if (reactionData && Array.isArray(reactionData.byEmoji)) {
+      const byEmoji = reactionData.byEmoji;
+      setCounts((current) => {
+        const held = current[uri];
+        if (!held) return current;
+        return { ...current, [uri]: { ...held, byEmoji } };
+      });
+    }
+
+    // Neither failure is worth a banner over the whole feed — the thread shows
+    // its empty state and the row still works. But the row is un-asked, so
+    // closing the sheet and opening it again tries once more rather than showing
+    // that empty state for the rest of the session.
+    if (!replyData || !reactionData) repliesAsked.current.delete(uri);
+
+    setRepliesLoading((current) => ({ ...current, [uri]: false }));
   }, []);
 
   /**
@@ -1369,7 +1411,7 @@ export default function Home() {
     if (!opening) return;
     if (repliesAsked.current.has(uri)) return;
     repliesAsked.current.add(uri);
-    void loadReplies(uri);
+    void loadThread(uri);
   };
 
   /**
@@ -2358,6 +2400,7 @@ export default function Home() {
             onReply={(text, emoji, parent) => handleReply(sheetEntry, text, emoji, parent)}
             onDeleteReply={(replyUri) => handleDeleteReply(sheetEntry, replyUri)}
             error={reactionErrors[sheetEntry.uri] ?? null}
+            reactors={reactors[sheetEntry.uri] ?? []}
             // The sheet is already the tray. See the prop.
             flat
           />

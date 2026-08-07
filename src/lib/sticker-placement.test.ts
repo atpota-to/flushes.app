@@ -29,8 +29,12 @@ describe('stickerPlacementFor', () => {
       expect(slot).toBeGreaterThanOrEqual(0);
       expect(slot).toBeLessThan(STICKER_SLOT_COUNT);
       expect(Number.isInteger(slot)).toBe(true);
-      expect(rotation).toBeGreaterThanOrEqual(-6);
-      expect(rotation).toBeLessThanOrEqual(4);
+      // ±3deg, not the -6..4 this used to allow. The feed's --sticker-reserve
+      // is sized against the steepest angle in the table — a tilted label's
+      // raised corner is what reaches furthest onto the card — so widening this
+      // range again means deepening that padding to match.
+      expect(rotation).toBeGreaterThanOrEqual(-3);
+      expect(rotation).toBeLessThanOrEqual(3);
     }
   });
 

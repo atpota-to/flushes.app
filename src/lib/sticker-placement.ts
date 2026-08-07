@@ -52,7 +52,7 @@ export type StickerSlot = 0 | 1 | 2 | 3 | 4;
 export interface StickerPlacement {
   /** Which of the five overhang positions; see the slot list above. */
   slot: StickerSlot;
-  /** Degrees for `rotate()`. Between -6 and 4, usually small. */
+  /** Degrees for `rotate()`. Between -3 and 3, usually small. */
   rotation: number;
 }
 
@@ -70,19 +70,29 @@ export const STICKER_SLOT_COUNT = SLOTS.length;
  * The tilts on offer.
  *
  * A table rather than an arithmetic range because the shape of the spread is
- * the point: two degrees or so is the common case, five and six are the
- * occasional show-off, and dead straight comes up about one sticker in sixteen
- * — often enough to happen, seldom enough to read as one of the angles rather
- * than as a default that failed to apply. The run is asymmetric because the
- * design asked for -6 to +4; the average still lands close enough to square
- * that a page of stickers does not appear to lean.
+ * the point: a degree or two is the common case, three is the occasional
+ * show-off, and dead straight comes up about one sticker in sixteen — often
+ * enough to happen, seldom enough to read as one of the angles rather than as a
+ * default that failed to apply. The run is slightly asymmetric, honouring the
+ * lean the original -6 to +4 range asked for; the average is -0.19deg, square
+ * enough that a page of stickers does not appear to tip.
+ *
+ * The range used to run to -6, and it was the tilt rather than the sticker that
+ * set how deep a card had to be padded to keep the label off the words: a
+ * ~150px sticker at 6deg lifts its far corner about 6px, and that corner is
+ * what reaches furthest in. Measuring the overhang in a browser put the worst
+ * case at 21.3px onto the card at 6deg and 16.8px at 3deg — so halving the
+ * steepest angle bought back most of the padding the card was spending, which
+ * is what lets that padding now sit on both edges instead of one. See the
+ * `--sticker-reserve` note in the feed's stylesheet, which is the other half of
+ * this change and does not work without it.
  *
  * Sub-degree precision is left out on purpose. At sticker size one degree moves
  * a corner by a third of a pixel, so a finer table would only be finer in the
  * source.
  */
 const ROTATIONS: readonly number[] = [
-  -6, -5, -4, -3, -3, -2, -2, -1, 0, 1, 1, 2, 2, 3, 4, 4,
+  -3, -3, -2, -2, -2, -1, -1, -1, 0, 1, 1, 1, 2, 2, 2, 3,
 ];
 
 /**
