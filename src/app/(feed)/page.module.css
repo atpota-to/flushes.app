@@ -1174,13 +1174,38 @@
  * roughly 14px of it comes back over the card — and the row's own padding is
  * only 12px deep. The remainder landed on the words: on the bottom slots across
  * the flush text, on the top ones across the handle and the timestamp. The tilt
- * made it worse rather than being incidental to it, because the corner of a
- * ~110px label at 6deg rises another ~6px, and it is the raised corner that
- * reaches furthest in.
+ * makes it worse rather than being incidental to it, because a tilted label
+ * lifts its far corner by half its width times the sine of the angle, and it is
+ * that raised corner which reaches furthest in — about 3px on the widest label
+ * at the 3deg the table now runs to, and twice that at the 6deg it used to.
  *
- * So the head reserves the difference on whichever edge the sticker is on. Not
- * on both: the row would grow twice for one sticker, and the empty side would
- * read as a card that had lost its balance.
+ * So the head reserves the difference — on BOTH edges, whichever one the
+ * sticker is on.
+ *
+ * It used to reserve only the edge in use, on the grounds that a row should not
+ * grow twice for one sticker. What that costs is a card whose padding runs
+ * 24px against 12px on a phone: the words sit hard against the empty edge and
+ * the flush reads as having slipped down (or up) inside its own card. Two to
+ * one is not a subtle ratio, and it is not rare either — the milestone sticker
+ * is one flush in a hundred, but the donor sticker rides on every flush its
+ * author writes, so a feed usually has two or three of these on screen.
+ *
+ * The reserve is --space-2 rather than --space-3 because it is now spent twice,
+ * and it is enough only because the tilt table was trimmed to ±3deg in the same
+ * change; at the old ±6deg the label's raised corner reached 21.3px onto a card
+ * that offers 20px, and clipped the words by 1.3px. Both halves are measured
+ * rather than derived — a browser, the widest label, every slot, both
+ * breakpoints — and the pairing lands where it needs to:
+ *
+ *   one edge, 12px, ±6deg    24/12 padding, 2.7px clear   (before)
+ *   both edges, 12px, ±6deg  24/24 padding, 2.7px clear, +12px of row
+ *   both edges,  8px, ±3deg  20/20 padding, 2.2px clear, +4px of row
+ *
+ * The last is what is here: the balance of the middle row for a third of the
+ * height, and the same couple of pixels of daylight the card has always had.
+ * Trimming the tilt is the price, and the sticker still leans — see the table
+ * in lib/sticker-placement.ts, which cannot be widened again without this
+ * padding growing to match.
  *
  * Padding on .rowHead rather than on .feedItem, and the two are not
  * interchangeable. An absolutely positioned child measures its offsets from its
@@ -1199,17 +1224,16 @@
  * fallback is a media query and not a second hash: which edge a slot hangs off
  * is a layout decision, and layout decisions belong in the stylesheet where the
  * offsets they have to agree with are. lib/sticker-placement.ts reports a slot
- * and stops.
+ * and stops — and now that both edges are reserved, this rule does not need to
+ * know which slot it got. One selector replaces the five that used to sort them
+ * into bands, and the bands survive only in that module, where the second
+ * sticker consults them to land on the opposite edge from the first.
  *
- * --space-3 is the smallest step that clears the widest label at the steepest
- * tilt with a few pixels to spare, measured rather than derived: the labels are
- * as wide as "10,000th flush" and the table in sticker-placement.ts runs to
- * -6deg.
- *
- * Those few pixels are what the emoji correction is added on top of. --emoji-
- * pad-top and --emoji-pad-bottom are how far this device's emoji font has to be
- * nudged to sit level with text, one of the pair is always zero, and whichever
- * is not makes the sticker that much taller than it was measured at. The
+ * Those two pixels of daylight are what the emoji correction is added on top
+ * of. --emoji-pad-top and --emoji-pad-bottom are how far this device's emoji
+ * font has to be nudged to sit level with text, one of the pair is always zero,
+ * and whichever is not makes the sticker that much taller than it was measured
+ * at. The
  * calibration is usually a fraction of a pixel and this term disappears; it is
  * clamped at 0.15em, which on the sticker's emoji is 4px of extra height and
  * more than the headroom above. Reading them here resolves the em against the
@@ -1218,19 +1242,12 @@
  * in. */
 .feedItem {
   --sticker-reserve: calc(
-    var(--space-3) + var(--emoji-pad-top) + var(--emoji-pad-bottom)
+    var(--space-2) + var(--emoji-pad-top) + var(--emoji-pad-bottom)
   );
 }
 
-.rowHead:has(> .sticker[data-slot='0']),
-.rowHead:has(> .sticker[data-slot='1']),
-.rowHead:has(> .sticker[data-slot='4']) {
-  padding-top: var(--sticker-reserve);
-}
-
-.rowHead:has(> .sticker[data-slot='2']),
-.rowHead:has(> .sticker[data-slot='3']) {
-  padding-bottom: var(--sticker-reserve);
+.rowHead:has(> .sticker) {
+  padding-block: var(--sticker-reserve);
 }
 
 /* The four edges are measured from .rowHead, not from the card.
