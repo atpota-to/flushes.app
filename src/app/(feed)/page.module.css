@@ -1110,7 +1110,20 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  padding: var(--space-1) var(--space-3);
+  /* Half a step of block padding, a full three inline.
+   *
+   * The pill used to be --space-1 on both axes and 22.3px tall, and its height
+   * is what set how far it could be pulled back onto its own card: the reserve
+   * below keeps it off the words, and every pixel of height it loses is a pixel
+   * the overhang can give up without eating that clearance. Flattening it to
+   * ~18.3px is what pays for --sticker-overhang being --space-1 rather than
+   * --space-2, which is the whole point — see the overhang note further down.
+   *
+   * Only the block axis. Taking the inline padding down with it (to --space-2)
+   * was tried and crowds the label against its own edge: the pill stops reading
+   * as a sticker with words on it and starts reading as words with a border.
+   * The horizontal proportion is what makes it a sticker, so it stays. */
+  padding: calc(var(--space-1) / 2) var(--space-3);
   border-radius: var(--r-pill);
   /* --sky-softer, not --panel. The rows these stick to are --panel, so a white
      face was the card's own colour and the --halo below is a ring in that same
@@ -1170,9 +1183,9 @@
 
 /* The band the sticker lands in.
  *
- * A sticker hangs --space-2 past the card's edge and is about 22px tall, so
- * roughly 14px of it comes back over the card — and the row's own padding is
- * only 12px deep. The remainder landed on the words: on the bottom slots across
+ * A sticker hangs --sticker-overhang past the card's edge and is about 18px
+ * tall, so roughly 14px of it comes back over the card — and the row's own
+ * padding is only 12px deep. The remainder landed on the words: on the bottom slots across
  * the flush text, on the top ones across the handle and the timestamp. The tilt
  * makes it worse rather than being incidental to it, because a tilted label
  * lifts its far corner by half its width times the sine of the angle, and it is
@@ -1244,6 +1257,32 @@
   --sticker-reserve: calc(
     var(--space-2) + var(--emoji-pad-top) + var(--emoji-pad-bottom)
   );
+
+  /* How far past the card's edge a sticker hangs.
+   *
+   * Named rather than repeated as --space-2 across five offset rules, because
+   * it is one decision measured against two things at once and the next person
+   * to change it needs to see both. Raise it and the sticker drifts toward the
+   * row below; lower it and it closes on its own words.
+   *
+   * --space-1 against a --space-3 row gap. It was --space-2, which put two
+   * thirds of the sticker into the gap and left ~1px between it and the card
+   * underneath — so a badge sat almost exactly between two rows and stopped
+   * saying which one it belonged to. That is a phone problem specifically: the
+   * gap opens to --space-4 at the wider breakpoint while the overhang does not,
+   * so the same sticker read fine there.
+   *
+   * Halving it puts ~5px between the sticker and the next row without moving
+   * it closer to its own words, and the reason that is free is the flattened
+   * pill above: it gave up the 4px of height that this gives up in overhang.
+   * Measured, in the real typeface, on a phone:
+   *
+   *   overhang 8, pill 22.3px   1.2px to the next row, 2.2px to the words
+   *   overhang 4, pill 18.3px   5.2px to the next row, 2.2px to the words
+   *
+   * The overlap onto its own card is the same ~14px either way, which is what
+   * keeps it looking stuck on rather than tucked in. */
+  --sticker-overhang: var(--space-1);
 }
 
 .rowHead:has(> .sticker) {
@@ -1268,22 +1307,22 @@
  * The two pad values follow the breakpoints on their own, which is the other
  * reason .feedItem holds them as custom properties. */
 .sticker[data-slot='0'] {
-  top: calc(-1 * (var(--row-pad-y) + var(--space-2)));
+  top: calc(-1 * (var(--row-pad-y) + var(--sticker-overhang)));
   right: var(--space-5);
 }
 
 .sticker[data-slot='1'] {
-  top: calc(-1 * (var(--row-pad-y) + var(--space-2)));
+  top: calc(-1 * (var(--row-pad-y) + var(--sticker-overhang)));
   left: var(--space-5);
 }
 
 .sticker[data-slot='2'] {
-  bottom: calc(-1 * (var(--row-pad-y) + var(--space-2)));
+  bottom: calc(-1 * (var(--row-pad-y) + var(--sticker-overhang)));
   right: var(--space-6);
 }
 
 .sticker[data-slot='3'] {
-  bottom: calc(-1 * (var(--row-pad-y) + var(--space-2)));
+  bottom: calc(-1 * (var(--row-pad-y) + var(--sticker-overhang)));
   left: var(--space-6);
 }
 
@@ -1307,7 +1346,7 @@
    works at every size and the 359px correction this slot used to need is gone
    with it. */
 .sticker[data-slot='4'] {
-  top: calc(-1 * (var(--row-pad-y) + var(--space-2)));
+  top: calc(-1 * (var(--row-pad-y) + var(--sticker-overhang)));
   left: 50%;
   transform: translateX(-50%) rotate(var(--sticker-tilt, 0deg));
 }
