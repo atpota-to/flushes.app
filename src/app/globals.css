@@ -85,6 +85,19 @@
    two. components/EmojiLift re-measures on every visit and overwrites it, so it
    corrects itself on the first load and no action is needed here.
 
+   All five faces are `font-display: swap` rather than the `auto` they had.
+   `auto` is `block` in every engine, so text stayed invisible for up to three
+   seconds while a render-blocking stylesheet on a third-party origin fetched
+   the woff2 — on the slow connections where that matters most, the page was
+   furniture with no words in it.
+
+   swap is not free: the overrides above apply to `decoy-centred` and not to the
+   system sans that stands in first, so the substitution does move the text. It
+   is bounded by the gap between the two sets of metrics rather than by decoy's
+   own disagreeing pair, and one reflow of already-readable text beats three
+   seconds of none. Closing it properly means a fallback @font-face with
+   size-adjust measured against a real system stack, which is its own change.
+
    Loaded from Typekit's own URLs because the licence forbids self-hosting.
    Those URLs move when the kit is republished, which is why this is a SEPARATE
    family rather than a redeclaration of `decoy`: --font-round lists this first
@@ -101,7 +114,7 @@
   font-weight: 400;
   font-style: normal;
   font-stretch: normal;
-  font-display: auto;
+  font-display: swap;
   ascent-override: 103.1%;
   descent-override: 29.6%;
   line-gap-override: 0%;
@@ -113,7 +126,7 @@
   font-weight: 400;
   font-style: italic;
   font-stretch: normal;
-  font-display: auto;
+  font-display: swap;
   ascent-override: 103.1%;
   descent-override: 29.6%;
   line-gap-override: 0%;
@@ -125,7 +138,7 @@
   font-weight: 700;
   font-style: normal;
   font-stretch: normal;
-  font-display: auto;
+  font-display: swap;
   ascent-override: 103.1%;
   descent-override: 29.6%;
   line-gap-override: 0%;
@@ -137,7 +150,7 @@
   font-weight: 700;
   font-style: italic;
   font-stretch: normal;
-  font-display: auto;
+  font-display: swap;
   ascent-override: 103.1%;
   descent-override: 29.6%;
   line-gap-override: 0%;
@@ -149,7 +162,7 @@
   font-weight: 900;
   font-style: normal;
   font-stretch: normal;
-  font-display: auto;
+  font-display: swap;
   ascent-override: 103.1%;
   descent-override: 29.6%;
   line-gap-override: 0%;
@@ -942,7 +955,13 @@ body {
   line-height: 1.6;
   color: var(--ink);
   background-color: var(--sky-soft);
+  /* svh, with vh as the fallback for anything that does not know the unit.
+     100vh is the LARGE viewport — the one with the mobile toolbars retracted —
+     so on a phone an empty page is taller than what is visible by the height of
+     the toolbar, and every page had a few pixels of scroll with nothing in
+     them from first paint. */
   min-height: 100vh;
+  min-height: 100svh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -1120,6 +1139,11 @@ button {
   font-size: var(--text-base);
   font-weight: 700;
   cursor: pointer;
+  /* The squish below IS the press feedback, and on touch the browser painted a
+     grey rounded rectangle over the top of it. Suppressed here rather than
+     globally: a bare link has no :active treatment of its own, so for those the
+     default highlight is the only thing that acknowledges the tap. */
+  -webkit-tap-highlight-color: transparent;
   border: none;
   border-radius: var(--r-pill);
   padding: var(--space-3) var(--space-5);
@@ -1223,6 +1247,37 @@ img {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/*
+ * Bypass the navigation, for anyone driving the page from the keyboard.
+ *
+ * Landmarks already cover a screen reader, which can jump to <main> directly.
+ * Nothing covered keyboard-only or switch access: at 1080px and up the nav
+ * panel is laid out inline, so reaching the first flush meant tabbing past
+ * about a dozen controls, on every navigation. That is WCAG 2.4.1, and this is
+ * the whole of it.
+ *
+ * Hidden by being off-canvas rather than by `display: none`, which would take
+ * it out of the tab order and defeat the point. Above .site-header's z-index of
+ * 100 so it is not covered by the sticky header it sits behind.
+ */
+.skip-link {
+  position: fixed;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 200;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-md);
+  background-color: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--sh-2);
+  text-decoration: none;
+  transform: translateY(calc(-100% - var(--space-4)));
+}
+
+.skip-link:focus {
+  transform: translateY(0);
 }
 
 .card {

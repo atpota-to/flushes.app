@@ -28,8 +28,11 @@ import { isAllowedReactionEmoji } from '@/lib/reaction-emoji';
 import { parseAtUri } from '@/lib/types/flush';
 import type { InteractionCounts } from '@/lib/types/interactions';
 
-export const revalidate = 30;
-
+// No `export const revalidate`. It was here and it was dead: this handler
+// reads search params, which opts the route out of static generation, so
+// there is nothing for a revalidation timer to refresh. The cache tier that
+// actually applies is CACHE_CONTROL below. Same trap as
+// `api/fundraiser/total`, where the rationale is written out at length.
 const MAX_URIS = 25;
 const CACHE_CONTROL = 'public, s-maxage=30, stale-while-revalidate=300';
 

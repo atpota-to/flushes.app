@@ -82,10 +82,19 @@ export default function DonationRow({ donation }: DonationRowProps) {
             💜
           </span>
 
-          {/* aria-hidden, because the row's own aria-label restates all of it
-              with the caveat attached. Announcing both would read the amount
-              twice. */}
-          <p className={styles.lead} aria-hidden="true">
+          {/* The row's own aria-label restates this sentence with the caveat
+              attached, so the prose is hidden to keep the amount from being
+              read twice — but the link is not, and used to be.
+
+              aria-hidden on the <p> took the link with it. A focusable element
+              inside an aria-hidden subtree keeps its tab stop while being
+              absent from the accessibility tree, so keyboard focus landed on
+              something that announced as nothing: the axe `aria-hidden-focus`
+              rule, and a WCAG 4.1.2 failure. Hiding it harder is not the fix
+              either, because this is the only route from the row to the
+              donor's profile — so the hiding moved down onto the two spans
+              that genuinely duplicate the label, and the link kept its name. */}
+          <p className={styles.lead}>
             {handle ? (
               <Link
                 href={`/profile/${encodeURIComponent(handle)}`}
@@ -97,9 +106,13 @@ export default function DonationRow({ donation }: DonationRowProps) {
                 @{handle}
               </Link>
             ) : (
-              <span className={styles.donorAnon}>Someone</span>
+              <span className={styles.donorAnon} aria-hidden="true">
+                Someone
+              </span>
             )}{' '}
-            donated <span className={styles.amount}>{amount}</span>
+            <span aria-hidden="true">
+              donated <span className={styles.amount}>{amount}</span>
+            </span>
           </p>
 
           {/* The donor's own words, through the same read-side filter as every

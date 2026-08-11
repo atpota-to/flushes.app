@@ -488,7 +488,7 @@ export default function ReplyThread({
                     </button>
                   ) : (
                     <Link
-                      href="/auth/login"
+                      href="/login"
                       className={styles.action}
                       aria-label={`Sign in to reply to ${name}`}
                     >
@@ -637,7 +637,7 @@ export default function ReplyThread({
         </form>
       ) : (
         <p className={styles.signedOut}>
-          <Link href="/auth/login" className={styles.signInLink}>
+          <Link href="/login" className={styles.signInLink}>
             Sign in
           </Link>{' '}
           to join the thread. Replies live in your own Atmosphere account, so they are
@@ -656,7 +656,7 @@ export default function ReplyThread({
               predates them, so your server is refusing to store one until you authorise again.
               Nothing you have posted is affected.
             </p>
-            <Link href="/auth/login" className={styles.noticeLink}>
+            <Link href="/login" className={styles.noticeLink}>
               Sign in again
             </Link>
           </div>

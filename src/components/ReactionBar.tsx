@@ -443,7 +443,7 @@ export default function ReactionBar({
       return (
         <Link
           key={emoji}
-          href="/auth/login"
+          href="/login"
           className={styles.emojiButton}
           aria-label={`Sign in to react with ${name}${countLabel}`}
         >
@@ -622,7 +622,7 @@ export default function ReactionBar({
             </button>
           ) : (
             <Link
-              href="/auth/login"
+              href="/login"
               className={styles.trigger}
               aria-label={`Sign in to react to this flush. ${totalPhrase}`}
             >
@@ -716,7 +716,7 @@ export default function ReactionBar({
               session predates them, so your server is refusing to store one until you authorise
               again. Nothing you have posted is affected.
             </p>
-            <Link href="/auth/login" className={styles.noticeLink}>
+            <Link href="/login" className={styles.noticeLink}>
               Sign in again
             </Link>
           </div>

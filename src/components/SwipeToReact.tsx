@@ -267,6 +267,11 @@ export default function SwipeToReact({
     startY.current = event.clientY;
     claimed.current = false;
     abandoned.current = false;
+    // Stood down at the start of every gesture, not only when a click arrives
+    // to consume it. On touch a drag past the threshold produces no synthetic
+    // click at all, so the flag set on claim survived the swipe and ate the
+    // reader's *next* tap on that row — the one meant to open the sheet.
+    swallowClick.current = false;
     setSettling(false);
   };
 

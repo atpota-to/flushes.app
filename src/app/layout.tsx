@@ -246,6 +246,12 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script dangerouslySetInnerHTML={{ __html: standaloneScript }} />
         <script dangerouslySetInnerHTML={{ __html: emojiLiftScript }} />
+        {/* The stylesheet below is render-blocking and on a third-party
+            origin, so the connection to that origin was being opened only once
+            the parser reached this line. preconnect starts the DNS, TCP and TLS
+            work in parallel with everything above it. */}
+        <link rel="preconnect" href="https://use.typekit.net" crossOrigin="" />
+        <link rel="preconnect" href="https://p.typekit.net" crossOrigin="" />
         <link rel="stylesheet" href="https://use.typekit.net/gik3riw.css" />
       </head>
       <body>
@@ -300,10 +306,20 @@ export default function RootLayout({
                     button in the app a bubble when it is pressed; see the
                     component for how to opt out or ask for a brighter one. */}
                 <ButtonSounds />
+                {/* First thing in the tab order, and off-canvas until it is
+                    focused. See `.skip-link`. */}
+                <a href="#main" className="skip-link">
+                  Skip to content
+                </a>
                 <header className="site-header">
                   <NavigationBar />
                 </header>
-                <main>{children}</main>
+                {/* tabIndex -1 so the jump actually moves focus. Without it the
+                    hash scrolls the page and leaves focus in the navigation,
+                    and the next Tab goes back to the second nav link. */}
+                <main id="main" tabIndex={-1}>
+                  {children}
+                </main>
                 {/* Outside <main>, so it is a sibling of the page rather
                     than part of it: a footer inside the main landmark is
                     announced as page content, and this is site furniture. It

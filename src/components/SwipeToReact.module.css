@@ -9,10 +9,16 @@
 
 .host {
   position: relative;
-  /* The browser keeps vertical scrolling; this component only ever claims the
-     horizontal axis. Without it the first frame of every drag is swallowed by
-     the scroller and the row jumps. */
-  touch-action: pan-y;
+  /* The browser keeps vertical scrolling and zooming; this component only ever
+     claims the horizontal axis. Without it the first frame of every drag is
+     swallowed by the scroller and the row jumps.
+
+     `pinch-zoom` is named explicitly because `pan-y` alone does not imply it:
+     listing any value other than `auto` or `manipulation` opts out of every
+     gesture not listed, so `pan-y` by itself disabled two-finger and
+     double-tap zoom for any gesture starting on a row — which is every row of
+     the feed, and so the whole of the only content worth magnifying. */
+  touch-action: pan-y pinch-zoom;
 }
 
 /* Clipped only while a drag is live.
