@@ -13,6 +13,7 @@ import { useParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import styles from './profile.module.css';
+import skeleton from '@/components/Skeleton.module.css';
 import { moderateText, sanitizeText } from '@/lib/content-filter';
 import { formatRelativeTime } from '@/lib/time-utils';
 import { useAuth } from '@/lib/auth-context';
@@ -47,7 +48,7 @@ import { depthOf, insertReply, safeCount } from '@/lib/flush-interactions';
 import type { FlushEntry } from '@/lib/types/flush';
 import type { HydratedReaction, HydratedReply, StrongRef } from '@/lib/types/interactions';
 import type { ProfileStats } from '@/lib/types/stats';
-import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
+import { HttpError, fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
 import { useDonors } from '@/lib/useDonors';
 import { useFlushActions } from '@/lib/useFlushActions';
 import { useFlushInteractions } from '@/lib/useFlushInteractions';
@@ -366,6 +367,15 @@ export default function ProfilePage() {
   const [statsFailed, setStatsFailed] = useState(false);
   const [profileLoading, setProfileLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * The handle does not resolve, as distinct from anything else going wrong.
+   *
+   * Worth its own flag because it is the only failure here that is not a
+   * failure: the address is simply wrong, and the app already has a screen that
+   * says so. Everything else — a PDS that will not answer, an unreadable index
+   * — leaves the header standing and puts a line under it.
+   */
+  const [handleNotFound, setHandleNotFound] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [flushesPerDay, setFlushesPerDay] = useState<number>(0);
   const [chart, setChart] = useState<ActivityChart | null>(null);
@@ -385,7 +395,6 @@ export default function ProfilePage() {
   const {
     editingFlush,
     setEditingFlush,
-    actionError,
     actionSuccess,
     handleUpdate: handleUpdateFlush,
     handleDelete: handleDeleteFlush,
@@ -803,6 +812,7 @@ export default function ProfilePage() {
       // row this page has asked about is never asked about again, so leaving it
       // populated is the one piece of this that would silently break on the
       // second profile. `resetInteractions` is where that now lives.
+      setHandleNotFound(false);
       resetInteractions();
       askedThreads.current = new Set();
       setThreads({});
@@ -824,10 +834,25 @@ export default function ProfilePage() {
         did = handle;
       } else {
         console.log(`Resolving handle ${handle} to DID...`);
-        const resolveData = await fetchJson<{ did: string }>(
-          `https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(handle)}`,
-          { signal },
-        );
+        let resolveData: { did: string };
+        try {
+          resolveData = await fetchJson<{ did: string }>(
+            `https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(handle)}`,
+            { signal },
+          );
+        } catch (err) {
+          // A 400 or 404 from resolveHandle is the directory answering: there
+          // is no such handle. That is the app's not-found case, not an error
+          // to print — it used to render the sentence "Unable to resolve
+          // handle" under a header confidently displaying the handle that had
+          // just failed to resolve, next to an avatar built from its first
+          // letter. Anything else really is a failure and falls through.
+          if (err instanceof HttpError && (err.status === 400 || err.status === 404)) {
+            setHandleNotFound(true);
+            return;
+          }
+          throw err;
+        }
         did = resolveData.did;
         console.log(`Resolved handle ${handle} to DID: ${did}`);
       }
@@ -1100,7 +1125,13 @@ export default function ProfilePage() {
   // The handle from the URL is known before the profile request resolves, so
   // the heading never has to say "Loading...".
   const fallbackTitle = handle.startsWith('did:') ? 'Profile' : `@${handle}`;
-  const profileTitle = profileData?.displayName || (profileData ? `@${profileData.handle}` : fallbackTitle);
+  // Every branch falls back to the URL rather than to a field that may not be
+  // there. `profileData` merely being present was enough before, so an AppView
+  // answering 200 with a body missing `handle` — the shape a degraded or
+  // unfamiliar upstream returns — put the literal "@undefined" at the top of
+  // the page.
+  const profileTitle =
+    profileData?.displayName || (profileData?.handle ? `@${profileData.handle}` : fallbackTitle);
   const avatarInitial = (profileData?.displayName || profileData?.handle || handle)
     .replace(/^@/, '')
     .charAt(0)
@@ -1217,16 +1248,48 @@ export default function ProfilePage() {
     indexTotal !== null &&
     Math.abs(indexTotal - totalCount) > Math.max(1, totalCount * INDEX_DRIFT_TOLERANCE);
 
+  /*
+   * No such handle: the app's own not-found treatment, rather than the profile
+   * chrome with a message threaded through it.
+   *
+   * Everything below assumes there is an account to draw. Before this, a
+   * mistyped or renamed handle got the full header — the typed text as the
+   * title, its first letter as the avatar — with the resolver's complaint
+   * printed underneath, which reads as "this person exists and something
+   * broke" rather than "there is nobody here".
+   *
+   * The same markup as `app/not-found.tsx`, from the same stylesheet, with the
+   * copy pointed at an account instead of a page. This route cannot call
+   * `notFound()`: it is a client component, so the real 404 is not reachable
+   * from here, and the status code stays 200. Worth fixing by splitting the
+   * route, and bigger than this.
+   */
+  if (handleNotFound) {
+    return (
+      <div className={skeleton.statusScreen}>
+        <p className={skeleton.statusEmoji} aria-hidden="true">
+          🚽
+        </p>
+        <h1 className={skeleton.statusTitle}>Nobody by that name</h1>
+        <p className={skeleton.statusBody}>
+          {handle.startsWith('did:')
+            ? 'That DID does not resolve to an account we can read.'
+            : `@${handle} does not resolve to an account. The handle may be mistyped, or its owner may have changed it.`}
+        </p>
+        <div className={skeleton.statusActions}>
+          <Link href="/" className={skeleton.statusLink}>
+            Back to the feed
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.container}>
 
-      {/* Action messages */}
-      {actionError && (
-        <div className={styles.actionError}>
-          {actionError}
-        </div>
-      )}
-
+      {/* Success only; the edit sheet reports its own failures. See the note
+          on the feed's copy of this. */}
       {actionSuccess && (
         <div className={styles.actionSuccess}>
           {actionSuccess}

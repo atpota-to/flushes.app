@@ -642,19 +642,10 @@
   margin: 0;
 }
 
-/* These two were hardcoded pastels (#fee/#fcc/#c33 and #efe/#cfc/#363), which
-   in dark mode painted a bright slab across the top of the page. */
-.actionError {
-  background-color: var(--bad-soft);
-  color: var(--bad);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--r-lg);
-  margin-bottom: var(--space-4);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  animation: var(--kf-squish-in) var(--dur-3) var(--spring) backwards;
-}
-
+/* Was hardcoded pastels (#efe/#cfc/#363), which in dark mode painted a bright
+   slab across the top of the page. `.actionError` sat beside it until the edit
+   sheet started reporting its own failures, which is the only place a person
+   who has just failed to save something is looking. */
 .actionSuccess {
   background-color: var(--ok-soft);
   color: var(--ok);
@@ -1615,7 +1606,6 @@
     align-items: start;
   }
 
-  .actionError   { grid-area: 1 / 1 / 2 / -1; }
   .actionSuccess { grid-area: 2 / 1 / 3 / -1; }
   .profileHeader { grid-area: 3 / 1 / 4 / -1; }
   .error         { grid-area: 4 / 1 / 5 / -1; }

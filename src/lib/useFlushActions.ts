@@ -3,7 +3,6 @@
 import { useCallback, useState } from 'react';
 import type { OAuthSession } from '@atproto/oauth-client-browser';
 import type { FlushEntry } from './types/flush';
-import { errorMessage } from './fetch-json';
 
 /**
  * Edit and delete for a flush, plus the modal state around them.
@@ -41,18 +40,15 @@ export function useFlushActions({
   onDeleted?: (entry: FlushEntry) => void;
 }) {
   const [editingFlush, setEditingFlush] = useState<FlushEntry | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
   const handleUpdate = useCallback(
     async (text: string, emoji: string) => {
       if (!session || !editingFlush) {
-        setActionError('You must be logged in to update a flush');
-        return;
+        throw new Error('You must be signed in to edit a flush.');
       }
 
       try {
-        setActionError(null);
         setActionSuccess(null);
 
         const { updateFlushRecord } = await import('./api-client');
@@ -73,7 +69,16 @@ export function useFlushActions({
         setTimeout(() => setActionSuccess(null), 3000);
       } catch (error) {
         console.error('Error updating flush:', error);
-        setActionError(errorMessage(error));
+        // Rethrown, and deliberately not also written to a page-level banner.
+        // The caller is the edit sheet, which has its own error line under the
+        // field and its own `finally` to stand the busy state down — but it
+        // only reaches them if this rejects. It used to swallow the failure, so
+        // `await onSave(...); onClose();` ran the close every time: the sheet
+        // dismissed itself as though the edit had worked, threw away the text
+        // the user had just typed, and left the old words on the row with the
+        // explanation in a banner at the top of a page they were no longer
+        // looking at.
+        throw error;
       }
     },
     [session, editingFlush, updateEntries],
@@ -81,12 +86,10 @@ export function useFlushActions({
 
   const handleDelete = useCallback(async () => {
     if (!session || !editingFlush) {
-      setActionError('You must be logged in to delete a flush');
-      return;
+      throw new Error('You must be signed in to delete a flush.');
     }
 
     try {
-      setActionError(null);
       setActionSuccess(null);
 
       const { deleteFlushRecord } = await import('./api-client');
@@ -101,14 +104,14 @@ export function useFlushActions({
       setTimeout(() => setActionSuccess(null), 3000);
     } catch (error) {
       console.error('Error deleting flush:', error);
-      setActionError(errorMessage(error));
+      // As above: the sheet stays open and says so.
+      throw error;
     }
   }, [session, editingFlush, updateEntries, onDeleted]);
 
   return {
     editingFlush,
     setEditingFlush,
-    actionError,
     actionSuccess,
     handleUpdate,
     handleDelete,

@@ -558,7 +558,6 @@ export default function Home() {
   const {
     editingFlush,
     setEditingFlush,
-    actionError,
     actionSuccess,
     handleUpdate: handleUpdateFlush,
     handleDelete: handleDeleteFlush,
@@ -1237,11 +1236,14 @@ export default function Home() {
 
   return (
     <div className={styles.container}>
-      {/* Live regions are rendered unconditionally: a region created at the same
-          moment as its first message is usually not announced. */}
-      <div role="alert">
-        {actionError && <div className={styles.error}>{actionError}</div>}
-      </div>
+      {/* Rendered unconditionally: a live region created at the same moment as
+          its first message is usually not announced.
+
+          Success only. A failed edit or delete is reported by the sheet that
+          asked for it, which stays open and keeps the text — a banner up here
+          would be a second copy of the same message, on a part of the page the
+          person is not looking at, and it would still be there after the sheet
+          finally closed. */}
       <div aria-live="polite">
         {actionSuccess && <div className={styles.success}>{actionSuccess}</div>}
       </div>
