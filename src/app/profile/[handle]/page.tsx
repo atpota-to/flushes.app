@@ -1081,10 +1081,20 @@ export default function ProfilePage() {
     }
   };
 
-  // Check if the current user owns this profile
+  /**
+   * Whether the viewer is looking at their own profile.
+   *
+   * Against `did`, which this page resolves itself, rather than against
+   * `profileData.did`, which arrives from the Bluesky AppView. The two agree
+   * whenever both are present, but only one of them is ours: an AppView that is
+   * slow or down leaves `profileData` null, and keying ownership off it meant
+   * the edit and delete controls disappeared from your own flushes because a
+   * third party had not answered yet. `did` is set the moment the handle
+   * resolves, long before the crawl finishes.
+   */
   const isOwnProfile = () => {
-    if (!session || !profileData) return false;
-    return session.sub === profileData.did;
+    if (!session || !did) return false;
+    return session.sub === did;
   };
 
   // The handle from the URL is known before the profile request resolves, so
