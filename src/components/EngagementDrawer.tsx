@@ -18,6 +18,7 @@ import {
 import type { ReactionEmoji } from '@/lib/reaction-emoji';
 import { useCompactViewport } from '@/lib/useCompactViewport';
 import { usePreferences } from '@/lib/preferences-context';
+import { useSignInHref } from '@/lib/useSignInHref';
 import EmojiDial from './EmojiDial';
 import type {
   HydratedReaction,
@@ -179,6 +180,8 @@ export default function EngagementDrawer({
   reactors = [],
   flat = false,
 }: EngagementDrawerProps) {
+  // Sign-in prompts come back to the page they were pressed on.
+  const signInHref = useSignInHref();
   const viewerReacted = typeof myReactionUri === 'string' && myReactionUri !== '';
 
   /**
@@ -487,7 +490,7 @@ export default function EngagementDrawer({
               Your session predates them, so your server is refusing to store one until you
               authorise again. Nothing you have posted is affected.
             </p>
-            <Link href="/login" className={styles.noticeLink}>
+            <Link href={signInHref} className={styles.noticeLink}>
               Sign in again
             </Link>
           </div>

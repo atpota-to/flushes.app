@@ -38,6 +38,23 @@ type View = 'signin' | 'create';
 export default function LoginPage() {
   const router = useRouter();
   const { signIn } = useAuth();
+  /**
+   * Where to go once this succeeds, from the `next` query param.
+   *
+   * Read in an effect off `window.location` rather than through
+   * `useSearchParams`, which would need a Suspense boundary and would opt this
+   * page out of the static prerender it currently gets. Undefined until the
+   * effect runs, which is before anybody can have typed a handle.
+   *
+   * Only a path this app's own prompts put there — see `useSignInHref` — and
+   * checked again on the way out of the OAuth flow in `auth-context`, since
+   * that is the value that reaches `router.replace()`.
+   */
+  const [returnTo, setReturnTo] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    const next = new URLSearchParams(window.location.search).get('next');
+    if (next && next.startsWith('/') && !next.startsWith('//')) setReturnTo(next);
+  }, []);
   const [view, setView] = useState<View>('signin');
   const [handle, setHandle] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -264,7 +281,7 @@ export default function LoginPage() {
 
     try {
       // Redirects out to the user's PDS, so nothing after this runs on success.
-      await signIn(trimmed);
+      await signIn(trimmed, returnTo);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Could not start that login.',
@@ -294,7 +311,7 @@ export default function LoginPage() {
     setError(null);
 
     try {
-      await signIn(account.did);
+      await signIn(account.did, returnTo);
     } catch (err) {
       setError(
         err instanceof Error
@@ -322,7 +339,7 @@ export default function LoginPage() {
     setError(null);
 
     try {
-      await signIn(host.host);
+      await signIn(host.host, returnTo);
     } catch (err) {
       setError(
         err instanceof Error

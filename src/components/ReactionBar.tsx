@@ -19,6 +19,7 @@ import {
 import type { ReactionEmoji } from '@/lib/reaction-emoji';
 import { usePreferences } from '@/lib/preferences-context';
 import type { InteractionCounts, StrongRef } from '@/lib/types/interactions';
+import { useSignInHref } from '@/lib/useSignInHref';
 import { Skeleton } from './Skeleton';
 import styles from './ReactionBar.module.css';
 
@@ -124,6 +125,8 @@ export default function ReactionBar({
   children = null,
   showPicker = true,
 }: ReactionBarProps) {
+  // Sign-in prompts come back to the page they were pressed on.
+  const signInHref = useSignInHref();
   // Only the resolved list is needed now: `offered` below walks the renderable
   // set and asks this for membership, rather than branching on whether the
   // viewer has hidden anything at all.
@@ -443,7 +446,7 @@ export default function ReactionBar({
       return (
         <Link
           key={emoji}
-          href="/login"
+          href={signInHref}
           className={styles.emojiButton}
           aria-label={`Sign in to react with ${name}${countLabel}`}
         >
@@ -622,7 +625,7 @@ export default function ReactionBar({
             </button>
           ) : (
             <Link
-              href="/login"
+              href={signInHref}
               className={styles.trigger}
               aria-label={`Sign in to react to this flush. ${totalPhrase}`}
             >
@@ -716,7 +719,7 @@ export default function ReactionBar({
               session predates them, so your server is refusing to store one until you authorise
               again. Nothing you have posted is affected.
             </p>
-            <Link href="/login" className={styles.noticeLink}>
+            <Link href={signInHref} className={styles.noticeLink}>
               Sign in again
             </Link>
           </div>
