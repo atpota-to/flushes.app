@@ -1415,8 +1415,15 @@ export default function Home() {
             </div>
             {/* The Refresh button is gone: flushes arrive on their own now. It
                 stays available as a fallback while the socket is down, because a
-                feed with no way to update is worse than a button. */}
-            {streamStatus === 'live' ? (
+                feed with no way to update is worse than a button.
+
+                Also whenever the last fetch failed, and that is the case this
+                used to miss. The socket and the HTTP page are independent: a
+                500 from /api/bluesky/feed-simple with a healthy socket printed
+                "Failed to fetch feed" with the Live pill sitting exactly where
+                the retry would have been, so the only way out was a browser
+                reload. */}
+            {streamStatus === 'live' && !error ? (
               <p className={styles.liveIndicator}>
                 <span className={styles.liveDot} aria-hidden="true" />
                 Live
@@ -1802,6 +1809,12 @@ export default function Home() {
                   </button>
                   )}
                 </>
+              ) : error ? (
+                /* Nothing to say here: the failure is already reported above,
+                   with the Refresh button beside it. Saying the bowl is empty
+                   as well claims we looked and found nothing, when what
+                   happened is that we could not look. */
+                null
               ) : (
                 <div className={styles.emptyState}>
                   <p>The bowl is empty. Nobody has flushed recently.</p>
