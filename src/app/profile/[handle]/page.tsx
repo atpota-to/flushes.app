@@ -118,6 +118,22 @@ import { toneFor } from '@/lib/emoji-tone';
 const MAX_PROFILE_RECORDS = 2000;
 
 /**
+ * Decode a path segment, tolerating one that is not validly encoded.
+ *
+ * `decodeURIComponent` throws on a stray `%`, and this value comes from the URL
+ * bar. A segment that will not decode is not a handle anyone holds, so handing
+ * the raw text onward lets the resolution fail with the app's own not-found
+ * treatment rather than an uncaught URIError during render.
+ */
+function decodeParam(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+/**
  * How many flushes the feed puts in the DOM at once. The page used to render
  * every record it had crawled — up to MAX_PROFILE_RECORDS nodes — in a single
  * pass; the rest are now behind "Load more".
@@ -365,7 +381,14 @@ export default function ProfilePage() {
   const soap = useSoapTap();
   const soapSmall = useSoapTap(4);
   const params = useParams();
-  const handle = params.handle as string;
+  // `useParams` hands back the raw path segment, still percent-encoded. A
+  // handle never contains a character that survives encoding, so this was
+  // invisible until DIDs became a valid segment: `/profile/did%3Aplc%3A…`
+  // arrived here as the literal `did%3Aplc%3A…`, which fails every
+  // `startsWith('did:')` test below and printed encoded text in the header.
+  // Browsers leave the colons alone when a person types the URL, so the two
+  // forms of the same address behaved differently.
+  const handle = decodeParam(params.handle as string);
   const { session, isAuthenticated } = useAuth();
 
   const activityHeadingId = useId();
@@ -1122,42 +1145,45 @@ export default function ProfilePage() {
       setOpenUri(null);
       setSheetUri(null);
 
-      // Step 1: Resolve handle to DID
-      console.log(`Resolving handle ${handle} to DID...`);
-      const resolveData = await fetchJson<{ did: string }>(
-        `https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(handle)}`,
-        { signal },
-      );
-      const did = resolveData.did;
-      console.log(`Resolved handle ${handle} to DID: ${did}`);
+      // Step 1: Resolve handle to DID.
+      //
+      // Skipped when the URL segment is already a DID. `resolveHandle` rejects
+      // one outright — `Invalid handle (got "did:plc:…")` — so every
+      // `/profile/did:…` URL used to fail here and render that message, even
+      // though the title and header below are both written to expect the form.
+      // It is the only way to reach an account whose handle does not currently
+      // resolve, which is exactly the self-hosted case the PDS lookup below was
+      // fixed for.
+      let did: string;
+      if (handle.startsWith('did:')) {
+        did = handle;
+      } else {
+        console.log(`Resolving handle ${handle} to DID...`);
+        const resolveData = await fetchJson<{ did: string }>(
+          `https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(handle)}`,
+          { signal },
+        );
+        did = resolveData.did;
+        console.log(`Resolved handle ${handle} to DID: ${did}`);
+      }
       // Published as state as well as used locally: it is what the index-side
       // effect above waits on, and it is available here long before the crawl
       // has finished paging, so the two requests overlap.
       setDid(did);
 
-      // Step 2: Get PDS endpoint from PLC directory
-      console.log(`Getting PDS endpoint for DID ${did}...`);
-      const plcResponse = await fetch(`https://plc.directory/${did}/data`, { signal });
-
-      if (!plcResponse.ok) {
-        throw new Error(`Failed to get PDS endpoint: ${plcResponse.statusText}`);
-      }
-
-      const plcData = await plcResponse.json();
-      console.log('PLC directory data:', plcData);
-
-      // Find the PDS service
-      const pdsService = plcData.services?.atproto_pds;
-
-      if (!pdsService?.endpoint) {
-        throw new Error('No PDS service endpoint found');
-      }
-
-      // Extract the hostname from the PDS endpoint
-      const serviceUrl = new URL(pdsService.endpoint);
-      const servicePds = serviceUrl.hostname;
-      const serviceEndpoint = `https://${servicePds}`;
-      console.log(`Using PDS endpoint: ${serviceEndpoint}`);
+      // Step 2: Get PDS endpoint.
+      //
+      // Through our own origin rather than straight to plc.directory, which is
+      // where this used to go. plc.directory serves did:plc only, so every
+      // self-hosted did:web account threw here and lost the crawl, the roll-up,
+      // the chart and the emoji stats along with it — all four live inside this
+      // one try block. `/api/bluesky/pds` reads the standard DID document for
+      // either method and applies the outbound address rules that a
+      // caller-supplied `did:web:` host needs.
+      const { endpoint: serviceEndpoint } = await fetchJson<{ endpoint: string }>(
+        `/api/bluesky/pds?did=${encodeURIComponent(did)}`,
+        { signal },
+      );
 
       // Step 3: Fetch records from PDS
       const userEntries: FlushEntry[] = [];
