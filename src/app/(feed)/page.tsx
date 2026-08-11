@@ -42,10 +42,8 @@ import { fetchJson, isAbortError, errorMessage, useJsonQuery } from '@/lib/fetch
 import { useFlushActions } from '@/lib/useFlushActions';
 import { useFlushStream } from '@/lib/useFlushStream';
 import { useSound } from '@/lib/sound-context';
+import { RATE_LIMIT_MAX, flushWaitMs } from '@/lib/rate-limit';
 
-/** Rate limit: this many flushes inside RATE_LIMIT_WINDOW_MS. */
-const RATE_LIMIT_MAX = 2;
-const RATE_LIMIT_WINDOW_MS = 30 * 60 * 1000;
 /** How many placeholder rows to show before the first feed response lands. */
 const SKELETON_ROWS = 6;
 
@@ -502,6 +500,17 @@ export default function Home() {
         // and an unconditional prepend would reintroduce that on the client
         // after the server stopped doing it.
         current.some((e) => e.uri === entry.uri) ? current : insertByRecency(current, entry),
+      );
+
+      // The confirmed record has arrived, so the optimistic copy has nothing
+      // left to do. It used to sit in `pendingEntries` until the next feed
+      // refetch, which with a live socket may be never — harmless for the list,
+      // which de-dupes by uri before rendering, and not harmless for anything
+      // that counts. See `rateLimitWaitMs`.
+      setPendingEntries((current) =>
+        current.some((e) => e.uri === entry.uri)
+          ? current.filter((e) => e.uri !== entry.uri)
+          : current,
       );
 
       // Our own flush has already landed — `handlePost` put it on screen and
@@ -965,25 +974,11 @@ export default function Home() {
   /**
    * How long until this account may flush again, in ms. 0 means "go ahead".
    *
-   * Previously this returned a bare boolean and the caller printed the rule
-   * back at the user twice; the timestamps needed to say "try again in N
-   * minutes" were right here all along.
+   * The rule itself is in `lib/rate-limit`, with the de-dupe that a flush being
+   * in both lists at once requires and the tests that pin it.
    */
-  const rateLimitWaitMs = (): number => {
-    const now = Date.now();
-    const recent = [...pendingEntries, ...entries]
-      .filter((entry) => entry.authorDid === did)
-      .map((entry) => new Date(entry.createdAt).getTime())
-      .filter((time) => time > now - RATE_LIMIT_WINDOW_MS)
-      .sort((a, b) => a - b);
-
-    if (recent.length < RATE_LIMIT_MAX) return 0;
-
-    // The oldest flush still inside the window is the one that has to age out
-    // before a slot frees up.
-    const blocking = recent[recent.length - RATE_LIMIT_MAX];
-    return Math.max(0, blocking + RATE_LIMIT_WINDOW_MS - now);
-  };
+  const rateLimitWaitMs = (): number =>
+    flushWaitMs([pendingEntries, entries], did, Date.now());
 
   /**
    * Everything that must be true before a flush is written, as one check the
