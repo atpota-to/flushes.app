@@ -58,6 +58,7 @@ import type {
   StrongRef,
 } from '@/lib/types/interactions';
 import styles from './flush.module.css';
+import { depthOf, insertReply } from '@/lib/flush-interactions';
 
 /** Everything `page.tsx` resolved about the flush, ready to render. */
 export interface FlushPageFlush {
@@ -125,35 +126,7 @@ interface OrdinalsResponse {
 }
 
 /** Anything off the wire can be absent, negative or NaN; a depth cannot. */
-function depthOf(reply: HydratedReply): number {
-  const raw = reply.depth;
-  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
-}
 
-/**
- * Put a reply written this session where the server would eventually put it.
- *
- * `/api/flush/replies` returns the thread in pre-order — every reply
- * immediately followed by its own subtree — and that order is rendered as it
- * stands. A locally-held reply appended to the end of that array would be
- * correct for a top-level reply and wrong for a nested one, which would appear
- * at the bottom of the thread indented under a stranger. So it goes in directly
- * after its parent's subtree: walk forward from the parent while the rows are
- * deeper than it, and insert at the first row that is not.
- *
- * A parent that is not in the list (deleted, or past the fetch limit) falls back
- * to the end, which is where an orphan lands on the server too.
- */
-function insertReply(list: readonly HydratedReply[], reply: HydratedReply): HydratedReply[] {
-  const parentIndex = list.findIndex((row) => row.uri === reply.parentUri);
-  if (parentIndex === -1) return [...list, reply];
-
-  const parentDepth = depthOf(list[parentIndex]);
-  let at = parentIndex + 1;
-  while (at < list.length && depthOf(list[at]) > parentDepth) at += 1;
-
-  return [...list.slice(0, at), reply, ...list.slice(at)];
-}
 
 export default function FlushPageClient({ flush, subject }: FlushPageClientProps) {
   const { session } = useAuth();
