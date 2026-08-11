@@ -487,7 +487,7 @@ export default function EngagementDrawer({
               Your session predates them, so your server is refusing to store one until you
               authorise again. Nothing you have posted is affected.
             </p>
-            <Link href="/auth/login" className={styles.noticeLink}>
+            <Link href="/login" className={styles.noticeLink}>
               Sign in again
             </Link>
           </div>

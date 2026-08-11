@@ -20,8 +20,9 @@ import { FLUSH_EMOJIS, isAllowedEmoji } from '@/lib/flush-emoji';
 import { resolveDidToHandleCached } from '@/lib/pds';
 import type { DayCount, ProfileStats } from '@/lib/types/stats';
 
-export const revalidate = 300;
-
+// No `export const revalidate` — see the note in `api/flush/interactions`.
+// This handler reads `did` off the query string, so the route is dynamic and
+// the timer never applied; CACHE_CONTROL is the real tier.
 const CACHE_CONTROL = 'public, s-maxage=300, stale-while-revalidate=600';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';

@@ -32,27 +32,18 @@ import { milestoneFor } from '@/lib/milestones';
 import { FLUSHING_NSID } from '@/lib/oauth/scopes';
 import { secondStickerPlacementFor, stickerPlacementFor } from '@/lib/sticker-placement';
 import { useDonors } from '@/lib/useDonors';
-import {
-  REACTION_EMOJI_LABELS,
-  toReactionEmoji,
-  type ReactionEmoji,
-} from '@/lib/reaction-emoji';
+import { REACTION_EMOJI_LABELS, toReactionEmoji } from '@/lib/reaction-emoji';
 import { parseAtUri, type FlushEntry } from '@/lib/types/flush';
 import { insertByRecency } from '@/lib/flush-order';
-import type {
-  HydratedReaction,
-  HydratedReply,
-  InteractionCounts,
-  StrongRef,
-} from '@/lib/types/interactions';
+import { depthOf, insertReply, safeCount } from '@/lib/flush-interactions';
+import { useFlushInteractions } from '@/lib/useFlushInteractions';
+import type { HydratedReaction, HydratedReply, StrongRef } from '@/lib/types/interactions';
 import { fetchJson, isAbortError, errorMessage, useJsonQuery } from '@/lib/fetch-json';
 import { useFlushActions } from '@/lib/useFlushActions';
 import { useFlushStream } from '@/lib/useFlushStream';
 import { useSound } from '@/lib/sound-context';
+import { RATE_LIMIT_MAX, flushWaitMs } from '@/lib/rate-limit';
 
-/** Rate limit: this many flushes inside RATE_LIMIT_WINDOW_MS. */
-const RATE_LIMIT_MAX = 2;
-const RATE_LIMIT_WINDOW_MS = 30 * 60 * 1000;
 /** How many placeholder rows to show before the first feed response lands. */
 const SKELETON_ROWS = 6;
 
@@ -63,27 +54,7 @@ const DROPLET_MS = 800;
 /** The floor between two drips. See the note where it is used. */
 const DRIP_THROTTLE_MS = 700;
 
-/**
- * How many flush URIs one interaction/ordinal request may carry.
- *
- * Both batch routes cap at 25. They do NOT take the same parameter, and there
- * is no wrapper hiding that: `/api/flush/interactions` wants `uri` REPEATED,
- * `/api/flushes/ordinals` wants a single comma-separated `uris`. See
- * `loadBatch` below, where the two URLSearchParams are built side by side.
- */
-const BATCH_URIS = 25;
 
-/**
- * How long the queue of unasked URIs is allowed to fill before it is drained.
- *
- * The first page arrives in one setState, so it drains as a single batch. Live
- * Jetstream rows arrive one at a time, and asking per arrival would be exactly
- * the request-per-row shape the batch routes exist to prevent — under a busy
- * firehose that is several requests a second. A third of a second of coalescing
- * turns a burst into one call and is imperceptible for a count that is
- * ornamental until it lands.
- */
-const BATCH_DELAY_MS = 300;
 
 /**
  * How long a closing drawer stays mounted, so it can animate shut.
@@ -97,46 +68,9 @@ const BATCH_DELAY_MS = 300;
 const DRAWER_CLOSE_MS = 520;
 
 /** Anything off the wire can be absent, negative or NaN; a count cannot. */
-function safeCount(value: unknown): number {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0
-    ? Math.floor(value)
-    : 0;
-}
 
 /** Anything off the wire can be absent, negative or NaN; a depth cannot. */
-function depthOf(reply: HydratedReply): number {
-  const raw = reply.depth;
-  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
-}
 
-/**
- * Put a reply written this session where the server would eventually put it.
- *
- * `/api/flush/replies` returns the thread in pre-order — every reply
- * immediately followed by its own subtree — and `ReplyThread` renders that
- * order as it stands. Appending a locally-written reply to the end of the array
- * would be right for a top-level reply and wrong for a nested one, which would
- * land at the bottom of the thread indented under a stranger. So it goes in
- * directly after its parent's subtree: walk forward from the parent while the
- * rows are deeper than it, and insert at the first row that is not.
- *
- * The same function exists in FlushPageClient, which is where the reasoning is
- * written out at length. It is duplicated rather than shared because the two
- * pages hold their threads differently — that page merges an index fetch
- * against locally-held writes in both directions, this one reads a thread once
- * when the drawer opens and never re-reads it, so there is nothing here for a
- * shared module to abstract over yet.
- */
-function insertReply(list: readonly HydratedReply[], reply: HydratedReply): HydratedReply[] {
-  const parentIndex = list.findIndex((row) => row.uri === reply.parentUri);
-  if (parentIndex === -1) return [...list, reply];
-
-  const parentDepth = depthOf(list[parentIndex]);
-  let at = parentIndex + 1;
-  while (at < list.length && depthOf(list[at]) > parentDepth) at += 1;
-
-  return [...list.slice(0, at), reply, ...list.slice(at)];
-}
 
 /**
  * The author's handle when there is one worth printing, or null.
@@ -568,6 +502,17 @@ export default function Home() {
         current.some((e) => e.uri === entry.uri) ? current : insertByRecency(current, entry),
       );
 
+      // The confirmed record has arrived, so the optimistic copy has nothing
+      // left to do. It used to sit in `pendingEntries` until the next feed
+      // refetch, which with a live socket may be never — harmless for the list,
+      // which de-dupes by uri before rendering, and not harmless for anything
+      // that counts. See `rateLimitWaitMs`.
+      setPendingEntries((current) =>
+        current.some((e) => e.uri === entry.uri)
+          ? current.filter((e) => e.uri !== entry.uri)
+          : current,
+      );
+
       // Our own flush has already landed — `handlePost` put it on screen and
       // ran the arrival then. Everything below announces a row as new, and
       // announcing this one again reads as having posted twice.
@@ -751,508 +696,38 @@ export default function Home() {
    * Interactions: reaction/reply counts, ordinals, and the viewer's own
    * reactions.
    *
-   * All three are batched or fetched once. Nothing in this section may be
-   * moved into the row map below — a request per row is the shape that took
-   * /api/bluesky/stats to ~1,500 outbound calls per page view before the
-   * audit, and it is exactly what the two batch routes exist to prevent.
+   * All of it lives in `useFlushInteractions`, which the profile page shares.
+   * The two had a copy each — the same batching, the same per-row error, the
+   * same delta held apart from the count — and they had already come apart at
+   * the reaction write, where only this one had grown the sequence token and
+   * the in-flight map that the swipe gesture needs.
+   *
+   * Nothing here may move into the row map below: a request per row is the
+   * shape that took /api/bluesky/stats to ~1,500 outbound calls per page view
+   * before the audit, and it is exactly what the two batch routes exist to
+   * prevent.
    * ------------------------------------------------------------------ */
 
-  // Both accumulate rather than replace: a second page of older flushes must
-  // not blank the counts already on screen for the first.
-  const [counts, setCounts] = useState<Record<string, InteractionCounts>>({});
-  const [ordinals, setOrdinals] = useState<Record<string, number>>({});
-  // Flush uri -> the viewer's own reaction on it.
-  const [myReactions, setMyReactions] = useState<
-    Record<string, { uri: string; emoji: string }>
-  >({});
-  /**
-   * Flush uri -> what the viewer has just asked for on that row, before the
-   * write that will make it true has come back. An emoji for a reaction going
-   * on, null for one coming off, and no key at all for a row with nothing in
-   * flight.
-   *
-   * `myReactions` cannot do this job, and the reason is the record uri it
-   * carries: there isn't one until the PDS answers. Handing `ReactionBar` an
-   * invented uri would give it something it could offer to delete, and handing
-   * it an empty string is what it reads as "not mine" — so the optimistic
-   * answer lives beside the confirmed one rather than inside it, and only the
-   * two places that want the *viewer's belief* rather than a record consult it:
-   * the swipe, which has to know whether the next swipe takes the reaction back,
-   * and the mark on the row.
-   *
-   * Held apart per row and stamped with a sequence number, so of two reactions
-   * on the same flush in quick succession the older one landing cannot clear the
-   * newer one's mark.
-   */
-  const [pendingReactions, setPendingReactions] = useState<
-    Record<string, { seq: number; emoji: ReactionEmoji | null }>
-  >({});
-  const reactionSeq = useRef(0);
-  /**
-   * The newest action started against each row.
-   *
-   * Two writes against one flush do not come back in the order they were sent —
-   * they are separate calls to a PDS, and swapping 🧻 for 🪠 in under a second
-   * sends both. Whichever lands second used to be the one whose record the row
-   * kept, so a swap could settle on the reaction the viewer had just moved off.
-   * Every write checks here before recording itself, and a write that has been
-   * overtaken records nothing: the row already shows the newer answer, and the
-   * newer action is the one that cleans up what it replaced.
-   */
-  const latestAction = useRef<Map<string, number>>(new Map());
-  /**
-   * Reaction writes this tab has started and not finished, per row.
-   *
-   * Only a removal needs these, and it needs them for one reason: it has to name
-   * the record it is deleting, and a reaction made half a second ago has no name
-   * yet. Without this a fast react-then-unreact swiped the mark off the row and
-   * then watched the create land and put it back, because the removal had
-   * nothing to delete and quietly did nothing.
-   *
-   * Resolves to the created record's uri, or to null if the write failed. Never
-   * rejects — a rejection here would be one nobody is waiting on at the time it
-   * happens.
-   */
-  const pendingCreate = useRef<Map<string, Promise<string | null>>>(new Map());
-  // Flush uri -> why the last reaction attempt on that row failed. Per row, so
-  // one refusal does not put an error under every flush on the page.
-  const [reactionErrors, setReactionErrors] = useState<Record<string, string>>({});
-  /**
-   * Flush uri -> what the viewer's own writes have added to it since the index
-   * was asked, held apart from `counts` rather than folded into it.
-   *
-   * `counts` is Constellation's answer and has to stay Constellation's answer
-   * while a drawer is open on the row. `ReactionBar` applies the viewer's own
-   * reaction as a signed delta on top of whatever total it is handed, and stands
-   * that delta down only once the total it was given moves past the one it
-   * recorded — so a +1 written into `counts` in the same commit that tells the
-   * bar the viewer has reacted is counted twice, once by each of them, and the
-   * drawer reads 5 where the truth is 4.
-   *
-   * The at-rest line beside the timestamp has no such component behind it, which
-   * is what this exists for: it is the row's own copy of the delta the open
-   * drawer is already showing. `settleReactionDelta` folds it into `counts` when
-   * the row closes and the bar holding the other copy goes away — safe at that
-   * moment precisely because the bar reads the increase as the server catching
-   * up and drops its own.
-   */
-  const [reactionDelta, setReactionDelta] = useState<Record<string, number>>({});
+  const {
+    counts,
+    ordinals,
+    myReactions,
+    reactionErrors,
+    reactionDelta,
+    queueRows,
+    batchSignal,
+    nudgeReplyCount,
+    mergeByEmoji,
+    settleReactionDelta,
+    viewerEmoji,
+    react: handleReact,
+    unreact: handleUnreact,
+  } = useFlushInteractions(session);
 
-  // URIs already sent to the batch routes, so a re-render never re-asks.
-  const askedFor = useRef<Set<string>>(new Set());
-  const askQueue = useRef<string[]>([]);
-  const askTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // One controller for every batch request this mount makes, so leaving the
-  // page cancels whatever is still in flight.
-  const batchAbort = useRef<AbortController | null>(null);
-
+  // Ask about anything on screen we have not asked about yet.
   useEffect(() => {
-    const controller = new AbortController();
-    batchAbort.current = controller;
-    return () => {
-      controller.abort();
-      if (askTimer.current !== null) {
-        clearTimeout(askTimer.current);
-        askTimer.current = null;
-      }
-    };
-  }, []);
-
-  /**
-   * One page of rows, two requests.
-   *
-   * The query strings are different shapes and there is no wrapper hiding it:
-   * `/api/flush/interactions` takes `uri` repeated, `/api/flushes/ordinals`
-   * takes one comma-separated `uris`. Getting it the wrong way round is a 400,
-   * so they are built next to each other here.
-   *
-   * They also fail differently. The interactions route is contracted never to
-   * 5xx — an unreadable index still answers 200 with `indexAvailable: false` —
-   * whereas ordinals talks to our own database and a failure there really is a
-   * 500. `fetchJson` throws on any non-2xx, so both land in the same catch;
-   * neither is worth a banner, because a missing badge or a missing count is a
-   * row that simply says less.
-   */
-  const loadBatch = useCallback(async (uris: string[]) => {
-    const signal = batchAbort.current?.signal;
-
-    const countParams = new URLSearchParams();
-    for (const uri of uris) countParams.append('uri', uri);
-
-    const ordinalParams = new URLSearchParams();
-    ordinalParams.set('uris', uris.join(','));
-
-    await Promise.all([
-      fetchJson<{ interactions?: Record<string, InteractionCounts> }>(
-        `/api/flush/interactions?${countParams.toString()}`,
-        { signal },
-      )
-        .then((data) => {
-          // A URI absent from the map is "we could not ask about that one",
-          // not zero, so absent keys are left absent and the row renders no
-          // number rather than a confident nought.
-          if (!data.interactions) return;
-          setCounts((current) => ({ ...current, ...data.interactions }));
-        })
-        .catch((err) => {
-          if (isAbortError(err)) return;
-          console.error('Failed to load interaction counts:', err);
-        }),
-
-      fetchJson<{ ordinals?: Record<string, number> }>(
-        `/api/flushes/ordinals?${ordinalParams.toString()}`,
-        { signal },
-      )
-        .then((data) => {
-          if (!data.ordinals) return;
-          setOrdinals((current) => ({ ...current, ...data.ordinals }));
-        })
-        .catch((err) => {
-          if (isAbortError(err)) return;
-          console.error('Failed to load flush ordinals:', err);
-        }),
-    ]);
-  }, []);
-
-  const drainAskQueue = useCallback(() => {
-    askTimer.current = null;
-    const queued = askQueue.current;
-    askQueue.current = [];
-    for (let start = 0; start < queued.length; start += BATCH_URIS) {
-      void loadBatch(queued.slice(start, start + BATCH_URIS));
-    }
-  }, [loadBatch]);
-
-  // Queue anything on screen we have not asked about yet. Pending rows are
-  // skipped: this tab wrote them a moment ago, so the index has nothing for
-  // them, and the confirmed row that replaces one carries the same uri and is
-  // queued then.
-  useEffect(() => {
-    const fresh: string[] = [];
-    for (const { entry, pending } of visibleEntries) {
-      if (pending) continue;
-      if (askedFor.current.has(entry.uri)) continue;
-      const parsed = parseAtUri(entry.uri);
-      if (!parsed || parsed.collection !== FLUSHING_NSID) continue;
-      askedFor.current.add(entry.uri);
-      fresh.push(entry.uri);
-    }
-    askQueue.current.push(...fresh);
-
-    // Armed from the queue's length rather than from `fresh`, so a run that
-    // adds nothing new still re-arms a timer that was cancelled out from under
-    // it. Strict Mode does exactly that on mount — it tears the effect above
-    // down and builds it again, and its cleanup clears this timer — and
-    // without the re-arm the first page's counts would never be asked for in
-    // development.
-    if (askQueue.current.length > 0 && askTimer.current === null) {
-      askTimer.current = setTimeout(drainAskQueue, BATCH_DELAY_MS);
-    }
-  }, [visibleEntries, drainAskQueue]);
-
-  /**
-   * What the viewer has already reacted to, read from their own PDS.
-   *
-   * Not from Constellation: the backlink index lags the firehose by seconds,
-   * so straight after reacting it still reports nothing and the button would
-   * flicker back to unpressed. The user's own repo is authoritative and
-   * immediate. One call per session, not one per row.
-   */
-  useEffect(() => {
-    if (!session) {
-      // Functional form so React can bail out: signing out has to clear both,
-      // but a signed-out first render must not schedule a second one to
-      // replace an empty object with another empty object.
-      setMyReactions((current) => (Object.keys(current).length === 0 ? current : {}));
-      setReactionErrors((current) => (Object.keys(current).length === 0 ? current : {}));
-      return;
-    }
-
-    let cancelled = false;
-    void (async () => {
-      try {
-        const { listMyReactions } = await import('@/lib/api-client');
-        const mine = await listMyReactions(session);
-        if (cancelled) return;
-
-        const newest = new Map<string, { uri: string; emoji: string; createdAt: string }>();
-        for (const reaction of mine) {
-          // Nothing stops a repo holding two reactions to the same flush, and
-          // listRecords is not ordered by anything useful here, so the most
-          // recent wins rather than whichever page it arrived on.
-          const held = newest.get(reaction.subjectUri);
-          if (held && held.createdAt >= reaction.createdAt) continue;
-          newest.set(reaction.subjectUri, {
-            uri: reaction.uri,
-            emoji: reaction.emoji,
-            createdAt: reaction.createdAt,
-          });
-        }
-
-        const next: Record<string, { uri: string; emoji: string }> = {};
-        for (const [subjectUri, reaction] of newest) {
-          next[subjectUri] = { uri: reaction.uri, emoji: reaction.emoji };
-        }
-        setMyReactions(next);
-      } catch (err) {
-        // Signed in but unreadable: the bars render as "not reacted", which is
-        // recoverable — reacting again just writes another record — where a
-        // blocked feed would not be.
-        console.error('Failed to read your existing reactions:', err);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [session]);
-
-  const setReactionError = (uri: string, message: string | null) => {
-    setReactionErrors((current) => {
-      if (message === null) {
-        if (!(uri in current)) return current;
-        const next = { ...current };
-        delete next[uri];
-        return next;
-      }
-      return { ...current, [uri]: message };
-    });
-  };
-
-  /**
-   * Record one of the viewer's own reactions against a row.
-   *
-   * +1 for a reaction on a row that had none of theirs, -1 for taking one back,
-   * and nothing at all for a swap — the record is replaced, so the total does
-   * not move. See `reactionDelta` for why this is not written straight into
-   * `counts`.
-   */
-  const nudgeReactionCount = (uri: string, delta: number) => {
-    if (delta === 0) return;
-    setReactionDelta((current) => ({ ...current, [uri]: (current[uri] ?? 0) + delta }));
-  };
-
-  /**
-   * Fold a row's pending delta into its count, once the drawer that was also
-   * showing it has been closed.
-   *
-   * Only where a count already exists. An absent key means the batch route could
-   * not answer for that flush, and writing one now would turn "we do not know"
-   * into a confident number that happens to be 1 — the at-rest line stays silent
-   * on those rows for the same reason, so the delta is simply dropped.
-   */
-  const settleReactionDelta = (uri: string) => {
-    const delta = reactionDelta[uri];
-    if (!delta) return;
-
-    setCounts((current) => {
-      const row = current[uri];
-      if (!row) return current;
-      return {
-        ...current,
-        [uri]: { ...row, reactions: Math.max(0, safeCount(row.reactions) + delta) },
-      };
-    });
-    setReactionDelta((current) => {
-      if (!(uri in current)) return current;
-      const next = { ...current };
-      delete next[uri];
-      return next;
-    });
-  };
-
-  /**
-   * Put the viewer's intent on the row now, and hand back the token that owns
-   * it. See `pendingReactions`.
-   */
-  const markPending = (uri: string, emoji: ReactionEmoji | null): number => {
-    const seq = reactionSeq.current + 1;
-    reactionSeq.current = seq;
-    latestAction.current.set(uri, seq);
-    setPendingReactions((current) => ({ ...current, [uri]: { seq, emoji } }));
-    return seq;
-  };
-
-  /** Whether this action is still the newest on its row. See `latestAction`. */
-  const isLatest = (uri: string, seq: number): boolean =>
-    latestAction.current.get(uri) === seq;
-
-  /**
-   * Stand the mark down, but only if it is still ours.
-   *
-   * A later action on the same row has already replaced what this one was
-   * showing, and clearing it here would drop the newer answer back to whatever
-   * the last confirmed record says — which is the older one.
-   */
-  const clearPending = (uri: string, seq: number) => {
-    setPendingReactions((current) => {
-      if (current[uri]?.seq !== seq) return current;
-      const next = { ...current };
-      delete next[uri];
-      return next;
-    });
-  };
-
-  /**
-   * What the viewer believes their reaction on a row is: the write in flight if
-   * there is one, the confirmed record otherwise.
-   *
-   * This is the answer the *gesture* needs. `myReactions` is the answer a
-   * *record* needs — which is why `ReactionBar` is still given that one, and
-   * still applies its own delta over it, untouched by any of this.
-   */
-  const viewerEmoji = (uri: string): string | null => {
-    const flight = pendingReactions[uri];
-    if (flight) return flight.emoji;
-    return myReactions[uri]?.emoji ?? null;
-  };
-
-  /**
-   * React to a flush, or swap the reaction already on it.
-   *
-   * Optimistic, and it is the swipe that makes it worth being: a gesture's whole
-   * claim is that it is faster than the control it replaces, and one that waits
-   * on a PDS before admitting it happened gives that back. The bar in the sheet
-   * has its own busy state to say the same thing, so it loses nothing here.
-   *
-   * The optimism is deliberately kept out of `myReactions`. That record is what
-   * `ReactionBar` derives its own count delta from, and a flip written into it
-   * and then reverted tells the bar the count moved twice — once in each
-   * direction — leaving it a reaction short of what the index reported. So the
-   * belief goes in `pendingReactions`, which the bar never sees, and
-   * `myReactions` still changes exactly once, when the write comes back.
-   */
-  const handleReact = async (entry: FlushEntry, emoji: ReactionEmoji) => {
-    if (!session) return;
-    const previous = myReactions[entry.uri] ?? null;
-    // Whether the row already carries a reaction of theirs — asked of what the
-    // viewer believes rather than of what is on record, because the two come
-    // apart for the length of a write and it is the belief the total has to
-    // agree with. Reacting, taking it straight back and reacting again would
-    // otherwise leave the count a step below the reaction it is counting.
-    const hadOne = viewerEmoji(entry.uri) !== null;
-    // A reaction of theirs whose own write has not come back yet, read before
-    // this one takes its place in the map. It is the other thing that can need
-    // replacing, and the only handle on it there is.
-    const replacing = previous ? null : (pendingCreate.current.get(entry.uri) ?? null);
-    setReactionError(entry.uri, null);
-
-    const seq = markPending(entry.uri, emoji);
-    // Only a first reaction moves the total; swapping one glyph for another
-    // replaces the record.
-    if (!hadOne) nudgeReactionCount(entry.uri, 1);
-
-    // Registered before it is awaited, so a removal arriving mid-write has
-    // something to wait on. Resolves to the uri or to null; see `pendingCreate`.
-    const write = (async (): Promise<string> => {
-      const { createReaction } = await import('@/lib/api-client');
-      // The cid may be empty — Jetstream does not always carry one, so the
-      // newest row on screen is exactly the one that reaches here without it.
-      // createReaction resolves it against the flush's own repo; inventing one
-      // here would write a strongRef that points at nothing.
-      const created = await createReaction(session, {
-        subject: { uri: entry.uri, cid: entry.cid },
-        emoji,
-      });
-      return created.uri;
-    })();
-    const settled: Promise<string | null> = write.catch(() => null);
-    pendingCreate.current.set(entry.uri, settled);
-
-    try {
-      const createdUri = await write;
-      // Only if nothing has happened on this row since. An overtaken write must
-      // not put its glyph back on a row that has moved on — but it still has a
-      // record in the repo, which is what the overtaking action deletes below.
-      if (isLatest(entry.uri, seq)) {
-        setMyReactions((current) => ({
-          ...current,
-          [entry.uri]: { uri: createdUri, emoji },
-        }));
-      }
-      clearPending(entry.uri, seq);
-
-      // Changing your mind: the new record is already the one on screen, so
-      // the old one is cleaned up afterwards and a failure to remove it costs
-      // an extra count rather than the reaction the user just asked for. The
-      // one being replaced may still have been in the air when this started,
-      // in which case its uri arrives with it.
-      const replacedUri = previous ? previous.uri : await replacing;
-      if (replacedUri && replacedUri !== createdUri) {
-        try {
-          const { deleteReaction } = await import('@/lib/api-client');
-          await deleteReaction(session, replacedUri);
-        } catch (err) {
-          console.error('Failed to remove the reaction being replaced:', err);
-        }
-      }
-    } catch (err) {
-      console.error('Failed to react:', err);
-      // Back to whatever the last confirmed record says. The mark leaving the
-      // row is the report: there is no bar on a closed row to put a message
-      // under, and a toast for a reaction is louder than the reaction was.
-      clearPending(entry.uri, seq);
-      if (!hadOne) nudgeReactionCount(entry.uri, -1);
-      // The message may be SCOPE_UPGRADE_REQUIRED, which ReactionBar turns
-      // into the sign-out-and-back-in notice. It is compared there against the
-      // constant it is exported as, so it is passed straight through.
-      setReactionError(entry.uri, errorMessage(err));
-    } finally {
-      if (pendingCreate.current.get(entry.uri) === settled) {
-        pendingCreate.current.delete(entry.uri);
-      }
-    }
-  };
-
-  const handleUnreact = async (entry: FlushEntry) => {
-    if (!session) return;
-    // As far as the viewer is concerned there is nothing here to take back —
-    // either they never reacted, or a removal is already on its way. A second
-    // -1 for the same reaction would take the row's total below the truth.
-    if (viewerEmoji(entry.uri) === null) return;
-
-    const existing = myReactions[entry.uri] ?? null;
-    // Nothing confirmed, but possibly something in the air — a reaction swiped
-    // on and straight back off again. See `pendingCreate`.
-    const flight = existing ? null : pendingCreate.current.get(entry.uri);
-    if (!existing && !flight) return;
-    setReactionError(entry.uri, null);
-
-    const seq = markPending(entry.uri, null);
-    nudgeReactionCount(entry.uri, -1);
-
-    // Resolved rather than rejected on failure, so this is the create's own
-    // error to report and not a second copy of it.
-    const uri = existing ? existing.uri : await flight;
-    if (!uri) {
-      // The create failed, so there is no record to remove and it has already
-      // put its own +1 back. Standing this -1 down leaves the row where it
-      // started, which is where the truth is.
-      clearPending(entry.uri, seq);
-      nudgeReactionCount(entry.uri, 1);
-      return;
-    }
-
-    try {
-      const { deleteReaction } = await import('@/lib/api-client');
-      await deleteReaction(session, uri);
-      // Same rule as the create: a removal that has been overtaken by a fresh
-      // reaction must not clear the record that reaction just wrote.
-      if (isLatest(entry.uri, seq)) {
-        setMyReactions((current) => {
-          const next = { ...current };
-          delete next[entry.uri];
-          return next;
-        });
-      }
-      clearPending(entry.uri, seq);
-    } catch (err) {
-      console.error('Failed to remove reaction:', err);
-      clearPending(entry.uri, seq);
-      nudgeReactionCount(entry.uri, 1);
-      setReactionError(entry.uri, errorMessage(err));
-    }
-  };
+    queueRows(visibleEntries);
+  }, [visibleEntries, queueRows]);
 
   /* ---------------------------------------------------------------------
    * The engagement drawer
@@ -1313,7 +788,7 @@ export default function Home() {
    * Shares the page's batch controller, so navigating away cancels it too.
    */
   const loadThread = useCallback(async (uri: string) => {
-    const signal = batchAbort.current?.signal;
+    const signal = batchSignal();
     setRepliesLoading((current) => ({ ...current, [uri]: true }));
 
     // Caught one by one rather than around the pair: one of these failing is a
@@ -1349,17 +824,8 @@ export default function Home() {
       setReactors((current) => ({ ...current, [uri]: reactionData.reactions ?? [] }));
     }
 
-    // Merged into the row's counts rather than passed separately, so the bar has
-    // one source for every number it shows. The aggregate fields are left alone:
-    // this route's `total` counts reaction records, and `reactors` — distinct
-    // DIDs — it does not know at all.
     if (reactionData && Array.isArray(reactionData.byEmoji)) {
-      const byEmoji = reactionData.byEmoji;
-      setCounts((current) => {
-        const held = current[uri];
-        if (!held) return current;
-        return { ...current, [uri]: { ...held, byEmoji } };
-      });
+      mergeByEmoji(uri, reactionData.byEmoji);
     }
 
     // Neither failure is worth a banner over the whole feed — the thread shows
@@ -1369,7 +835,7 @@ export default function Home() {
     if (!replyData || !reactionData) repliesAsked.current.delete(uri);
 
     setRepliesLoading((current) => ({ ...current, [uri]: false }));
-  }, []);
+  }, [batchSignal, mergeByEmoji]);
 
   /**
    * The flush the sheet is showing.
@@ -1412,24 +878,6 @@ export default function Home() {
     if (repliesAsked.current.has(uri)) return;
     repliesAsked.current.add(uri);
     void loadThread(uri);
-  };
-
-  /**
-   * Keep the at-rest count honest about a reply this tab just wrote.
-   *
-   * Only where a count already exists. An absent key means the batch route
-   * could not answer for that flush, and writing one now would turn "we do not
-   * know" into a confident number that happens to be 1.
-   */
-  const nudgeReplyCount = (uri: string, delta: number) => {
-    setCounts((current) => {
-      const row = current[uri];
-      if (!row) return current;
-      return {
-        ...current,
-        [uri]: { ...row, replies: Math.max(0, safeCount(row.replies) + delta) },
-      };
-    });
   };
 
   /**
@@ -1526,25 +974,11 @@ export default function Home() {
   /**
    * How long until this account may flush again, in ms. 0 means "go ahead".
    *
-   * Previously this returned a bare boolean and the caller printed the rule
-   * back at the user twice; the timestamps needed to say "try again in N
-   * minutes" were right here all along.
+   * The rule itself is in `lib/rate-limit`, with the de-dupe that a flush being
+   * in both lists at once requires and the tests that pin it.
    */
-  const rateLimitWaitMs = (): number => {
-    const now = Date.now();
-    const recent = [...pendingEntries, ...entries]
-      .filter((entry) => entry.authorDid === did)
-      .map((entry) => new Date(entry.createdAt).getTime())
-      .filter((time) => time > now - RATE_LIMIT_WINDOW_MS)
-      .sort((a, b) => a - b);
-
-    if (recent.length < RATE_LIMIT_MAX) return 0;
-
-    // The oldest flush still inside the window is the one that has to age out
-    // before a slot frees up.
-    const blocking = recent[recent.length - RATE_LIMIT_MAX];
-    return Math.max(0, blocking + RATE_LIMIT_WINDOW_MS - now);
-  };
+  const rateLimitWaitMs = (): number =>
+    flushWaitMs([pendingEntries, entries], did, Date.now());
 
   /**
    * Everything that must be true before a flush is written, as one check the

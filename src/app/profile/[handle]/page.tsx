@@ -41,20 +41,16 @@ import { daysInGraphWindow } from '@/lib/contribution-graph';
 import { isAllowedEmoji } from '@/lib/flush-emoji';
 import { milestoneFor } from '@/lib/milestones';
 import { stickerPlacementFor } from '@/lib/sticker-placement';
-import { FLUSHING_NSID } from '@/lib/oauth/scopes';
-import { toReactionEmoji, type ReactionEmoji } from '@/lib/reaction-emoji';
+import { toReactionEmoji } from '@/lib/reaction-emoji';
 import { parseAtUri } from '@/lib/types/flush';
+import { depthOf, insertReply, safeCount } from '@/lib/flush-interactions';
 import type { FlushEntry } from '@/lib/types/flush';
-import type {
-  HydratedReaction,
-  HydratedReply,
-  InteractionCounts,
-  StrongRef,
-} from '@/lib/types/interactions';
+import type { HydratedReaction, HydratedReply, StrongRef } from '@/lib/types/interactions';
 import type { ProfileStats } from '@/lib/types/stats';
 import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
 import { useDonors } from '@/lib/useDonors';
 import { useFlushActions } from '@/lib/useFlushActions';
+import { useFlushInteractions } from '@/lib/useFlushInteractions';
 import { toneFor } from '@/lib/emoji-tone';
 
 /**
@@ -118,6 +114,22 @@ import { toneFor } from '@/lib/emoji-tone';
 const MAX_PROFILE_RECORDS = 2000;
 
 /**
+ * Decode a path segment, tolerating one that is not validly encoded.
+ *
+ * `decodeURIComponent` throws on a stray `%`, and this value comes from the URL
+ * bar. A segment that will not decode is not a handle anyone holds, so handing
+ * the raw text onward lets the resolution fail with the app's own not-found
+ * treatment rather than an uncaught URIError during render.
+ */
+function decodeParam(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+/**
  * How many flushes the feed puts in the DOM at once. The page used to render
  * every record it had crawled — up to MAX_PROFILE_RECORDS nodes — in a single
  * pass; the rest are now behind "Load more".
@@ -134,17 +146,6 @@ const FEED_PAGE_SIZE = 25;
  * monthly window stops looking sparse and a daily one starts looking crowded.
  */
 const DENSE_CHART_BARS = 16;
-
-/** Both batch routes cap at 25 uris. Their query shapes differ and nothing
- *  hides it: `/api/flush/interactions` wants `uri` REPEATED, `/api/flushes/
- *  ordinals` wants one comma-separated `uris`. Getting it the wrong way round
- *  is a 400. */
-const BATCH_URIS = 25;
-
-/** Rows arrive a crawl page at a time, so the queue is drained on a short timer
- *  rather than per render — otherwise a hundred-record account fires four
- *  batches for what one pass could ask about together. */
-const BATCH_DELAY_MS = 300;
 
 /**
  * How far the index may drift from the repo before the qualifier names both
@@ -165,15 +166,8 @@ interface EmojiStat {
 }
 
 /** Anything off the wire can be absent, negative or NaN; a count cannot. */
-function safeCount(value: unknown): number {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
-}
 
 /** Anything off the wire can be absent, negative or NaN; a depth cannot. */
-function depthOf(reply: HydratedReply): number {
-  const raw = reply.depth;
-  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
-}
 
 /**
  * One row's conversation: what the index returned, what this tab has written
@@ -193,31 +187,6 @@ interface ThreadState {
 
 const EMPTY_THREAD: ThreadState = { fetched: [], own: [], removed: [], loading: true };
 
-/**
- * Put a reply written this session where the server would eventually put it.
- *
- * `/api/flush/replies` returns the thread in pre-order — every reply
- * immediately followed by its own subtree — and `ReplyThread` renders that
- * order as it stands. Appending a local reply would be correct for a top-level
- * one and wrong for a nested one, which would appear at the bottom of the
- * thread indented under a stranger. So it goes directly after its parent's
- * subtree: walk forward from the parent while the rows are deeper than it, and
- * insert at the first row that is not.
- *
- * The same rule as `FlushPageClient`'s copy, and deliberately a copy: that one
- * is a module-private function of a page component, and lifting it somewhere
- * shared is a change to a file this task does not own.
- */
-function insertReply(list: readonly HydratedReply[], reply: HydratedReply): HydratedReply[] {
-  const parentIndex = list.findIndex((row) => row.uri === reply.parentUri);
-  if (parentIndex === -1) return [...list, reply];
-
-  const parentDepth = depthOf(list[parentIndex]);
-  let at = parentIndex + 1;
-  while (at < list.length && depthOf(list[at]) > parentDepth) at += 1;
-
-  return [...list.slice(0, at), reply, ...list.slice(at)];
-}
 
 /** The thread as it should appear: the index's copy, minus what this tab has
  *  deleted, plus what it has written that has not come back yet. */
@@ -365,7 +334,14 @@ export default function ProfilePage() {
   const soap = useSoapTap();
   const soapSmall = useSoapTap(4);
   const params = useParams();
-  const handle = params.handle as string;
+  // `useParams` hands back the raw path segment, still percent-encoded. A
+  // handle never contains a character that survives encoding, so this was
+  // invisible until DIDs became a valid segment: `/profile/did%3Aplc%3A…`
+  // arrived here as the literal `did%3Aplc%3A…`, which fails every
+  // `startsWith('did:')` test below and printed encoded text in the header.
+  // Browsers leave the colons alone when a person types the URL, so the two
+  // forms of the same address behaved differently.
+  const handle = decodeParam(params.handle as string);
   const { session, isAuthenticated } = useAuth();
 
   const activityHeadingId = useId();
@@ -448,39 +424,40 @@ export default function ProfilePage() {
   /* ---------------------------------------------------------------------
    * The interaction layer
    *
-   * Same shape as the home feed's: two batched requests per page of rows, one
-   * read of the viewer's own reactions per session, and nothing at all per row.
-   * A request inside the row map is what took /api/bluesky/stats to ~1,500
-   * outbound calls a page view before the audit, and it is exactly what the two
-   * batch routes exist to prevent.
+   * Shared with the home feed as `useFlushInteractions`: two batched requests
+   * per page of rows, one read of the viewer's own reactions per session, and
+   * nothing at all per row. A request inside the row map is what took
+   * /api/bluesky/stats to ~1,500 outbound calls a page view before the audit,
+   * and it is exactly what the two batch routes exist to prevent.
+   *
+   * This page used to hold its own copy. The copies had drifted at the reaction
+   * write — the feed's had grown a sequence token and a map of writes still in
+   * the air, so an overtaken write could not put its glyph back on a row that
+   * had moved on, and this one had not — which is the version the shared hook
+   * kept.
    *
    * The threads are the exception, and deliberately so: a reply thread is only
    * fetched when its drawer is opened, which on a profile listing 25 rows is
-   * one request instead of 25 for a panel nobody has looked at.
+   * one request instead of 25 for a panel nobody has looked at. That is why
+   * they stay here rather than moving into the hook.
    * ------------------------------------------------------------------ */
 
-  const [counts, setCounts] = useState<Record<string, InteractionCounts>>({});
-  const [ordinals, setOrdinals] = useState<Record<string, number>>({});
-  const [myReactions, setMyReactions] = useState<
-    Record<string, { uri: string; emoji: string }>
-  >({});
-  /** Flush uri -> why the last reaction attempt on that row failed. Per row, so
-   *  one refusal does not put an error under every flush on the page. */
-  const [reactionErrors, setReactionErrors] = useState<Record<string, string>>({});
-  /**
-   * Flush uri -> what the viewer's own writes have added to it since the index
-   * was asked, held apart from `counts` rather than folded into it. The home
-   * feed carries the same pair for the same reason.
-   *
-   * `counts` is Constellation's answer and has to stay Constellation's answer
-   * while a drawer is open on the row: `ReactionBar` applies the viewer's own
-   * reaction as a signed delta on top of the total it is handed, so a +1 written
-   * into `counts` in the same commit that tells the bar the viewer has reacted
-   * is counted twice, once by each of them. The at-rest line beside the
-   * timestamp has no such component behind it, which is what this is for, and
-   * `settleReactionDelta` folds it in when the row closes.
-   */
-  const [reactionDelta, setReactionDelta] = useState<Record<string, number>>({});
+  const {
+    counts,
+    ordinals,
+    myReactions,
+    reactionErrors,
+    reactionDelta,
+    queueRows,
+    batchSignal,
+    resetInteractions,
+    nudgeReplyCount,
+    mergeByEmoji,
+    settleReactionDelta,
+    react: handleReact,
+    unreact: handleUnreact,
+  } = useFlushInteractions(session);
+
   const [threads, setThreads] = useState<Record<string, ThreadState>>({});
   const [reactors, setReactors] = useState<Record<string, HydratedReaction[]>>({});
 
@@ -517,27 +494,8 @@ export default function ProfilePage() {
    */
   const [graphToday] = useState(() => new Date());
 
-  // URIs already sent to the batch routes, so a re-render never re-asks.
-  const askedFor = useRef<Set<string>>(new Set());
   // URIs whose thread has been fetched, so re-opening a drawer does not re-ask.
   const askedThreads = useRef<Set<string>>(new Set());
-  const askQueue = useRef<string[]>([]);
-  const askTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // One controller for every batch request this mount makes, so leaving the
-  // page cancels whatever is still in flight.
-  const batchAbort = useRef<AbortController | null>(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    batchAbort.current = controller;
-    return () => {
-      controller.abort();
-      if (askTimer.current !== null) {
-        clearTimeout(askTimer.current);
-        askTimer.current = null;
-      }
-    };
-  }, []);
 
   useEffect(() => {
     // Abort both on unmount or when the handle changes, so navigating between
@@ -603,250 +561,13 @@ export default function ProfilePage() {
     // nothing about when this runs, and it keeps the rule quiet.
   }, [did, graphToday]);
 
-  /**
-   * One page of rows, two requests.
-   *
-   * The query strings are different shapes and there is no wrapper hiding it —
-   * see `BATCH_URIS`. They also fail differently: the interactions route is
-   * contracted never to 5xx (an unreadable index still answers 200 with
-   * `indexAvailable: false`), whereas ordinals talks to our own database and a
-   * failure there really is a 500. `fetchJson` throws on any non-2xx, so both
-   * land in the same catch; neither is worth a banner, because a missing
-   * sticker or a missing count is a row that simply says less.
-   */
-  const loadBatch = useCallback(async (uris: string[]) => {
-    const signal = batchAbort.current?.signal;
 
-    const countParams = new URLSearchParams();
-    for (const uri of uris) countParams.append('uri', uri);
 
-    const ordinalParams = new URLSearchParams();
-    ordinalParams.set('uris', uris.join(','));
 
-    await Promise.all([
-      fetchJson<{ interactions?: Record<string, InteractionCounts> }>(
-        `/api/flush/interactions?${countParams.toString()}`,
-        { signal },
-      )
-        .then((data) => {
-          // A URI absent from the map is "we could not ask about that one", not
-          // zero, so absent keys are left absent and the row renders no number
-          // rather than a confident nought.
-          if (!data.interactions) return;
-          setCounts((current) => ({ ...current, ...data.interactions }));
-        })
-        .catch((err) => {
-          if (isAbortError(err)) return;
-          console.error('Failed to load interaction counts:', err);
-        }),
 
-      fetchJson<{ ordinals?: Record<string, number> }>(
-        `/api/flushes/ordinals?${ordinalParams.toString()}`,
-        { signal },
-      )
-        .then((data) => {
-          if (!data.ordinals) return;
-          setOrdinals((current) => ({ ...current, ...data.ordinals }));
-        })
-        .catch((err) => {
-          if (isAbortError(err)) return;
-          console.error('Failed to load flush ordinals:', err);
-        }),
-    ]);
-  }, []);
 
-  const drainAskQueue = useCallback(() => {
-    askTimer.current = null;
-    const queued = askQueue.current;
-    askQueue.current = [];
-    for (let start = 0; start < queued.length; start += BATCH_URIS) {
-      void loadBatch(queued.slice(start, start + BATCH_URIS));
-    }
-  }, [loadBatch]);
 
-  /**
-   * What the viewer has already reacted to, read from their own PDS.
-   *
-   * Not from Constellation: the backlink index lags the firehose by seconds, so
-   * straight after reacting it still reports nothing and the button would
-   * flicker back to unpressed. The user's own repo is authoritative and
-   * immediate. One call per session, not one per row — and note this is the
-   * *viewer's* repo, which on someone else's profile is a different account
-   * from the one the page is about.
-   */
-  useEffect(() => {
-    if (!session) {
-      // Functional form so React can bail out: signing out has to clear both,
-      // but a signed-out first render must not schedule a second one to replace
-      // an empty object with another empty object.
-      setMyReactions((current) => (Object.keys(current).length === 0 ? current : {}));
-      setReactionErrors((current) => (Object.keys(current).length === 0 ? current : {}));
-      return;
-    }
 
-    let cancelled = false;
-    void (async () => {
-      try {
-        const { listMyReactions } = await import('@/lib/api-client');
-        const mine = await listMyReactions(session);
-        if (cancelled) return;
-
-        const newest = new Map<string, { uri: string; emoji: string; createdAt: string }>();
-        for (const reaction of mine) {
-          // Nothing stops a repo holding two reactions to the same flush, and
-          // listRecords is not ordered by anything useful here, so the most
-          // recent wins rather than whichever page it arrived on.
-          const held = newest.get(reaction.subjectUri);
-          if (held && held.createdAt >= reaction.createdAt) continue;
-          newest.set(reaction.subjectUri, {
-            uri: reaction.uri,
-            emoji: reaction.emoji,
-            createdAt: reaction.createdAt,
-          });
-        }
-
-        const next: Record<string, { uri: string; emoji: string }> = {};
-        for (const [subjectUri, reaction] of newest) {
-          next[subjectUri] = { uri: reaction.uri, emoji: reaction.emoji };
-        }
-        setMyReactions(next);
-      } catch (err) {
-        // Signed in but unreadable: the bars render as "not reacted", which is
-        // recoverable — reacting again just writes another record.
-        console.error('Failed to read your existing reactions:', err);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [session]);
-
-  const setReactionError = (uri: string, message: string | null) => {
-    setReactionErrors((current) => {
-      if (message === null) {
-        if (!(uri in current)) return current;
-        const next = { ...current };
-        delete next[uri];
-        return next;
-      }
-      return { ...current, [uri]: message };
-    });
-  };
-
-  /**
-   * Record one of the viewer's own reactions against a row.
-   *
-   * +1 for a reaction on a row that had none of theirs, -1 for taking one back,
-   * and nothing at all for a swap — the record is replaced, so the total does
-   * not move. See `reactionDelta` for why this is not written straight into
-   * `counts`.
-   */
-  const nudgeReactionCount = (uri: string, delta: number) => {
-    if (delta === 0) return;
-    setReactionDelta((current) => ({ ...current, [uri]: (current[uri] ?? 0) + delta }));
-  };
-
-  /**
-   * Fold a row's pending delta into its count when the row is closed.
-   *
-   * Only where a count already exists. An absent key means the batch route could
-   * not answer for that flush, and writing one now would turn "we do not know"
-   * into a confident number that happens to be 1 — the at-rest line stays silent
-   * on those rows for the same reason, so the delta is simply dropped.
-   *
-   * The bar is still mounted at that point on this page, and the fold is safe
-   * anyway: it reads a total that has moved past the one it recorded as the
-   * index catching up, and stands its own delta down rather than adding to it.
-   */
-  const settleReactionDelta = useCallback(
-    (uri: string) => {
-      const delta = reactionDelta[uri];
-      if (!delta) return;
-
-      setCounts((current) => {
-        const row = current[uri];
-        if (!row) return current;
-        return {
-          ...current,
-          [uri]: { ...row, reactions: Math.max(0, safeCount(row.reactions) + delta) },
-        };
-      });
-      setReactionDelta((current) => {
-        if (!(uri in current)) return current;
-        const next = { ...current };
-        delete next[uri];
-        return next;
-      });
-    },
-    [reactionDelta],
-  );
-
-  /**
-   * React to a flush, or swap the reaction already on it.
-   *
-   * Committed after the write rather than before it, exactly as the home feed
-   * does: `ReactionBar` holds the button inert for the round trip, so the
-   * feedback is immediate either way, and an optimistic flip that had to be
-   * reverted would tell the bar the count moved twice.
-   */
-  const handleReact = async (entry: FlushEntry, emoji: ReactionEmoji) => {
-    if (!session) return;
-    const previous = myReactions[entry.uri] ?? null;
-    setReactionError(entry.uri, null);
-
-    try {
-      const { createReaction, deleteReaction } = await import('@/lib/api-client');
-      const created = await createReaction(session, {
-        subject: { uri: entry.uri, cid: entry.cid },
-        emoji,
-      });
-      setMyReactions((current) => ({
-        ...current,
-        [entry.uri]: { uri: created.uri, emoji },
-      }));
-      // Only a first reaction moves the total; swapping one glyph for another
-      // replaces the record.
-      if (!previous) nudgeReactionCount(entry.uri, 1);
-
-      // Changing your mind: the new record is already the one on screen, so the
-      // old one is cleaned up afterwards and a failure to remove it costs an
-      // extra count rather than the reaction the user just asked for.
-      if (previous && previous.uri !== created.uri) {
-        try {
-          await deleteReaction(session, previous.uri);
-        } catch (err) {
-          console.error('Failed to remove the reaction being replaced:', err);
-        }
-      }
-    } catch (err) {
-      console.error('Failed to react:', err);
-      // The message may be SCOPE_UPGRADE_REQUIRED, which the drawer turns into
-      // the sign-out-and-back-in notice, so it is passed straight through.
-      setReactionError(entry.uri, errorMessage(err));
-    }
-  };
-
-  const handleUnreact = async (entry: FlushEntry) => {
-    if (!session) return;
-    const existing = myReactions[entry.uri];
-    if (!existing) return;
-    setReactionError(entry.uri, null);
-
-    try {
-      const { deleteReaction } = await import('@/lib/api-client');
-      await deleteReaction(session, existing.uri);
-      setMyReactions((current) => {
-        const next = { ...current };
-        delete next[entry.uri];
-        return next;
-      });
-      nudgeReactionCount(entry.uri, -1);
-    } catch (err) {
-      console.error('Failed to remove reaction:', err);
-      setReactionError(entry.uri, errorMessage(err));
-    }
-  };
 
   /**
    * The thread and the reactor list for one row, fetched when its drawer opens.
@@ -857,7 +578,7 @@ export default function ProfilePage() {
    * deliberately-opened panel can.
    */
   const loadThread = useCallback(async (uri: string) => {
-    const signal = batchAbort.current?.signal;
+    const signal = batchSignal();
 
     setThreads((current) =>
       current[uri] ? current : { ...current, [uri]: { ...EMPTY_THREAD } },
@@ -886,19 +607,8 @@ export default function ProfilePage() {
       setReactors((current) => ({ ...current, [uri]: reactionData.reactions ?? [] }));
     }
 
-    // `byEmoji` is the one thing the batch route does not return — it counts,
-    // it does not break the total down — and full-mode `ReactionBar` puts a
-    // tally under each of the eight wells. Merged into the row's counts rather
-    // than passed separately so the bar has one source for every number it
-    // shows. The aggregate fields are left alone: this route's `total` is
-    // reaction records, and `reactors` (distinct DIDs) it does not know at all.
     if (reactionData && Array.isArray(reactionData.byEmoji)) {
-      const byEmoji = reactionData.byEmoji;
-      setCounts((current) => {
-        const held = current[uri];
-        if (!held) return current;
-        return { ...current, [uri]: { ...held, byEmoji } };
-      });
+      mergeByEmoji(uri, reactionData.byEmoji);
     }
 
     setThreads((current) => {
@@ -921,7 +631,7 @@ export default function ProfilePage() {
         },
       };
     });
-  }, []);
+  }, [batchSignal, mergeByEmoji]);
 
   /**
    * Open a row's drawer, or close it. Only one is ever open: opening a second
@@ -951,24 +661,6 @@ export default function ProfilePage() {
     [loadThread, openUri, settleReactionDelta],
   );
 
-  /**
-   * Keep the at-rest count honest about a reply this tab just wrote.
-   *
-   * Straight into `counts`, unlike a reaction: nothing downstream applies a
-   * delta of its own to this number, so there is no second copy to disagree
-   * with. Only where a count already exists, for the same reason as everywhere
-   * else here — an absent key is "we could not ask", not zero.
-   */
-  const nudgeReplyCount = useCallback((uri: string, delta: number) => {
-    setCounts((current) => {
-      const row = current[uri];
-      if (!row) return current;
-      return {
-        ...current,
-        [uri]: { ...row, replies: Math.max(0, safeCount(row.replies) + delta) },
-      };
-    });
-  }, []);
 
   /**
    * Post a reply, and show it immediately.
@@ -1107,57 +799,56 @@ export default function ProfilePage() {
       setProfileStats(null);
       setStatsFailed(false);
       // The interaction layer is keyed by flush uri, and no uri survives a
-      // handle change — but `askedFor` would, and a row this page has already
-      // asked about is never asked about again, so leaving it populated is the
-      // one piece of this that would silently break on the second profile.
-      askedFor.current = new Set();
+      // handle change — but the set of URIs already asked about would, and a
+      // row this page has asked about is never asked about again, so leaving it
+      // populated is the one piece of this that would silently break on the
+      // second profile. `resetInteractions` is where that now lives.
+      resetInteractions();
       askedThreads.current = new Set();
-      askQueue.current = [];
-      setCounts({});
-      setReactionDelta({});
-      setOrdinals({});
       setThreads({});
       setReactors({});
-      setReactionErrors({});
       setOpenUri(null);
       setSheetUri(null);
 
-      // Step 1: Resolve handle to DID
-      console.log(`Resolving handle ${handle} to DID...`);
-      const resolveData = await fetchJson<{ did: string }>(
-        `https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(handle)}`,
-        { signal },
-      );
-      const did = resolveData.did;
-      console.log(`Resolved handle ${handle} to DID: ${did}`);
+      // Step 1: Resolve handle to DID.
+      //
+      // Skipped when the URL segment is already a DID. `resolveHandle` rejects
+      // one outright — `Invalid handle (got "did:plc:…")` — so every
+      // `/profile/did:…` URL used to fail here and render that message, even
+      // though the title and header below are both written to expect the form.
+      // It is the only way to reach an account whose handle does not currently
+      // resolve, which is exactly the self-hosted case the PDS lookup below was
+      // fixed for.
+      let did: string;
+      if (handle.startsWith('did:')) {
+        did = handle;
+      } else {
+        console.log(`Resolving handle ${handle} to DID...`);
+        const resolveData = await fetchJson<{ did: string }>(
+          `https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(handle)}`,
+          { signal },
+        );
+        did = resolveData.did;
+        console.log(`Resolved handle ${handle} to DID: ${did}`);
+      }
       // Published as state as well as used locally: it is what the index-side
       // effect above waits on, and it is available here long before the crawl
       // has finished paging, so the two requests overlap.
       setDid(did);
 
-      // Step 2: Get PDS endpoint from PLC directory
-      console.log(`Getting PDS endpoint for DID ${did}...`);
-      const plcResponse = await fetch(`https://plc.directory/${did}/data`, { signal });
-
-      if (!plcResponse.ok) {
-        throw new Error(`Failed to get PDS endpoint: ${plcResponse.statusText}`);
-      }
-
-      const plcData = await plcResponse.json();
-      console.log('PLC directory data:', plcData);
-
-      // Find the PDS service
-      const pdsService = plcData.services?.atproto_pds;
-
-      if (!pdsService?.endpoint) {
-        throw new Error('No PDS service endpoint found');
-      }
-
-      // Extract the hostname from the PDS endpoint
-      const serviceUrl = new URL(pdsService.endpoint);
-      const servicePds = serviceUrl.hostname;
-      const serviceEndpoint = `https://${servicePds}`;
-      console.log(`Using PDS endpoint: ${serviceEndpoint}`);
+      // Step 2: Get PDS endpoint.
+      //
+      // Through our own origin rather than straight to plc.directory, which is
+      // where this used to go. plc.directory serves did:plc only, so every
+      // self-hosted did:web account threw here and lost the crawl, the roll-up,
+      // the chart and the emoji stats along with it — all four live inside this
+      // one try block. `/api/bluesky/pds` reads the standard DID document for
+      // either method and applies the outbound address rules that a
+      // caller-supplied `did:web:` host needs.
+      const { endpoint: serviceEndpoint } = await fetchJson<{ endpoint: string }>(
+        `/api/bluesky/pds?did=${encodeURIComponent(did)}`,
+        { signal },
+      );
 
       // Step 3: Fetch records from PDS
       const userEntries: FlushEntry[] = [];
@@ -1390,10 +1081,20 @@ export default function ProfilePage() {
     }
   };
 
-  // Check if the current user owns this profile
+  /**
+   * Whether the viewer is looking at their own profile.
+   *
+   * Against `did`, which this page resolves itself, rather than against
+   * `profileData.did`, which arrives from the Bluesky AppView. The two agree
+   * whenever both are present, but only one of them is ours: an AppView that is
+   * slow or down leaves `profileData` null, and keying ownership off it meant
+   * the edit and delete controls disappeared from your own flushes because a
+   * third party had not answered yet. `did` is set the moment the handle
+   * resolves, long before the crawl finishes.
+   */
   const isOwnProfile = () => {
-    if (!session || !profileData) return false;
-    return session.sub === profileData.did;
+    if (!session || !did) return false;
+    return session.sub === did;
   };
 
   // The handle from the URL is known before the profile request resolves, so
@@ -1426,27 +1127,11 @@ export default function ProfilePage() {
   const showFeedSkeletons = loading && entries.length === 0;
 
   // Queue anything on screen we have not asked the two batch routes about yet.
+  // Every row here is confirmed — this page reads a repo rather than writing to
+  // it — so none of them carry the feed's `pending` flag.
   useEffect(() => {
-    const fresh: string[] = [];
-    for (const entry of visibleEntries) {
-      if (askedFor.current.has(entry.uri)) continue;
-      const parsed = parseAtUri(entry.uri);
-      if (!parsed || parsed.collection !== FLUSHING_NSID) continue;
-      askedFor.current.add(entry.uri);
-      fresh.push(entry.uri);
-    }
-    askQueue.current.push(...fresh);
-
-    // Armed from the queue's length rather than from `fresh`, so a run that
-    // adds nothing new still re-arms a timer that was cancelled out from under
-    // it. Strict Mode does exactly that on mount — it tears the controller
-    // effect down and builds it again, and its cleanup clears this timer — and
-    // without the re-arm the first page's counts would never be asked for in
-    // development.
-    if (askQueue.current.length > 0 && askTimer.current === null) {
-      askTimer.current = setTimeout(drainAskQueue, BATCH_DELAY_MS);
-    }
-  }, [visibleEntries, drainAskQueue]);
+    queueRows(visibleEntries.map((entry) => ({ entry })));
+  }, [visibleEntries, queueRows]);
 
   /**
    * The permalink route resolves its `<handle>` segment through

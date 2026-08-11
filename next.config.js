@@ -15,9 +15,23 @@ const nextConfig = {
 
   output: 'standalone',
 
-  // The sign-in page moved to /login. Permanent, because the old path was
-  // linked from the app itself and may be bookmarked; the OAuth callback is
-  // unaffected and stays at /auth/callback.
+  // `console.log` is a development tool here and reads like one — the profile
+  // page narrates its whole crawl, and api-client announces every write. None
+  // of it is secret, but it buries the `console.error` calls that are meant to
+  // be found, so the noise is stripped from production builds and the two
+  // levels that report a real problem are kept.
+  compiler: {
+    removeConsole: { exclude: ['error', 'warn'] },
+  },
+
+  // The sign-in page moved to /login. Permanent, because the old path may be
+  // bookmarked; the OAuth callback is unaffected and stays at /auth/callback.
+  //
+  // Nothing in the app points here any more. Seven links in the engagement
+  // layer did — every "Sign in to react" and "Sign in to reply" — so the app
+  // was sending its own users through a redirect to reach its own page, and
+  // this shim was load-bearing rather than the compatibility measure it reads
+  // as. It can go once the bookmarks have aged out.
   async redirects() {
     return [{ source: '/auth/login', destination: '/login', permanent: true }];
   },
