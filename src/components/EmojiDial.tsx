@@ -153,6 +153,7 @@ export default function EmojiDial({
   const stopRef = useRef<HTMLDivElement>(null);
   const liveRef = useRef<HTMLSpanElement>(null);
   const pipRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const notchRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   /**
@@ -463,15 +464,61 @@ export default function EmojiDial({
    */
   const selected = Math.max(0, emojis.indexOf(value));
 
+  /**
+   * Pick an emoji outright, from the button list rather than by spinning.
+   *
+   * Only `onChange` is needed to move the dial: the effect above watches
+   * `value` and snaps the disc to it, so the visual follows the same path it
+   * would have taken from a drag. `onCommit` fires too where the caller has
+   * one, because a dial that aims and then waits for a second press has no
+   * second press here — the button IS the press.
+   */
+  const pick = (emoji: string) => {
+    if (disabled) return;
+    onChangeRef.current(emoji);
+    onCommitRef.current?.(emoji);
+  };
+
+  const optionKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const move = (to: number) => {
+      event.preventDefault();
+      const next = ((to % n) + n) % n;
+      optionRefs.current[next]?.focus();
+      pick(emojis[next]);
+    };
+    switch (event.key) {
+      case 'ArrowRight':
+      case 'ArrowDown':
+        return move(index + 1);
+      case 'ArrowLeft':
+      case 'ArrowUp':
+        return move(index - 1);
+      case 'Home':
+        return move(0);
+      case 'End':
+        return move(n - 1);
+      default:
+    }
+  };
+
   return (
     <div className={styles.dial}>
+      {/*
+        The dial, for anyone who can see it and turn it.
+
+        aria-hidden with no tab stop, because the list below is the same choice
+        offered properly. This used to be the only control at phone widths: its
+        options are divs with no id, no click handler and `pointer-events: none`,
+        so a VoiceOver or TalkBack double-tap changed nothing and the emoji could
+        not be picked at all without sight. Two controls in the tree for one
+        choice is worse than one, so this half is now decoration and the buttons
+        carry the semantics.
+      */}
       <div
         ref={trackRef}
         id={listId}
-        role="listbox"
-        aria-label={label}
-        aria-disabled={disabled || undefined}
-        tabIndex={disabled ? -1 : 0}
+        aria-hidden="true"
+        tabIndex={-1}
         className={styles.track}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -495,9 +542,6 @@ export default function EmojiDial({
         {emojis.map((emoji, i) => (
           <div
             key={emoji}
-            role="option"
-            aria-selected={i === selected}
-            aria-label={labels[emoji] ?? emoji}
             className={`${styles.pip} ${emoji === activeEmoji ? styles.pipActive : ''}`}
             ref={(el) => {
               pipRefs.current[i] = el;
@@ -505,6 +549,42 @@ export default function EmojiDial({
           >
             {emoji}
           </div>
+        ))}
+      </div>
+
+      {/*
+        The same choice as a plain list of buttons.
+
+        Off-canvas until something inside it takes focus, at which point it
+        becomes an ordinary grid — so a screen reader can reach and press any
+        emoji, and a keyboard lands on a control it can see rather than driving
+        a dial it cannot. Roving tabindex, as the composers' own grids use, so
+        the group is one tab stop and the arrows move within it.
+      */}
+      <div
+        className={styles.options}
+        role="listbox"
+        aria-label={label}
+        aria-disabled={disabled || undefined}
+      >
+        {emojis.map((emoji, i) => (
+          <button
+            key={`option-${emoji}`}
+            ref={(el) => {
+              optionRefs.current[i] = el;
+            }}
+            type="button"
+            role="option"
+            aria-selected={i === selected}
+            aria-label={labels[emoji] ?? emoji}
+            tabIndex={i === selected ? 0 : -1}
+            disabled={disabled}
+            className={styles.option}
+            onClick={() => pick(emoji)}
+            onKeyDown={(event) => optionKeyDown(event, i)}
+          >
+            <span aria-hidden="true">{emoji}</span>
+          </button>
         ))}
       </div>
 
