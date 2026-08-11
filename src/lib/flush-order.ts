@@ -91,3 +91,32 @@ export function insertByRecency(
   if (index === -1) return [...list, entry];
   return [...list.slice(0, index), entry, ...list.slice(index)];
 }
+
+/**
+ * Fold a freshly-fetched page into a list the reader has already paged through.
+ *
+ * Union by uri, placed by the same rule a live arrival gets. This is the
+ * reconnect catch-up: the socket carries no cursor, so a tab that was hidden
+ * comes back with a hole only HTTP can fill — but the refetch returns page one,
+ * and installing that as the list threw away every page below it. A hundred
+ * rows became twenty under the reader's thumb.
+ *
+ * Deliberately a loop rather than `incoming.reduce(insertByRecency, current)`:
+ * reduce passes the index as the third argument, `insertByRecency` reads its
+ * third argument as `nowMs`, and every row after the first would then be placed
+ * against a clock reading a few milliseconds after the epoch. It typechecks,
+ * which is what makes it worth a named function and a test.
+ */
+export function mergeByRecency(
+  current: readonly FlushEntry[],
+  incoming: readonly FlushEntry[],
+  nowMs: number = Date.now(),
+): FlushEntry[] {
+  const held = new Set(current.map((entry) => entry.uri));
+  const fresh = incoming.filter((entry) => !held.has(entry.uri));
+  if (fresh.length === 0) return current as FlushEntry[];
+
+  let next = current as FlushEntry[];
+  for (const entry of fresh) next = insertByRecency(next, entry, nowMs);
+  return next;
+}

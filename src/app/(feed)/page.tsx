@@ -34,7 +34,7 @@ import { secondStickerPlacementFor, stickerPlacementFor } from '@/lib/sticker-pl
 import { useDonors } from '@/lib/useDonors';
 import { REACTION_EMOJI_LABELS, toReactionEmoji } from '@/lib/reaction-emoji';
 import { parseAtUri, type FlushEntry } from '@/lib/types/flush';
-import { insertByRecency } from '@/lib/flush-order';
+import { insertByRecency, mergeByRecency } from '@/lib/flush-order';
 import { depthOf, insertReply, safeCount } from '@/lib/flush-interactions';
 import { useFlushInteractions } from '@/lib/useFlushInteractions';
 import type { HydratedReaction, HydratedReply, StrongRef } from '@/lib/types/interactions';
@@ -574,7 +574,7 @@ export default function Home() {
   useEffect(() => {
     if (streamStatus === 'live') {
       if (wasLive.current) return;
-      if (hasConnected.current) fetchLatestEntries(true);
+      if (hasConnected.current) fetchLatestEntries(true, 'merge');
       hasConnected.current = true;
       wasLive.current = true;
     } else {
@@ -1087,8 +1087,21 @@ export default function Home() {
     setHasFlushed(true);
   };
 
-  // Fetch the newest page of the feed.
-  const fetchLatestEntries = async (forceRefresh = false) => {
+  /**
+   * Fetch the newest page of the feed.
+   *
+   * `mode` is what the two callers disagree about, and getting it wrong cost a
+   * reader their place. 'replace' is right for the Refresh button: somebody
+   * asked for a fresh view and the walk starts again. 'merge' is right for the
+   * reconnect catch-up, which nobody asked for — the socket drops whenever the
+   * tab is hidden, so backgrounding the app and coming back ran a refetch that
+   * replaced a hundred loaded rows with the newest twenty, under the reader's
+   * thumb, and threw away the cursor that would have let them go on.
+   */
+  const fetchLatestEntries = async (
+    forceRefresh = false,
+    mode: 'replace' | 'merge' = 'replace',
+  ) => {
     // First paint is the only time the list is allowed to disappear, because
     // there is nothing there to disappear.
     const isFirstLoad = entries.length === 0;
@@ -1118,9 +1131,11 @@ export default function Home() {
       });
       const received = data.entries ?? [];
       const receivedUris = new Set(received.map((entry) => entry.uri));
-      // A fresh first page resets the walk; anything already loaded below it is
-      // replaced by `setEntries(received)` a few lines down.
-      setNextCursor(data.nextCursor ?? null);
+      // A fresh first page resets the walk. A merge must not: the cursor it
+      // would install points just below the newest twenty rows, and everything
+      // between there and where the reader had already paged to would be
+      // handed out a second time by "load older".
+      if (mode === 'replace') setNextCursor(data.nextCursor ?? null);
 
       // Highlight rows that are new to this tab, but never one of our own
       // optimistic rows: it is already on screen and animating it in again
@@ -1138,7 +1153,17 @@ export default function Home() {
         }
       }
 
-      setEntries(received);
+      if (mode === 'replace') {
+        setEntries(received);
+      } else {
+        // Union by uri, keeping whatever the reader had below. `insertByRecency`
+        // is the same placement the live socket uses, so a backdated record
+        // lands where it belongs rather than at the top.
+        // Union by uri, keeping whatever the reader had below, each row placed
+        // by the same rule the live socket uses so a backdated record lands
+        // where it belongs rather than at the top.
+        setEntries((current) => mergeByRecency(current, received));
+      }
       // Anything the server now knows about is no longer pending.
       setPendingEntries((current) =>
         current.filter((entry) => !receivedUris.has(entry.uri)),
