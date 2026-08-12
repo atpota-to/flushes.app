@@ -252,17 +252,20 @@
   padding: var(--space-2);
 }
 
-/* Nothing to draw until the group is open — the buttons are only ever seen in
-   the :focus-within state above. */
-.option {
-  display: none;
-}
+/* The buttons are hidden by the clipped 1px box above and by nothing else.
 
-.options:focus-within .option {
+   `display: none` was here, and it made the whole control unreachable: a
+   display:none element cannot be focused, so `:focus-within` could never fire
+   and the group could never open — and it is dropped from the accessibility
+   tree outright, which is precisely what this list exists to be in. The
+   container's clip already hides them from sight while leaving them focusable
+   and announced. */
+.option {
   display: grid;
   place-items: center;
   min-height: 44px;
   padding: 0;
+  border: 0;
   border-radius: var(--r-md);
   background-color: var(--panel);
   background-image: var(--cap-well);
