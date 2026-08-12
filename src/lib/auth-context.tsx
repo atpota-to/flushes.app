@@ -9,7 +9,11 @@ interface AuthContextType {
   session: OAuthSession | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  signIn: (handle: string) => Promise<void>;
+  /**
+   * Start a sign-in. `returnTo` is a same-origin path to land on afterwards;
+   * omitted, the callback goes to the feed.
+   */
+  signIn: (handle: string, returnTo?: string) => Promise<void>;
   /**
    * Ask the user's own server to widen this session's grant, and come back.
    *
@@ -194,13 +198,17 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   // `identifier` rather than `handle`: the state above owns that name now, and
   // what is passed here can also be a DID or a PDS URL.
-  const handleSignIn = async (identifier: string) => {
+  const handleSignIn = async (identifier: string, returnTo?: string) => {
     if (!isClient) {
       throw new Error('Sign in can only be called on the client side');
     }
 
     const { signIn } = await import('./oauth/client');
-    await signIn(identifier);
+    // Passed through as the OAuth request's app state, and read back out at
+    // the top of this file — where it is also validated, because it ends up in
+    // router.replace(). The sign-in page takes it off its own `next` query
+    // param, which the prompts in the engagement layer put there.
+    await signIn(identifier, returnTo ? { returnTo } : undefined);
     // signIn resolves by navigating away, so nothing after this runs.
   };
 

@@ -3,9 +3,10 @@
  *
  * Inherited by every route that does not draw its own — the home feed, About,
  * Stats, Donate, Login — which between them are most of the links anyone shares.
- * Until now they all unfurled `public/og-image.jpg`, a flat-white slab-serif
- * card that predates the redesign and carried a tagline the site had stopped
- * using.
+ * They used to unfurl `public/og-image.jpg`, a flat-white slab-serif card that
+ * predated the redesign and carried a tagline the site had stopped using. That
+ * file is gone now, along with four other pieces of unreferenced art; this is
+ * the only reason its name is still written down anywhere.
  *
  * It is the masthead: the lockup, the tagline, the line under it, and the stance
  * chip beside the fundraiser's short ask — what the home page opens with, in the

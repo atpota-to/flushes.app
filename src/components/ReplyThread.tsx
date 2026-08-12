@@ -17,6 +17,7 @@ import { SCOPE_UPGRADE_REQUIRED } from '@/lib/scope-error';
 import { MAX_REPLY_BYTES, MAX_REPLY_GRAPHEMES, countGraphemes } from '@/lib/reply-limits';
 import { formatRelativeTime } from '@/lib/time-utils';
 import type { HydratedReply, StrongRef } from '@/lib/types/interactions';
+import { useSignInHref } from '@/lib/useSignInHref';
 import { Skeleton } from './Skeleton';
 import styles from './ReplyThread.module.css';
 
@@ -173,6 +174,8 @@ export default function ReplyThread({
   viewerDid = null,
   error = null,
 }: ReplyThreadProps) {
+  // Sign-in prompts come back to the page they were pressed on.
+  const signInHref = useSignInHref();
   const baseId = useId();
   const headingId = `${baseId}-heading`;
   const textareaId = `${baseId}-textarea`;
@@ -488,7 +491,7 @@ export default function ReplyThread({
                     </button>
                   ) : (
                     <Link
-                      href="/login"
+                      href={signInHref}
                       className={styles.action}
                       aria-label={`Sign in to reply to ${name}`}
                     >
@@ -637,7 +640,7 @@ export default function ReplyThread({
         </form>
       ) : (
         <p className={styles.signedOut}>
-          <Link href="/login" className={styles.signInLink}>
+          <Link href={signInHref} className={styles.signInLink}>
             Sign in
           </Link>{' '}
           to join the thread. Replies live in your own Atmosphere account, so they are
@@ -656,7 +659,7 @@ export default function ReplyThread({
               predates them, so your server is refusing to store one until you authorise again.
               Nothing you have posted is affected.
             </p>
-            <Link href="/login" className={styles.noticeLink}>
+            <Link href={signInHref} className={styles.noticeLink}>
               Sign in again
             </Link>
           </div>

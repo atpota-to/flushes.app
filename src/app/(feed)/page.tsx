@@ -34,7 +34,7 @@ import { secondStickerPlacementFor, stickerPlacementFor } from '@/lib/sticker-pl
 import { useDonors } from '@/lib/useDonors';
 import { REACTION_EMOJI_LABELS, toReactionEmoji } from '@/lib/reaction-emoji';
 import { parseAtUri, type FlushEntry } from '@/lib/types/flush';
-import { insertByRecency } from '@/lib/flush-order';
+import { insertByRecency, mergeByRecency } from '@/lib/flush-order';
 import { depthOf, insertReply, safeCount } from '@/lib/flush-interactions';
 import { useFlushInteractions } from '@/lib/useFlushInteractions';
 import type { HydratedReaction, HydratedReply, StrongRef } from '@/lib/types/interactions';
@@ -558,7 +558,6 @@ export default function Home() {
   const {
     editingFlush,
     setEditingFlush,
-    actionError,
     actionSuccess,
     handleUpdate: handleUpdateFlush,
     handleDelete: handleDeleteFlush,
@@ -575,7 +574,7 @@ export default function Home() {
   useEffect(() => {
     if (streamStatus === 'live') {
       if (wasLive.current) return;
-      if (hasConnected.current) fetchLatestEntries(true);
+      if (hasConnected.current) fetchLatestEntries(true, 'merge');
       hasConnected.current = true;
       wasLive.current = true;
     } else {
@@ -1088,8 +1087,21 @@ export default function Home() {
     setHasFlushed(true);
   };
 
-  // Fetch the newest page of the feed.
-  const fetchLatestEntries = async (forceRefresh = false) => {
+  /**
+   * Fetch the newest page of the feed.
+   *
+   * `mode` is what the two callers disagree about, and getting it wrong cost a
+   * reader their place. 'replace' is right for the Refresh button: somebody
+   * asked for a fresh view and the walk starts again. 'merge' is right for the
+   * reconnect catch-up, which nobody asked for — the socket drops whenever the
+   * tab is hidden, so backgrounding the app and coming back ran a refetch that
+   * replaced a hundred loaded rows with the newest twenty, under the reader's
+   * thumb, and threw away the cursor that would have let them go on.
+   */
+  const fetchLatestEntries = async (
+    forceRefresh = false,
+    mode: 'replace' | 'merge' = 'replace',
+  ) => {
     // First paint is the only time the list is allowed to disappear, because
     // there is nothing there to disappear.
     const isFirstLoad = entries.length === 0;
@@ -1119,9 +1131,11 @@ export default function Home() {
       });
       const received = data.entries ?? [];
       const receivedUris = new Set(received.map((entry) => entry.uri));
-      // A fresh first page resets the walk; anything already loaded below it is
-      // replaced by `setEntries(received)` a few lines down.
-      setNextCursor(data.nextCursor ?? null);
+      // A fresh first page resets the walk. A merge must not: the cursor it
+      // would install points just below the newest twenty rows, and everything
+      // between there and where the reader had already paged to would be
+      // handed out a second time by "load older".
+      if (mode === 'replace') setNextCursor(data.nextCursor ?? null);
 
       // Highlight rows that are new to this tab, but never one of our own
       // optimistic rows: it is already on screen and animating it in again
@@ -1139,7 +1153,17 @@ export default function Home() {
         }
       }
 
-      setEntries(received);
+      if (mode === 'replace') {
+        setEntries(received);
+      } else {
+        // Union by uri, keeping whatever the reader had below. `insertByRecency`
+        // is the same placement the live socket uses, so a backdated record
+        // lands where it belongs rather than at the top.
+        // Union by uri, keeping whatever the reader had below, each row placed
+        // by the same rule the live socket uses so a backdated record lands
+        // where it belongs rather than at the top.
+        setEntries((current) => mergeByRecency(current, received));
+      }
       // Anything the server now knows about is no longer pending.
       setPendingEntries((current) =>
         current.filter((entry) => !receivedUris.has(entry.uri)),
@@ -1237,11 +1261,14 @@ export default function Home() {
 
   return (
     <div className={styles.container}>
-      {/* Live regions are rendered unconditionally: a region created at the same
-          moment as its first message is usually not announced. */}
-      <div role="alert">
-        {actionError && <div className={styles.error}>{actionError}</div>}
-      </div>
+      {/* Rendered unconditionally: a live region created at the same moment as
+          its first message is usually not announced.
+
+          Success only. A failed edit or delete is reported by the sheet that
+          asked for it, which stays open and keeps the text — a banner up here
+          would be a second copy of the same message, on a part of the page the
+          person is not looking at, and it would still be there after the sheet
+          finally closed. */}
       <div aria-live="polite">
         {actionSuccess && <div className={styles.success}>{actionSuccess}</div>}
       </div>
@@ -1388,8 +1415,15 @@ export default function Home() {
             </div>
             {/* The Refresh button is gone: flushes arrive on their own now. It
                 stays available as a fallback while the socket is down, because a
-                feed with no way to update is worse than a button. */}
-            {streamStatus === 'live' ? (
+                feed with no way to update is worse than a button.
+
+                Also whenever the last fetch failed, and that is the case this
+                used to miss. The socket and the HTTP page are independent: a
+                500 from /api/bluesky/feed-simple with a healthy socket printed
+                "Failed to fetch feed" with the Live pill sitting exactly where
+                the retry would have been, so the only way out was a browser
+                reload. */}
+            {streamStatus === 'live' && !error ? (
               <p className={styles.liveIndicator}>
                 <span className={styles.liveDot} aria-hidden="true" />
                 Live
@@ -1775,6 +1809,12 @@ export default function Home() {
                   </button>
                   )}
                 </>
+              ) : error ? (
+                /* Nothing to say here: the failure is already reported above,
+                   with the Refresh button beside it. Saying the bowl is empty
+                   as well claims we looked and found nothing, when what
+                   happened is that we could not look. */
+                null
               ) : (
                 <div className={styles.emptyState}>
                   <p>The bowl is empty. Nobody has flushed recently.</p>

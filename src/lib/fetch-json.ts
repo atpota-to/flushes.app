@@ -52,10 +52,27 @@ export async function fetchJson<T = unknown>(
     // Prefer a message the API supplied; fall back to the status line. Never
     // surface a raw upstream body, which is how PostgREST error text used to
     // reach the browser.
+    //
+    // `message` before `error`, and the order matters because the two fields
+    // are different kinds of thing. An XRPC failure carries both: `error` is a
+    // machine code (`InvalidRequest`), `message` is the sentence for a person
+    // ("Unable to resolve handle"). Reading `error` first put the code on
+    // screen — a mistyped handle rendered the literal word "InvalidRequest"
+    // under a profile header. This app's own routes have no `message` and put
+    // their sentence in `error`, so they still land on the second branch.
     let message = `Request failed with status ${response.status}`;
     try {
       const body = await response.json();
-      if (body && typeof body.error === 'string') message = body.error;
+      const supplied =
+        body && typeof body.message === 'string' && body.message
+          ? body.message
+          : body && typeof body.error === 'string'
+            ? body.error
+            : null;
+      // Bounded, because "a message the API supplied" is only trustworthy as
+      // far as it is short. An upstream that returns a page of text is the
+      // case the note above is about.
+      if (supplied && supplied.length <= 200) message = supplied;
     } catch {
       // non-JSON error body; the status message stands
     }
