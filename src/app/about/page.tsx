@@ -1,9 +1,31 @@
+import type { Metadata } from 'next';
+import { siteOrigin } from '@/lib/site-url';
 import styles from './about.module.css';
 import Link from 'next/link';
 import DonorThanks from '@/components/DonorThanks';
 import FlushTicker from '@/components/FlushTicker';
 import { DONOR_WALL_HEADING, DONOR_WALL_LEAD } from '@/lib/donors';
 import { ORG_NAME, STATEMENT_LEAD, STATEMENT_WHY } from '@/lib/fundraiser';
+
+const TITLE = 'About · Flushes';
+const DESCRIPTION =
+  'What Flushes is, why every record lives in your own Atmosphere account rather than in a database this site owns, and who it raises money for.';
+
+/*
+ * Its own metadata, because without any this page inherited the root layout's
+ * title, description AND `og:url` — so pasting the address into Bluesky or
+ * Slack unfurled as a link to the home page.
+ */
+export const metadata: Metadata = {
+  title: TITLE,
+  description: DESCRIPTION,
+  openGraph: {
+    title: TITLE,
+    description: DESCRIPTION,
+    siteName: 'Flushes',
+    url: `${siteOrigin()}/about`,
+  },
+};
 
 export default function AboutPage() {
   return (
