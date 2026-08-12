@@ -152,17 +152,14 @@ export async function GET(request: NextRequest) {
       if (typeof row.text !== 'string') continue;
       const text = moderateText(row.text);
       if (text === null) continue;
-      entries.push({
-        ...toFlushEntry(row),
-        // A handle the consumer could not resolve renders as a truncated DID
-        // rather than the word "unknown".
-        authorHandle:
-          row.handle ||
-          (row.did.startsWith('did:plc:')
-            ? `${row.did.substring(8, 16)}...`
-            : `${row.did.substring(0, 8)}...`),
-        text,
-      });
+      // Removed: an override that replaced an unresolved handle with a
+      // truncated DID like `e5cd12ab...`. It was meant as a display label, but
+      // it travelled in the handle field, so the client linked it — `@e5cd12ab
+      // ...` pointed at a profile page that 404s, and the row's timestamp
+      // pointed at a permalink `normaliseIdentifier` rejects. `toFlushEntry`
+      // now leaves the field null and the client abbreviates the DID at render
+      // time, where it cannot be mistaken for something to put in a URL.
+      entries.push({ ...toFlushEntry(row), text });
     }
 
     return NextResponse.json(

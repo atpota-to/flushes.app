@@ -17,6 +17,8 @@
  */
 
 import type { ReactElement } from 'react';
+import { flushBody } from '@/lib/flush-text';
+import { formatFlushDate } from '@/lib/time-utils';
 import {
   genericOgCard,
   getFlushForOg,
@@ -67,8 +69,11 @@ export default async function FlushOgImage({
 }
 
 function flushCard(flush: OgFlush): ReactElement {
-  const text = truncateOgText(flush.text, MAX_TEXT_CODE_POINTS);
-  const date = formatCardDate(flush.createdAt);
+  // Through the same formatter the page and the feed use, so the card a
+  // reader sees on X says what the page they land on says. The `.is` rule
+  // matters most here: the card is the surface that gets quoted.
+  const text = truncateOgText(flushBody(flush.text, flush.handle), MAX_TEXT_CODE_POINTS);
+  const date = formatFlushDate(flush.createdAt);
 
   return (
     <div style={OG_STYLES.page}>
@@ -240,24 +245,3 @@ function textFontSize(text: string): number {
   return 60;
 }
 
-/**
- * The date, pinned to en-US and UTC.
- *
- * Pinned because the alternative is a card whose wording depends on the locale
- * and timezone of whichever machine happened to render it, so the same
- * permalink unfurls differently in two regions for no reason a reader could
- * work out.
- */
-function formatCardDate(createdAt: string | null): string | null {
-  if (!createdAt) return null;
-
-  const date = new Date(createdAt);
-  if (Number.isNaN(date.getTime())) return null;
-
-  return new Intl.DateTimeFormat('en-US', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(date);
-}

@@ -13,6 +13,7 @@ import { AtSign, LogIn } from 'lucide-react';
 import styles from './page.module.css';
 import { useAuth } from '@/lib/auth-context';
 import { sanitizeText, postingRejection } from '@/lib/content-filter';
+import { authorName, flushBody, linkableHandle, truncateFlushText } from '@/lib/flush-text';
 import { formatRelativeTime } from '@/lib/time-utils';
 import DonationRow from '@/components/DonationRow';
 import EditFlushModal from '@/components/EditFlushModal';
@@ -67,27 +68,6 @@ const DRIP_THROTTLE_MS = 700;
  */
 const DRAWER_CLOSE_MS = 520;
 
-/** Anything off the wire can be absent, negative or NaN; a count cannot. */
-
-/** Anything off the wire can be absent, negative or NaN; a depth cannot. */
-
-
-/**
- * The author's handle when there is one worth printing, or null.
- *
- * Two kinds of row arrive without one. The firehose worker denormalises
- * `handle` onto the indexed row and writes 'unknown' when it could not resolve
- * one, and `toFlushEntry` passes that through. A flush this tab has just
- * written falls back to the author's DID when the viewer's own handle has not
- * resolved yet — see `handlePost`. Neither is a name, and neither is a profile
- * address, so both are treated as absent.
- */
-function printableHandle(entry: FlushEntry): string | null {
-  const handle = entry.authorHandle;
-  if (!handle || handle === 'unknown' || handle.startsWith('did:')) return null;
-  return handle;
-}
-
 /**
  * The drawer trigger's accessible name.
  *
@@ -107,7 +87,7 @@ function engagementLabel(
   /** The viewer's own reaction on this row, if they have one. */
   mine: string | null = null,
 ): string {
-  const handle = printableHandle(entry);
+  const handle = linkableHandle(entry.authorHandle);
   const whose = handle ? `@${handle}’s flush` : 'this flush';
 
   const parts: string[] = [];
@@ -144,34 +124,20 @@ function engagementLabel(
 function permalinkFor(entry: FlushEntry): string | null {
   const parsed = parseAtUri(entry.uri);
   if (!parsed || parsed.collection !== FLUSHING_NSID) return null;
-  const handle = printableHandle(entry);
+  const handle = linkableHandle(entry.authorHandle);
   if (!handle) return null;
   return `/flush/${encodeURIComponent(handle)}/${encodeURIComponent(parsed.rkey)}`;
 }
 
 /**
- * What a feed row actually prints for a flush.
+ * What a feed row actually prints for a flush: one line, ellipsed.
  *
- * Lifted verbatim out of the JSX, where it was a four-deep nested ternary. The
- * ".is" branch exists because "@dame.is is flushing" reads as a stutter, so the
- * leading "is " is dropped for handles that already end in it.
+ * The body and the truncation both moved to `flush-text.ts`; the profile had a
+ * character-for-character copy of what used to be here, and the permalink had
+ * neither half.
  */
 function displayText(entry: FlushEntry): string {
-  const handleEndsWithIs = Boolean(printableHandle(entry)?.endsWith('.is'));
-
-  if (!entry.text) {
-    return handleEndsWithIs ? 'flushing' : 'is flushing';
-  }
-
-  if (handleEndsWithIs && sanitizeText(entry.text).toLowerCase().startsWith('is ')) {
-    return entry.text.length > 63
-      ? `${sanitizeText(entry.text.substring(3, 63))}...`
-      : sanitizeText(entry.text.substring(3));
-  }
-
-  return entry.text.length > 60
-    ? `${sanitizeText(entry.text.substring(0, 60))}...`
-    : sanitizeText(entry.text);
+  return truncateFlushText(flushBody(entry.text, entry.authorHandle));
 }
 
 /** "4 minutes" / "1 minute" / "less than a minute", for the rate-limit copy. */
@@ -1044,19 +1010,20 @@ export default function Home() {
     // createPost hands back the created record's uri and cid, and the handle is
     // the one the auth context resolved for this session — so the row carries
     // everything a feed row needs, is drawn like every other row, and is
-    // indistinguishable from the indexed copy that replaces it. The two
-    // fallbacks are for a lookup that has not landed: a handle off an earlier
-    // flush of the viewer's own, then the bare DID, which reads as "You" rather
-    // than being printed. See `printableHandle`.
+    // indistinguishable from the indexed copy that replaces it.
+    //
+    // The fallback is for a lookup that has not landed: a handle off an earlier
+    // flush of the viewer's own, then null. It used to fall back to the bare
+    // DID, which `linkableHandle` rejected anyway — so null says the same thing
+    // without putting a DID in a field named handle. The row prints "You"
+    // either way, because this tab knows whose flush it is.
     const optimistic: FlushEntry = {
       id: result.data.uri,
       uri: result.data.uri,
       cid: result.data.cid,
       authorDid: session.sub,
       authorHandle:
-        viewerHandle ??
-        entries.find((entry) => entry.authorDid === session.sub)?.authorHandle ??
-        session.sub,
+        viewerHandle ?? entries.find((entry) => entry.authorDid === session.sub)?.authorHandle ?? null,
       text: formattedText,
       emoji,
       createdAt,
@@ -1485,9 +1452,17 @@ export default function Home() {
 
                     // All of this is a lookup in a map the batch effects above
                     // filled. Nothing here fetches.
-                    const relative = formatRelativeTime(entry.createdAt);
+                    // `sortAt` where the index has one, which is what this
+                    // list is ordered by. `createdAt` is client-declared
+                    // and a backdated record within the ingest clamp sat at
+                    // the top of the feed dated years ago; the replies and
+                    // reactions routes already report `sort_at` for the same
+                    // reason. Falls back for rows this tab made moments ago,
+                    // which have no index row and so no `sortAt`.
+                    const shownAt = entry.sortAt ?? entry.createdAt;
+                    const relative = formatRelativeTime(shownAt);
                     const permalink = permalinkFor(entry);
-                    const handle = printableHandle(entry);
+                    const handle = linkableHandle(entry.authorHandle);
                     // null is "not counted yet", which is what the drawer's
                     // ReactionBar renders a placeholder for, and what keeps the
                     // at-rest line below silent rather than printing a nought
@@ -1673,19 +1648,19 @@ export default function Home() {
                                   @{handle}
                                 </Link>
                               ) : (
-                                // Nothing nameable: either the worker could not
-                                // resolve this author and wrote 'unknown', or
-                                // the viewer's own handle has not landed yet on
-                                // a flush they wrote a second ago. Their own row
-                                // says "You", which is true and is a name;
-                                // anyone else's prints what the row carries.
-                                // Not a link either way — /profile/unknown is
-                                // the same guaranteed 404 that keeps these rows
-                                // off a permalink, see `permalinkFor`.
+                                // No handle to link: either the worker could
+                                // not resolve this author, or the viewer's own
+                                // has not landed yet on a flush they wrote a
+                                // second ago. Their own row says "You", which
+                                // is true and is a name; anyone else's gets the
+                                // shortened DID, which at least tells two
+                                // strangers apart. Not a link either way — the
+                                // same reason these rows have no permalink, see
+                                // `permalinkFor`.
                                 <span className={styles.authorSelf}>
                                   {isOwnFlush(entry.authorDid)
                                     ? 'You'
-                                    : `@${entry.authorHandle || 'unknown'}`}
+                                    : authorName(entry.authorHandle, entry.authorDid)}
                                 </span>
                               )}
                               <span className={styles.text}>{displayText(entry)}</span>
@@ -1711,10 +1686,18 @@ export default function Home() {
                                     className={styles.timestampLink}
                                     aria-label={`Open this flush, posted ${relative}`}
                                   >
-                                    <time dateTime={entry.createdAt}>{relative}</time>
+                                    <time dateTime={shownAt}>{relative}</time>
                                   </Link>
                                 ) : (
-                                  <span className={styles.timestamp}>{relative}</span>
+                                  // Still a <time>. Only the link is conditional:
+                                  // a row whose author has no resolvable handle
+                                  // has no permalink, and it used to lose its
+                                  // machine-readable timestamp along with it —
+                                  // so "4m ago" was the whole of what anything
+                                  // but a human eye could read off it.
+                                  <time className={styles.timestamp} dateTime={shownAt}>
+                                    {relative}
+                                  </time>
                                 )}
                                 {/* What the row says about itself at rest, and
                                     nothing at all when there is nothing to say.
@@ -1852,11 +1835,13 @@ export default function Home() {
           sheetEntry
             ? {
                 emoji: sheetEntry.emoji,
-                author: isOwnFlush(sheetEntry.authorDid) ? 'You' : sheetEntry.authorHandle,
+                author: isOwnFlush(sheetEntry.authorDid)
+                  ? 'You'
+                  : authorName(sheetEntry.authorHandle, sheetEntry.authorDid),
                 text: displayText(sheetEntry),
                 timestamp: (
-                  <time dateTime={sheetEntry.createdAt}>
-                    {formatRelativeTime(sheetEntry.createdAt)}
+                  <time dateTime={sheetEntry.sortAt ?? sheetEntry.createdAt}>
+                    {formatRelativeTime(sheetEntry.sortAt ?? sheetEntry.createdAt)}
                   </time>
                 ),
               }
