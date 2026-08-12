@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { AtSign, LogIn } from 'lucide-react';
 import styles from './page.module.css';
 import { useAuth } from '@/lib/auth-context';
-import { sanitizeText, violatesPostingRules } from '@/lib/content-filter';
+import { sanitizeText, postingRejection } from '@/lib/content-filter';
 import { formatRelativeTime } from '@/lib/time-utils';
 import DonationRow from '@/components/DonationRow';
 import EditFlushModal from '@/components/EditFlushModal';
@@ -321,7 +321,7 @@ export default function Home() {
    *
    * Waits for `authLoading` because opening a composer at somebody whose
    * session is still being restored would show them the signed-out state of it.
-   * Signed out, the parameter is simply consumed — the Sign In button is
+   * Signed out, the parameter is simply consumed — the Sign in button is
    * already where the composer would have been.
    *
    * The parameter is stripped either way, so a refresh, a share, or a back
@@ -991,12 +991,11 @@ export default function Home() {
       return 'Please sign in to post a flush.';
     }
 
-    // `violatesPostingRules`, not `containsBannedWords`: the write path is the
-    // strict one. There is a person here who can rewrite the sentence, so it is
-    // worth flagging profanity that the read path would only mask.
-    if (text && violatesPostingRules(text)) {
-      return 'Uh oh, looks like you have a potty mouth. Try flushing again, but go a bit easier on the language please... this is a semi-family-friendly restroom';
-    }
+    // The write path is the strict one: there is a person here who can rewrite
+    // the sentence, so it flags profanity the read path would only mask. The
+    // message differs by which tier caught it — see `postingRejection`.
+    const rejection = text ? postingRejection(text) : null;
+    if (rejection) return rejection;
 
     const wait = rateLimitWaitMs();
     if (wait > 0) {
@@ -1400,7 +1399,7 @@ export default function Home() {
             // button.
             <Link href="/login" className={styles.signedOutButton}>
               <LogIn size={20} aria-hidden="true" />
-              Sign In
+              Sign in
             </Link>
           )}
         </div>
@@ -1829,7 +1828,7 @@ export default function Home() {
                     <p>Be the first. Post a flush.</p>
                   ) : (
                     <p>
-                      <Link href="/login">Log in</Link> and be the first to flush.
+                      <Link href="/login">Sign in</Link> and be the first to flush.
                     </p>
                   )}
                 </div>

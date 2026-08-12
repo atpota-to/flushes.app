@@ -6,7 +6,7 @@ import styles from './EditFlushModal.module.css';
 import { useSheetDialog } from '@/lib/useSheetDialog';
 import { useCompactViewport } from '@/lib/useCompactViewport';
 import EmojiDial from './EmojiDial';
-import { violatesPostingRules, sanitizeText, isAllowedEmoji } from '@/lib/content-filter';
+import { postingRejection, sanitizeText, isAllowedEmoji } from '@/lib/content-filter';
 import {
   FLUSH_EMOJIS,
   FLUSH_EMOJI_LABELS as EMOJI_LABELS,
@@ -148,11 +148,12 @@ export default function EditFlushModal({ isOpen, flushData, onSave, onDelete, on
   const handleSave = async () => {
     setError(null);
 
-    // Validate text. The strict write-path check, matching the composer: an
-    // edit is a person looking at their own words, so profanity the feed would
-    // merely mask is worth naming here.
-    if (violatesPostingRules(text)) {
-      setError('Uh oh, looks like you have a potty mouth. Try again with cleaner language please...');
+    // The strict write-path check, matching the composer: an edit is a person
+    // looking at their own words, so profanity the feed would merely mask is
+    // worth naming here. Same two messages as the composer, from one place.
+    const rejection = postingRejection(text);
+    if (rejection) {
+      setError(rejection);
       return;
     }
 
