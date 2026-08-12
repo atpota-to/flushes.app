@@ -574,7 +574,7 @@ export default function Home() {
   useEffect(() => {
     if (streamStatus === 'live') {
       if (wasLive.current) return;
-      if (hasConnected.current) fetchLatestEntries(true, 'merge');
+      if (hasConnected.current) fetchLatestEntries('merge');
       hasConnected.current = true;
       wasLive.current = true;
     } else {
@@ -597,7 +597,7 @@ export default function Home() {
 
   useEffect(() => {
     // Fetch the latest entries when the component mounts
-    fetchLatestEntries(true); // Force refresh on initial load
+    fetchLatestEntries();
     return () => feedRequest.current?.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1098,10 +1098,7 @@ export default function Home() {
    * replaced a hundred loaded rows with the newest twenty, under the reader's
    * thumb, and threw away the cursor that would have let them go on.
    */
-  const fetchLatestEntries = async (
-    forceRefresh = false,
-    mode: 'replace' | 'merge' = 'replace',
-  ) => {
+  const fetchLatestEntries = async (mode: 'replace' | 'merge' = 'replace') => {
     // First paint is the only time the list is allowed to disappear, because
     // there is nothing there to disappear.
     const isFirstLoad = entries.length === 0;
@@ -1118,17 +1115,23 @@ export default function Home() {
     latestFeedFetch.current = controller;
 
     try {
-      // Timestamp bypasses the browser cache; refresh=true asks the API to skip
-      // its own.
-      const timestamp = Date.now();
-      const url = forceRefresh
-        ? `/api/bluesky/feed-simple?refresh=true&_t=${timestamp}`
-        : `/api/bluesky/feed-simple?_t=${timestamp}`;
-
-      const data = await fetchJson<{ entries?: FlushEntry[]; nextCursor?: string | null }>(url, {
-        signal: controller.signal,
-        noStore: true,
-      });
+      /*
+       * No cachebuster and no `noStore`, both of which this used to carry.
+       *
+       * Page one is the same twenty rows for everybody, and it is now served
+       * with `s-maxage=10` so the edge can answer most of the traffic instead
+       * of Supabase. A `_t=${Date.now()}` on the URL made every request a
+       * distinct cache key, which defeated that before it could start; the
+       * `refresh=true` beside it was read by nothing at all.
+       *
+       * Ten seconds of possible staleness is the trade, and the socket is what
+       * covers it: a reader with a live Jetstream connection sees new flushes
+       * as they land regardless of what this returned a moment ago.
+       */
+      const data = await fetchJson<{ entries?: FlushEntry[]; nextCursor?: string | null }>(
+        '/api/bluesky/feed-simple',
+        { signal: controller.signal },
+      );
       const received = data.entries ?? [];
       const receivedUris = new Set(received.map((entry) => entry.uri));
       // A fresh first page resets the walk. A merge must not: the cursor it
@@ -1198,10 +1201,12 @@ export default function Home() {
     latestOlderFetch.current = controller;
 
     try {
-      const url = `/api/bluesky/feed-simple?before=${encodeURIComponent(nextCursor)}&_t=${Date.now()}`;
+      // Cursored pages are a window into history that does not move, so these
+      // are held far longer at the edge than page one. Same reasoning as above
+      // for dropping the cachebuster.
+      const url = `/api/bluesky/feed-simple?before=${encodeURIComponent(nextCursor)}`;
       const data = await fetchJson<{ entries?: FlushEntry[]; nextCursor?: string | null }>(url, {
         signal: controller.signal,
-        noStore: true,
       });
 
       const older = data.entries ?? [];
@@ -1430,7 +1435,7 @@ export default function Home() {
               </p>
             ) : (
               <button
-                onClick={() => fetchLatestEntries(true)}
+                onClick={() => fetchLatestEntries()}
                 className={styles.refreshButton}
                 disabled={loading || refreshing}
               >
