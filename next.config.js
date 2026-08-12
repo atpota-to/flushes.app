@@ -13,7 +13,31 @@ const nextConfig = {
     ],
   },
 
-  output: 'standalone',
+  // Removed: `output: 'standalone'`. It was in the first commit that created
+  // this file, under a comment about dynamic pages that had nothing to do with
+  // it, and nothing has ever read what it produced — there is no Dockerfile and
+  // no other deploy target in this repo. It is the option you set to self-host,
+  // and it broke every production build for sixteen hours after the Next 16
+  // upgrade.
+  //
+  // Why it broke. Next 16 builds with Turbopack by default, and in
+  // `build/index.js` the file-tracing step is guarded
+  // `if (bundler !== Bundler.Turbopack && ...)` while the standalone step that
+  // consumes its output is guarded only `if (config.output === 'standalone')`.
+  // Under Vercel's build adapter — the "Applying modifyConfig from Vercel" line
+  // in the log — the trace file is never written, so the standalone step opened
+  // a path that was not there:
+  //
+  //   Error: ENOENT: no such file or directory,
+  //   open '/vercel/path0/.next/next-server.js.nft.json'
+  //
+  // It passed locally throughout, which is why it was not caught: without the
+  // Vercel adapter the trace file does get written, so `next build` on this
+  // machine succeeded every time while production was red.
+  //
+  // If this app is ever self-hosted, put it back guarded on the platform
+  // (`...(process.env.VERCEL ? {} : { output: 'standalone' })`) rather than
+  // unconditionally. Vercel builds its own functions and has no use for it.
 
   // `console.log` is a development tool here and reads like one — the profile
   // page narrates its whole crawl, and api-client announces every write. None
