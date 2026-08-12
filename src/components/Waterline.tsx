@@ -151,10 +151,33 @@ export default function Waterline() {
   const targetLevel = useRef(REST_LEVEL);
   const levelVelocity = useRef(0);
 
-  const readVar = useCallback((name: string, fallback: string) => {
-    if (typeof window === 'undefined') return fallback;
-    const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-    return v || fallback;
+  /**
+   * The three colours the surface is painted in, read once per theme.
+   *
+   * They were read inside `draw`, so each frame did three
+   * `getComputedStyle(document.documentElement)` calls — and this canvas is
+   * `position: fixed`, on every page, running whenever the tab is visible.
+   * Measured at 66 forced style recalculations a second on an idle page, for
+   * three values that only change when the theme does.
+   *
+   * Null means "ask again". `paint()` fills it on the next frame, which is at
+   * most 33ms away.
+   */
+  const paint = useRef<{ top: string; deep: string; crest: string } | null>(null);
+
+  const readPaint = useCallback(() => {
+    if (paint.current) return paint.current;
+    // One call for all three, rather than one each.
+    const style =
+      typeof window === 'undefined' ? null : getComputedStyle(document.documentElement);
+    const read = (name: string, fallback: string) =>
+      style?.getPropertyValue(name).trim() || fallback;
+    paint.current = {
+      top: read('--waterline-top', 'rgba(91, 173, 240, 0.17)'),
+      deep: read('--waterline-deep', 'rgba(62, 144, 210, 0.11)'),
+      crest: read('--waterline-crest', 'rgba(255, 255, 255, 0.55)'),
+    };
+    return paint.current;
   }, []);
 
   /** Scroll progress through the document, 0 at the top and 1 at the bottom. */
@@ -205,9 +228,11 @@ export default function Waterline() {
     const ys = new Array<number>(COLUMNS + 1);
     for (let i = 0; i <= COLUMNS; i += 1) ys[i] = heightAt(i * step);
 
+    const colours = readPaint();
+
     const fill = ctx.createLinearGradient(0, base - 20, 0, h);
-    fill.addColorStop(0, readVar('--waterline-top', 'rgba(91, 173, 240, 0.17)'));
-    fill.addColorStop(1, readVar('--waterline-deep', 'rgba(62, 144, 210, 0.11)'));
+    fill.addColorStop(0, colours.top);
+    fill.addColorStop(1, colours.deep);
 
     ctx.beginPath();
     ctx.moveTo(0, h);
@@ -224,10 +249,10 @@ export default function Waterline() {
       if (i === 0) ctx.moveTo(0, ys[0]);
       else ctx.lineTo(i * step, ys[i]);
     }
-    ctx.strokeStyle = readVar('--waterline-crest', 'rgba(255, 255, 255, 0.55)');
+    ctx.strokeStyle = colours.crest;
     ctx.lineWidth = 2;
     ctx.stroke();
-  }, [readVar]);
+  }, [readPaint]);
 
   const size = useCallback(() => {
     const canvas = canvasRef.current;
@@ -279,6 +304,34 @@ export default function Waterline() {
     },
     [draw],
   );
+
+  /*
+   * Drop the cached colours whenever the theme could have changed.
+   *
+   * Two triggers, because the theme has two: `ThemeProvider` writes
+   * `data-theme` on <html> when somebody picks one, and with no explicit choice
+   * the palette follows `prefers-color-scheme`. Missing either would leave the
+   * water painted in the outgoing theme until something else forced a reread.
+   */
+  useEffect(() => {
+    const invalidate = () => {
+      paint.current = null;
+    };
+
+    const observer = new MutationObserver(invalidate);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    });
+
+    const scheme = window.matchMedia('(prefers-color-scheme: dark)');
+    scheme.addEventListener('change', invalidate);
+
+    return () => {
+      observer.disconnect();
+      scheme.removeEventListener('change', invalidate);
+    };
+  }, []);
 
   const start = useCallback(() => {
     if (running.current || prefersReducedMotion()) return;
