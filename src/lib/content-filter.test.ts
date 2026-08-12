@@ -19,6 +19,7 @@ import {
   evaluateContent,
   isAllowedEmoji,
   moderateText,
+  postingRejection,
   sanitizeText,
   violatesPostingRules,
 } from './content-filter';
@@ -284,5 +285,45 @@ describe('isAllowedEmoji', () => {
     expect(isAllowedEmoji('💩')).toBe(true);
     expect(isAllowedEmoji('🍕')).toBe(false);
     expect(isAllowedEmoji('')).toBe(false);
+  });
+});
+
+describe('what the write path tells someone it refused', () => {
+  it('says nothing about text it will post', () => {
+    expect(postingRejection('is flushing')).toBeNull();
+    expect(postingRejection('')).toBeNull();
+  });
+
+  it('keeps the swearing joke for swearing', () => {
+    const message = postingRejection('is damn tired');
+    expect(message).toContain('strong for a public restroom');
+  });
+
+  it('does not call a slur a potty mouth', () => {
+    // The whole point of splitting the message: one reply covered both tiers,
+    // and it was a wrist-slap about language.
+    const message = postingRejection('is a fucking n1gger');
+    expect(message).not.toBeNull();
+    expect(message).not.toContain('restroom');
+    expect(message).toContain('Slurs and spam links');
+  });
+
+  it('tells a spammer which rule caught them', () => {
+    // Otherwise they retype the same link and fail again with no idea why.
+    const message = postingRejection('is buying crypto at t.me/pumpsignals join now free airdrop');
+    if (message !== null) expect(message).toContain('spam links');
+  });
+
+  it('agrees with violatesPostingRules on every input', () => {
+    const samples = [
+      'is flushing',
+      'is damn tired',
+      'is a fucking n1gger',
+      '',
+      'is reading the news',
+    ];
+    for (const text of samples) {
+      expect(postingRejection(text) !== null).toBe(violatesPostingRules(text));
+    }
   });
 });

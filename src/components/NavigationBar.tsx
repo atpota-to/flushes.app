@@ -271,8 +271,8 @@ export default function NavigationBar() {
             {/* The account, in one slot: the way in when there is nobody signed
                 in, and the way to your own page when there is. They are the same
                 question — "who is this" — so they get the same corner rather
-                than a Login that turns into a Logout and a Profile pill parked
-                among the pages.
+                than a sign-in control that turns into a sign-out one and a
+                Profile pill parked among the pages.
 
                 Signing out moved to /settings with that change. It is not a
                 thing anybody does often, it is the one account action that
@@ -297,7 +297,7 @@ export default function NavigationBar() {
             ) : (
               <Link href="/login" className={styles.authButton} data-sound="tap">
                 <LogIn size={18} aria-hidden="true" />
-                Login
+                Sign in
               </Link>
             )}
           </div>

@@ -9,7 +9,7 @@ import HomeSkeleton from '@/components/HomeSkeleton';
  *
  * The (feed) group is what scopes it. This file used to sit at app/loading.tsx,
  * which is the boundary for the ROOT segment — every route in the app, not just
- * this one — so tapping Sign In flashed a feed-shaped skeleton on the way to
+ * this one — so tapping Sign in flashed a feed-shaped skeleton on the way to
  * the login form, and About and Stats did the same. A route group does not
  * appear in the URL, so the page is still served at /.
  */

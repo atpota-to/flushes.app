@@ -114,7 +114,7 @@ export default function StatsPage() {
           them (open audit item). The sections stay <h2>; they now nest under
           this rather than sit beside it. */}
       <div className={styles.statsHeader}>
-        <h1>Plumbing Stats</h1>
+        <h1>Plumbing stats</h1>
         <p className={styles.statsSubtitle}>
           Global statistics for the Flushes network
         </p>
@@ -126,17 +126,15 @@ export default function StatsPage() {
           className={styles.refreshButton}
           disabled={loading}
         >
-          {loading ? 'Loading...' : 'Refresh Stats'}
+          {loading ? 'Refreshing…' : 'Refresh'}
         </button>
         <Link href="/" className={styles.homeLink}>
-          Back to Feed
+          Back to the feed
         </Link>
       </div>
 
       {error && (
-        <div className={styles.error}>
-          Error: {error}
-        </div>
+        <div className={styles.error}>{error}</div>
       )}
 
       {loading ? (
@@ -150,7 +148,7 @@ export default function StatsPage() {
           {/* toLocaleString because the redesign sets these at --text-4xl:
               an unseparated "184227" is genuinely hard to read that large. */}
           <section className={styles.overallStats}>
-            <h2>Overall Flush Activity</h2>
+            <h2>Overall flush activity</h2>
             <div className={styles.statsGrid}>
               <div className={styles.statCard} onPointerDown={soap}>
                 <div className={styles.statValue}>{statsData.totalCount.toLocaleString()}</div>
@@ -201,7 +199,7 @@ export default function StatsPage() {
 
               What is left is the money and the way to add to it. */}
           <section className={styles.fundraiserSection}>
-            <h2>The Fundraiser</h2>
+            <h2>The fundraiser</h2>
             <div className={styles.fundraiserTie}>
               {/* Reads the total through the same shared store the bar below
                   does, so the two cannot disagree and the page still makes one
@@ -230,7 +228,7 @@ export default function StatsPage() {
 
           {/* Activity Chart */}
           <section className={styles.chartSection}>
-            <h2>Monthly Activity</h2>
+            <h2>Monthly activity</h2>
             {statsData.chartData.length > 0 ? (
               <>
                 <div className={styles.chartContainer}>
@@ -284,7 +282,7 @@ export default function StatsPage() {
 
           {/* Emoji Statistics */}
           <section className={styles.emojiSection}>
-            <h2>Emoji Usage</h2>
+            <h2>Emoji usage</h2>
             <EmojiUsage stats={statsData.emojiStats} />
           </section>
 
@@ -336,7 +334,7 @@ export default function StatsPage() {
         </div>
       ) : (
         <div className={styles.emptyState}>
-          <p>No stats data available</p>
+          <p>Nothing to count yet.</p>
         </div>
       )}
     </div>
@@ -381,7 +379,7 @@ function TopFlushers({
   return (
     <>
       <div className={styles.boardHead}>
-        <h2>Top Flushers</h2>
+        <h2>Top flushers</h2>
         {windowed && (
           <div className={styles.segmented} role="radiogroup" aria-label="Leaderboard window">
             {(
@@ -481,8 +479,8 @@ function TopFlushers({
       ) : (
         <p className={styles.noDataMessage}>
           {range === '30d'
-            ? 'Nobody has flushed in the last 30 days'
-            : 'No leaderboard data available'}
+            ? 'Nobody has flushed in the last 30 days.'
+            : 'Nobody has flushed yet.'}
         </p>
       )}
     </>
@@ -504,7 +502,7 @@ function EmojiUsage({ stats }: { stats: { emoji: string; count: number }[] }) {
 
   const rows = Array.isArray(stats) ? stats : [];
   if (rows.length === 0) {
-    return <p className={styles.noDataMessage}>No emoji data available</p>;
+    return <p className={styles.noDataMessage}>Nobody has picked an emoji yet.</p>;
   }
 
   const overflow = Math.max(0, rows.length - EMOJI_PREVIEW);

@@ -19,9 +19,15 @@ const nextConfig = {
   // page narrates its whole crawl, and api-client announces every write. None
   // of it is secret, but it buries the `console.error` calls that are meant to
   // be found, so the noise is stripped from production builds and the two
-  // levels that report a real problem are kept.
+  // levels that report a real problem are kept. Development keeps everything.
   compiler: {
-    removeConsole: { exclude: ['error', 'warn'] },
+    // Production only. Turbopack applies this in `next dev` too, which meant
+    // `console.log` did nothing while developing — the one place it is for.
+    // Measured: a log added to a component printed under `console.warn` and
+    // not under `console.log`, on the dev server.
+    ...(process.env.NODE_ENV === 'production'
+      ? { removeConsole: { exclude: ['error', 'warn'] } }
+      : {}),
   },
 
   // The sign-in page moved to /login. Permanent, because the old path may be

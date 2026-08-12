@@ -90,7 +90,7 @@ export default function LoginPage() {
 
   const listboxId = useId();
   // Describes the submit button rather than the field: it is about what
-  // pressing Sign In does, not about what to type.
+  // pressing Sign in does, not about what to type.
   const noteId = useId();
   const optionId = (index: number) => `${listboxId}-option-${index}`;
 
@@ -667,7 +667,7 @@ export default function LoginPage() {
                   Connecting...
                 </>
               ) : (
-                'Sign In'
+                'Sign in'
               )}
             </button>
 
@@ -677,7 +677,7 @@ export default function LoginPage() {
             </p>
 
             {/* The way in for somebody who has nothing to type in the field
-                above. Quiet enough not to compete with Sign In, and a real
+                above. Quiet enough not to compete with Sign in, and a real
                 44px target rather than a line of small print. */}
             <div className={styles.altAction}>
               <span className={styles.altPrompt}>No account yet?</span>

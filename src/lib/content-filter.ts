@@ -443,6 +443,30 @@ export function violatesPostingRules(text: string): boolean {
 }
 
 /**
+ * What to tell somebody whose flush the write path just refused.
+ *
+ * Two messages, because the write path refuses two different things and both
+ * modals used to answer with the same swearing joke: "looks like you have a
+ * potty mouth. Try flushing again, but go a bit easier on the language
+ * please... this is a semi-family-friendly restroom". That is a fair reply to
+ * "damn". It is the wrong reply to a slur, and it is useless to somebody
+ * pasting a crypto link, who retypes the same link and fails again with no
+ * idea why.
+ *
+ * Exported from here rather than written at each call site, which is how the
+ * two modals came to carry different wording for the same refusal.
+ *
+ * Null means the text is fine.
+ */
+export function postingRejection(text: string): string | null {
+  const { action } = evaluateContent(text);
+  if (action === 'allow') return null;
+  return action === 'hide'
+    ? 'Flushes will not post that. Slurs and spam links are the two things it turns away.'
+    : 'That is a bit strong for a public restroom. Try it again with milder language.';
+}
+
+/**
  * Asterisk out every match, preserving length and surrounding text.
  *
  * Applied to text that has usually been gated already, so in practice it is

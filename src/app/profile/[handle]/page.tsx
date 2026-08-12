@@ -1619,42 +1619,42 @@ export default function ProfilePage() {
           <div className={styles.wrappedGrid}>
             <div className={styles.wrappedCard} onPointerDown={soap}>
               <div className={styles.wrappedValue}>{rollUpData.totalFlushes}</div>
-              <div className={styles.wrappedLabel}>Total Flushes</div>
+              <div className={styles.wrappedLabel}>Total flushes</div>
             </div>
 
             <div className={styles.wrappedCard} onPointerDown={soap}>
               <div className={styles.wrappedValue}>{rollUpData.daysActive}</div>
-              <div className={styles.wrappedLabel}>Days Active</div>
+              <div className={styles.wrappedLabel}>Days active</div>
             </div>
 
             <div className={styles.wrappedCard} onPointerDown={soap}>
               <div className={styles.wrappedEmoji}>{rollUpData.topEmoji}</div>
-              <div className={styles.wrappedLabel}>Top Emoji</div>
+              <div className={styles.wrappedLabel}>Top emoji</div>
             </div>
 
             <div className={styles.wrappedCard} onPointerDown={soap}>
               <div className={styles.wrappedValue}>{rollUpData.mostFlushesInDay}</div>
-              <div className={styles.wrappedLabel}>Most in a Day</div>
+              <div className={styles.wrappedLabel}>Most in a day</div>
             </div>
 
             <div className={styles.wrappedCard} onPointerDown={soap}>
               <div className={styles.wrappedValue}>{rollUpData.activeStreak} days</div>
-              <div className={styles.wrappedLabel}>Longest Streak</div>
+              <div className={styles.wrappedLabel}>Longest streak</div>
             </div>
 
             <div className={styles.wrappedCard} onPointerDown={soap}>
               <div className={styles.wrappedValue}>{rollUpData.mostActiveMonth}</div>
-              <div className={styles.wrappedLabel}>Top Month</div>
+              <div className={styles.wrappedLabel}>Top month</div>
             </div>
 
             <div className={styles.wrappedCard} onPointerDown={soap}>
               <div className={styles.wrappedValue}>{rollUpData.avgStatusLength}/59</div>
-              <div className={styles.wrappedLabel}>Avg. Characters</div>
+              <div className={styles.wrappedLabel}>Avg. characters</div>
             </div>
 
             <div className={styles.wrappedCard} onPointerDown={soap}>
               <div className={styles.wrappedValue}>{rollUpData.mostFrequentTime}</div>
-              <div className={styles.wrappedLabel}>Peak Flush Hour</div>
+              <div className={styles.wrappedLabel}>Peak flush hour</div>
               <div className={styles.wrappedFootnote}>your local time</div>
             </div>
           </div>
