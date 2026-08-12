@@ -576,7 +576,7 @@
   --button-text: var(--ink);
   --button-hover: var(--sky-soft);
   --button-disabled: #e8eef3;
-  --button-disabled-text: #8ea6b6;
+  --button-disabled-text: #556f80;  /* 4.52:1 on --button-disabled */
 
   --emoji-button-bg: var(--sky-softer);
   --emoji-button-border: transparent;
@@ -652,7 +652,7 @@
   --dark-scrim: rgba(4, 12, 19, 0.72);
 
   --dark-button-disabled: #1e3145;
-  --dark-button-disabled-text: #6d8698;
+  --dark-button-disabled-text: #809aac;  /* 4.51:1 on --dark-button-disabled */
 
   /* The wet finish's dials, dark-tuned — see the light block for what each
      drives. The gradient definitions themselves are shared; only these move. */

@@ -409,6 +409,13 @@
   background-color: var(--sky-softer);
   box-shadow: inset 0 2px 0 var(--shadow-tint);
   position: relative;
+  /* The same guard `stats.module.css` puts on the identical well. Not paired
+     with that file's `min-width: 10px` floor: .chartDense below deliberately
+     drops the floor to 4px so a thirty-bar window fits a phone without
+     scrolling, and a 10px floor would undo it. This is the net underneath —
+     if a bar count ever does exceed the well, it scrolls inside the rounded
+     recess rather than spilling out of it. */
+  overflow-x: auto;
 }
 
 /* Same pill bar as the stats page, so the two charts agree. A bucket with no

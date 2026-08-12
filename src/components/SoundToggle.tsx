@@ -68,10 +68,14 @@ export default function SoundToggle() {
       type="button"
       className={`${styles.soundToggle} font-medium`}
       onClick={toggle}
+      // No aria-label. The state is announced once, by aria-pressed; the label
+      // used to say it a second time in its own words, so this read as "Sound
+      // on. Turn off., toggle button, pressed". The visible <span> below is the
+      // accessible name on its own, which is the strongest form of WCAG 2.5.3
+      // compliance available — the name is the visible label rather than merely
+      // containing it. ThemeToggle needs a label because its visible text is
+      // the current theme rather than what the control is.
       aria-pressed={on}
-      // Carries the visible label, so speech input has something to say to it
-      // (WCAG 2.5.3) — the same reason ThemeToggle opens with its own.
-      aria-label={`Sound ${on ? 'on' : 'off'}. Turn ${on ? 'off' : 'on'}.`}
     >
       {on ? (
         <Volume2 size={18} aria-hidden="true" />
