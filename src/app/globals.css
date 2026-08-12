@@ -1227,6 +1227,30 @@ select:focus {
   outline-offset: 3px;
 }
 
+/* <main> is a focus target too — `tabindex="-1"` is what makes "Skip to
+   content" actually move focus rather than only scroll — and the ring above
+   drew a 3px box around the entire page.
+ 
+   It showed up as a border appearing and disappearing at the top and bottom of
+   the page for no clear reason, and the sequence is ordinary: Chrome and Safari
+   focus a `tabindex="-1"` element when you click it *or anything inside it that
+   is not itself focusable*, so clicking a paragraph puts focus on <main>. That
+   focus is not visible yet — until the next keypress, when :focus-visible flips
+   true. Scrolling with the spacebar or the arrow keys after clicking anywhere
+   is enough to do it.
+
+   Both states, and the same treatment every sheet in the app already gives its
+   own panel: the ring is the point on a control, and says nothing drawn around
+   the surface the reader is already looking at. Nothing is lost from the skip
+   link either — what confirms it worked is the page scrolling to the content
+   and the next Tab landing inside it, not a box around the viewport. <main> is
+   a landmark, not a user interface component, so WCAG 2.4.7 does not reach
+   it. */
+main:focus,
+main:focus-visible {
+  outline: none;
+}
+
 img {
   max-width: 100%;
   height: auto;
