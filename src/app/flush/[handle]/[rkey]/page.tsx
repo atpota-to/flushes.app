@@ -55,7 +55,7 @@ export const revalidate = 60;
 const loadFlush = getFlushForOg;
 
 interface FlushPageProps {
-  params: { handle: string; rkey: string };
+  params: Promise<{ handle: string; rkey: string }>;
 }
 
 /** Enough of the flush for a title; the rest of the line is the handle. */
@@ -69,7 +69,8 @@ const DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
-export async function generateMetadata({ params }: FlushPageProps): Promise<Metadata> {
+export async function generateMetadata(props: FlushPageProps): Promise<Metadata> {
+  const params = await props.params;
   const flush = await loadFlush(params.handle, params.rkey);
 
   // The page below answers 404 for this, and the metadata has to agree: a
@@ -120,7 +121,8 @@ export async function generateMetadata({ params }: FlushPageProps): Promise<Meta
   };
 }
 
-export default async function FlushPage({ params }: FlushPageProps) {
+export default async function FlushPage(props: FlushPageProps) {
+  const params = await props.params;
   const flush = await loadFlush(params.handle, params.rkey);
   if (!flush) notFound();
 

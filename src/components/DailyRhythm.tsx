@@ -1,6 +1,6 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, type JSX } from 'react';
 import { Skeleton } from './Skeleton';
 import { hourLabel, spokenHour, RHYTHM_BUCKETS, type DayRhythm } from '@/lib/day-rhythm';
 import styles from './DailyRhythm.module.css';

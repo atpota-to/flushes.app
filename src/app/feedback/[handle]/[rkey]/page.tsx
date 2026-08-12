@@ -39,7 +39,7 @@ import type { Discussion } from '@/lib/userinput';
 export const revalidate = 60;
 
 interface PageProps {
-  params: { handle: string; rkey: string };
+  params: Promise<{ handle: string; rkey: string }>;
 }
 
 /** Enough of the body for a description without spilling into the card. */
@@ -71,7 +71,8 @@ async function loadSuggestion(handle: string, rkey: string): Promise<Discussion 
   return loadDiscussion(space.space, did, decodeURIComponent(rkey), signal);
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  const params = await props.params;
   const discussion = await loadSuggestion(params.handle, params.rkey);
 
   // The page below answers 404 for this and the metadata has to agree: a
@@ -111,7 +112,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function FeedbackDiscussionPage({ params }: PageProps) {
+export default async function FeedbackDiscussionPage(props: PageProps) {
+  const params = await props.params;
   const discussion = await loadSuggestion(params.handle, params.rkey);
   if (!discussion) notFound();
 

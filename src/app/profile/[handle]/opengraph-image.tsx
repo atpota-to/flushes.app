@@ -164,7 +164,7 @@ function graphImage(weeks: GraphWeek[]): ReactElement {
     // next/image is not available here in any sense: this tree is handed to
     // satori, which implements a subset of CSS and knows one element by that
     // name. There is no LCP to lose — the output is a PNG.
-    // eslint-disable-next-line @next/next/no-img-element
+     
     <img
       src={`data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`}
       width={GRAPH_WIDTH}
@@ -224,9 +224,13 @@ function contributionStrip(profile: OgProfile): ReactElement | null {
 export default async function ProfileOgImage({
   params,
 }: {
-  params: { handle: string };
+  // A promise since Next 16: the image-generating functions take request-time
+  // params the same way a page does. `generateImageMetadata` is the exception
+  // and still receives them synchronously; this file has none.
+  params: Promise<{ handle: string }>;
 }): Promise<Response> {
-  const profile = await getProfileForOg(params.handle);
+  const { handle } = await params;
+  const profile = await getProfileForOg(handle);
   return renderOgCard(profile ? profileCard(profile) : genericOgCard(), {
     hasData: profile !== null,
   });
