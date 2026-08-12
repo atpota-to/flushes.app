@@ -36,11 +36,10 @@ const nextConfig = {
     return [{ source: '/auth/login', destination: '/login', permanent: true }];
   },
 
-  experimental: {
-    // These packages reach for Node/browser APIs that shouldn't be bundled
-    // into the server components graph.
-    serverComponentsExternalPackages: ['@supabase/supabase-js', '@atproto/api'],
-  },
+  // These packages reach for Node/browser APIs that shouldn't be bundled into
+  // the server components graph. Was `experimental.serverComponentsExternalPackages`
+  // until Next 15 stabilised it under this name; 16 rejects the old key.
+  serverExternalPackages: ['@supabase/supabase-js', '@atproto/api'],
 
   // Removed: a `serverActions: { bodySizeLimit }` block used to sit here as a
   // sibling of `experimental` rather than inside it, so Next logged

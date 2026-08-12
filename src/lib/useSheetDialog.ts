@@ -44,10 +44,17 @@ interface SheetDialogOptions {
 }
 
 interface SheetDialog {
-  /** Goes on the <dialog>. */
-  dialogRef: React.RefObject<HTMLDialogElement>;
+  /**
+   * Goes on the <dialog>.
+   *
+   * `| null` in the type because React 19 stopped pretending otherwise: a ref
+   * created with `useRef<T>(null)` is empty until the element mounts, and
+   * `RefObject<T>` used to hide that. Every reader here already handles the
+   * null.
+   */
+  dialogRef: React.RefObject<HTMLDialogElement | null>;
   /** Goes on the animated panel inside it, and is what focus falls back to. */
-  panelRef: React.RefObject<HTMLDivElement>;
+  panelRef: React.RefObject<HTMLDivElement | null>;
   /**
    * True from the moment `isOpen` goes false until the exit animation has
    * finished. The panel is still mounted and the dialog still open throughout;

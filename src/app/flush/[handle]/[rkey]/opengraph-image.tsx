@@ -56,9 +56,11 @@ const MAX_TEXT_CODE_POINTS = 76;
 export default async function FlushOgImage({
   params,
 }: {
-  params: { handle: string; rkey: string };
+  // A promise since Next 16 — see the note on the profile card's copy of this.
+  params: Promise<{ handle: string; rkey: string }>;
 }): Promise<Response> {
-  const flush = await getFlushForOg(params.handle, params.rkey);
+  const { handle, rkey } = await params;
+  const flush = await getFlushForOg(handle, rkey);
   return renderOgCard(flush ? flushCard(flush) : genericOgCard(), {
     hasData: flush !== null,
   });

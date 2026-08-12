@@ -256,9 +256,9 @@ feature.
 
 ## Running it locally
 
-Node 20.19 or newer, per the `engines` pin in `package.json`. Next 14 itself
-only needs 18.17; the higher floor is a deliberate choice, not a hard
-dependency of any code here.
+Node 20.19 or newer, per the `engines` pin in `package.json`. Next 16 needs
+20.9; the slightly higher floor here is a deliberate choice, not a hard
+dependency of any code.
 
 ```bash
 npm install
@@ -293,7 +293,7 @@ Checks, all of which run in CI on pushes to `main` and on every pull request:
 
 ```bash
 npm run typecheck   # tsc --noEmit
-npm run lint        # next lint
+npm run lint        # eslint .
 npm test            # vitest run
 npm run build
 ```

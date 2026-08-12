@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import { FeedRowSkeleton, Skeleton } from './Skeleton';
 import styles from './Skeleton.module.css';
 

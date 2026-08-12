@@ -33,7 +33,14 @@ import { SCOPE } from '@/lib/oauth/scopes';
 import { REDIRECT_PATH } from '@/lib/oauth/config';
 import { isAllowedHost } from '@/lib/site-url';
 
-export const runtime = 'edge';
+/*
+ * The default Node runtime, since Next 16 deprecated the edge one. This handler
+ * reads two request headers and returns JSON, so it never needed either
+ * runtime's particulars; edge was chosen for the latency, and this document is
+ * fetched once per sign-in by an authorization server rather than by a browser
+ * on a hot path. Edge also disabled static generation for the route, which
+ * `force-dynamic` below asks for anyway.
+ */
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request): Promise<Response> {

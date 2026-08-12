@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useState, type JSX } from 'react';
 import { Skeleton } from './Skeleton';
 import { toneFor } from '@/lib/emoji-tone';
 import styles from './EmojiTrends.module.css';

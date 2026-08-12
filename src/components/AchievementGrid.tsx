@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useState, type JSX } from 'react';
 import { useSoapTap } from '@/lib/useSoapTap';
 import { Skeleton } from './Skeleton';
 import styles from './AchievementGrid.module.css';

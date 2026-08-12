@@ -72,7 +72,7 @@ export default function StatsPage() {
     const controller = new AbortController();
     fetchStatsData(controller.signal);
     return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, []);
 
   // Function to fetch stats data

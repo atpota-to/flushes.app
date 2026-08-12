@@ -353,7 +353,7 @@ function ReplyComposer({
         value={body}
         placeholder={parent ? 'Reply to this' : 'Add something'}
         rows={parent ? 2 : 3}
-        // eslint-disable-next-line jsx-a11y/no-autofocus
+         
         autoFocus={autoFocus}
         maxLength={LIMITS.replyBody.bytes}
         onChange={(event) => setBody(event.target.value)}

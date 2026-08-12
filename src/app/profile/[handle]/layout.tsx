@@ -31,11 +31,12 @@ export const revalidate = 300;
 /** Pinned to en-US, for the same reason the cards pin it: one string per profile. */
 const NUMBER_FORMAT = new Intl.NumberFormat('en-US');
 
-export async function generateMetadata({
-  params,
-}: {
-  params: { handle: string };
-}): Promise<Metadata> {
+export async function generateMetadata(
+  props: {
+    params: Promise<{ handle: string }>;
+  }
+): Promise<Metadata> {
+  const params = await props.params;
   // Blocking: metadata has to be in the first bytes of the HTML, because the
   // crawlers this exists for do not run JavaScript and never see what the
   // client component fetches afterwards. `getProfileForOg` bounds itself to

@@ -1,6 +1,6 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, type JSX } from 'react';
 import Link from 'next/link';
 import { Skeleton } from './Skeleton';
 import { formatRelativeTime } from '@/lib/time-utils';
