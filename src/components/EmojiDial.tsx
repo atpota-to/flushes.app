@@ -176,6 +176,16 @@ export default function EmojiDial({
     pointerY: 0,
     travel: 0,
     detent: 0,
+    /**
+     * Whether the DOM needs laying out again even though nothing is moving.
+     *
+     * Movement is self-describing — `index !== target`, or a drag in progress —
+     * so this only covers the cases where the geometry changed underneath a
+     * settled dial: the first frame, a resize, and the jump the `value` effect
+     * makes when the choice is changed from outside. See the bail-out at the
+     * top of `render`.
+     */
+    dirty: true,
   });
 
   // Read through refs so the rAF loop can be started once and never restarted:
@@ -229,6 +239,9 @@ export default function EmojiDial({
     m.lastFrameIndex = target;
     m.velocity = 0;
     m.detent = target;
+    // A jump, not an ease: index and target agree immediately, so the loop
+    // would read the dial as settled and never draw the new position.
+    m.dirty = true;
   }, [value, emojis, n]);
 
   /** One frame: settle the disc, report a crossing, then lay everything out. */
@@ -240,6 +253,19 @@ export default function EmojiDial({
     if (!track || !face || !lens || !stop) return;
 
     const m = motion.current;
+
+    /*
+     * Nothing to do: not being dragged, already on its target, and nothing has
+     * changed the box underneath it.
+     *
+     * Without this the loop did a layout read and ~190 style writes every frame
+     * for the life of the component, and both composers keep their <dialog>
+     * mounted while closed — so at phone widths the feed ran a 60fps layout
+     * loop behind two shut sheets from hydration onward, for a control nobody
+     * had opened. The subtree is display:none while closed, which bounds what
+     * the writes cost, but the main thread never got to idle.
+     */
+    if (!m.dragging && m.index === m.target && !m.dirty) return;
 
     if (!m.dragging) {
       const gap = m.target - m.index;
@@ -289,6 +315,9 @@ export default function EmojiDial({
     lens.style.left = `${hubX - 32}px`;
     lens.style.top = `${CROWN - 32}px`;
 
+    // Laid out for this frame; only a resize or an outside change asks again.
+    m.dirty = false;
+
     for (let i = 0; i < n; i++) {
       const delta = ringDelta(i, m.index, n);
       const away = Math.abs(delta);
@@ -334,7 +363,14 @@ export default function EmojiDial({
     }
   }, [n]);
 
-  /** One loop for the life of the component. */
+  /**
+   * One loop for the life of the component.
+   *
+   * Still a loop rather than a chain started on demand: a drag has to be picked
+   * up on the frame the finger moves, and `render` bails out in a couple of
+   * comparisons when there is nothing to do, so an idle dial costs a callback
+   * and no layout at all.
+   */
   useEffect(() => {
     let frame = 0;
     const loop = () => {
@@ -344,6 +380,22 @@ export default function EmojiDial({
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
   }, [render]);
+
+  /*
+   * A settled dial still has to be laid out again when its box changes size,
+   * and the loop no longer reads the width every frame to notice. Rotating a
+   * phone or opening the keyboard is the case; so is the sheet being shown for
+   * the first time, since a display:none subtree measures zero.
+   */
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      motion.current.dirty = true;
+    });
+    observer.observe(track);
+    return () => observer.disconnect();
+  }, []);
 
   /* ------------------------------------------------------------------------
      The spin

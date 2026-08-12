@@ -43,12 +43,33 @@ export async function generateMetadata(
   // five seconds and returns null rather than throwing, so the worst case is a
   // slower response with a generic description, not a failed page.
   const profile = await getProfileForOg(params.handle);
-  const label = ogIdentityLabel(profile?.handle ?? params.handle, 40);
 
+  /*
+   * Nothing resolved: a generic card, and noindex.
+   *
+   * This route matches any string, so the title used to be built from whatever
+   * was in the URL — `/profile/buy-cheap-widgets-now.example` answered 200 with
+   * "@buy-cheap-widgets-now.example on Flushes" in the title and no `robots`
+   * directive, which is an unbounded indexable surface on this domain carrying
+   * text somebody else chose. The page itself now renders the not-found
+   * treatment for an unresolvable handle; this is the half a crawler sees.
+   *
+   * Null also covers "the AppView did not answer within five seconds", so a
+   * real profile can be marked noindex by a slow upstream. That is the right
+   * way round: a crawl that skips a real profile is retried, where a fabricated
+   * title, once indexed, outlives the request that produced it.
+   */
+  if (!profile) {
+    return {
+      title: 'Profile not found · Flushes',
+      description: 'There is nobody at that address on Flushes.',
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const label = ogIdentityLabel(profile.handle, 40);
   const title = `${label} on Flushes`;
-  const description = profile
-    ? describe(label, profile.totalCount, profile.currentStreak)
-    : `Flush counts, streaks and history for ${label} on Flushes.`;
+  const description = describe(label, profile.totalCount, profile.currentStreak);
 
   const origin = siteOrigin();
 
@@ -69,11 +90,11 @@ export async function generateMetadata(
       description,
       type: 'profile',
       siteName: 'Flushes',
-      // Built from the resolved identity, never from the URL segment, and
-      // omitted entirely when nothing resolved: a canonical URL assembled out
-      // of whatever was typed would point crawlers at a profile that does not
-      // exist, under our domain, with our name on it.
-      ...(profile ? { url: `${origin}/profile/${encodeURIComponent(profile.handle)}` } : {}),
+      // Built from the resolved identity, never from the URL segment: a
+      // canonical URL assembled out of whatever was typed would point crawlers
+      // at a profile that does not exist, under our domain, with our name on
+      // it. The unresolved case returned above and never reaches here.
+      url: `${origin}/profile/${encodeURIComponent(profile.handle)}`,
     },
     twitter: { card: 'summary_large_image', title, description },
   };

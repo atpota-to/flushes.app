@@ -33,9 +33,37 @@ import { moderateText } from '@/lib/content-filter';
 import { toFlushEntry, type FlushRow, type FlushEntry } from '@/lib/types/flush';
 
 export const dynamic = 'force-dynamic';
-export const fetchCache = 'force-no-store';
 
 const PAGE_SIZE = 20;
+
+/*
+ * Page one takes no viewer input. Everyone who opens the site gets the same
+ * twenty rows, and this was the only route of the dozen here that told the CDN
+ * not to keep them — no `Cache-Control` at all, plus a `fetchCache` opt-out
+ * that governed `fetch()` calls this handler does not make. Origin Supabase
+ * load therefore scaled one-to-one with home page views, on the busiest route
+ * in the app.
+ *
+ * Ten seconds, because the feed is the one surface where staleness is visible
+ * and because the live socket is what actually keeps it current: a reader with
+ * a working Jetstream connection sees a new flush the moment it lands, whatever
+ * this served a moment earlier.
+ *
+ * `force-dynamic` stays. It governs whether Next prerenders the route, not
+ * whether the edge may hold the response — seven sibling routes here already
+ * combine the two.
+ */
+const CACHE_CONTROL = 'public, s-maxage=10, stale-while-revalidate=60';
+
+/*
+ * A cursored page is a window into history that does not move: the rows below
+ * some fixed point only change if an author deletes one. Same cursor, same
+ * answer, for much longer than page one is worth holding.
+ */
+const OLDER_CACHE_CONTROL = 'public, s-maxage=300, stale-while-revalidate=3600';
+
+/** Never hold a failure. The next request should get a real attempt. */
+const ERROR_CACHE_CONTROL = 'no-store';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -86,7 +114,10 @@ async function parseCursor(raw: string | null, supabase: SupabaseClient): Promis
 export async function GET(request: NextRequest) {
   if (!supabaseUrl || !supabaseKey) {
     console.error('Missing Supabase credentials');
-    return NextResponse.json({ error: 'Server configuration error' }, { status: 500 });
+    return NextResponse.json(
+      { error: 'Server configuration error' },
+      { status: 500, headers: { 'Cache-Control': ERROR_CACHE_CONTROL } },
+    );
   }
 
   try {
@@ -134,10 +165,20 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    return NextResponse.json({ entries, nextCursor, source: 'keyset-chronological' });
+    return NextResponse.json(
+      { entries, nextCursor, source: 'keyset-chronological' },
+      // Keyed on the parsed cursor rather than on the raw `before`, because
+      // `parseCursor` returns null for anything it cannot read and the handler
+      // then answers with page one. Keying on the parameter held those
+      // page-one rows under the five-minute cursored policy.
+      { headers: { 'Cache-Control': cursor ? OLDER_CACHE_CONTROL : CACHE_CONTROL } },
+    );
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
     console.error('Error in feed API:', message);
-    return NextResponse.json({ error: 'Failed to fetch feed', message }, { status: 500 });
+    return NextResponse.json(
+      { error: 'Failed to fetch feed', message },
+      { status: 500, headers: { 'Cache-Control': ERROR_CACHE_CONTROL } },
+    );
   }
 }
