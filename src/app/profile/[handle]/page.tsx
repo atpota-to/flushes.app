@@ -1174,6 +1174,17 @@ export default function ProfilePage() {
   const permalinkHandle =
     profileData?.handle || (handle.startsWith('did:') ? null : handle);
 
+  /**
+   * What a row prints as its author, and what the `.is` rule is tested against.
+   *
+   * The resolved handle wherever there is one. Rows used to be labelled with
+   * the raw URL segment, so a profile opened as `/profile/did:plc:…` — the only
+   * way in for an account whose handle does not currently resolve — printed
+   * `@did:plc:…` above every flush, and `flushTextFor` tested that string for a
+   * `.is` suffix it could never have.
+   */
+  const rowHandle = permalinkHandle ?? handle;
+
   const flushPermalink = (uri: string): string | null => {
     if (!permalinkHandle) return null;
     const rkey = parseAtUri(uri)?.rkey;
@@ -1749,9 +1760,9 @@ export default function ProfilePage() {
                       <span className={styles.emoji} data-tone={toneFor(entry.uri)}>
                         {entry.emoji}
                       </span>
-                      <span className={styles.author}>@{handle}</span>
+                      <span className={styles.author}>@{rowHandle}</span>
                       <span className={styles.text}>
-                        {flushTextFor(entry, handle)}
+                        {flushTextFor(entry, rowHandle)}
                       </span>
                     </div>
                     <div className={styles.contentRight}>
@@ -1850,7 +1861,7 @@ export default function ProfilePage() {
             ? {
                 emoji: sheetEntry.emoji,
                 author: handle,
-                text: flushTextFor(sheetEntry, handle),
+                text: flushTextFor(sheetEntry, rowHandle),
                 timestamp: (
                   <time dateTime={sheetEntry.createdAt}>
                     {formatRelativeTime(sheetEntry.createdAt)}

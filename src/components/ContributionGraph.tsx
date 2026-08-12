@@ -1,6 +1,16 @@
 'use client';
 
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+
+/**
+ * `useLayoutEffect` on the client, `useEffect` on the server.
+ *
+ * This component is inside a client page but Next still renders it once on the
+ * server, where a layout effect cannot run and React says so on stderr. The
+ * effect below only positions a scroll container, which has no server-side
+ * meaning at all.
+ */
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 import { Skeleton } from './Skeleton';
 import { buildContributionGraph, contributionLevel } from '@/lib/contribution-graph';
 import type { ContributionGraph as GraphData } from '@/lib/contribution-graph';
@@ -268,8 +278,14 @@ export default function ContributionGraph({
    * Deliberately not keyed on `graph`: the profile page rebuilds that object
    * whenever its `days` array is re-fetched, and re-running this then would
    * yank the grid back to the right under a reader who had scrolled left.
+   *
+   * A layout effect, so the position is set in the same frame the grid is
+   * painted in. As an ordinary effect the browser painted the grid at its left
+   * edge first — last August, on a phone — and then jumped it to today, which
+   * reads as the component correcting a mistake rather than opening where it
+   * meant to.
    */
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
     scroller.scrollLeft = scroller.scrollWidth;
