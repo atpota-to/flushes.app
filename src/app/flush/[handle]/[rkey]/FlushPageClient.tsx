@@ -59,6 +59,7 @@ import type {
 } from '@/lib/types/interactions';
 import styles from './flush.module.css';
 import { depthOf, insertReply } from '@/lib/flush-interactions';
+import { formatFlushDate } from '@/lib/time-utils';
 
 /** Everything `page.tsx` resolved about the flush, ready to render. */
 export interface FlushPageFlush {
@@ -84,14 +85,6 @@ interface FlushPageClientProps {
 
 /** How long "Link copied" stays on the button. */
 const COPY_FEEDBACK_MS = 2500;
-
-/** Pinned to en-US and UTC — the same date the OG card prints, by the same rule. */
-const DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
 
 type CopyState = 'idle' | 'copied' | 'failed';
 
@@ -611,7 +604,7 @@ export default function FlushPageClient({ flush, subject }: FlushPageClientProps
   const donorSticker = donors.dids.has(flush.authorDid)
     ? secondStickerPlacementFor(uri, sticker)
     : null;
-  const absoluteDate = formatAbsolute(flush.createdAt);
+  const absoluteDate = formatFlushDate(flush.createdAt);
   const indexDown = countsUnavailable || repliesUnavailable;
 
   const copyAnnouncement =
@@ -784,8 +777,3 @@ export default function FlushPageClient({ flush, subject }: FlushPageClientProps
   );
 }
 
-function formatAbsolute(createdAt: string | null): string | null {
-  if (!createdAt) return null;
-  const date = new Date(createdAt);
-  return Number.isNaN(date.getTime()) ? null : DATE_FORMAT.format(date);
-}

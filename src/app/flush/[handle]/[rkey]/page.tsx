@@ -20,12 +20,15 @@
  * `sanitizeText` is applied on top of that filter, because §0.4 makes it the
  * rule for every row of `flushing_records` on the way out and this page is one
  * more way out. It is idempotent, so running it over already-masked text is
- * belt and braces rather than a second pass with a different result.
+ * belt and braces rather than a second pass with a different result. The call
+ * is inside `flushBody` now — which this page reaches for anyway, since it was
+ * the one surface printing the stored text with no display rules applied.
  */
 
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { sanitizeText } from '@/lib/content-filter';
+import { flushBody } from '@/lib/flush-text';
+import { formatFlushDate } from '@/lib/time-utils';
 import { getFlushForOg, ogIdentityLabel, truncateOgText } from '@/lib/og-data';
 import { parseAtUri } from '@/lib/types/flush';
 import { siteOrigin } from '@/lib/site-url';
@@ -61,14 +64,6 @@ interface FlushPageProps {
 /** Enough of the flush for a title; the rest of the line is the handle. */
 const TITLE_TEXT_CODE_POINTS = 80;
 
-/** Pinned to en-US and UTC, exactly as the OG card pins the same date. */
-const DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
 export async function generateMetadata(props: FlushPageProps): Promise<Metadata> {
   const params = await props.params;
   const flush = await loadFlush(params.handle, params.rkey);
@@ -85,12 +80,16 @@ export async function generateMetadata(props: FlushPageProps): Promise<Metadata>
   }
 
   const label = ogIdentityLabel(flush.handle, 40);
-  const excerpt = truncateOgText(sanitizeText(flush.text), TITLE_TEXT_CODE_POINTS);
+  // `flushBody` rather than the raw text, so `@dame.is: is flushing` — the
+  // stutter the `.is` rule exists to prevent — does not survive into the tab
+  // title and the unfurl description. It sanitises, which is what the
+  // `sanitizeText` call that was here did.
+  const excerpt = truncateOgText(flushBody(flush.text, flush.handle), TITLE_TEXT_CODE_POINTS);
   // A flush with no text is legal — the lexicon requires the field, not
   // characters in it — so the title falls back to naming the author rather than
   // ending in a colon and nothing.
   const title = excerpt ? `${label}: ${excerpt}` : `${label} on Flushes`;
-  const date = formatDate(flush.createdAt);
+  const date = formatFlushDate(flush.createdAt);
   const description = date
     ? `${label} flushed ${flush.emoji} on ${date}. React and reply on Flushes.`
     : `${label} flushed ${flush.emoji}. React and reply on Flushes.`;
@@ -142,7 +141,13 @@ export default async function FlushPage(props: FlushPageProps) {
         // this can be when no handle verified bidirectionally.
         profileHref: `/profile/${encodeURIComponent(flush.handle)}`,
         permalinkPath: `/flush/${encodeURIComponent(flush.handle)}/${encodeURIComponent(parsed.rkey)}`,
-        text: sanitizeText(flush.text),
+        // Through the same formatter the feed and the profile use. This page
+        // used to render the stored text verbatim, so a `.is` author's flush
+        // read "is is flushing" here and read correctly on the two surfaces
+        // that truncate it. Untruncated: this is the page you open to read the
+        // whole thing. `flushBody` sanitises, so the call that was here is not
+        // lost.
+        text: flushBody(flush.text, flush.handle),
         emoji: flush.emoji,
         createdAt: flush.createdAt,
       }}
@@ -173,8 +178,3 @@ function permalinkUrl(handle: string, rkey: string): string {
   return `${siteOrigin()}/flush/${encodeURIComponent(handle)}/${encodeURIComponent(rkey)}`;
 }
 
-function formatDate(createdAt: string | null): string | null {
-  if (!createdAt) return null;
-  const date = new Date(createdAt);
-  return Number.isNaN(date.getTime()) ? null : DATE_FORMAT.format(date);
-}

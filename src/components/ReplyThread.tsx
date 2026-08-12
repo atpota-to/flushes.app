@@ -15,6 +15,7 @@ import { SCOPE_UPGRADE_REQUIRED } from '@/lib/scope-error';
 // only the grapheme count has a "why will it not send" state with nothing
 // explaining it.
 import { MAX_REPLY_BYTES, MAX_REPLY_GRAPHEMES, countGraphemes } from '@/lib/reply-limits';
+import { authorName, linkableHandle, shortenDid } from '@/lib/flush-text';
 import { formatRelativeTime } from '@/lib/time-utils';
 import type { HydratedReply, StrongRef } from '@/lib/types/interactions';
 import { useSignInHref } from '@/lib/useSignInHref';
@@ -68,41 +69,21 @@ const DEPTH_CLASSES: readonly string[] = [
 
 const SKELETON_ROWS = 3;
 
-/** Enough of a DID to tell two authors apart without crowding the timestamp. */
-const DID_VISIBLE_CHARS = 18;
-
 /** How much of the replied-to text the composer echoes back. */
 const TARGET_EXCERPT_CHARS = 60;
 
-/**
- * Handles arrive from strangers' repos by way of Constellation and a `getRecord`
- * on their PDS, so they are untrusted like every other field: blank, containing
- * a slash, or the reserved `.invalid` TLD that atproto tooling stores for a
- * handle which failed bidirectional verification. Any of those interpolated
- * into `/profile/<handle>` is a link to a page that cannot load, so the row
- * shows the DID inertly instead of offering a dead end.
- */
-const HANDLE_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i;
-
 const encoder = new TextEncoder();
 
-function linkableHandle(handle: string | null | undefined): string | null {
-  if (typeof handle !== 'string') return null;
-  const trimmed = handle.trim().replace(/^@/, '');
-  if (!HANDLE_PATTERN.test(trimmed)) return null;
-  if (trimmed.toLowerCase().endsWith('.invalid')) return null;
-  return trimmed;
-}
-
-function shortenDid(did: string): string {
-  if (typeof did !== 'string' || did === '') return 'unknown author';
-  return did.length > DID_VISIBLE_CHARS ? `${did.slice(0, DID_VISIBLE_CHARS)}…` : did;
-}
-
-/** What to call this author in prose — in a button label, a heading, a banner. */
-function authorName(reply: HydratedReply): string {
-  const handle = linkableHandle(reply.authorHandle);
-  return handle ? `@${handle}` : shortenDid(reply.authorDid);
+/**
+ * `authorName` for a reply row, which is the shape every call site here has.
+ *
+ * The naming rules themselves — the handle grammar, the `.invalid` exclusion,
+ * how much of a DID to show — moved to `flush-text.ts`, where the feed reads
+ * them too. This file had the only correct copy; the feed had a looser one that
+ * let two placeholder encodings through into `/profile/` links.
+ */
+function replyAuthorName(reply: HydratedReply): string {
+  return authorName(reply.authorHandle, reply.authorDid);
 }
 
 /**
@@ -405,7 +386,7 @@ export default function ReplyThread({
                 : 0;
             const indent = Math.min(depth, MAX_INDENT_DEPTH);
             const handle = linkableHandle(reply.authorHandle);
-            const name = authorName(reply);
+            const name = replyAuthorName(reply);
             const created = parseTimestamp(reply.createdAt);
             const mine =
               typeof viewerDid === 'string' && viewerDid !== '' && reply.authorDid === viewerDid;
@@ -466,7 +447,8 @@ export default function ReplyThread({
 
                 {parent && (
                   <p className={styles.replyingTo}>
-                    Replying to <span className={styles.replyingToName}>{authorName(parent)}</span>
+                    Replying to{' '}
+                    <span className={styles.replyingToName}>{replyAuthorName(parent)}</span>
                   </p>
                 )}
 
@@ -563,20 +545,20 @@ export default function ReplyThread({
               the region and its first message in the same commit, which is
               usually not announced at all.) */}
           <span role="status" className={styles.visuallyHidden}>
-            {targetReply ? `Replying to ${authorName(targetReply)}` : ''}
+            {targetReply ? `Replying to ${replyAuthorName(targetReply)}` : ''}
           </span>
 
           {targetReply && (
             <div className={styles.target}>
               <p className={styles.targetText} id={targetId}>
                 Replying to{' '}
-                <span className={styles.targetName}>{authorName(targetReply)}</span>
+                <span className={styles.targetName}>{replyAuthorName(targetReply)}</span>
                 <span className={styles.targetQuote}>&ldquo;{excerpt(targetReply.text)}&rdquo;</span>
               </p>
               <button
                 type="button"
                 className={styles.action}
-                aria-label={`Stop replying to ${authorName(targetReply)}`}
+                aria-label={`Stop replying to ${replyAuthorName(targetReply)}`}
                 onClick={cancelTarget}
               >
                 Cancel
@@ -585,7 +567,7 @@ export default function ReplyThread({
           )}
 
           <label htmlFor={textareaId} className={styles.composerLabel}>
-            {targetReply ? `Your reply to ${authorName(targetReply)}` : 'Add a reply'}
+            {targetReply ? `Your reply to ${replyAuthorName(targetReply)}` : 'Add a reply'}
           </label>
           <textarea
             id={textareaId}

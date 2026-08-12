@@ -51,7 +51,14 @@ export interface FlushEntry {
   uri: string;
   cid: string;
   authorDid: string;
-  authorHandle: string;
+  /**
+   * Null when the worker could not resolve one, matching `HydratedReply` and
+   * `HydratedReaction`. Was `string`, which forced every producer to invent a
+   * placeholder and every consumer to guess which placeholder it had got: the
+   * literal `'unknown'`, a bare DID, or the `e5cd12ab...` abbreviation the feed
+   * route built. Render it through `authorName` in `flush-text.ts`.
+   */
+  authorHandle: string | null;
   text: string;
   emoji: string;
   createdAt: string;
@@ -70,7 +77,9 @@ export function toFlushEntry(row: FlushRow): FlushEntry {
     uri: row.uri,
     cid: row.cid,
     authorDid: row.did,
-    authorHandle: row.handle || 'unknown',
+    // The same null-for-unresolved mapping the reactions and replies routes
+    // already do, rather than a third encoding.
+    authorHandle: row.handle && row.handle !== 'unknown' ? row.handle : null,
     text: row.text,
     emoji: row.emoji,
     createdAt: row.created_at,

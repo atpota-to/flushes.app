@@ -15,6 +15,7 @@ import Link from 'next/link';
 import styles from './profile.module.css';
 import skeleton from '@/components/Skeleton.module.css';
 import { moderateText, sanitizeText } from '@/lib/content-filter';
+import { flushBody, truncateFlushText } from '@/lib/flush-text';
 import { formatRelativeTime } from '@/lib/time-utils';
 import { useAuth } from '@/lib/auth-context';
 import EditFlushModal from '@/components/EditFlushModal';
@@ -194,21 +195,15 @@ const EMPTY_THREAD: ThreadState = { fetched: [], own: [], removed: [], loading: 
 /**
  * What a flush says, for the row and for the sheet that opens over it.
  *
- * Lifted out of the row's JSX unchanged when the sheet needed to restate the
- * same words: two copies of this would be two places for the ".is" case to be
- * fixed in. That case is the app's oldest joke — @dame.is is flushing reads
- * with the handle supplying the verb, so for those handles the stored "is " is
- * dropped rather than printed twice.
+ * Both halves now live in `flush-text.ts`. What was here was a
+ * character-for-character copy of the feed's `displayText`, down to the
+ * hardcoded 60 and 63, and the permalink had neither half — so the app's oldest
+ * joke (@dame.is is flushing reads with the handle supplying the verb, so the
+ * stored "is " is dropped rather than printed twice) worked on two surfaces of
+ * three.
  */
 function flushTextFor(entry: FlushEntry, handle: string | null): string {
-  if (!entry.text) return handle && handle.endsWith('.is') ? 'flushing' : 'is flushing';
-  const clean = sanitizeText(entry.text);
-  if (handle && handle.endsWith('.is') && clean.toLowerCase().startsWith('is ')) {
-    return entry.text.length > 63
-      ? `${sanitizeText(entry.text.substring(3, 63))}...`
-      : sanitizeText(entry.text.substring(3));
-  }
-  return entry.text.length > 60 ? `${sanitizeText(entry.text.substring(0, 60))}...` : clean;
+  return truncateFlushText(flushBody(entry.text, handle));
 }
 
 function mergeThread(state: ThreadState): HydratedReply[] {
