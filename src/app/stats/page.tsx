@@ -6,6 +6,7 @@ import Link from 'next/link';
 import styles from './stats.module.css';
 import { fetchJson, isAbortError, errorMessage } from '@/lib/fetch-json';
 import { toneFor } from '@/lib/emoji-tone';
+import { linkableHandle, shortenDid } from '@/lib/flush-text';
 import EmojiTrends from '@/components/EmojiTrends';
 import FundraiserBar from '@/components/FundraiserBar';
 import { ORG_NAME, formatUsd } from '@/lib/fundraiser';
@@ -230,43 +231,62 @@ export default function StatsPage() {
           <section className={styles.chartSection}>
             <h2>Monthly activity</h2>
             {statsData.chartData.length > 0 ? (
-              <>
-                <div className={styles.chartContainer}>
-                  {statsData.chartData.map((dataPoint, index) => {
-                    // Calculate height percentage (max of 100%)
-                    const maxCount = Math.max(...statsData.chartData.map(d => d.count));
-                    const heightPercent = dataPoint.count === 0 ? 0 : Math.min(100, (dataPoint.count / maxCount) * 100);
-                    
-                    return (
-                      <div
-                        key={index}
-                        className={styles.chartBar}
-                        style={{ height: `${heightPercent}%` }}
-                        title={`${dataPoint.date}: ${dataPoint.count} flushes`}
-                      />
-                    );
-                  })}
-                </div>
-                
-                <div className={styles.chartLegend}>
-                  <span className={styles.chartLegendItem}>
-                    {statsData.chartData.length > 0 ? (() => {
-                      const [year, month] = statsData.chartData[0].date.split('-');
-                      const date = new Date(parseInt(year), parseInt(month) - 1);
-                      return date.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
-                    })() : ''}
-                  </span>
-                  <span className={styles.chartLegendItem}>
-                    {statsData.chartData.length > 0 ? (() => {
-                      const [year, month] = statsData.chartData[statsData.chartData.length - 1].date.split('-');
-                      const date = new Date(parseInt(year), parseInt(month) - 1);
-                      return date.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
-                    })() : ''}
-                  </span>
-                </div>
-              </>
+              (() => {
+                // Hoisted out of the map, which recomputed it once per bar.
+                const maxCount = Math.max(...statsData.chartData.map((d) => d.count));
+                const busiest = statsData.chartData.reduce((a, b) =>
+                  b.count > a.count ? b : a,
+                );
+
+                return (
+                  <>
+                    {/* One image, the way the profile's chart and the
+                        contribution graph already are. These were bare divs
+                        whose only description was a `title`, which is not
+                        surfaced on touch and not reachable by keyboard — so on
+                        a phone the chart was a row of unlabelled rectangles.
+                        role="img" also prunes the bars from the accessibility
+                        tree, which is what makes one label the whole content
+                        rather than one label plus eighteen anonymous boxes. */}
+                    <div
+                      className={styles.chartContainer}
+                      role="img"
+                      aria-label={
+                        `Flushes per month, ${monthLabel(statsData.chartData[0].date)} to ` +
+                        `${monthLabel(statsData.chartData[statsData.chartData.length - 1].date)}. ` +
+                        `Busiest month: ${busiest.count.toLocaleString('en-US')} ` +
+                        `${busiest.count === 1 ? 'flush' : 'flushes'} in ` +
+                        `${monthLabel(busiest.date)}.`
+                      }
+                    >
+                      {statsData.chartData.map((dataPoint, index) => (
+                        <div
+                          key={index}
+                          className={styles.chartBar}
+                          style={{
+                            height:
+                              dataPoint.count === 0
+                                ? '0'
+                                : `${Math.min(100, (dataPoint.count / maxCount) * 100)}%`,
+                          }}
+                          title={`${monthLabel(dataPoint.date)}: ${dataPoint.count.toLocaleString('en-US')} ${dataPoint.count === 1 ? 'flush' : 'flushes'}`}
+                        />
+                      ))}
+                    </div>
+
+                    <div className={styles.chartLegend}>
+                      <span className={styles.chartLegendItem}>
+                        {monthLabel(statsData.chartData[0].date)}
+                      </span>
+                      <span className={styles.chartLegendItem}>
+                        {monthLabel(statsData.chartData[statsData.chartData.length - 1].date)}
+                      </span>
+                    </div>
+                  </>
+                );
+              })()
             ) : (
-              <p className={styles.noDataMessage}>Not enough data to display activity chart</p>
+              <p className={styles.noDataMessage}>Nothing to chart yet.</p>
             )}
           </section>
 
@@ -299,7 +319,7 @@ export default function StatsPage() {
               that is false every time it is read. */}
           <section className={styles.trendsSection} aria-labelledby={trendsHeadingId}>
             <h2 id={trendsHeadingId} className={styles.trendsHeading}>
-              <span className={styles.trendsHeadingText}>Emoji Trends</span>
+              <span className={styles.trendsHeadingText}>Emoji trends</span>
               {/* Inside the heading, not under it. The comparison is not a
                   detail about the section, it is what the section measures,
                   and a percentage read without knowing the window is a number
@@ -358,6 +378,23 @@ type BoardRange = 'all' | '30d';
  * state now. Hoisting that to `StatsPage` would re-render the chart, the
  * fundraiser and both emoji panels every time somebody flips the window.
  */
+/**
+ * `2026-08` as `Aug 2026`.
+ *
+ * Pinned to en-US like every other formatter in the app. This was
+ * `toLocaleDateString(undefined, …)` inline in the legend, twice — the host
+ * locale, so the server rendered one month name and the browser hydrating in
+ * another region rendered a different one, which React reports as a mismatch.
+ * Built from the parts rather than parsed: `new Date('2026-08')` is UTC
+ * midnight, which is the previous month anywhere west of Greenwich.
+ */
+function monthLabel(key: string): string {
+  const [year, month] = key.split('-');
+  const date = new Date(Number(year), Number(month) - 1);
+  if (Number.isNaN(date.getTime())) return key;
+  return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+}
+
 function TopFlushers({
   allTime,
   windowed,
@@ -416,12 +453,32 @@ function TopFlushers({
 
       {rows.length > 0 ? (
         <>
-          <div className={styles.leaderboard} id={listId}>
-            <div className={styles.leaderboardHeader}>
-              <span className={styles.rank}>Rank</span>
-              <span className={styles.user}>User</span>
-              <span className={styles.count}>Flushes</span>
-            </div>
+          {/* A real table, because the trailing number in each row means
+              nothing without its column. It was three header spans over
+              sibling divs, so a reader arriving at "1,234" was told "1,234".
+
+              Every `display` here is overridden — the rows are grid pills with
+              their own radius and shadow, which table layout cannot draw — and
+              overriding `display` on a table element drops its implicit role in
+              every engine. So the roles are written out. Checked in the
+              accessibility tree, not inferred: the markup alone would have
+              produced a generic-container tree, which is what it was already
+              doing. */}
+          <table role="table" className={styles.leaderboard} id={listId}>
+            <thead role="rowgroup">
+              <tr role="row" className={styles.leaderboardHeader}>
+                <th role="columnheader" scope="col" className={styles.rank}>
+                  Rank
+                </th>
+                <th role="columnheader" scope="col" className={styles.user}>
+                  User
+                </th>
+                <th role="columnheader" scope="col" className={styles.count}>
+                  Flushes
+                </th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup" className={styles.leaderboardBody}>
             {visible.map((item, index) => {
               // Determine rank style class based on position. `index` is the
               // absolute rank because `visible` is a prefix of `rows`, so the
@@ -430,6 +487,10 @@ function TopFlushers({
               if (index === 0) rankClass = styles.topRank;
               else if (index === 1) rankClass = styles.secondRank;
               else if (index === 2) rankClass = styles.thirdRank;
+
+              // Through the same guard the feed and the reply thread use: this
+              // board interpolates the handle straight into `/profile/<it>`.
+              const handle = linkableHandle(item.handle);
 
               return (
                 // Keyed by DID, so a row belongs to a person rather than to a
@@ -440,27 +501,38 @@ function TopFlushers({
                 // arrival animation on a scattered half of the rows. With it
                 // the whole board re-deals at once, which is what changing what
                 // is being counted should look like.
-                <div
+                <tr
                   key={`${range}-${item.did}`}
+                  role="row"
                   className={`${styles.leaderboardItem} ${rankClass}`}
                 >
-                  <span className={styles.rank}>#{index + 1}</span>
-                  <span className={styles.user}>
-                    {item.handle ? (
-                      <Link href={`/profile/${item.handle}`} title={`@${item.handle}`}>
-                        @{item.handle}
+                  {/* The rank heads the row, so the count is announced as
+                      "Flushes, #3, 1,234" rather than as a bare number. */}
+                  <th role="rowheader" scope="row" className={styles.rank}>
+                    #{index + 1}
+                  </th>
+                  <td role="cell" className={styles.user}>
+                    {handle ? (
+                      <Link href={`/profile/${handle}`} title={`@${handle}`}>
+                        @{handle}
                       </Link>
                     ) : (
-                      <span className={styles.unknownUser}>
-                        {item.did.substring(0, 10)}...
-                      </span>
+                      // Was `item.did.substring(0, 10) + '...'`, which is the
+                      // encoding the feed route used to build and the same
+                      // reason it was removed: it reads as a truncated handle.
+                      // `shortenDid` marks the cut with an ellipsis character
+                      // and never produces something that looks linkable.
+                      <span className={styles.unknownUser}>{shortenDid(item.did)}</span>
                     )}
-                  </span>
-                  <span className={styles.count}>{item.count.toLocaleString()}</span>
-                </div>
+                  </td>
+                  <td role="cell" className={styles.count}>
+                    {item.count.toLocaleString('en-US')}
+                  </td>
+                </tr>
               );
             })}
-          </div>
+            </tbody>
+          </table>
 
           {runnersUp > 0 && (
             <button

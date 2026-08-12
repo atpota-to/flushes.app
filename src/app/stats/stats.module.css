@@ -613,10 +613,39 @@
   transform: none;
 }
 
+/* A <table> whose every element has its display overridden, because the rows
+   are pills with a radius, a shadow and a hover lift and table layout draws
+   none of that. The roles are written out in the JSX to compensate; see the
+   comment there. */
 .leaderboard {
+  display: block;
+  width: 100%;
+  border-collapse: separate;
+}
+
+/* Block, so the grid row inside stretches to the table's width. As a
+   table-header-group it shrink-wrapped and the three labels bunched up on the
+   left instead of sitting over their columns. */
+.leaderboard thead {
+  display: block;
+}
+
+.leaderboardBody {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  /* The gap that used to come from `.leaderboard`, which no longer stacks the
+     header and the rows as siblings. */
+  margin-top: var(--space-2);
+}
+
+/* The UA sheet makes every th bold and centred. Wrapped in :where() so it
+   contributes no specificity at all — .rank and .leaderboardHeader below set
+   their own weight and alignment, and a plain `.leaderboard th` selector would
+   have outranked both. */
+:where(.leaderboard th) {
+  font-weight: inherit;
+  text-align: inherit;
 }
 
 .leaderboardHeader {
