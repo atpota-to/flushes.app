@@ -901,7 +901,18 @@ export default function ProfilePage() {
         const pageEntries = toFlushEntries(recordsData.records, did, handle);
         userEntries.push(...pageEntries);
         setEntries((current) => [...current, ...pageEntries]);
-        setTotalCount((current) => current + pageEntries.length);
+        // Records the repo holds, not rows this page will draw. `toFlushEntries`
+        // drops anything the read-side filter hides, and counting its output
+        // made the headline understate somebody's own repo back to them.
+        //
+        // It also fed a false alarm. `showIndexDrift` compares this against the
+        // index's own total, which counts every record — so a single hidden
+        // flush made the two disagree and printed a note about the index
+        // lagging when nothing had drifted at all.
+        //
+        // The list below can therefore be shorter than the number above it.
+        // That is the truth of it: a hidden record exists and is not rendered.
+        setTotalCount((current) => current + recordsData.records.length);
 
         fetchedRecords += recordsData.records.length;
 
