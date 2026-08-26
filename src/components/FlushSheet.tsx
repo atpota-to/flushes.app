@@ -12,7 +12,13 @@ interface FlushSheetProps {
   /** What the row said, restated at the top of the sheet. */
   flush: {
     emoji: string;
-    /** Bare handle, or "You" for a record this tab just wrote. */
+    /**
+     * What to call the author, already written out: `authorName`'s `@handle` or
+     * shortened DID, or "You" for a record this tab just wrote. The sheet does
+     * not add the `@` itself — the feed passed a name that already had one and
+     * the header read `@@handle`, and a sheet that prefixes blindly would put
+     * an `@` on a DID, which is the thing `authorName` exists to avoid.
+     */
     author: string;
     text: string;
     /** The row's own <time>, passed through so each surface keeps its format. */
@@ -91,7 +97,7 @@ export default function FlushSheet({ isOpen, onClose, flush, children }: FlushSh
                     {flush.emoji}
                   </span>
                   <span className={styles.titleText}>
-                    {flush.author === 'You' ? 'You are' : `@${flush.author} is`} flushing
+                    {flush.author === 'You' ? 'You are' : `${flush.author} is`} flushing
                   </span>
                 </>
               ) : (

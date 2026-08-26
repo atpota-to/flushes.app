@@ -15,7 +15,7 @@ import Link from 'next/link';
 import styles from './profile.module.css';
 import skeleton from '@/components/Skeleton.module.css';
 import { moderateText, sanitizeText } from '@/lib/content-filter';
-import { flushBody, truncateFlushText } from '@/lib/flush-text';
+import { authorName, flushBody, truncateFlushText } from '@/lib/flush-text';
 import { formatRelativeTime } from '@/lib/time-utils';
 import { useAuth } from '@/lib/auth-context';
 import EditFlushModal from '@/components/EditFlushModal';
@@ -1866,7 +1866,10 @@ export default function ProfilePage() {
           sheetEntry
             ? {
                 emoji: sheetEntry.emoji,
-                author: handle,
+                // `rowHandle`, not the URL segment: a profile opened as
+                // `/profile/did:plc:…` has no handle to print, and `authorName`
+                // shortens the DID rather than dressing it up as one.
+                author: authorName(rowHandle, did),
                 text: flushTextFor(sheetEntry, rowHandle),
                 timestamp: (
                   <time dateTime={sheetEntry.createdAt}>
