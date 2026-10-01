@@ -25,9 +25,7 @@ final class FakeNetwork: HTTPTransport, @unchecked Sendable {
     }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        lock.lock()
-        requests.append(request)
-        lock.unlock()
+        lock.withLock { requests.append(request) }
         let url = request.url!
         let path = url.path
         let host = url.host ?? ""
@@ -61,15 +59,13 @@ final class FakeNetwork: HTTPTransport, @unchecked Sendable {
         guard let proof = request.value(forHTTPHeaderField: "DPoP"), let header = JWT.decodePart(proof, index: 0),
               let jwk = header["jwk"], JWT.verify(proof, jwk: jwk), let payload = JWT.decodePart(proof, index: 1)
         else { return json(["error": "invalid_dpop_proof"], status: 400, url: url) }
-        lock.lock()
-        lastDPoP = payload
-        lastAccessTokenHeader = request.value(forHTTPHeaderField: "Authorization")
-        lock.unlock()
+        lock.withLock {
+            lastDPoP = payload
+            lastAccessTokenHeader = request.value(forHTTPHeaderField: "Authorization")
+        }
 
         if demandNonce, payload["nonce"]?.stringValue == nil {
-            lock.lock()
-            issuedNonces += 1
-            lock.unlock()
+            lock.withLock { issuedNonces += 1 }
             if url.absoluteString.hasPrefix(issuer) {
                 return json(["error": "use_dpop_nonce"], status: 400, headers: ["DPoP-Nonce": "nonce-\(issuedNonces)"], url: url)
             }
@@ -78,10 +74,10 @@ final class FakeNetwork: HTTPTransport, @unchecked Sendable {
 
         if path == "/oauth/par" { return json(["request_uri": "urn:ietf:params:oauth:request_uri:abc", "expires_in": 60], status: 201, url: url) }
         if path == "/oauth/token" {
-            lock.lock()
-            tokenCount += 1
-            let n = tokenCount
-            lock.unlock()
+            let n = lock.withLock { () -> Int in
+                tokenCount += 1
+                return tokenCount
+            }
             return json([
                 "access_token": .string("access-\(n)"),
                 "refresh_token": .string("refresh-\(n)"),
@@ -209,9 +205,9 @@ final class AuthTests: XCTestCase {
         }
         do {
             _ = try await client.completeAuthorization(callback: URL(string: "app.flushes:/oauth/callback?state=\(pending.state)&error=access_denied")!, pending: pending)
-            XCTFail("Expected cancellation")
+            XCTFail("Expected the declined authorization to be reported")
         } catch let error as OAuthError {
-            XCTAssertEqual(error, .cancelled)
+            XCTAssertEqual(error, .authorization(code: "access_denied", description: nil))
         }
     }
 

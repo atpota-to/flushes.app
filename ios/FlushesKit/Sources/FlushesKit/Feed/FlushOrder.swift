@@ -211,7 +211,8 @@ public struct Milestone: Hashable, Sendable {
 public struct StickerPlacement: Hashable, Sendable {
     public enum Band: Sendable { case top, bottom }
 
-    /// 0 top-left, 1 top-right, 2 bottom-right, 3 bottom-left, 4 top-centre.
+    /// 0 above towards the right, 1 above towards the left, 2 below towards
+    /// the right, 3 below towards the left, 4 above centre.
     public let slot: Int
     /// Degrees.
     public let rotation: Int

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!--
+	Merged with the keys Xcode generates from the INFOPLIST_KEY_* build
+	settings. Only what those settings cannot express lives here.
+
+	The flushes:// scheme is for links into the app (flushes://compose,
+	flushes://stats, flushes://profile/<handle> and so on). The OAuth
+	callback scheme, app.flushes, is deliberately absent: the system's web
+	authentication session catches its own callback.
+	-->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>app.flushes.ios.links</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>flushes</string>
+			</array>
+		</dict>
+	</array>
+	<!-- The two quick actions the web manifest offers. -->
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>app.flushes.ios.compose</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>New flush</string>
+			<key>UIApplicationShortcutItemSubtitle</key>
+			<string>Post a flush right now</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>square.and.pencil</string>
+			<key>UIApplicationShortcutItemUserInfo</key>
+			<dict>
+				<key>url</key>
+				<string>flushes://compose</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>app.flushes.ios.stats</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Stats</string>
+			<key>UIApplicationShortcutItemSubtitle</key>
+			<string>Who is flushing, and how often</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>chart.bar.fill</string>
+			<key>UIApplicationShortcutItemUserInfo</key>
+			<dict>
+				<key>url</key>
+				<string>flushes://stats</string>
+			</dict>
+		</dict>
+	</array>
+</dict>
+</plist>

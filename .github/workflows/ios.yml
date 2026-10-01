@@ -1,0 +1,47 @@
+name: iOS
+
+# The iOS app and its package. Separate from ci.yml so a change to the
+# website does not wait on a macOS runner, and the other way round.
+on:
+  push:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
+  pull_request:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package-linux:
+    name: FlushesKit tests (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        run: swift test --package-path ios/FlushesKit
+
+  app:
+    name: FlushesKit tests and app build (macOS)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: xcodebuild -version
+      # The same tests, against CryptoKit rather than swift-crypto.
+      - name: Test FlushesKit
+        run: swift test --package-path ios/FlushesKit
+      - name: Build the app
+        run: >
+          xcodebuild build
+          -project ios/Flushes.xcodeproj
+          -scheme Flushes
+          -configuration Debug
+          -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO

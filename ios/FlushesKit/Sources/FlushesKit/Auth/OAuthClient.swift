@@ -36,6 +36,9 @@ public enum OAuthError: Error, LocalizedError, Equatable {
     case resolution(String)
     case server(status: Int, error: String, description: String?)
     case callback(String)
+    /// The server sent the person back with an RFC 6749 error code, such as
+    /// `access_denied` when they declined.
+    case authorization(code: String, description: String?)
     case cancelled
     case issuerMismatch
     case invalidResponse(String)
@@ -47,6 +50,7 @@ public enum OAuthError: Error, LocalizedError, Equatable {
         case .resolution(let message): return message
         case .server(_, let error, let description): return description ?? error
         case .callback(let message): return message
+        case .authorization(let code, let description): return description ?? code
         case .cancelled: return "Sign-in was cancelled."
         case .issuerMismatch: return "That account's server does not match the server that signed you in."
         case .invalidResponse(let message): return message
@@ -267,8 +271,7 @@ public struct OAuthClient: Sendable {
         guard let state = params["state"] else { throw OAuthError.callback("Missing \"state\" parameter.") }
         guard state == pending.state else { throw OAuthError.callback("That sign-in does not match the one this app started.") }
         if let error = params["error"] {
-            if error == "access_denied" { throw OAuthError.cancelled }
-            throw OAuthError.callback(params["error_description"] ?? error)
+            throw OAuthError.authorization(code: error, description: params["error_description"])
         }
         guard let code = params["code"] else { throw OAuthError.callback("Missing \"code\" parameter.") }
         if let iss = params["iss"] {
