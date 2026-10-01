@@ -25,7 +25,8 @@ ios/
 
 FlushesKit holds the records, the rules about them (content filter, rate
 limit, achievements, charts, thread order, preferences merge and so on), the
-API and identity clients, and the atproto OAuth client. It has no UIKit or
+API and identity clients, the atproto OAuth client, and the store that keeps
+reaction and reply state for every screen. It has no UIKit or
 SwiftUI in it, so its tests run with `swift test` on macOS and on Linux. Each
 file names the website module it was ported from.
 

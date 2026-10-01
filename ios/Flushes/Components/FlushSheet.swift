@@ -45,6 +45,7 @@ struct FlushSheet: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Button {
+                SoundPlayer.shared.play(.tapSoft)
                 dismiss()
             } label: {
                 Image(systemName: "xmark")

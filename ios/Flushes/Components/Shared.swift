@@ -97,7 +97,10 @@ struct ReactionChip: View {
     var action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            SoundPlayer.shared.play(.tap)
+            action()
+        } label: {
             HStack(spacing: 4) {
                 Text(emoji).font(.system(size: 22))
                 if showCount, count > 0 {

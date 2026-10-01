@@ -48,12 +48,14 @@ final class FakeServices: HTTPTransport, @unchecked Sendable {
     }
 }
 
+/// The flush every test reacts to.
+private let uri = "at://did:plc:author/im.flushing.right.now/abc"
+
 /// The reaction bookkeeping: everybody else's count plus what the viewer
 /// believes, swaps, failures, a reaction taken back mid-write, and a sheet's
 /// list replacing a lagging batch count.
 @MainActor
 final class InteractionStoreTests: XCTestCase {
-    let uri = "at://did:plc:author/im.flushing.right.now/abc"
     var entry: FlushEntry {
         FlushEntry(id: uri, uri: uri, cid: "bafyflush", authorDid: "did:plc:author", authorHandle: "author.test", text: "is flushing", emoji: "🚽", createdAt: "2026-10-01T00:00:00Z")
     }
@@ -70,7 +72,7 @@ final class InteractionStoreTests: XCTestCase {
         return (InteractionStore(api: FlushesAPI(http: http)), RepoWriter(session: session, http: http))
     }
 
-    func waitUntil(_ condition: () -> Bool) async throws {
+    func waitUntil(_ condition: @escaping @MainActor () -> Bool) async throws {
         for _ in 0..<300 {
             if condition() { return }
             try await Task.sleep(nanoseconds: 10_000_000)

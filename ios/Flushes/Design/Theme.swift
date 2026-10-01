@@ -1,3 +1,4 @@
+import FlushesKit
 import SwiftUI
 import UIKit
 
@@ -130,6 +131,7 @@ struct Gloss: View {
 struct SkyButtonStyle: ButtonStyle {
     var fullWidth = true
     var minHeight: CGFloat = 52
+    var sound: SoundName? = .tap
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -149,6 +151,7 @@ struct SkyButtonStyle: ButtonStyle {
             .offset(y: pressed && isEnabled ? 3 : 0)
             .animation(.spring(response: 0.18, dampingFraction: 0.6), value: pressed)
             .contentShape(Capsule())
+            .pressSound(configuration.isPressed, sound)
     }
 }
 
@@ -157,6 +160,7 @@ struct QuietButtonStyle: ButtonStyle {
     var fullWidth = false
     var minHeight: CGFloat = 44
     var selected = false
+    var sound: SoundName? = .tap
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -170,12 +174,14 @@ struct QuietButtonStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.spring(response: 0.2, dampingFraction: 0.6), value: configuration.isPressed)
             .contentShape(Capsule())
+            .pressSound(configuration.isPressed, sound)
     }
 }
 
 /// A white pill on the page, like "Load older flushes".
 struct PanelButtonStyle: ButtonStyle {
     var fullWidth = true
+    var sound: SoundName? = .tap
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -189,12 +195,14 @@ struct PanelButtonStyle: ButtonStyle {
             .offset(y: configuration.isPressed ? 3 : 0)
             .animation(.spring(response: 0.18, dampingFraction: 0.6), value: configuration.isPressed)
             .contentShape(Capsule())
+            .pressSound(configuration.isPressed, sound)
     }
 }
 
 /// The destructive pill: filled `--bad` with panel-coloured text.
 struct DangerButtonStyle: ButtonStyle {
     var fullWidth = false
+    var sound: SoundName? = .tap
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -205,6 +213,7 @@ struct DangerButtonStyle: ButtonStyle {
             .background(Capsule().fill(Palette.bad))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .contentShape(Capsule())
+            .pressSound(configuration.isPressed, sound)
     }
 }
 
@@ -408,5 +417,26 @@ struct Chip: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
             .background(Capsule().fill(background))
+    }
+}
+
+/// The website's `ButtonSounds`: every button bubbles when pressed, unless it
+/// makes its own noise. Played as the finger lifts, which is when a tap
+/// becomes a press. Silent unless Sound is on in Settings.
+private struct PressSound: ViewModifier {
+    let isPressed: Bool
+    let sound: SoundName?
+
+    func body(content: Content) -> some View {
+        content.onChange(of: isPressed) { wasPressed, pressed in
+            guard wasPressed, !pressed, let sound else { return }
+            SoundPlayer.shared.play(sound)
+        }
+    }
+}
+
+extension View {
+    func pressSound(_ isPressed: Bool, _ sound: SoundName?) -> some View {
+        modifier(PressSound(isPressed: isPressed, sound: sound))
     }
 }

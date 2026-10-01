@@ -230,7 +230,10 @@ struct CloseButton: View {
     var action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            SoundPlayer.shared.play(.tapSoft)
+            action()
+        } label: {
             Image(systemName: "xmark")
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(Palette.ink2)
