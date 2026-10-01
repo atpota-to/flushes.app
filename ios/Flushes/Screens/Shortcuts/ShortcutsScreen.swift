@@ -47,7 +47,7 @@ struct ShortcutsScreen: View {
                 action("Post a Flush", "Optional status and emoji. Empty status posts “is flushing”.", systemImage: "drop.fill")
                 action("Open the Composer", "Opens the app with the composer up.", systemImage: "square.and.pencil")
                 action("Get My Flush Stats", "Your total and your streak.", systemImage: "person.crop.circle")
-                action("Get Flushes Stats", "Everybody's total and the daily rate.", systemImage: "chart.bar.fill")
+                action("Get Flushes Stats", "Everybody’s total and the daily rate.", systemImage: "chart.bar.fill")
                 action("Get Latest Flushes", "The newest flushes in the feed, as text.", systemImage: "list.bullet")
                 action("Open Flushes", "Straight to the feed, stats, your profile, settings and more.", systemImage: "arrow.up.forward.app")
             }
@@ -109,7 +109,7 @@ struct ShortcutsScreen: View {
 
     private var webShortcut: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeading(title: "The website's shortcut", emoji: "📲")
+            SectionHeading(title: "The website’s shortcut", emoji: "📲")
             Link(destination: Self.webShortcutURL) {
                 Text("Download Shortcut")
             }

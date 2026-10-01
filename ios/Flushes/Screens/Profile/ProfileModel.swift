@@ -216,7 +216,7 @@ final class ProfileModel {
                     cursor: cursor
                 )
                 guard current == generation else { return }
-                let pageEntries = Self.flushEntries(from: page.records, did: resolvedDid, handle: isDidAddress ? nil : handle)
+                let pageEntries = await Self.flushEntries(from: page.records, did: resolvedDid, handle: isDidAddress ? nil : handle)
                 crawled += pageEntries
                 entries += pageEntries
                 totalCount += page.records.count
@@ -234,8 +234,9 @@ final class ProfileModel {
     }
 
     /// Records as the list renders them, with anything the read filter hides
-    /// left out.
-    static func flushEntries(from records: [RepoRecord], did: String, handle: String?) -> [FlushEntry] {
+    /// left out. Off the main actor: a long history is a thousand or more
+    /// texts through the content filter.
+    nonisolated static func flushEntries(from records: [RepoRecord], did: String, handle: String?) async -> [FlushEntry] {
         records.compactMap { record in
             guard let text = ContentFilter.moderate(record.value["text"]?.stringValue ?? "") else { return nil }
             let emoji = record.value["emoji"]?.stringValue ?? ""

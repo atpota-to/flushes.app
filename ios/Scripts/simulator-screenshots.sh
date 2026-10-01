@@ -25,8 +25,11 @@ limit() {
   perl -e 'alarm shift @ARGV; exec @ARGV' "$seconds" "$@"
 }
 
+# simctl's screenshot now and then stalls; one retry gets past it.
 shoot() {
-  limit 30 xcrun simctl io "$UDID" screenshot "$1" >/dev/null 2>&1 || echo "Screenshot timed out: $1"
+  limit 30 xcrun simctl io "$UDID" screenshot "$1" >/dev/null 2>&1 \
+    || limit 30 xcrun simctl io "$UDID" screenshot "$1" >/dev/null 2>&1 \
+    || echo "Screenshot timed out twice: $1"
 }
 
 xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 || true
