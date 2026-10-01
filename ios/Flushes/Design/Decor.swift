@@ -1,3 +1,4 @@
+import FlushesKit
 import SwiftUI
 
 /// The bathroom wall behind every screen: the site's 80×80 tile, drawn once
