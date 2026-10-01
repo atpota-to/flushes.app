@@ -8,47 +8,111 @@ import SwiftUI
 /// button, the account corner and Settings; on a phone those become tabs for
 /// the three most used places plus the viewer's own profile, and a More tab
 /// for the rest, footer links included.
+///
+/// Built with the iOS 26 SDK, the tab bar is the system's Liquid Glass bar,
+/// floating over the content. The tabs follow Apple's guidance for it: Search
+/// is marked as the search tab, so the system sets it apart at the trailing
+/// end and its field lives in the tab bar; the bar shrinks out of the way
+/// while a list scrolls down; and on iPad the tabs can become a sidebar.
+/// Nothing here paints its own bar background, which would cover the glass.
 struct RootView: View {
     @Environment(AppModel.self) private var app
+    @State private var search = ProfileSearch()
 
     var body: some View {
         @Bindable var router = app.router
 
-        TabView(selection: $router.tab) {
-            tab(.feed, "Feed", systemImage: "drop.fill") { FeedScreen() }
-            tab(.stats, "Stats", systemImage: "chart.bar.fill") { StatsScreen() }
-            tab(.search, "Search", systemImage: "magnifyingglass") { SearchScreen() }
-            tab(.me, "Me", systemImage: "person.crop.circle") { MeScreen() }
-            tab(.more, "More", systemImage: "ellipsis.circle") { MoreScreen() }
-        }
-        .tint(Palette.skyText)
-        .preferredColorScheme(app.preferences.value.theme == .dark ? .dark : .light)
-        .overlay {
-            if let started = app.cascadeStartedAt {
-                FlushCascade(startedAt: started) { app.cascadeStartedAt = nil }
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
+        tabs(selection: $router.tab)
+            .tint(Palette.skyText)
+            .preferredColorScheme(app.preferences.value.theme == .dark ? .dark : .light)
+            .overlay {
+                if let started = app.cascadeStartedAt {
+                    FlushCascade(startedAt: started) { app.cascadeStartedAt = nil }
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                }
             }
-        }
-        .sheet(isPresented: $router.loginPresented) {
-            LoginSheet()
+            .sheet(isPresented: $router.loginPresented) {
+                LoginSheet()
+            }
+    }
+
+    @ViewBuilder
+    private func tabs(selection: Binding<AppTab>) -> some View {
+        if #available(iOS 18.0, *) {
+            TabView(selection: selection) {
+                Tab("Feed", systemImage: "drop.fill", value: AppTab.feed) {
+                    stack(.feed) { FeedScreen() }
+                }
+                Tab("Stats", systemImage: "chart.bar.fill", value: AppTab.stats) {
+                    stack(.stats) { StatsScreen() }
+                }
+                Tab("Me", systemImage: "person.crop.circle", value: AppTab.me) {
+                    stack(.me) { MeScreen() }
+                }
+                Tab("More", systemImage: "ellipsis.circle", value: AppTab.more) {
+                    stack(.more) { MoreScreen() }
+                }
+                Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
+                    searchStack
+                }
+            }
+            .tabViewStyle(.sidebarAdaptable)
+            .minimizingTabBarOnScroll()
+        } else {
+            TabView(selection: selection) {
+                stack(.feed) { FeedScreen() }
+                    .tabItem { Label("Feed", systemImage: "drop.fill") }
+                    .tag(AppTab.feed)
+                stack(.stats) { StatsScreen() }
+                    .tabItem { Label("Stats", systemImage: "chart.bar.fill") }
+                    .tag(AppTab.stats)
+                stack(.me) { MeScreen() }
+                    .tabItem { Label("Me", systemImage: "person.crop.circle") }
+                    .tag(AppTab.me)
+                stack(.more) { MoreScreen() }
+                    .tabItem { Label("More", systemImage: "ellipsis.circle") }
+                    .tag(AppTab.more)
+                searchStack
+                    .tabItem { Label("Search", systemImage: "magnifyingglass") }
+                    .tag(AppTab.search)
+            }
         }
     }
 
-    private func tab<Content: View>(
-        _ tab: AppTab,
-        _ title: String,
-        systemImage: String,
-        @ViewBuilder root: () -> Content
-    ) -> some View {
+    private func stack<Content: View>(_ tab: AppTab, @ViewBuilder root: () -> Content) -> some View {
         NavigationStack(path: app.router.path(for: tab)) {
             root()
                 .navigationDestination(for: Route.self) { route in
                     RouteView(route: route)
                 }
         }
-        .tabItem { Label(title, systemImage: systemImage) }
-        .tag(tab)
+    }
+
+    /// The system search field belongs on the search tab's navigation stack:
+    /// that is what puts it in the tab bar on iOS 26.
+    private var searchStack: some View {
+        stack(.search) { SearchScreen(search: search) }
+            .searchable(text: $search.query, isPresented: $search.presented, prompt: "Search handle")
+            .onSubmit(of: .search) { search.submit(router: app.router) }
+    }
+}
+
+private extension View {
+    /// The tab bar shrinks while a list scrolls down and comes back when it
+    /// scrolls up, which gives a feed more room. iOS 26 only, and only when
+    /// built with its SDK.
+    @ViewBuilder
+    func minimizingTabBarOnScroll() -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            tabBarMinimizeBehavior(.onScrollDown)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
     }
 }
 

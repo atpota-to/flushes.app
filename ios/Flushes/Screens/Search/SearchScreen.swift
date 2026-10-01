@@ -1,37 +1,37 @@
 import FlushesKit
+import Observation
 import SwiftUI
 
 /// Find someone: `src/components/ProfileSearch.tsx` as `SearchModal.tsx`
 /// frames it, given a tab of its own. One field, the directory's matches under
 /// it, and a profile one tap away.
 ///
+/// The field is the system search field, owned by the shell and attached to
+/// the search tab's navigation stack, which is what puts it in the tab bar on
+/// iOS 26 and at the top of the screen before that. This screen shows what
+/// the field finds.
+///
 /// The field takes focus when the tab is opened, as the website's palette
 /// does when it opens; landing in the field is the point of the screen.
 struct SearchScreen: View {
+    let search: ProfileSearch
+
     @Environment(AppModel.self) private var app
-
-    @State private var query = ""
-    @State private var typeahead = ActorTypeahead()
-    @State private var error: String?
     @State private var focusedOnce = false
-    @FocusState private var fieldFocused: Bool
-
-    private var showSuggestions: Bool { typeahead.open }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                field
-                if let error {
+                if let error = search.error {
                     Notice(tone: .bad, text: error)
                 }
-                if showSuggestions {
+                if search.typeahead.open {
                     TypeaheadPanel(
-                        typeahead: typeahead,
+                        typeahead: search.typeahead,
                         listLabel: "Profile suggestions",
                         emptyText: "No handle matches that yet. You can still type it in full.",
                         avatarSize: 32,
-                        onChoose: { goToProfile($0) }
+                        onChoose: { search.goToProfile($0, router: app.router) }
                     )
                 }
             }
@@ -41,8 +41,8 @@ struct SearchScreen: View {
         .scrollDismissesKeyboard(.interactively)
         .screenBackground()
         .navigationTitle("Find someone")
-        .onChange(of: query) { _, value in
-            typeahead.update(value, appView: app.appView)
+        .onChange(of: search.query) { _, value in
+            search.queryChanged(value, appView: app.appView)
         }
         .onAppear {
             guard !focusedOnce else { return }
@@ -57,68 +57,43 @@ struct SearchScreen: View {
         }
     }
 
-    /// A recessed pill well holding the field and a round search button.
-    private var field: some View {
-        HStack(spacing: 6) {
-            TextField("Search handle", text: queryBinding)
-                .font(.flushes(.body, .semibold))
-                .foregroundStyle(Palette.ink)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-                .focused($fieldFocused)
-                .onSubmit { handleSearch() }
-                .accessibilityLabel("Search for a user profile")
-                .padding(.leading, 18)
-
-            Button {
-                handleSearch()
-            } label: {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(Palette.onSky)
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(Palette.sky))
-                    .overlay(Gloss().clipShape(Circle()))
-            }
-            .buttonStyle(.borderless)
-            .accessibilityLabel("Search")
-        }
-        .padding(4)
-        .background(Capsule().fill(Palette.skySofter))
-        .overlay(Capsule().stroke(fieldFocused ? Palette.sky : Color.clear, lineWidth: 3))
-    }
-
-    /// An edit is the signal that the list is wanted again; see `reopen()`.
-    private var queryBinding: Binding<String> {
-        Binding(
-            get: { query },
-            set: { value in
-                guard value != query else { return }
-                query = value
-                error = nil
-                typeahead.reopen()
-            }
-        )
-    }
-
     private func focusSoon() {
         Task {
             try? await Task.sleep(for: .milliseconds(350))
-            fieldFocused = true
+            search.presented = true
         }
     }
+}
 
-    private func closeSuggestions() {
-        typeahead.dismiss()
+/// The search field's state, held by the shell so the field can belong to
+/// the search tab's navigation stack.
+@MainActor
+@Observable
+final class ProfileSearch {
+    var query = ""
+    /// Whether the field is active (focused, keyboard up).
+    var presented = false
+    private(set) var error: String?
+    let typeahead = ActorTypeahead()
+
+    @ObservationIgnored private var lastQuery = ""
+
+    /// An edit is the signal that the list is wanted again; see `reopen()`.
+    func queryChanged(_ value: String, appView: AppViewClient) {
+        guard value != lastQuery else { return }
+        lastQuery = value
+        error = nil
+        typeahead.reopen()
+        typeahead.update(value, appView: appView)
     }
 
-    private func goToProfile(_ handle: String) {
-        app.router.open(.profile(handle))
-        closeSuggestions()
+    func goToProfile(_ handle: String, router: Router) {
+        router.open(.profile(handle))
+        typeahead.dismiss()
         query = ""
+        lastQuery = ""
         error = nil
-        fieldFocused = false
+        presented = false
     }
 
     /// What a submitted query means. Prefer a suggestion that is what was
@@ -126,23 +101,23 @@ struct SearchScreen: View {
     /// then the top hit on screen: both are handles the directory has
     /// confirmed exist. With nothing to pick from, go only where the profile
     /// screen can resolve; half a handle gets a message here instead.
-    private func handleSearch() {
+    func submit(router: Router) {
         let typed = ActorTypeahead.normalize(query)
         guard !typed.isEmpty else { return }
 
-        let onScreen: [ActorProfile] = showSuggestions && !typeahead.loading ? typeahead.visible : []
+        let onScreen: [ActorProfile] = typeahead.open && !typeahead.loading ? typeahead.visible : []
         let chosen = onScreen.first(where: { $0.handle?.lowercased() == typed.lowercased() }) ?? onScreen.first
         if let handle = chosen?.handle {
-            goToProfile(handle)
+            goToProfile(handle, router: router)
             return
         }
 
         if Self.isResolvable(typed) {
-            goToProfile(typed)
+            goToProfile(typed, router: router)
             return
         }
 
-        closeSuggestions()
+        typeahead.dismiss()
         error = "No profile matches \"\(typed)\". Handles are full domains, like alice.bsky.social."
     }
 

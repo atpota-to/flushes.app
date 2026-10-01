@@ -9,7 +9,7 @@ Bluesky AppView for profiles and handle search.
 
 ```
 ios/
-  Flushes.xcodeproj    the app project (Xcode 16 or later)
+  Flushes.xcodeproj    the app project (Xcode 26 or later)
   Config/Info.plist    the keys the build settings cannot express
   Flushes/             the app target, a synchronized folder: any .swift file
                        added under it is compiled without editing the project
@@ -32,7 +32,7 @@ file names the website module it was ported from.
 
 ## Building
 
-1. Open `ios/Flushes.xcodeproj` in Xcode 16 or later.
+1. Open `ios/Flushes.xcodeproj` in Xcode 26 or later.
 2. Pick your team under Signing & Capabilities for the Flushes target. The
    bundle identifier is `app.flushes.ios`; change it if that one is taken in
    your account. Nothing else depends on it.
@@ -40,6 +40,27 @@ file names the website module it was ported from.
 
 No extra capabilities or entitlements are needed. App Intents need none, and
 the Keychain item lives in the app's default access group.
+
+### Liquid Glass
+
+Built with Xcode 26 (the iOS 26 SDK), the tab bar, navigation bars and
+toolbar buttons are the system's Liquid Glass versions on iOS 26 devices.
+The app follows Apple's
+[adoption guide](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass)
+for its navigation:
+
+- Search is the system search tab (`Tab(role: .search)`), so iOS 26 sets it
+  apart at the trailing end of the tab bar and puts its field there.
+- The tab bar shrinks while you scroll down a list and returns when you
+  scroll up (`tabBarMinimizeBehavior(.onScrollDown)`).
+- On iPad the tabs can turn into a sidebar (`.sidebarAdaptable`).
+- No screen paints its own background behind the bars, and toolbar buttons
+  are hidden by removing the item rather than emptying it.
+
+The one iOS 26-only call is behind a compiler check, so Xcode 16 should
+still build the project, with the pre-iOS 26 look everywhere; CI only builds
+with Xcode 26. On older devices, iOS 17 gets the earlier tab bar and iOS 18
+shows Search as an ordinary tab with its field at the top.
 
 ### Before sign-in can work
 
@@ -146,6 +167,10 @@ those links (that would need an associated-domains entitlement and an
 - There is a More tab (About, Shortcuts & Siri, Feedback, Donate, Settings,
   Admin for the site's own account) in place of the website's menu and
   footer, and a Shortcuts & Siri screen in place of the `/shortcut` page.
+- Search uses the system search field rather than the website's own pill
+  field.
+- The sheets keep the website's panel colour rather than taking the iOS 26
+  glass background, so a half-height flush sheet is opaque.
 - Hover-only details (chart tooltips, cell titles) are not ported; the
   VoiceOver descriptions carry the same information. Desktop two-column
   layouts are a single column.
@@ -163,7 +188,7 @@ those links (that would need an associated-domains entitlement and an
 
 ## Not verified here
 
-The app compiles in CI with Xcode 16.4, the package's tests pass there and
+The app compiles in CI with Xcode 26, the package's tests pass there and
 on Linux, and the workflow opens each screen in the simulator and keeps
 screenshots as an artifact. Nobody has yet used it by hand on a device, so
 these still need a person to check:

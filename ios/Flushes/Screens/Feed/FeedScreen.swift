@@ -48,8 +48,10 @@ struct FeedScreen: View {
                     .frame(height: 26)
                     .accessibilityLabel("Flushes")
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                if signedIn {
+            // The item itself is conditional, not the button inside it: an
+            // item with nothing in it still draws its glass capsule.
+            if signedIn {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         composing = true
                     } label: {

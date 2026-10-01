@@ -39,8 +39,8 @@ struct FlushPermalinkScreen: View {
             .screenBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    if let flush = model.flush {
+                if let flush = model.flush {
+                    ToolbarItemGroup(placement: .topBarTrailing) {
                         if isOwn(flush) {
                             Button {
                                 editing = flush.entry

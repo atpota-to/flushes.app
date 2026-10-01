@@ -30,7 +30,9 @@ jobs:
 
   app:
     name: FlushesKit tests, app build and screenshots (macOS)
-    runs-on: macos-15
+    # The iOS 26 SDK, which is what gives the app the Liquid Glass tab bar,
+    # navigation bars and sheets. macos-26's default Xcode is 26.x.
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain
