@@ -89,8 +89,10 @@ and fix whichever side is wrong.
 PLC, Bluesky's authorization server) and are skipped unless
 `FLUSHES_LIVE_TESTS=1` is set.
 
-The `iOS` GitHub Actions workflow runs the package tests on Linux and macOS
-and builds the app for the simulator on every push that touches `ios/`.
+The `iOS` GitHub Actions workflow runs the package tests on Linux and macOS,
+builds the app, then installs it on a simulator, opens each screen through
+its `flushes://` link and uploads a screenshot of each
+(`ios/Scripts/simulator-screenshots.sh`), on every push that touches `ios/`.
 
 ## Shortcuts and Siri
 
@@ -118,7 +120,7 @@ Stats.
 ## Links into the app
 
 `flushes://` URLs open the matching screen: `flushes://compose`,
-`flushes://stats`, `flushes://profile/<handle>`,
+`flushes://stats`, `flushes://search`, `flushes://me`, `flushes://profile/<handle>`,
 `flushes://flush/<handle>/<rkey>`, `flushes://feedback`,
 `flushes://settings`, `flushes://donate`, `flushes://about`. The router also
 understands `https://flushes.app/...` paths, though the app does not claim
@@ -144,3 +146,30 @@ those links (that would need an associated-domains entitlement and an
 - There is a More tab (About, Shortcuts & Siri, Feedback, Donate, Settings,
   Admin for the site's own account) in place of the website's menu and
   footer, and a Shortcuts & Siri screen in place of the `/shortcut` page.
+- Hover-only details (chart tooltips, cell titles) are not ported; the
+  VoiceOver descriptions carry the same information. Desktop two-column
+  layouts are a single column.
+- Pull to refresh is added on the feed, stats, profile, feedback board and a
+  flush's own page, as the app's equivalent of reloading.
+- A flush's own page has edit and delete for its author, which the website's
+  page does not.
+- Clearing a feedback vote that fails to save leaves the count alone. On the
+  website the count moves anyway.
+- Editing the feedback space from Admin keeps its original creation date;
+  the website's admin panel gives it a new one.
+- When the public index is down, the app keeps what it already shows rather
+  than replacing it with the outage's empty answer, and a flush's own page
+  says that some reactions or replies may be missing, as the website does.
+
+## Not verified here
+
+The app compiles in CI with Xcode 16.4, the package's tests pass there and
+on Linux, and the workflow opens each screen in the simulator and keeps
+screenshots as an artifact. Nobody has yet used it by hand on a device, so
+these still need a person to check:
+
+- Signing in end to end, which also needs the website route deployed.
+- The press video on About, which embeds YouTube's player in a web view.
+- Siri phrases and the Shortcuts actions on a real device.
+- Layout on small phones and on iPad.
+

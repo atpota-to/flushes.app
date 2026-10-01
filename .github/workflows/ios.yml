@@ -21,14 +21,15 @@ jobs:
   package-linux:
     name: FlushesKit tests (Linux)
     runs-on: ubuntu-latest
-    container: swift:6.1
+    # 6.1's Linux image fails to link the Observation library.
+    container: swift:6.3.3-noble
     steps:
       - uses: actions/checkout@v4
       - name: Test
         run: swift test --package-path ios/FlushesKit
 
   app:
-    name: FlushesKit tests and app build (macOS)
+    name: FlushesKit tests, app build and screenshots (macOS)
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -37,11 +38,36 @@ jobs:
       # The same tests, against CryptoKit rather than swift-crypto.
       - name: Test FlushesKit
         run: swift test --package-path ios/FlushesKit
+      - name: Boot a simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          runtimes = sorted((r for r in devices if "iOS" in r), reverse=True)
+          print(next(d["udid"] for r in runtimes for d in devices[r] if d["name"].startswith("iPhone")))
+          ')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID"
       - name: Build the app
         run: >
           xcodebuild build
           -project ios/Flushes.xcodeproj
           -scheme Flushes
           -configuration Debug
-          -destination 'generic/platform=iOS Simulator'
+          -destination "id=${{ steps.sim.outputs.udid }}"
+          -derivedDataPath build
           CODE_SIGNING_ALLOWED=NO
+      - name: Open each screen and take screenshots
+        run: >
+          ios/Scripts/simulator-screenshots.sh
+          "${{ steps.sim.outputs.udid }}"
+          build/Build/Products/Debug-iphonesimulator/Flushes.app
+          screenshots
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots
+          if-no-files-found: ignore

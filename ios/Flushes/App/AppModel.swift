@@ -162,6 +162,10 @@ final class Router {
             show(.search, .profile(parts[1]))
         case "stats":
             show(.stats)
+        case "search":
+            show(.search)
+        case "me":
+            show(.me)
         case "settings":
             show(.more, .settings)
         case "feedback" where parts.count >= 3:
