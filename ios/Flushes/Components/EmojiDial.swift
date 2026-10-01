@@ -118,14 +118,17 @@ struct EmojiDial: View {
             let delta = engine.ringDelta(i)
             let away = abs(delta)
             if away <= 6 {
-                let angle = -Double.pi / 2 + delta * DialEngine.step
-                let r = DialEngine.radius - DialEngine.notchInset
+                let angle: Double = -Double.pi / 2 + delta * DialEngine.step
+                let r: CGFloat = DialEngine.radius - DialEngine.notchInset
+                let x: CGFloat = hub.x + r * CGFloat(cos(angle))
+                let y: CGFloat = hub.y + r * CGFloat(sin(angle))
+                let strength: Double = 0.3 * max(0, 1 - away / 6)
                 RoundedRectangle(cornerRadius: 2)
                     .fill(Palette.ink3)
                     .frame(width: 3, height: 9)
                     .rotationEffect(.radians(angle + .pi / 2))
-                    .opacity(0.3 * max(0, 1 - away / 6))
-                    .position(x: hub.x + r * cos(angle), y: hub.y + r * sin(angle))
+                    .opacity(strength)
+                    .position(x: x, y: y)
             }
         }
     }
@@ -151,32 +154,48 @@ struct EmojiDial: View {
 
     private func pips(hub: CGPoint) -> some View {
         ForEach(Array(emojis.enumerated()), id: \.element) { i, emoji in
-            let delta = engine.ringDelta(i)
-            let away = abs(delta)
+            let delta: Double = engine.ringDelta(i)
+            let away: Double = abs(delta)
             if away <= DialEngine.fadeTo {
-                let angle = -Double.pi / 2 + delta * DialEngine.step
-                let focused = away < 0.5
-                let active = emoji == activeEmoji
-                Text(emoji)
-                    .font(.system(size: 22))
-                    .frame(width: 46, height: 46)
-                    .background {
-                        if !focused {
-                            Circle()
-                                .fill(Palette.panel)
-                                .shadow(color: Palette.shadowTint, radius: 2, y: 1)
-                        }
-                    }
-                    .overlay {
-                        if active { Circle().strokeBorder(Palette.skyText, lineWidth: 2) }
-                    }
-                    .scaleEffect(DialEngine.focusScale / (1 + away * DialEngine.scaleFalloff))
-                    .opacity(max(0, 1 - max(0, away - DialEngine.fadeFrom) / (DialEngine.fadeTo - DialEngine.fadeFrom)))
-                    .position(x: hub.x + DialEngine.radius * cos(angle), y: hub.y + DialEngine.radius * sin(angle))
-                    .zIndex(focused ? 21 : Double(10 - Int(away.rounded())))
+                let angle: Double = -Double.pi / 2 + delta * DialEngine.step
+                let x: CGFloat = hub.x + DialEngine.radius * CGFloat(cos(angle))
+                let y: CGFloat = hub.y + DialEngine.radius * CGFloat(sin(angle))
+                let scale = CGFloat(DialEngine.focusScale / (1 + away * DialEngine.scaleFalloff))
+                let fade: Double = max(0, away - DialEngine.fadeFrom) / (DialEngine.fadeTo - DialEngine.fadeFrom)
+                let focused: Bool = away < 0.5
+                let layer: Double = focused ? 21 : Double(10 - Int(away.rounded()))
+                DialPip(emoji: emoji, focused: focused, active: emoji == activeEmoji)
+                    .scaleEffect(scale)
+                    .opacity(max(0, 1 - fade))
+                    .position(x: x, y: y)
+                    .zIndex(layer)
                     .allowsHitTesting(false)
             }
         }
+    }
+}
+
+/// One emoji on the dial. The one under the lens drops its own well so the
+/// lens shows through; the viewer's own reaction is ringed.
+private struct DialPip: View {
+    let emoji: String
+    let focused: Bool
+    let active: Bool
+
+    var body: some View {
+        Text(emoji)
+            .font(.system(size: 22))
+            .frame(width: 46, height: 46)
+            .background {
+                if !focused {
+                    Circle()
+                        .fill(Palette.panel)
+                        .shadow(color: Palette.shadowTint, radius: 2, y: 1)
+                }
+            }
+            .overlay {
+                if active { Circle().strokeBorder(Palette.skyText, lineWidth: 2) }
+            }
     }
 }
 
