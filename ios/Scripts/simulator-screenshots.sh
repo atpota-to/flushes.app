@@ -29,10 +29,14 @@ for entry in json.load(sys.stdin).get("entries", []):
         break
 ' || true)
 
+# Each screen gets a fresh launch with the link as a debug-only launch
+# argument: opening a custom-scheme link with simctl puts up a confirmation
+# prompt that would be all the screenshot showed.
 n=2
 for link in stats search about donate feedback settings shortcuts profile/flushes.app $FLUSH login; do
-  xcrun simctl openurl "$UDID" "flushes://$link"
-  sleep 10
+  xcrun simctl terminate "$UDID" app.flushes.ios || true
+  xcrun simctl launch "$UDID" app.flushes.ios -FlushesOpenURL "flushes://$link"
+  sleep 12
   name=$(printf '%s' "$link" | tr '/.' '--' | cut -c1-40)
   xcrun simctl io "$UDID" screenshot "$OUT/$(printf %02d "$n")-$name.png"
   n=$((n + 1))

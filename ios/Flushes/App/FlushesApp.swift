@@ -11,7 +11,17 @@ struct FlushesApp: App {
         WindowGroup {
             RootView()
                 .environment(app)
-                .task { await app.start() }
+                .task {
+                    await app.start()
+                    #if DEBUG
+                    // `-FlushesOpenURL flushes://stats` on the launch command
+                    // line opens that link, for the simulator screenshots in CI
+                    // (opening a link with simctl asks for confirmation first).
+                    if let link = UserDefaults.standard.string(forKey: "FlushesOpenURL"), let url = URL(string: link) {
+                        app.router.handle(url: url)
+                    }
+                    #endif
+                }
                 .onOpenURL { app.router.handle(url: $0) }
                 .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                     if let url = activity.webpageURL { app.router.handle(url: url) }

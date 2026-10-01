@@ -23,21 +23,18 @@ struct FundraiserBar: View {
         let asOf = Fundraiser.formatAsOf(total?.updatedAt)
 
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(lead)
-                    .font(.flushes(.subheadline, .bold))
-                    .foregroundStyle(Palette.ink2)
-                Spacer(minLength: 8)
-                if loading {
-                    SkeletonBlock(width: 110, height: 18)
-                } else if let raised {
-                    (Text(raised).font(.flushes(.title3, .heavy)).foregroundColor(Palette.ink)
-                        + Text(" of \(goal)").font(.flushes(.subheadline, .semibold)).foregroundColor(Palette.ink3))
-                        .monospacedDigit()
-                } else {
-                    Text("\(goal) goal")
-                        .font(.flushes(.subheadline, .bold))
-                        .foregroundStyle(Palette.ink3)
+            // The lead and the figures share a line when they fit, and the
+            // figures go under the lead when they do not, rather than cutting
+            // the lead short.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) {
+                    leadText
+                    Spacer(minLength: 8)
+                    amounts(raised: raised, goal: goal)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    leadText
+                    amounts(raised: raised, goal: goal)
                 }
             }
 
@@ -79,6 +76,30 @@ struct FundraiserBar: View {
             }
         }
         .modifier(SurfaceModifier(flat: flat))
+    }
+
+    private var leadText: some View {
+        Text(lead)
+            .font(.flushes(.subheadline, .bold))
+            .foregroundStyle(Palette.ink2)
+            .fixedSize()
+    }
+
+    @ViewBuilder
+    private func amounts(raised: String?, goal: String) -> some View {
+        if loading {
+            SkeletonBlock(width: 110, height: 18)
+        } else if let raised {
+            (Text(raised).font(.flushes(.title3, .heavy)).foregroundColor(Palette.ink)
+                + Text(" of \(goal)").font(.flushes(.subheadline, .semibold)).foregroundColor(Palette.ink3))
+                .monospacedDigit()
+                .fixedSize()
+        } else {
+            Text("\(goal) goal")
+                .font(.flushes(.subheadline, .bold))
+                .foregroundStyle(Palette.ink3)
+                .fixedSize()
+        }
     }
 
     private func track(percent: Int, checkpoints: [FundraiserTotal.Checkpoint]) -> some View {
