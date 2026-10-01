@@ -29,7 +29,7 @@ final class FakeServices: HTTPTransport, @unchecked Sendable {
         case "/api/flush/reactions":
             return json(lock.withLock { reactionList }, url: url)
         case "/api/flush/replies":
-            return json(["replies": [], "total": 0, "indexAvailable": true], url: url)
+            return json(["replies": [], "total": 0, "indexAvailable": .bool(lock.withLock { reactionList["indexAvailable"]?.boolValue ?? true })], url: url)
         case "/xrpc/com.atproto.repo.listRecords":
             return json(["records": .array(lock.withLock { myReactions })], url: url)
         case "/xrpc/com.atproto.repo.createRecord":
@@ -179,5 +179,20 @@ final class InteractionStoreTests: XCTestCase {
         let summary = ReactionSummary(counts: store.displayCounts(uri), reactors: store.reactors(uri), viewerDid: writer.did, viewerReacted: true, myEmoji: "💩")
         XCTAssertEqual(summary.sentence, "you, @a.test and @b.test")
         XCTAssertEqual(summary.totalPeople, 3)
+    }
+
+    func testAnIndexOutageNeitherBlanksNorZeroesWhatIsShown() async throws {
+        let net = FakeServices()
+        net.counts = [uri: ["reactions": 4, "reactors": 3, "replies": 1]]
+        let (store, writer) = make(net)
+        store.viewerChanged(writer: writer)
+        store.queue([entry])
+        try await waitUntil { store.counts[uri] != nil }
+        XCTAssertFalse(store.indexDown(uri))
+
+        net.lock.withLock { net.reactionList = ["reactions": [], "byEmoji": [], "total": 0, "indexAvailable": false] }
+        await store.loadThread(uri)
+        XCTAssertEqual(store.reactionTotal(uri), 4)
+        XCTAssertTrue(store.indexDown(uri))
     }
 }

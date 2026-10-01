@@ -45,6 +45,8 @@ public final class InteractionStore {
         public var replies: [HydratedReply] = []
         public var loading = false
         public var loaded = false
+        /// The replies route answered `indexAvailable: false`, or not at all.
+        public var repliesUnavailable = false
     }
 
     private let api: FlushesAPI
@@ -57,6 +59,8 @@ public final class InteractionStore {
     public private(set) var failures: [String: Failure] = [:]
     public private(set) var details: [String: ReactionDetail] = [:]
     public private(set) var threads: [String: Thread] = [:]
+    /// Flushes the batch route was asked about and could not answer for.
+    public private(set) var unanswered: Set<String> = []
 
     /// The viewer's reactions as their repo held them when the session began.
     /// The index has had time to count these, so they are subtracted from the
@@ -149,8 +153,13 @@ public final class InteractionStore {
         async let countsResult = try? api.interactions(uris)
         async let ordinalsResult = try? api.ordinals(uris)
         // An absent key means "could not ask", not zero, so the row says less.
-        if let fetched = await countsResult ?? nil {
+        let fetched = await countsResult ?? nil
+        if let fetched {
             counts.merge(fetched) { _, new in new }
+        }
+        let answered = Set(fetched?.keys.map { $0 } ?? [])
+        for uri in uris {
+            if answered.contains(uri) { unanswered.remove(uri) } else { unanswered.insert(uri) }
         }
         if let fetched = await ordinalsResult {
             ordinals.merge(fetched) { _, new in new }
@@ -236,6 +245,14 @@ public final class InteractionStore {
 
     public func reactors(_ uri: String) -> [HydratedReaction] {
         details[uri]?.others ?? []
+    }
+
+    /// Whether the public index is not answering for this flush, so some
+    /// reactions or replies may be missing: the thread's own read said so, or
+    /// neither the batch count nor the sheet's reaction list could answer.
+    public func indexDown(_ uri: String) -> Bool {
+        if threads[uri]?.repliesUnavailable == true { return true }
+        return unanswered.contains(uri) && details[uri] == nil
     }
 
     public func milestone(_ uri: String) -> Milestone? {
@@ -356,10 +373,13 @@ public final class InteractionStore {
         async let reactionsResult = try? api.reactions(on: uri)
         let (replyList, reactionList) = await (repliesResult, reactionsResult)
 
-        if let replyList {
+        // An index that is down answers with empty lists; writing those over
+        // what is on screen would read as everybody withdrawing at once.
+        if let replyList, replyList.indexAvailable || !replyList.replies.isEmpty {
             threads[uri, default: Thread()].replies = merged(server: replyList.replies, root: uri)
         }
-        if let reactionList {
+        threads[uri, default: Thread()].repliesUnavailable = replyList?.indexAvailable != true
+        if let reactionList, reactionList.indexAvailable {
             absorb(reactionList, for: uri)
         }
         threads[uri, default: Thread()].loading = false

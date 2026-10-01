@@ -33,15 +33,5 @@ struct AdminScreen: View {
     var body: some View { Text("Admin") }
 }
 
-struct SearchScreen: View {
-    var body: some View { Text("Search") }
-}
 
-struct LoginSheet: View {
-    var body: some View { Text("Sign in") }
-}
 
-struct FlushPermalinkScreen: View {
-    init(handle: String, rkey: String) {}
-    var body: some View { Text("Flush") }
-}
