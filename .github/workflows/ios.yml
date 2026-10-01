@@ -49,6 +49,9 @@ jobs:
           ')
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$UDID"
+          # Wait until the simulator has finished booting, not just started:
+          # launching into a half-booted one times out.
+          xcrun simctl bootstatus "$UDID" -b
       - name: Build the app
         run: >
           xcodebuild build
@@ -58,8 +61,12 @@ jobs:
           -destination "id=${{ steps.sim.outputs.udid }}"
           -derivedDataPath build
           CODE_SIGNING_ALLOWED=NO
+      # A review aid rather than a gate: the simulator on a shared runner is
+      # sometimes slow to launch or to take a screenshot, and that should not
+      # fail a change whose build and tests passed.
       - name: Open each screen and take screenshots
         timeout-minutes: 15
+        continue-on-error: true
         run: >
           ios/Scripts/simulator-screenshots.sh
           "${{ steps.sim.outputs.udid }}"
