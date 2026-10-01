@@ -1,0 +1,5736 @@
+{
+ "now": 1789473600000,
+ "text": {
+  "linkableHandle": [
+   [
+    "dame.is",
+    "dame.is"
+   ],
+   [
+    "@dame.is",
+    "dame.is"
+   ],
+   [
+    " Alice.Bsky.Social ",
+    "Alice.Bsky.Social"
+   ],
+   [
+    "unknown",
+    null
+   ],
+   [
+    "did:plc:abc",
+    null
+   ],
+   [
+    "bad..dots",
+    null
+   ],
+   [
+    "x.invalid",
+    null
+   ],
+   [
+    "e5cd12ab...",
+    null
+   ],
+   [
+    "",
+    null
+   ],
+   [
+    "a-b.c-d.example",
+    "a-b.c-d.example"
+   ],
+   [
+    "-bad.com",
+    null
+   ],
+   [
+    "ok.co",
+    "ok.co"
+   ],
+   [
+    "xn--bcher-kva.example",
+    "xn--bcher-kva.example"
+   ]
+  ],
+  "shortenDid": [
+   [
+    "did:plc:q7suwaz53ztc4mbiqyygbn43",
+    "did:plc:q7suwaz53z…"
+   ],
+   [
+    "did:web:example.com",
+    "did:web:example.co…"
+   ],
+   [
+    "",
+    "unknown author"
+   ],
+   [
+    "did:plc:short",
+    "did:plc:short"
+   ]
+  ],
+  "authorName": [
+   [
+    "dame.is",
+    "did:plc:q7suwaz53ztc4mbiqyygbn43",
+    "@dame.is"
+   ],
+   [
+    "dame.is",
+    "did:web:example.com",
+    "@dame.is"
+   ],
+   [
+    "dame.is",
+    "",
+    "@dame.is"
+   ],
+   [
+    "dame.is",
+    "did:plc:short",
+    "@dame.is"
+   ],
+   [
+    "@dame.is",
+    "did:plc:q7suwaz53ztc4mbiqyygbn43",
+    "@dame.is"
+   ],
+   [
+    "@dame.is",
+    "did:web:example.com",
+    "@dame.is"
+   ],
+   [
+    "@dame.is",
+    "",
+    "@dame.is"
+   ],
+   [
+    "@dame.is",
+    "did:plc:short",
+    "@dame.is"
+   ],
+   [
+    " Alice.Bsky.Social ",
+    "did:plc:q7suwaz53ztc4mbiqyygbn43",
+    "@Alice.Bsky.Social"
+   ],
+   [
+    " Alice.Bsky.Social ",
+    "did:web:example.com",
+    "@Alice.Bsky.Social"
+   ],
+   [
+    " Alice.Bsky.Social ",
+    "",
+    "@Alice.Bsky.Social"
+   ],
+   [
+    " Alice.Bsky.Social ",
+    "did:plc:short",
+    "@Alice.Bsky.Social"
+   ],
+   [
+    "unknown",
+    "did:plc:q7suwaz53ztc4mbiqyygbn43",
+    "did:plc:q7suwaz53z…"
+   ],
+   [
+    "unknown",
+    "did:web:example.com",
+    "did:web:example.co…"
+   ],
+   [
+    "unknown",
+    "",
+    "unknown author"
+   ],
+   [
+    "unknown",
+    "did:plc:short",
+    "did:plc:short"
+   ],
+   [
+    "did:plc:abc",
+    "did:plc:q7suwaz53ztc4mbiqyygbn43",
+    "did:plc:q7suwaz53z…"
+   ],
+   [
+    "did:plc:abc",
+    "did:web:example.com",
+    "did:web:example.co…"
+   ],
+   [
+    "did:plc:abc",
+    "",
+    "unknown author"
+   ],
+   [
+    "did:plc:abc",
+    "did:plc:short",
+    "did:plc:short"
+   ],
+   [
+    "bad..dots",
+    "did:plc:q7suwaz53ztc4mbiqyygbn43",
+    "did:plc:q7suwaz53z…"
+   ],
+   [
+    "bad..dots",
+    "did:web:example.com",
+    "did:web:example.co…"
+   ],
+   [
+    "bad..dots",
+    "",
+    "unknown author"
+   ],
+   [
+    "bad..dots",
+    "did:plc:short",
+    "did:plc:short"
+   ],
+   [
+    "x.invalid",
+    "did:plc:q7suwaz53ztc4mbiqyygbn43",
+    "did:plc:q7suwaz53z…"
+   ],
+   [
+    "x.invalid",
+    "did:web:example.com",
+    "did:web:example.co…"
+   ],
+   [
+    "x.invalid",
+    "",
+    "unknown author"
+   ],
+   [
+    "x.invalid",
+    "did:plc:short",
+    "did:plc:short"
+   ],
+   [
+    "e5cd12ab...",
+    "did:plc:q7suwaz53ztc4mbiqyygbn43",
+    "did:plc:q7suwaz53z…"
+   ],
+   [
+    "e5cd12ab...",
+    "did:web:example.com",
+    "did:web:example.co…"
+   ],
+   [
+    "e5cd12ab...",
+    "",
+    "unknown author"
+   ],
+   [
+    "e5cd12ab...",
+    "did:plc:short",
+    "did:plc:short"
+   ],
+   [
+    "",
+    "did:plc:q7suwaz53ztc4mbiqyygbn43",
+    "did:plc:q7suwaz53z…"
+   ],
+   [
+    "",
+    "did:web:example.com",
+    "did:web:example.co…"
+   ],
+   [
+    "",
+    "",
+    "unknown author"
+   ],
+   [
+    "",
+    "did:plc:short",
+    "did:plc:short"
+   ],
+   [
+    "a-b.c-d.example",
+    "did:plc:q7suwaz53ztc4mbiqyygbn43",
+    "@a-b.c-d.example"
+   ],
+   [
+    "a-b.c-d.example",
+    "did:web:example.com",
+    "@a-b.c-d.example"
+   ],
+   [
+    "a-b.c-d.example",
+    "",
+    "@a-b.c-d.example"
+   ],
+   [
+    "a-b.c-d.example",
+    "did:plc:short",
+    "@a-b.c-d.example"
+   ],
+   [
+    "-bad.com",
+    "did:plc:q7suwaz53ztc4mbiqyygbn43",
+    "did:plc:q7suwaz53z…"
+   ],
+   [
+    "-bad.com",
+    "did:web:example.com",
+    "did:web:example.co…"
+   ],
+   [
+    "-bad.com",
+    "",
+    "unknown author"
+   ],
+   [
+    "-bad.com",
+    "did:plc:short",
+    "did:plc:short"
+   ],
+   [
+    "ok.co",
+    "did:plc:q7suwaz53ztc4mbiqyygbn43",
+    "@ok.co"
+   ],
+   [
+    "ok.co",
+    "did:web:example.com",
+    "@ok.co"
+   ],
+   [
+    "ok.co",
+    "",
+    "@ok.co"
+   ],
+   [
+    "ok.co",
+    "did:plc:short",
+    "@ok.co"
+   ],
+   [
+    "xn--bcher-kva.example",
+    "did:plc:q7suwaz53ztc4mbiqyygbn43",
+    "@xn--bcher-kva.example"
+   ],
+   [
+    "xn--bcher-kva.example",
+    "did:web:example.com",
+    "@xn--bcher-kva.example"
+   ],
+   [
+    "xn--bcher-kva.example",
+    "",
+    "@xn--bcher-kva.example"
+   ],
+   [
+    "xn--bcher-kva.example",
+    "did:plc:short",
+    "@xn--bcher-kva.example"
+   ]
+  ],
+  "flushBody": [
+   [
+    "is flushing",
+    "dame.is",
+    "flushing"
+   ],
+   [
+    "is flushing",
+    "alice.example",
+    "is flushing"
+   ],
+   [
+    "is flushing",
+    null,
+    "is flushing"
+   ],
+   [
+    "is taking a shit",
+    "dame.is",
+    "taking a shit"
+   ],
+   [
+    "is taking a shit",
+    "alice.example",
+    "is taking a shit"
+   ],
+   [
+    "is taking a shit",
+    null,
+    "is taking a shit"
+   ],
+   [
+    "IS damn tired",
+    "dame.is",
+    "**** tired"
+   ],
+   [
+    "IS damn tired",
+    "alice.example",
+    "IS **** tired"
+   ],
+   [
+    "IS damn tired",
+    null,
+    "IS **** tired"
+   ],
+   [
+    "flushing",
+    "dame.is",
+    "flushing"
+   ],
+   [
+    "flushing",
+    "alice.example",
+    "flushing"
+   ],
+   [
+    "flushing",
+    null,
+    "flushing"
+   ],
+   [
+    "",
+    "dame.is",
+    "flushing"
+   ],
+   [
+    "",
+    "alice.example",
+    "is flushing"
+   ],
+   [
+    "",
+    null,
+    "is flushing"
+   ],
+   [
+    "is ",
+    "dame.is",
+    ""
+   ],
+   [
+    "is ",
+    "alice.example",
+    "is "
+   ],
+   [
+    "is ",
+    null,
+    "is "
+   ],
+   [
+    "is 🚽🚽🚽",
+    "dame.is",
+    "🚽🚽🚽"
+   ],
+   [
+    "is 🚽🚽🚽",
+    "alice.example",
+    "is 🚽🚽🚽"
+   ],
+   [
+    "is 🚽🚽🚽",
+    null,
+    "is 🚽🚽🚽"
+   ],
+   [
+    "is reading a very long book about the history of plumbing in the roman empire and beyond",
+    "dame.is",
+    "reading a very long book about the history of plumbing in the roman empire and beyond"
+   ],
+   [
+    "is reading a very long book about the history of plumbing in the roman empire and beyond",
+    "alice.example",
+    "is reading a very long book about the history of plumbing in the roman empire and beyond"
+   ],
+   [
+    "is reading a very long book about the history of plumbing in the roman empire and beyond",
+    null,
+    "is reading a very long book about the history of plumbing in the roman empire and beyond"
+   ],
+   [
+    "😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨",
+    "dame.is",
+    "😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨"
+   ],
+   [
+    "😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨",
+    "alice.example",
+    "😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨"
+   ],
+   [
+    "😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨",
+    null,
+    "😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨"
+   ]
+  ],
+  "truncate": [
+   [
+    "is flushing",
+    "is flushing"
+   ],
+   [
+    "is taking a shit",
+    "is taking a shit"
+   ],
+   [
+    "IS damn tired",
+    "IS damn tired"
+   ],
+   [
+    "flushing",
+    "flushing"
+   ],
+   [
+    "",
+    ""
+   ],
+   [
+    "is ",
+    "is "
+   ],
+   [
+    "is 🚽🚽🚽",
+    "is 🚽🚽🚽"
+   ],
+   [
+    "is reading a very long book about the history of plumbing in the roman empire and beyond",
+    "is reading a very long book about the history of plumbing in..."
+   ],
+   [
+    "😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨",
+    "😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨..."
+   ]
+  ],
+  "isCustom": [
+   [
+    "is flushing",
+    false
+   ],
+   [
+    "is taking a shit",
+    true
+   ],
+   [
+    "IS damn tired",
+    true
+   ],
+   [
+    "flushing",
+    false
+   ],
+   [
+    "",
+    false
+   ],
+   [
+    "is ",
+    false
+   ],
+   [
+    "is 🚽🚽🚽",
+    true
+   ],
+   [
+    "is reading a very long book about the history of plumbing in the roman empire and beyond",
+    true
+   ],
+   [
+    "😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨😮‍💨",
+    true
+   ],
+   [
+    "Is Flushing",
+    false
+   ],
+   [
+    "is   flushing  ",
+    false
+   ],
+   [
+    "is",
+    false
+   ],
+   [
+    "hello",
+    true
+   ]
+  ]
+ },
+ "time": {
+  "relative": [
+   [
+    "2026-09-15T11:59:30.000Z",
+    "just now"
+   ],
+   [
+    "2026-09-15T11:59:59Z",
+    "just now"
+   ],
+   [
+    "2026-09-15T11:30:00Z",
+    "30m ago"
+   ],
+   [
+    "2026-09-15T01:00:00Z",
+    "11h ago"
+   ],
+   [
+    "2026-09-12T12:00:00Z",
+    "3d ago"
+   ],
+   [
+    "2026-09-01T12:00:00Z",
+    "2w ago"
+   ],
+   [
+    "2026-08-01T12:00:00Z",
+    "August 1, 2026"
+   ],
+   [
+    "2026-09-15T12:00:30Z",
+    "just now"
+   ],
+   [
+    "2026-09-15T12:05:00Z",
+    "September 15, 2026"
+   ],
+   [
+    "2027-01-01T00:00:00Z",
+    "January 1, 2027"
+   ],
+   [
+    "0001-01-01T00:00:00Z",
+    "January 1, 1"
+   ],
+   [
+    "not a date",
+    ""
+   ],
+   [
+    "",
+    ""
+   ],
+   [
+    "2026-09-30T23:25:23.846034+00:00",
+    "September 30, 2026"
+   ],
+   [
+    "2026-10-01T06:41:39.498+00:00",
+    "October 1, 2026"
+   ],
+   [
+    "2026-04-21",
+    "April 21, 2026"
+   ]
+  ],
+  "absolute": [
+   [
+    "2026-09-15T11:59:30.000Z",
+    "September 15, 2026"
+   ],
+   [
+    "2026-09-15T11:59:59Z",
+    "September 15, 2026"
+   ],
+   [
+    "2026-09-15T11:30:00Z",
+    "September 15, 2026"
+   ],
+   [
+    "2026-09-15T01:00:00Z",
+    "September 15, 2026"
+   ],
+   [
+    "2026-09-12T12:00:00Z",
+    "September 12, 2026"
+   ],
+   [
+    "2026-09-01T12:00:00Z",
+    "September 1, 2026"
+   ],
+   [
+    "2026-08-01T12:00:00Z",
+    "August 1, 2026"
+   ],
+   [
+    "2026-09-15T12:00:30Z",
+    "September 15, 2026"
+   ],
+   [
+    "2026-09-15T12:05:00Z",
+    "September 15, 2026"
+   ],
+   [
+    "2027-01-01T00:00:00Z",
+    "January 1, 2027"
+   ],
+   [
+    "0001-01-01T00:00:00Z",
+    "January 1, 1"
+   ],
+   [
+    "not a date",
+    null
+   ],
+   [
+    "",
+    null
+   ],
+   [
+    "2026-09-30T23:25:23.846034+00:00",
+    "September 30, 2026"
+   ],
+   [
+    "2026-10-01T06:41:39.498+00:00",
+    "October 1, 2026"
+   ],
+   [
+    "2026-04-21",
+    "April 21, 2026"
+   ]
+  ],
+  "sortTime": [
+   [
+    "2026-09-15T11:59:30.000Z",
+    1789473570000
+   ],
+   [
+    "2026-09-15T11:59:59Z",
+    1789473599000
+   ],
+   [
+    "2026-09-15T11:30:00Z",
+    1789471800000
+   ],
+   [
+    "2026-09-15T01:00:00Z",
+    1789434000000
+   ],
+   [
+    "2026-09-12T12:00:00Z",
+    1789214400000
+   ],
+   [
+    "2026-09-01T12:00:00Z",
+    1789473600000
+   ],
+   [
+    "2026-08-01T12:00:00Z",
+    1789473600000
+   ],
+   [
+    "2026-09-15T12:00:30Z",
+    1789473630000
+   ],
+   [
+    "2026-09-15T12:05:00Z",
+    1789473900000
+   ],
+   [
+    "2027-01-01T00:00:00Z",
+    1789473600000
+   ],
+   [
+    "0001-01-01T00:00:00Z",
+    1789473600000
+   ],
+   [
+    "not a date",
+    1789473600000
+   ],
+   [
+    "",
+    1789473600000
+   ],
+   [
+    "2026-09-30T23:25:23.846034+00:00",
+    1789473600000
+   ],
+   [
+    "2026-10-01T06:41:39.498+00:00",
+    1789473600000
+   ],
+   [
+    "2026-04-21",
+    1789473600000
+   ]
+  ]
+ },
+ "order": {
+  "insert": [
+   [
+    "at://a/c/new",
+    [
+     "at://a/c/new",
+     "at://a/c/1",
+     "at://a/c/2",
+     "at://a/c/3"
+    ]
+   ],
+   [
+    "at://a/c/back",
+    [
+     "at://a/c/1",
+     "at://a/c/back",
+     "at://a/c/2",
+     "at://a/c/3"
+    ]
+   ],
+   [
+    "at://a/c/old",
+    [
+     "at://a/c/old",
+     "at://a/c/1",
+     "at://a/c/2",
+     "at://a/c/3"
+    ]
+   ],
+   [
+    "at://a/c/future",
+    [
+     "at://a/c/future",
+     "at://a/c/1",
+     "at://a/c/2",
+     "at://a/c/3"
+    ]
+   ]
+  ],
+  "merge": [
+   "at://a/c/old",
+   "at://a/c/1",
+   "at://a/c/back",
+   "at://a/c/2",
+   "at://a/c/3"
+  ]
+ },
+ "threads": {
+  "built": [
+   [
+    "r1",
+    0
+   ],
+   [
+    "r5",
+    1
+   ],
+   [
+    "r3",
+    1
+   ],
+   [
+    "r4",
+    2
+   ],
+   [
+    "r2",
+    0
+   ],
+   [
+    "orphan",
+    0
+   ],
+   [
+    "cycleA",
+    0
+   ],
+   [
+    "cycleB",
+    0
+   ],
+   [
+    "self",
+    0
+   ]
+  ],
+  "insertNested": [
+   "r1",
+   "r5",
+   "r3",
+   "r4",
+   "new",
+   "r2",
+   "orphan",
+   "cycleA",
+   "cycleB",
+   "self"
+  ],
+  "insertTop": [
+   "r1",
+   "r5",
+   "r3",
+   "r4",
+   "r2",
+   "orphan",
+   "cycleA",
+   "cycleB",
+   "self",
+   "new"
+  ],
+  "safeCount": [
+   [
+    "3",
+    3
+   ],
+   [
+    "3.7",
+    3
+   ],
+   [
+    "-1",
+    0
+   ],
+   [
+    "0",
+    0
+   ],
+   [
+    "NaN",
+    0
+   ],
+   [
+    "Infinity",
+    0
+   ],
+   [
+    "4",
+    0
+   ],
+   [
+    "null",
+    0
+   ]
+  ]
+ },
+ "hashes": [
+  {
+   "key": "at://did:plc:q7suwaz53ztc4mbiqyygbn43/im.flushing.right.now/3mwsauo7etg2s",
+   "tone": 1,
+   "first": {
+    "slot": 0,
+    "rotation": 1
+   },
+   "second": {
+    "slot": 2,
+    "rotation": 2
+   },
+   "secondAlone": {
+    "slot": 4,
+    "rotation": 2
+   }
+  },
+  {
+   "key": "at://did:plc:q7suwaz53ztc4mbiqyygbn43/im.flushing.right.now/3mwriikqkzw2l",
+   "tone": 5,
+   "first": {
+    "slot": 2,
+    "rotation": -2
+   },
+   "second": {
+    "slot": 0,
+    "rotation": -3
+   },
+   "secondAlone": {
+    "slot": 0,
+    "rotation": -3
+   }
+  },
+  {
+   "key": "at://did:plc:zykyklbppjqfsr53eluqxvm6/im.flushing.right.now/3abc",
+   "tone": 3,
+   "first": {
+    "slot": 2,
+    "rotation": 1
+   },
+   "second": {
+    "slot": 4,
+    "rotation": 3
+   },
+   "secondAlone": {
+    "slot": 2,
+    "rotation": 3
+   }
+  },
+  {
+   "key": "🚽",
+   "tone": 4,
+   "first": {
+    "slot": 4,
+    "rotation": 1
+   },
+   "second": {
+    "slot": 3,
+    "rotation": -3
+   },
+   "secondAlone": {
+    "slot": 1,
+    "rotation": -3
+   }
+  },
+  {
+   "key": "💩",
+   "tone": 5,
+   "first": {
+    "slot": 3,
+    "rotation": 1
+   },
+   "second": {
+    "slot": 4,
+    "rotation": -2
+   },
+   "secondAlone": {
+    "slot": 3,
+    "rotation": -2
+   }
+  },
+  {
+   "key": "😮‍💨",
+   "tone": 0,
+   "first": {
+    "slot": 1,
+    "rotation": -3
+   },
+   "second": {
+    "slot": 2,
+    "rotation": -3
+   },
+   "secondAlone": {
+    "slot": 2,
+    "rotation": -3
+   }
+  },
+  {
+   "key": "🏳️‍⚧️",
+   "tone": 5,
+   "first": {
+    "slot": 2,
+    "rotation": 0
+   },
+   "second": {
+    "slot": 4,
+    "rotation": -3
+   },
+   "secondAlone": {
+    "slot": 1,
+    "rotation": -3
+   }
+  },
+  {
+   "key": "",
+   "tone": 0,
+   "first": {
+    "slot": 0,
+    "rotation": -3
+   },
+   "second": {
+    "slot": 2,
+    "rotation": 1
+   },
+   "secondAlone": {
+    "slot": 3,
+    "rotation": 1
+   }
+  },
+  {
+   "key": "x",
+   "tone": 1,
+   "first": {
+    "slot": 3,
+    "rotation": 2
+   },
+   "second": {
+    "slot": 1,
+    "rotation": -2
+   },
+   "secondAlone": {
+    "slot": 1,
+    "rotation": -2
+   }
+  }
+ ],
+ "milestones": [
+  [
+   0,
+   null
+  ],
+  [
+   1,
+   {
+    "ordinal": 1,
+    "kind": "first",
+    "emoji": "🎉",
+    "label": "first flush"
+   }
+  ],
+  [
+   2,
+   null
+  ],
+  [
+   42,
+   null
+  ],
+  [
+   69,
+   {
+    "ordinal": 69,
+    "kind": "meme",
+    "emoji": "😎",
+    "label": "69th flush"
+   }
+  ],
+  [
+   100,
+   {
+    "ordinal": 100,
+    "kind": "hundred",
+    "emoji": "💯",
+    "label": "100th flush"
+   }
+  ],
+  [
+   111,
+   null
+  ],
+  [
+   420,
+   {
+    "ordinal": 420,
+    "kind": "meme",
+    "emoji": "😎",
+    "label": "420th flush"
+   }
+  ],
+  [
+   500,
+   {
+    "ordinal": 500,
+    "kind": "hundred",
+    "emoji": "💯",
+    "label": "500th flush"
+   }
+  ],
+  [
+   1000,
+   {
+    "ordinal": 1000,
+    "kind": "thousand",
+    "emoji": "👑",
+    "label": "1,000th flush"
+   }
+  ],
+  [
+   2000,
+   {
+    "ordinal": 2000,
+    "kind": "thousand",
+    "emoji": "👑",
+    "label": "2,000th flush"
+   }
+  ],
+  [
+   1100,
+   {
+    "ordinal": 1100,
+    "kind": "hundred",
+    "emoji": "💯",
+    "label": "1,100th flush"
+   }
+  ],
+  [
+   -1,
+   null
+  ],
+  [
+   1.5,
+   null
+  ]
+ ],
+ "preferences": {
+  "parsed": [
+   {
+    "hiddenFlushEmojis": [],
+    "hiddenReactionEmojis": [],
+    "randomizeFlushEmoji": true,
+    "randomizeReactionEmoji": false,
+    "swipeLeftEmoji": "🧻",
+    "swipeRightEmoji": "🪠",
+    "theme": "light",
+    "sound": false,
+    "updatedAt": ""
+   },
+   {
+    "hiddenFlushEmojis": [],
+    "hiddenReactionEmojis": [],
+    "randomizeFlushEmoji": true,
+    "randomizeReactionEmoji": false,
+    "swipeLeftEmoji": "🧻",
+    "swipeRightEmoji": "🪠",
+    "theme": "light",
+    "sound": false,
+    "updatedAt": ""
+   },
+   {
+    "hiddenFlushEmojis": [],
+    "hiddenReactionEmojis": [],
+    "randomizeFlushEmoji": true,
+    "randomizeReactionEmoji": false,
+    "swipeLeftEmoji": "🧻",
+    "swipeRightEmoji": "🪠",
+    "theme": "light",
+    "sound": false,
+    "updatedAt": ""
+   },
+   {
+    "hiddenFlushEmojis": [
+     "🚽",
+     "💩"
+    ],
+    "hiddenReactionEmojis": [],
+    "randomizeFlushEmoji": false,
+    "randomizeReactionEmoji": false,
+    "swipeLeftEmoji": "🧻",
+    "swipeRightEmoji": "💩",
+    "theme": "dark",
+    "sound": false,
+    "updatedAt": "2026-01-01T00:00:00Z"
+   },
+   {
+    "hiddenFlushEmojis": [],
+    "hiddenReactionEmojis": [],
+    "randomizeFlushEmoji": true,
+    "randomizeReactionEmoji": false,
+    "swipeLeftEmoji": "🧻",
+    "swipeRightEmoji": "🪠",
+    "theme": "light",
+    "sound": false,
+    "updatedAt": ""
+   },
+   {
+    "hiddenFlushEmojis": [],
+    "hiddenReactionEmojis": [],
+    "randomizeFlushEmoji": true,
+    "randomizeReactionEmoji": false,
+    "swipeLeftEmoji": "🧻",
+    "swipeRightEmoji": "🪠",
+    "theme": "light",
+    "sound": false,
+    "updatedAt": ""
+   }
+  ],
+  "visibleFlushCount": [
+   53,
+   53,
+   53,
+   51,
+   53,
+   53
+  ],
+  "visibleReactionCount": [
+   53,
+   53,
+   53,
+   53,
+   53,
+   53
+  ],
+  "allHiddenVisible": [
+   "📵",
+   "🆘",
+   "☣️",
+   "🦠",
+   "🩸",
+   "💧",
+   "💦",
+   "💥",
+   "😌",
+   "😣",
+   "🤢",
+   "🤮",
+   "🥴",
+   "😮‍💨",
+   "😳",
+   "😵",
+   "🥵",
+   "🥶",
+   "🫨",
+   "🫩",
+   "🫪",
+   "🫡",
+   "🤠",
+   "😶‍🌫️",
+   "🌾",
+   "🍦",
+   "☕️",
+   "🫐",
+   "🍑",
+   "🍌",
+   "📱",
+   "📖",
+   "💭",
+   "1️⃣",
+   "2️⃣",
+   "🟡",
+   "🟤",
+   "🌝",
+   "🌚",
+   "🌞",
+   "🏳️‍⚧️",
+   "⚧️",
+   "🏳️‍🌈",
+   "🏳️"
+  ],
+  "newer": "2026-01-01T00:00:00Z",
+  "equal": [
+   true,
+   false
+  ]
+ },
+ "accounts": {
+  "parsed": [
+   [],
+   [
+    {
+     "did": "did:plc:b",
+     "handle": "bob.example",
+     "lastUsedAt": "2026-03-01T00:00:00Z"
+    },
+    {
+     "did": "did:plc:a",
+     "handle": "alice.example",
+     "lastUsedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+     "did": "did:plc:f",
+     "handle": "f.example",
+     "lastUsedAt": "2025-06-01T00:00:00Z"
+    },
+    {
+     "did": "did:plc:e",
+     "handle": "e.example",
+     "lastUsedAt": "2025-01-01T00:00:00Z"
+    },
+    {
+     "did": "did:plc:g",
+     "handle": "g.example",
+     "lastUsedAt": "2024-06-01T00:00:00Z"
+    }
+   ]
+  ],
+  "added": [
+   {
+    "did": "did:plc:g",
+    "handle": "g.example",
+    "lastUsedAt": "2026-09-15T12:00:00.000Z"
+   },
+   {
+    "did": "did:plc:b",
+    "handle": "bob.example",
+    "lastUsedAt": "2026-03-01T00:00:00Z"
+   },
+   {
+    "did": "did:plc:a",
+    "handle": "alice.example",
+    "lastUsedAt": "2026-01-01T00:00:00Z"
+   },
+   {
+    "did": "did:plc:f",
+    "handle": "f.example",
+    "lastUsedAt": "2025-06-01T00:00:00Z"
+   },
+   {
+    "did": "did:plc:e",
+    "handle": "e.example",
+    "lastUsedAt": "2025-01-01T00:00:00Z"
+   }
+  ],
+  "addedInvalid": [
+   {
+    "did": "did:plc:b",
+    "handle": "bob.example",
+    "lastUsedAt": "2026-03-01T00:00:00Z"
+   },
+   {
+    "did": "did:plc:a",
+    "handle": "alice.example",
+    "lastUsedAt": "2026-01-01T00:00:00Z"
+   },
+   {
+    "did": "did:plc:f",
+    "handle": "f.example",
+    "lastUsedAt": "2025-06-01T00:00:00Z"
+   },
+   {
+    "did": "did:plc:e",
+    "handle": "e.example",
+    "lastUsedAt": "2025-01-01T00:00:00Z"
+   },
+   {
+    "did": "did:plc:g",
+    "handle": "g.example",
+    "lastUsedAt": "2024-06-01T00:00:00Z"
+   }
+  ],
+  "updated": [
+   {
+    "did": "did:plc:b",
+    "handle": "robert.example",
+    "lastUsedAt": "2026-03-01T00:00:00Z"
+   },
+   {
+    "did": "did:plc:a",
+    "handle": "alice.example",
+    "lastUsedAt": "2026-01-01T00:00:00Z"
+   },
+   {
+    "did": "did:plc:f",
+    "handle": "f.example",
+    "lastUsedAt": "2025-06-01T00:00:00Z"
+   },
+   {
+    "did": "did:plc:e",
+    "handle": "e.example",
+    "lastUsedAt": "2025-01-01T00:00:00Z"
+   },
+   {
+    "did": "did:plc:g",
+    "handle": "g.example",
+    "lastUsedAt": "2024-06-01T00:00:00Z"
+   }
+  ]
+ },
+ "achievements": [
+  {
+   "list": [
+    [
+     "first-flush",
+     false,
+     0,
+     "0 / 1 flush",
+     "Post your first flush"
+    ],
+    [
+     "ten",
+     false,
+     0,
+     "0 / 10 flushes",
+     "10 flushes"
+    ],
+    [
+     "century",
+     false,
+     0,
+     "0 / 100 flushes",
+     "100 flushes"
+    ],
+    [
+     "two-fifty",
+     false,
+     0,
+     "0 / 250 flushes",
+     "250 flushes"
+    ],
+    [
+     "five-hundred",
+     false,
+     0,
+     "0 / 500 flushes",
+     "500 flushes"
+    ],
+    [
+     "thousand",
+     false,
+     0,
+     "0 / 1,000 flushes",
+     "1,000 flushes"
+    ],
+    [
+     "twenty-five-hundred",
+     false,
+     0,
+     "0 / 2,500 flushes",
+     "2,500 flushes"
+    ],
+    [
+     "days-50",
+     false,
+     0,
+     "0 / 50 days",
+     "Flush on 50 separate days"
+    ],
+    [
+     "days-100",
+     false,
+     0,
+     "0 / 100 days",
+     "Flush on 100 separate days"
+    ],
+    [
+     "days-365",
+     false,
+     0,
+     "0 / 365 days",
+     "Flush on 365 separate days"
+    ],
+    [
+     "streak-3",
+     false,
+     0,
+     "0 / 3 days",
+     "3-day streak"
+    ],
+    [
+     "streak-7",
+     false,
+     0,
+     "0 / 7 days",
+     "7-day streak"
+    ],
+    [
+     "streak-14",
+     false,
+     0,
+     "0 / 14 days",
+     "14-day streak"
+    ],
+    [
+     "streak-30",
+     false,
+     0,
+     "0 / 30 days",
+     "30-day streak"
+    ],
+    [
+     "streak-100",
+     false,
+     0,
+     "0 / 100 days",
+     "100-day streak"
+    ],
+    [
+     "streak-365",
+     false,
+     0,
+     "0 / 365 days",
+     "365-day streak"
+    ],
+    [
+     "busy-day-5",
+     false,
+     0,
+     "0 / 5 flushes",
+     "5 flushes in a single day"
+    ],
+    [
+     "busy-day-10",
+     false,
+     0,
+     "0 / 10 flushes",
+     "10 flushes in a single day"
+    ],
+    [
+     "early-bird",
+     false,
+     0,
+     "0 / 10 flushes",
+     "10 flushes between 5am and 8am UTC"
+    ],
+    [
+     "early-bird-50",
+     false,
+     0,
+     "0 / 50 flushes",
+     "50 flushes between 5am and 8am UTC"
+    ],
+    [
+     "early-bird-100",
+     false,
+     0,
+     "0 / 100 flushes",
+     "100 flushes between 5am and 8am UTC"
+    ],
+    [
+     "night-owl",
+     false,
+     0,
+     "0 / 10 flushes",
+     "10 flushes between midnight and 4am UTC"
+    ],
+    [
+     "night-owl-50",
+     false,
+     0,
+     "0 / 50 flushes",
+     "50 flushes between midnight and 4am UTC"
+    ],
+    [
+     "night-owl-100",
+     false,
+     0,
+     "0 / 100 flushes",
+     "100 flushes between midnight and 4am UTC"
+    ],
+    [
+     "round-the-clock",
+     false,
+     0,
+     "0 / 24 hours",
+     "Flush in all 24 hours of the day, UTC"
+    ],
+    [
+     "full-week",
+     false,
+     0,
+     "0 / 7 weekdays",
+     "Flush on all 7 days of the week, UTC"
+    ],
+    [
+     "emoji-5",
+     false,
+     0,
+     "0 / 5 emoji",
+     "Use 5 different emoji"
+    ],
+    [
+     "emoji-collector",
+     false,
+     0,
+     "0 / 15 emoji",
+     "Use 15 different emoji"
+    ],
+    [
+     "emoji-30",
+     false,
+     0,
+     "0 / 30 emoji",
+     "Use 30 different emoji"
+    ],
+    [
+     "completionist",
+     false,
+     0,
+     "0 / 53 emoji",
+     "Use all 53 emoji"
+    ],
+    [
+     "both-kinds",
+     false,
+     0,
+     "0 / 2 emoji",
+     "Use both 1️⃣ and 2️⃣"
+    ],
+    [
+     "pride",
+     false,
+     0,
+     "No flag yet",
+     "Fly a pride flag on a flush"
+    ],
+    [
+     "said-something",
+     false,
+     0,
+     "0 / 1 flush",
+     "Post a flush with your own words"
+    ],
+    [
+     "chatty",
+     false,
+     0,
+     "0 / 10 flushes",
+     "10 flushes with your own words"
+    ],
+    [
+     "storyteller",
+     false,
+     0,
+     "0 / 50 flushes",
+     "50 flushes with your own words"
+    ],
+    [
+     "weekend-warrior",
+     false,
+     0,
+     "0 / 25 flushes",
+     "25 weekend flushes"
+    ],
+    [
+     "weekend-100",
+     false,
+     0,
+     "0 / 100 flushes",
+     "100 weekend flushes"
+    ],
+    [
+     "weekend-250",
+     false,
+     0,
+     "0 / 250 flushes",
+     "250 weekend flushes"
+    ],
+    [
+     "company-time",
+     false,
+     0,
+     "0 / 25 flushes",
+     "25 flushes on a weekday between 9am and 5pm UTC"
+    ],
+    [
+     "company-time-100",
+     false,
+     0,
+     "0 / 100 flushes",
+     "100 flushes on a weekday between 9am and 5pm UTC"
+    ],
+    [
+     "social",
+     false,
+     0,
+     "0 / 5 buddies",
+     "Flush within 5 minutes of 5 different people, twice each"
+    ],
+    [
+     "social-10",
+     false,
+     0,
+     "0 / 10 buddies",
+     "Reach 10 flush buddies"
+    ],
+    [
+     "resolution",
+     false,
+     0,
+     "Not on a January 1st yet",
+     "Flush on New Year’s Day, UTC"
+    ],
+    [
+     "leap-day",
+     false,
+     0,
+     "Next one comes round rarely",
+     "Flush on February 29th, UTC"
+    ],
+    [
+     "comeback",
+     false,
+     0,
+     "Longest gap: 0 days",
+     "Return after 30 days away"
+    ],
+    [
+     "settled-in",
+     false,
+     0,
+     "0 / 30 days",
+     "Flushing for a month"
+    ],
+    [
+     "seasoned",
+     false,
+     0,
+     "0 / 100 days",
+     "Flushing for 100 days"
+    ],
+    [
+     "veteran",
+     false,
+     0,
+     "0 / 365 days",
+     "Flushing for over a year"
+    ],
+    [
+     "landmark",
+     false,
+     0,
+     "0 / 730 days",
+     "Flushing for two years"
+    ]
+   ],
+   "cards": [
+    [
+     "flushes",
+     "first-flush",
+     0,
+     "first-flush",
+     7
+    ],
+    [
+     "days",
+     "days-50",
+     0,
+     "days-50",
+     3
+    ],
+    [
+     "streak",
+     "streak-3",
+     0,
+     "streak-3",
+     6
+    ],
+    [
+     "busy-day",
+     "busy-day-5",
+     0,
+     "busy-day-5",
+     2
+    ],
+    [
+     "early",
+     "early-bird",
+     0,
+     "early-bird",
+     3
+    ],
+    [
+     "night",
+     "night-owl",
+     0,
+     "night-owl",
+     3
+    ],
+    [
+     "round-the-clock",
+     "round-the-clock",
+     0,
+     "round-the-clock",
+     1
+    ],
+    [
+     "full-week",
+     "full-week",
+     0,
+     "full-week",
+     1
+    ],
+    [
+     "emoji",
+     "emoji-5",
+     0,
+     "emoji-5",
+     4
+    ],
+    [
+     "both-kinds",
+     "both-kinds",
+     0,
+     "both-kinds",
+     1
+    ],
+    [
+     "pride",
+     "pride",
+     0,
+     "pride",
+     1
+    ],
+    [
+     "text",
+     "said-something",
+     0,
+     "said-something",
+     3
+    ],
+    [
+     "weekend",
+     "weekend-warrior",
+     0,
+     "weekend-warrior",
+     3
+    ],
+    [
+     "company",
+     "company-time",
+     0,
+     "company-time",
+     2
+    ],
+    [
+     "buddies",
+     "social",
+     0,
+     "social",
+     2
+    ],
+    [
+     "resolution",
+     "resolution",
+     0,
+     "resolution",
+     1
+    ],
+    [
+     "leap-day",
+     "leap-day",
+     0,
+     "leap-day",
+     1
+    ],
+    [
+     "comeback",
+     "comeback",
+     0,
+     "comeback",
+     1
+    ],
+    [
+     "tenure",
+     "settled-in",
+     0,
+     "settled-in",
+     4
+    ]
+   ]
+  },
+  {
+   "list": [
+    [
+     "first-flush",
+     true,
+     1,
+     "1,158 flushes",
+     "Post your first flush"
+    ],
+    [
+     "ten",
+     true,
+     1,
+     "1,158 flushes",
+     "10 flushes"
+    ],
+    [
+     "century",
+     true,
+     1,
+     "1,158 flushes",
+     "100 flushes"
+    ],
+    [
+     "two-fifty",
+     true,
+     1,
+     "1,158 flushes",
+     "250 flushes"
+    ],
+    [
+     "five-hundred",
+     true,
+     1,
+     "1,158 flushes",
+     "500 flushes"
+    ],
+    [
+     "thousand",
+     true,
+     1,
+     "1,158 flushes",
+     "1,000 flushes"
+    ],
+    [
+     "twenty-five-hundred",
+     false,
+     0.4632,
+     "1,158 / 2,500 flushes",
+     "2,500 flushes"
+    ],
+    [
+     "days-50",
+     false,
+     0.1,
+     "5 / 50 days",
+     "Flush on 50 separate days"
+    ],
+    [
+     "days-100",
+     false,
+     0.05,
+     "5 / 100 days",
+     "Flush on 100 separate days"
+    ],
+    [
+     "days-365",
+     false,
+     0.013699,
+     "5 / 365 days",
+     "Flush on 365 separate days"
+    ],
+    [
+     "streak-3",
+     true,
+     1,
+     "235 days",
+     "3-day streak"
+    ],
+    [
+     "streak-7",
+     true,
+     1,
+     "235 days",
+     "7-day streak"
+    ],
+    [
+     "streak-14",
+     true,
+     1,
+     "235 days",
+     "14-day streak"
+    ],
+    [
+     "streak-30",
+     true,
+     1,
+     "235 days",
+     "30-day streak"
+    ],
+    [
+     "streak-100",
+     true,
+     1,
+     "235 days",
+     "100-day streak"
+    ],
+    [
+     "streak-365",
+     false,
+     0.643836,
+     "235 / 365 days",
+     "365-day streak"
+    ],
+    [
+     "busy-day-5",
+     true,
+     1,
+     "11 flushes",
+     "5 flushes in a single day"
+    ],
+    [
+     "busy-day-10",
+     true,
+     1,
+     "11 flushes",
+     "10 flushes in a single day"
+    ],
+    [
+     "early-bird",
+     true,
+     1,
+     "46 flushes",
+     "10 flushes between 5am and 8am UTC"
+    ],
+    [
+     "early-bird-50",
+     false,
+     0.92,
+     "46 / 50 flushes",
+     "50 flushes between 5am and 8am UTC"
+    ],
+    [
+     "early-bird-100",
+     false,
+     0.46,
+     "46 / 100 flushes",
+     "100 flushes between 5am and 8am UTC"
+    ],
+    [
+     "night-owl",
+     true,
+     1,
+     "239 flushes",
+     "10 flushes between midnight and 4am UTC"
+    ],
+    [
+     "night-owl-50",
+     true,
+     1,
+     "239 flushes",
+     "50 flushes between midnight and 4am UTC"
+    ],
+    [
+     "night-owl-100",
+     true,
+     1,
+     "239 flushes",
+     "100 flushes between midnight and 4am UTC"
+    ],
+    [
+     "round-the-clock",
+     false,
+     0.958333,
+     "23 / 24 hours",
+     "Flush in all 24 hours of the day, UTC"
+    ],
+    [
+     "full-week",
+     true,
+     1,
+     "7 weekdays",
+     "Flush on all 7 days of the week, UTC"
+    ],
+    [
+     "emoji-5",
+     false,
+     0.8,
+     "4 / 5 emoji",
+     "Use 5 different emoji"
+    ],
+    [
+     "emoji-collector",
+     false,
+     0.266667,
+     "4 / 15 emoji",
+     "Use 15 different emoji"
+    ],
+    [
+     "emoji-30",
+     false,
+     0.133333,
+     "4 / 30 emoji",
+     "Use 30 different emoji"
+    ],
+    [
+     "completionist",
+     false,
+     0.075472,
+     "4 / 53 emoji",
+     "Use all 53 emoji"
+    ],
+    [
+     "both-kinds",
+     true,
+     1,
+     "2 emoji",
+     "Use both 1️⃣ and 2️⃣"
+    ],
+    [
+     "pride",
+     true,
+     1,
+     "Flag flown",
+     "Fly a pride flag on a flush"
+    ],
+    [
+     "said-something",
+     true,
+     1,
+     "7 flushes",
+     "Post a flush with your own words"
+    ],
+    [
+     "chatty",
+     false,
+     0.7,
+     "7 / 10 flushes",
+     "10 flushes with your own words"
+    ],
+    [
+     "storyteller",
+     false,
+     0.14,
+     "7 / 50 flushes",
+     "50 flushes with your own words"
+    ],
+    [
+     "weekend-warrior",
+     true,
+     1,
+     "357 flushes",
+     "25 weekend flushes"
+    ],
+    [
+     "weekend-100",
+     true,
+     1,
+     "357 flushes",
+     "100 weekend flushes"
+    ],
+    [
+     "weekend-250",
+     true,
+     1,
+     "357 flushes",
+     "250 weekend flushes"
+    ],
+    [
+     "company-time",
+     true,
+     1,
+     "55 flushes",
+     "25 flushes on a weekday between 9am and 5pm UTC"
+    ],
+    [
+     "company-time-100",
+     false,
+     0.55,
+     "55 / 100 flushes",
+     "100 flushes on a weekday between 9am and 5pm UTC"
+    ],
+    [
+     "social",
+     true,
+     1,
+     "6 buddies",
+     "Flush within 5 minutes of 5 different people, twice each"
+    ],
+    [
+     "social-10",
+     false,
+     0.6,
+     "6 / 10 buddies",
+     "Reach 10 flush buddies"
+    ],
+    [
+     "resolution",
+     true,
+     1,
+     "January 1st, done",
+     "Flush on New Year’s Day, UTC"
+    ],
+    [
+     "leap-day",
+     true,
+     1,
+     "February 29th, done",
+     "Flush on February 29th, UTC"
+    ],
+    [
+     "comeback",
+     true,
+     1,
+     "Back after 68 days",
+     "Return after 30 days away"
+    ],
+    [
+     "settled-in",
+     true,
+     1,
+     "553 days",
+     "Flushing for a month"
+    ],
+    [
+     "seasoned",
+     true,
+     1,
+     "553 days",
+     "Flushing for 100 days"
+    ],
+    [
+     "veteran",
+     true,
+     1,
+     "553 days",
+     "Flushing for over a year"
+    ],
+    [
+     "landmark",
+     false,
+     0.757534,
+     "553 / 730 days",
+     "Flushing for two years"
+    ]
+   ],
+   "cards": [
+    [
+     "flushes",
+     "thousand",
+     6,
+     "twenty-five-hundred",
+     7
+    ],
+    [
+     "days",
+     "days-50",
+     0,
+     "days-50",
+     3
+    ],
+    [
+     "streak",
+     "streak-100",
+     5,
+     "streak-365",
+     6
+    ],
+    [
+     "busy-day",
+     "busy-day-10",
+     2,
+     null,
+     2
+    ],
+    [
+     "early",
+     "early-bird",
+     1,
+     "early-bird-50",
+     3
+    ],
+    [
+     "night",
+     "night-owl-100",
+     3,
+     null,
+     3
+    ],
+    [
+     "round-the-clock",
+     "round-the-clock",
+     0,
+     "round-the-clock",
+     1
+    ],
+    [
+     "full-week",
+     "full-week",
+     1,
+     null,
+     1
+    ],
+    [
+     "emoji",
+     "emoji-5",
+     0,
+     "emoji-5",
+     4
+    ],
+    [
+     "both-kinds",
+     "both-kinds",
+     1,
+     null,
+     1
+    ],
+    [
+     "pride",
+     "pride",
+     1,
+     null,
+     1
+    ],
+    [
+     "text",
+     "said-something",
+     1,
+     "chatty",
+     3
+    ],
+    [
+     "weekend",
+     "weekend-250",
+     3,
+     null,
+     3
+    ],
+    [
+     "company",
+     "company-time",
+     1,
+     "company-time-100",
+     2
+    ],
+    [
+     "buddies",
+     "social",
+     1,
+     "social-10",
+     2
+    ],
+    [
+     "resolution",
+     "resolution",
+     1,
+     null,
+     1
+    ],
+    [
+     "leap-day",
+     "leap-day",
+     1,
+     null,
+     1
+    ],
+    [
+     "comeback",
+     "comeback",
+     1,
+     null,
+     1
+    ],
+    [
+     "tenure",
+     "veteran",
+     3,
+     "landmark",
+     4
+    ]
+   ]
+  },
+  {
+   "list": [
+    [
+     "first-flush",
+     true,
+     1,
+     "7 flushes",
+     "Post your first flush"
+    ],
+    [
+     "ten",
+     false,
+     0.7,
+     "7 / 10 flushes",
+     "10 flushes"
+    ],
+    [
+     "century",
+     false,
+     0.07,
+     "7 / 100 flushes",
+     "100 flushes"
+    ],
+    [
+     "two-fifty",
+     false,
+     0.028,
+     "7 / 250 flushes",
+     "250 flushes"
+    ],
+    [
+     "five-hundred",
+     false,
+     0.014,
+     "7 / 500 flushes",
+     "500 flushes"
+    ],
+    [
+     "thousand",
+     false,
+     0.007,
+     "7 / 1,000 flushes",
+     "1,000 flushes"
+    ],
+    [
+     "twenty-five-hundred",
+     false,
+     0.0028,
+     "7 / 2,500 flushes",
+     "2,500 flushes"
+    ],
+    [
+     "days-50",
+     false,
+     0.02,
+     "1 / 50 days",
+     "Flush on 50 separate days"
+    ],
+    [
+     "days-100",
+     false,
+     0.01,
+     "1 / 100 days",
+     "Flush on 100 separate days"
+    ],
+    [
+     "days-365",
+     false,
+     0.00274,
+     "1 / 365 days",
+     "Flush on 365 separate days"
+    ],
+    [
+     "streak-3",
+     true,
+     1,
+     "3 days",
+     "3-day streak"
+    ],
+    [
+     "streak-7",
+     false,
+     0.428571,
+     "3 / 7 days",
+     "7-day streak"
+    ],
+    [
+     "streak-14",
+     false,
+     0.214286,
+     "3 / 14 days",
+     "14-day streak"
+    ],
+    [
+     "streak-30",
+     false,
+     0.1,
+     "3 / 30 days",
+     "30-day streak"
+    ],
+    [
+     "streak-100",
+     false,
+     0.03,
+     "3 / 100 days",
+     "100-day streak"
+    ],
+    [
+     "streak-365",
+     false,
+     0.008219,
+     "3 / 365 days",
+     "365-day streak"
+    ],
+    [
+     "busy-day-5",
+     true,
+     1,
+     "7 flushes",
+     "5 flushes in a single day"
+    ],
+    [
+     "busy-day-10",
+     false,
+     0.7,
+     "7 / 10 flushes",
+     "10 flushes in a single day"
+    ],
+    [
+     "early-bird",
+     false,
+     0,
+     "0 / 10 flushes",
+     "10 flushes between 5am and 8am UTC"
+    ],
+    [
+     "early-bird-50",
+     false,
+     0,
+     "0 / 50 flushes",
+     "50 flushes between 5am and 8am UTC"
+    ],
+    [
+     "early-bird-100",
+     false,
+     0,
+     "0 / 100 flushes",
+     "100 flushes between 5am and 8am UTC"
+    ],
+    [
+     "night-owl",
+     false,
+     0,
+     "0 / 10 flushes",
+     "10 flushes between midnight and 4am UTC"
+    ],
+    [
+     "night-owl-50",
+     false,
+     0,
+     "0 / 50 flushes",
+     "50 flushes between midnight and 4am UTC"
+    ],
+    [
+     "night-owl-100",
+     false,
+     0,
+     "0 / 100 flushes",
+     "100 flushes between midnight and 4am UTC"
+    ],
+    [
+     "round-the-clock",
+     false,
+     0,
+     "0 / 24 hours",
+     "Flush in all 24 hours of the day, UTC"
+    ],
+    [
+     "full-week",
+     false,
+     0,
+     "0 / 7 weekdays",
+     "Flush on all 7 days of the week, UTC"
+    ],
+    [
+     "emoji-5",
+     false,
+     0,
+     "0 / 5 emoji",
+     "Use 5 different emoji"
+    ],
+    [
+     "emoji-collector",
+     false,
+     0,
+     "0 / 15 emoji",
+     "Use 15 different emoji"
+    ],
+    [
+     "emoji-30",
+     false,
+     0,
+     "0 / 30 emoji",
+     "Use 30 different emoji"
+    ],
+    [
+     "completionist",
+     false,
+     0,
+     "0 / 53 emoji",
+     "Use all 53 emoji"
+    ],
+    [
+     "both-kinds",
+     false,
+     0,
+     "0 / 2 emoji",
+     "Use both 1️⃣ and 2️⃣"
+    ],
+    [
+     "pride",
+     false,
+     0,
+     "No flag yet",
+     "Fly a pride flag on a flush"
+    ],
+    [
+     "said-something",
+     true,
+     1,
+     "14 flushes",
+     "Post a flush with your own words"
+    ],
+    [
+     "chatty",
+     true,
+     1,
+     "14 flushes",
+     "10 flushes with your own words"
+    ],
+    [
+     "storyteller",
+     false,
+     0.28,
+     "14 / 50 flushes",
+     "50 flushes with your own words"
+    ],
+    [
+     "weekend-warrior",
+     false,
+     0,
+     "0 / 25 flushes",
+     "25 weekend flushes"
+    ],
+    [
+     "weekend-100",
+     false,
+     0,
+     "0 / 100 flushes",
+     "100 weekend flushes"
+    ],
+    [
+     "weekend-250",
+     false,
+     0,
+     "0 / 250 flushes",
+     "250 weekend flushes"
+    ],
+    [
+     "company-time",
+     false,
+     0,
+     "0 / 25 flushes",
+     "25 flushes on a weekday between 9am and 5pm UTC"
+    ],
+    [
+     "company-time-100",
+     false,
+     0,
+     "0 / 100 flushes",
+     "100 flushes on a weekday between 9am and 5pm UTC"
+    ],
+    [
+     "social",
+     false,
+     0,
+     "0 / 5 buddies",
+     "Flush within 5 minutes of 5 different people, twice each"
+    ],
+    [
+     "social-10",
+     false,
+     0,
+     "0 / 10 buddies",
+     "Reach 10 flush buddies"
+    ],
+    [
+     "resolution",
+     false,
+     0,
+     "Not on a January 1st yet",
+     "Flush on New Year’s Day, UTC"
+    ],
+    [
+     "leap-day",
+     false,
+     0,
+     "Next one comes round rarely",
+     "Flush on February 29th, UTC"
+    ],
+    [
+     "comeback",
+     false,
+     0,
+     "Longest gap: 0 days",
+     "Return after 30 days away"
+    ],
+    [
+     "settled-in",
+     false,
+     0,
+     "0 / 30 days",
+     "Flushing for a month"
+    ],
+    [
+     "seasoned",
+     false,
+     0,
+     "0 / 100 days",
+     "Flushing for 100 days"
+    ],
+    [
+     "veteran",
+     false,
+     0,
+     "0 / 365 days",
+     "Flushing for over a year"
+    ],
+    [
+     "landmark",
+     false,
+     0,
+     "0 / 730 days",
+     "Flushing for two years"
+    ]
+   ],
+   "cards": [
+    [
+     "flushes",
+     "first-flush",
+     1,
+     "ten",
+     7
+    ],
+    [
+     "days",
+     "days-50",
+     0,
+     "days-50",
+     3
+    ],
+    [
+     "streak",
+     "streak-3",
+     1,
+     "streak-7",
+     6
+    ],
+    [
+     "busy-day",
+     "busy-day-5",
+     1,
+     "busy-day-10",
+     2
+    ],
+    [
+     "early",
+     "early-bird",
+     0,
+     "early-bird",
+     3
+    ],
+    [
+     "night",
+     "night-owl",
+     0,
+     "night-owl",
+     3
+    ],
+    [
+     "round-the-clock",
+     "round-the-clock",
+     0,
+     "round-the-clock",
+     1
+    ],
+    [
+     "full-week",
+     "full-week",
+     0,
+     "full-week",
+     1
+    ],
+    [
+     "emoji",
+     "emoji-5",
+     0,
+     "emoji-5",
+     4
+    ],
+    [
+     "both-kinds",
+     "both-kinds",
+     0,
+     "both-kinds",
+     1
+    ],
+    [
+     "pride",
+     "pride",
+     0,
+     "pride",
+     1
+    ],
+    [
+     "text",
+     "chatty",
+     2,
+     "storyteller",
+     3
+    ],
+    [
+     "weekend",
+     "weekend-warrior",
+     0,
+     "weekend-warrior",
+     3
+    ],
+    [
+     "company",
+     "company-time",
+     0,
+     "company-time",
+     2
+    ],
+    [
+     "buddies",
+     "social",
+     0,
+     "social",
+     2
+    ],
+    [
+     "resolution",
+     "resolution",
+     0,
+     "resolution",
+     1
+    ],
+    [
+     "leap-day",
+     "leap-day",
+     0,
+     "leap-day",
+     1
+    ],
+    [
+     "comeback",
+     "comeback",
+     0,
+     "comeback",
+     1
+    ],
+    [
+     "tenure",
+     "settled-in",
+     0,
+     "settled-in",
+     4
+    ]
+   ]
+  }
+ ],
+ "charts": {
+  "rhythm": {
+   "hours": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    5,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1
+   ],
+   "max": 5,
+   "total": 8,
+   "peakHour": 9
+  },
+  "hourLabels": [
+   [
+    0,
+    "12am",
+    "12 am"
+   ],
+   [
+    1,
+    "1am",
+    "1 am"
+   ],
+   [
+    11,
+    "11am",
+    "11 am"
+   ],
+   [
+    12,
+    "12pm",
+    "12 pm"
+   ],
+   [
+    13,
+    "1pm",
+    "1 pm"
+   ],
+   [
+    23,
+    "11pm",
+    "11 pm"
+   ],
+   [
+    24,
+    "12am",
+    "12 am"
+   ],
+   [
+    -1,
+    "11pm",
+    "11 pm"
+   ]
+  ],
+  "chartDay": {
+   "granularity": "day",
+   "buckets": [
+    {
+     "key": "2026-08-17",
+     "endKey": "2026-08-17",
+     "count": 0
+    },
+    {
+     "key": "2026-08-18",
+     "endKey": "2026-08-18",
+     "count": 0
+    },
+    {
+     "key": "2026-08-19",
+     "endKey": "2026-08-19",
+     "count": 0
+    },
+    {
+     "key": "2026-08-20",
+     "endKey": "2026-08-20",
+     "count": 0
+    },
+    {
+     "key": "2026-08-21",
+     "endKey": "2026-08-21",
+     "count": 0
+    },
+    {
+     "key": "2026-08-22",
+     "endKey": "2026-08-22",
+     "count": 0
+    },
+    {
+     "key": "2026-08-23",
+     "endKey": "2026-08-23",
+     "count": 0
+    },
+    {
+     "key": "2026-08-24",
+     "endKey": "2026-08-24",
+     "count": 0
+    },
+    {
+     "key": "2026-08-25",
+     "endKey": "2026-08-25",
+     "count": 0
+    },
+    {
+     "key": "2026-08-26",
+     "endKey": "2026-08-26",
+     "count": 0
+    },
+    {
+     "key": "2026-08-27",
+     "endKey": "2026-08-27",
+     "count": 0
+    },
+    {
+     "key": "2026-08-28",
+     "endKey": "2026-08-28",
+     "count": 0
+    },
+    {
+     "key": "2026-08-29",
+     "endKey": "2026-08-29",
+     "count": 0
+    },
+    {
+     "key": "2026-08-30",
+     "endKey": "2026-08-30",
+     "count": 0
+    },
+    {
+     "key": "2026-08-31",
+     "endKey": "2026-08-31",
+     "count": 0
+    },
+    {
+     "key": "2026-09-01",
+     "endKey": "2026-09-01",
+     "count": 0
+    },
+    {
+     "key": "2026-09-02",
+     "endKey": "2026-09-02",
+     "count": 0
+    },
+    {
+     "key": "2026-09-03",
+     "endKey": "2026-09-03",
+     "count": 0
+    },
+    {
+     "key": "2026-09-04",
+     "endKey": "2026-09-04",
+     "count": 0
+    },
+    {
+     "key": "2026-09-05",
+     "endKey": "2026-09-05",
+     "count": 0
+    },
+    {
+     "key": "2026-09-06",
+     "endKey": "2026-09-06",
+     "count": 0
+    },
+    {
+     "key": "2026-09-07",
+     "endKey": "2026-09-07",
+     "count": 0
+    },
+    {
+     "key": "2026-09-08",
+     "endKey": "2026-09-08",
+     "count": 0
+    },
+    {
+     "key": "2026-09-09",
+     "endKey": "2026-09-09",
+     "count": 0
+    },
+    {
+     "key": "2026-09-10",
+     "endKey": "2026-09-10",
+     "count": 0
+    },
+    {
+     "key": "2026-09-11",
+     "endKey": "2026-09-11",
+     "count": 0
+    },
+    {
+     "key": "2026-09-12",
+     "endKey": "2026-09-12",
+     "count": 0
+    },
+    {
+     "key": "2026-09-13",
+     "endKey": "2026-09-13",
+     "count": 0
+    },
+    {
+     "key": "2026-09-14",
+     "endKey": "2026-09-14",
+     "count": 1
+    },
+    {
+     "key": "2026-09-15",
+     "endKey": "2026-09-15",
+     "count": 2
+    }
+   ],
+   "total": 3,
+   "max": 2
+  },
+  "chartWeek": {
+   "granularity": "week",
+   "buckets": [
+    {
+     "key": "2026-07-12",
+     "endKey": "2026-07-18",
+     "count": 0
+    },
+    {
+     "key": "2026-07-19",
+     "endKey": "2026-07-25",
+     "count": 0
+    },
+    {
+     "key": "2026-07-26",
+     "endKey": "2026-08-01",
+     "count": 1
+    },
+    {
+     "key": "2026-08-02",
+     "endKey": "2026-08-08",
+     "count": 0
+    },
+    {
+     "key": "2026-08-09",
+     "endKey": "2026-08-15",
+     "count": 0
+    },
+    {
+     "key": "2026-08-16",
+     "endKey": "2026-08-22",
+     "count": 0
+    },
+    {
+     "key": "2026-08-23",
+     "endKey": "2026-08-29",
+     "count": 0
+    },
+    {
+     "key": "2026-08-30",
+     "endKey": "2026-09-05",
+     "count": 1
+    },
+    {
+     "key": "2026-09-06",
+     "endKey": "2026-09-12",
+     "count": 0
+    },
+    {
+     "key": "2026-09-13",
+     "endKey": "2026-09-15",
+     "count": 3
+    }
+   ],
+   "total": 5,
+   "max": 3
+  },
+  "chartMonth": {
+   "granularity": "month",
+   "buckets": [
+    {
+     "key": "2025-03",
+     "endKey": "2025-03-31",
+     "count": 1
+    },
+    {
+     "key": "2025-04",
+     "endKey": "2025-04-30",
+     "count": 0
+    },
+    {
+     "key": "2025-05",
+     "endKey": "2025-05-31",
+     "count": 0
+    },
+    {
+     "key": "2025-06",
+     "endKey": "2025-06-30",
+     "count": 0
+    },
+    {
+     "key": "2025-07",
+     "endKey": "2025-07-31",
+     "count": 0
+    },
+    {
+     "key": "2025-08",
+     "endKey": "2025-08-31",
+     "count": 0
+    },
+    {
+     "key": "2025-09",
+     "endKey": "2025-09-30",
+     "count": 0
+    },
+    {
+     "key": "2025-10",
+     "endKey": "2025-10-31",
+     "count": 0
+    },
+    {
+     "key": "2025-11",
+     "endKey": "2025-11-30",
+     "count": 0
+    },
+    {
+     "key": "2025-12",
+     "endKey": "2025-12-31",
+     "count": 0
+    },
+    {
+     "key": "2026-01",
+     "endKey": "2026-01-31",
+     "count": 1
+    },
+    {
+     "key": "2026-02",
+     "endKey": "2026-02-28",
+     "count": 0
+    },
+    {
+     "key": "2026-03",
+     "endKey": "2026-03-31",
+     "count": 0
+    },
+    {
+     "key": "2026-04",
+     "endKey": "2026-04-30",
+     "count": 0
+    },
+    {
+     "key": "2026-05",
+     "endKey": "2026-05-31",
+     "count": 0
+    },
+    {
+     "key": "2026-06",
+     "endKey": "2026-06-30",
+     "count": 0
+    },
+    {
+     "key": "2026-07",
+     "endKey": "2026-07-31",
+     "count": 1
+    },
+    {
+     "key": "2026-08",
+     "endKey": "2026-08-31",
+     "count": 1
+    },
+    {
+     "key": "2026-09",
+     "endKey": "2026-09-15",
+     "count": 4
+    }
+   ],
+   "total": 8,
+   "max": 4
+  },
+  "chartEmpty": {
+   "granularity": "day",
+   "buckets": [
+    {
+     "key": "2026-08-17",
+     "endKey": "2026-08-17",
+     "count": 0
+    },
+    {
+     "key": "2026-08-18",
+     "endKey": "2026-08-18",
+     "count": 0
+    },
+    {
+     "key": "2026-08-19",
+     "endKey": "2026-08-19",
+     "count": 0
+    },
+    {
+     "key": "2026-08-20",
+     "endKey": "2026-08-20",
+     "count": 0
+    },
+    {
+     "key": "2026-08-21",
+     "endKey": "2026-08-21",
+     "count": 0
+    },
+    {
+     "key": "2026-08-22",
+     "endKey": "2026-08-22",
+     "count": 0
+    },
+    {
+     "key": "2026-08-23",
+     "endKey": "2026-08-23",
+     "count": 0
+    },
+    {
+     "key": "2026-08-24",
+     "endKey": "2026-08-24",
+     "count": 0
+    },
+    {
+     "key": "2026-08-25",
+     "endKey": "2026-08-25",
+     "count": 0
+    },
+    {
+     "key": "2026-08-26",
+     "endKey": "2026-08-26",
+     "count": 0
+    },
+    {
+     "key": "2026-08-27",
+     "endKey": "2026-08-27",
+     "count": 0
+    },
+    {
+     "key": "2026-08-28",
+     "endKey": "2026-08-28",
+     "count": 0
+    },
+    {
+     "key": "2026-08-29",
+     "endKey": "2026-08-29",
+     "count": 0
+    },
+    {
+     "key": "2026-08-30",
+     "endKey": "2026-08-30",
+     "count": 0
+    },
+    {
+     "key": "2026-08-31",
+     "endKey": "2026-08-31",
+     "count": 0
+    },
+    {
+     "key": "2026-09-01",
+     "endKey": "2026-09-01",
+     "count": 0
+    },
+    {
+     "key": "2026-09-02",
+     "endKey": "2026-09-02",
+     "count": 0
+    },
+    {
+     "key": "2026-09-03",
+     "endKey": "2026-09-03",
+     "count": 0
+    },
+    {
+     "key": "2026-09-04",
+     "endKey": "2026-09-04",
+     "count": 0
+    },
+    {
+     "key": "2026-09-05",
+     "endKey": "2026-09-05",
+     "count": 0
+    },
+    {
+     "key": "2026-09-06",
+     "endKey": "2026-09-06",
+     "count": 0
+    },
+    {
+     "key": "2026-09-07",
+     "endKey": "2026-09-07",
+     "count": 0
+    },
+    {
+     "key": "2026-09-08",
+     "endKey": "2026-09-08",
+     "count": 0
+    },
+    {
+     "key": "2026-09-09",
+     "endKey": "2026-09-09",
+     "count": 0
+    },
+    {
+     "key": "2026-09-10",
+     "endKey": "2026-09-10",
+     "count": 0
+    },
+    {
+     "key": "2026-09-11",
+     "endKey": "2026-09-11",
+     "count": 0
+    },
+    {
+     "key": "2026-09-12",
+     "endKey": "2026-09-12",
+     "count": 0
+    },
+    {
+     "key": "2026-09-13",
+     "endKey": "2026-09-13",
+     "count": 0
+    },
+    {
+     "key": "2026-09-14",
+     "endKey": "2026-09-14",
+     "count": 0
+    },
+    {
+     "key": "2026-09-15",
+     "endKey": "2026-09-15",
+     "count": 0
+    }
+   ],
+   "total": 0,
+   "max": 0
+  }
+ },
+ "contribution": {
+  "weeks": [
+   [
+    null,
+    null,
+    [
+     "2025-09-16",
+     1,
+     1
+    ],
+    [
+     "2025-09-17",
+     0,
+     0
+    ],
+    [
+     "2025-09-18",
+     0,
+     0
+    ],
+    [
+     "2025-09-19",
+     0,
+     0
+    ],
+    [
+     "2025-09-20",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2025-09-21",
+     0,
+     0
+    ],
+    [
+     "2025-09-22",
+     0,
+     0
+    ],
+    [
+     "2025-09-23",
+     0,
+     0
+    ],
+    [
+     "2025-09-24",
+     0,
+     0
+    ],
+    [
+     "2025-09-25",
+     0,
+     0
+    ],
+    [
+     "2025-09-26",
+     0,
+     0
+    ],
+    [
+     "2025-09-27",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2025-09-28",
+     0,
+     0
+    ],
+    [
+     "2025-09-29",
+     0,
+     0
+    ],
+    [
+     "2025-09-30",
+     0,
+     0
+    ],
+    [
+     "2025-10-01",
+     0,
+     0
+    ],
+    [
+     "2025-10-02",
+     0,
+     0
+    ],
+    [
+     "2025-10-03",
+     0,
+     0
+    ],
+    [
+     "2025-10-04",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2025-10-05",
+     0,
+     0
+    ],
+    [
+     "2025-10-06",
+     0,
+     0
+    ],
+    [
+     "2025-10-07",
+     0,
+     0
+    ],
+    [
+     "2025-10-08",
+     0,
+     0
+    ],
+    [
+     "2025-10-09",
+     0,
+     0
+    ],
+    [
+     "2025-10-10",
+     0,
+     0
+    ],
+    [
+     "2025-10-11",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2025-10-12",
+     0,
+     0
+    ],
+    [
+     "2025-10-13",
+     0,
+     0
+    ],
+    [
+     "2025-10-14",
+     0,
+     0
+    ],
+    [
+     "2025-10-15",
+     0,
+     0
+    ],
+    [
+     "2025-10-16",
+     0,
+     0
+    ],
+    [
+     "2025-10-17",
+     0,
+     0
+    ],
+    [
+     "2025-10-18",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2025-10-19",
+     0,
+     0
+    ],
+    [
+     "2025-10-20",
+     0,
+     0
+    ],
+    [
+     "2025-10-21",
+     0,
+     0
+    ],
+    [
+     "2025-10-22",
+     0,
+     0
+    ],
+    [
+     "2025-10-23",
+     0,
+     0
+    ],
+    [
+     "2025-10-24",
+     0,
+     0
+    ],
+    [
+     "2025-10-25",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2025-10-26",
+     0,
+     0
+    ],
+    [
+     "2025-10-27",
+     0,
+     0
+    ],
+    [
+     "2025-10-28",
+     0,
+     0
+    ],
+    [
+     "2025-10-29",
+     0,
+     0
+    ],
+    [
+     "2025-10-30",
+     0,
+     0
+    ],
+    [
+     "2025-10-31",
+     0,
+     0
+    ],
+    [
+     "2025-11-01",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2025-11-02",
+     0,
+     0
+    ],
+    [
+     "2025-11-03",
+     0,
+     0
+    ],
+    [
+     "2025-11-04",
+     0,
+     0
+    ],
+    [
+     "2025-11-05",
+     0,
+     0
+    ],
+    [
+     "2025-11-06",
+     0,
+     0
+    ],
+    [
+     "2025-11-07",
+     0,
+     0
+    ],
+    [
+     "2025-11-08",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2025-11-09",
+     0,
+     0
+    ],
+    [
+     "2025-11-10",
+     0,
+     0
+    ],
+    [
+     "2025-11-11",
+     0,
+     0
+    ],
+    [
+     "2025-11-12",
+     0,
+     0
+    ],
+    [
+     "2025-11-13",
+     0,
+     0
+    ],
+    [
+     "2025-11-14",
+     0,
+     0
+    ],
+    [
+     "2025-11-15",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2025-11-16",
+     0,
+     0
+    ],
+    [
+     "2025-11-17",
+     0,
+     0
+    ],
+    [
+     "2025-11-18",
+     0,
+     0
+    ],
+    [
+     "2025-11-19",
+     0,
+     0
+    ],
+    [
+     "2025-11-20",
+     0,
+     0
+    ],
+    [
+     "2025-11-21",
+     0,
+     0
+    ],
+    [
+     "2025-11-22",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2025-11-23",
+     0,
+     0
+    ],
+    [
+     "2025-11-24",
+     0,
+     0
+    ],
+    [
+     "2025-11-25",
+     0,
+     0
+    ],
+    [
+     "2025-11-26",
+     0,
+     0
+    ],
+    [
+     "2025-11-27",
+     0,
+     0
+    ],
+    [
+     "2025-11-28",
+     0,
+     0
+    ],
+    [
+     "2025-11-29",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2025-11-30",
+     0,
+     0
+    ],
+    [
+     "2025-12-01",
+     0,
+     0
+    ],
+    [
+     "2025-12-02",
+     0,
+     0
+    ],
+    [
+     "2025-12-03",
+     0,
+     0
+    ],
+    [
+     "2025-12-04",
+     0,
+     0
+    ],
+    [
+     "2025-12-05",
+     0,
+     0
+    ],
+    [
+     "2025-12-06",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2025-12-07",
+     0,
+     0
+    ],
+    [
+     "2025-12-08",
+     0,
+     0
+    ],
+    [
+     "2025-12-09",
+     0,
+     0
+    ],
+    [
+     "2025-12-10",
+     0,
+     0
+    ],
+    [
+     "2025-12-11",
+     0,
+     0
+    ],
+    [
+     "2025-12-12",
+     0,
+     0
+    ],
+    [
+     "2025-12-13",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2025-12-14",
+     0,
+     0
+    ],
+    [
+     "2025-12-15",
+     0,
+     0
+    ],
+    [
+     "2025-12-16",
+     0,
+     0
+    ],
+    [
+     "2025-12-17",
+     0,
+     0
+    ],
+    [
+     "2025-12-18",
+     0,
+     0
+    ],
+    [
+     "2025-12-19",
+     0,
+     0
+    ],
+    [
+     "2025-12-20",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2025-12-21",
+     0,
+     0
+    ],
+    [
+     "2025-12-22",
+     0,
+     0
+    ],
+    [
+     "2025-12-23",
+     0,
+     0
+    ],
+    [
+     "2025-12-24",
+     0,
+     0
+    ],
+    [
+     "2025-12-25",
+     0,
+     0
+    ],
+    [
+     "2025-12-26",
+     0,
+     0
+    ],
+    [
+     "2025-12-27",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2025-12-28",
+     0,
+     0
+    ],
+    [
+     "2025-12-29",
+     0,
+     0
+    ],
+    [
+     "2025-12-30",
+     0,
+     0
+    ],
+    [
+     "2025-12-31",
+     0,
+     0
+    ],
+    [
+     "2026-01-01",
+     5,
+     3
+    ],
+    [
+     "2026-01-02",
+     0,
+     0
+    ],
+    [
+     "2026-01-03",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-01-04",
+     0,
+     0
+    ],
+    [
+     "2026-01-05",
+     0,
+     0
+    ],
+    [
+     "2026-01-06",
+     0,
+     0
+    ],
+    [
+     "2026-01-07",
+     0,
+     0
+    ],
+    [
+     "2026-01-08",
+     0,
+     0
+    ],
+    [
+     "2026-01-09",
+     0,
+     0
+    ],
+    [
+     "2026-01-10",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-01-11",
+     0,
+     0
+    ],
+    [
+     "2026-01-12",
+     0,
+     0
+    ],
+    [
+     "2026-01-13",
+     0,
+     0
+    ],
+    [
+     "2026-01-14",
+     0,
+     0
+    ],
+    [
+     "2026-01-15",
+     0,
+     0
+    ],
+    [
+     "2026-01-16",
+     0,
+     0
+    ],
+    [
+     "2026-01-17",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-01-18",
+     0,
+     0
+    ],
+    [
+     "2026-01-19",
+     0,
+     0
+    ],
+    [
+     "2026-01-20",
+     0,
+     0
+    ],
+    [
+     "2026-01-21",
+     0,
+     0
+    ],
+    [
+     "2026-01-22",
+     0,
+     0
+    ],
+    [
+     "2026-01-23",
+     0,
+     0
+    ],
+    [
+     "2026-01-24",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-01-25",
+     0,
+     0
+    ],
+    [
+     "2026-01-26",
+     0,
+     0
+    ],
+    [
+     "2026-01-27",
+     0,
+     0
+    ],
+    [
+     "2026-01-28",
+     0,
+     0
+    ],
+    [
+     "2026-01-29",
+     0,
+     0
+    ],
+    [
+     "2026-01-30",
+     0,
+     0
+    ],
+    [
+     "2026-01-31",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-02-01",
+     0,
+     0
+    ],
+    [
+     "2026-02-02",
+     0,
+     0
+    ],
+    [
+     "2026-02-03",
+     0,
+     0
+    ],
+    [
+     "2026-02-04",
+     0,
+     0
+    ],
+    [
+     "2026-02-05",
+     0,
+     0
+    ],
+    [
+     "2026-02-06",
+     0,
+     0
+    ],
+    [
+     "2026-02-07",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-02-08",
+     0,
+     0
+    ],
+    [
+     "2026-02-09",
+     0,
+     0
+    ],
+    [
+     "2026-02-10",
+     0,
+     0
+    ],
+    [
+     "2026-02-11",
+     0,
+     0
+    ],
+    [
+     "2026-02-12",
+     0,
+     0
+    ],
+    [
+     "2026-02-13",
+     0,
+     0
+    ],
+    [
+     "2026-02-14",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-02-15",
+     0,
+     0
+    ],
+    [
+     "2026-02-16",
+     0,
+     0
+    ],
+    [
+     "2026-02-17",
+     0,
+     0
+    ],
+    [
+     "2026-02-18",
+     0,
+     0
+    ],
+    [
+     "2026-02-19",
+     0,
+     0
+    ],
+    [
+     "2026-02-20",
+     0,
+     0
+    ],
+    [
+     "2026-02-21",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-02-22",
+     0,
+     0
+    ],
+    [
+     "2026-02-23",
+     0,
+     0
+    ],
+    [
+     "2026-02-24",
+     0,
+     0
+    ],
+    [
+     "2026-02-25",
+     0,
+     0
+    ],
+    [
+     "2026-02-26",
+     0,
+     0
+    ],
+    [
+     "2026-02-27",
+     0,
+     0
+    ],
+    [
+     "2026-02-28",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-03-01",
+     0,
+     0
+    ],
+    [
+     "2026-03-02",
+     0,
+     0
+    ],
+    [
+     "2026-03-03",
+     0,
+     0
+    ],
+    [
+     "2026-03-04",
+     0,
+     0
+    ],
+    [
+     "2026-03-05",
+     0,
+     0
+    ],
+    [
+     "2026-03-06",
+     0,
+     0
+    ],
+    [
+     "2026-03-07",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-03-08",
+     0,
+     0
+    ],
+    [
+     "2026-03-09",
+     0,
+     0
+    ],
+    [
+     "2026-03-10",
+     0,
+     0
+    ],
+    [
+     "2026-03-11",
+     0,
+     0
+    ],
+    [
+     "2026-03-12",
+     0,
+     0
+    ],
+    [
+     "2026-03-13",
+     0,
+     0
+    ],
+    [
+     "2026-03-14",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-03-15",
+     0,
+     0
+    ],
+    [
+     "2026-03-16",
+     0,
+     0
+    ],
+    [
+     "2026-03-17",
+     0,
+     0
+    ],
+    [
+     "2026-03-18",
+     0,
+     0
+    ],
+    [
+     "2026-03-19",
+     0,
+     0
+    ],
+    [
+     "2026-03-20",
+     0,
+     0
+    ],
+    [
+     "2026-03-21",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-03-22",
+     0,
+     0
+    ],
+    [
+     "2026-03-23",
+     0,
+     0
+    ],
+    [
+     "2026-03-24",
+     0,
+     0
+    ],
+    [
+     "2026-03-25",
+     0,
+     0
+    ],
+    [
+     "2026-03-26",
+     0,
+     0
+    ],
+    [
+     "2026-03-27",
+     0,
+     0
+    ],
+    [
+     "2026-03-28",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-03-29",
+     0,
+     0
+    ],
+    [
+     "2026-03-30",
+     0,
+     0
+    ],
+    [
+     "2026-03-31",
+     0,
+     0
+    ],
+    [
+     "2026-04-01",
+     0,
+     0
+    ],
+    [
+     "2026-04-02",
+     0,
+     0
+    ],
+    [
+     "2026-04-03",
+     0,
+     0
+    ],
+    [
+     "2026-04-04",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-04-05",
+     0,
+     0
+    ],
+    [
+     "2026-04-06",
+     0,
+     0
+    ],
+    [
+     "2026-04-07",
+     0,
+     0
+    ],
+    [
+     "2026-04-08",
+     0,
+     0
+    ],
+    [
+     "2026-04-09",
+     0,
+     0
+    ],
+    [
+     "2026-04-10",
+     0,
+     0
+    ],
+    [
+     "2026-04-11",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-04-12",
+     0,
+     0
+    ],
+    [
+     "2026-04-13",
+     0,
+     0
+    ],
+    [
+     "2026-04-14",
+     0,
+     0
+    ],
+    [
+     "2026-04-15",
+     0,
+     0
+    ],
+    [
+     "2026-04-16",
+     0,
+     0
+    ],
+    [
+     "2026-04-17",
+     0,
+     0
+    ],
+    [
+     "2026-04-18",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-04-19",
+     0,
+     0
+    ],
+    [
+     "2026-04-20",
+     0,
+     0
+    ],
+    [
+     "2026-04-21",
+     0,
+     0
+    ],
+    [
+     "2026-04-22",
+     0,
+     0
+    ],
+    [
+     "2026-04-23",
+     0,
+     0
+    ],
+    [
+     "2026-04-24",
+     0,
+     0
+    ],
+    [
+     "2026-04-25",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-04-26",
+     0,
+     0
+    ],
+    [
+     "2026-04-27",
+     0,
+     0
+    ],
+    [
+     "2026-04-28",
+     0,
+     0
+    ],
+    [
+     "2026-04-29",
+     0,
+     0
+    ],
+    [
+     "2026-04-30",
+     0,
+     0
+    ],
+    [
+     "2026-05-01",
+     0,
+     0
+    ],
+    [
+     "2026-05-02",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-05-03",
+     0,
+     0
+    ],
+    [
+     "2026-05-04",
+     0,
+     0
+    ],
+    [
+     "2026-05-05",
+     0,
+     0
+    ],
+    [
+     "2026-05-06",
+     0,
+     0
+    ],
+    [
+     "2026-05-07",
+     0,
+     0
+    ],
+    [
+     "2026-05-08",
+     0,
+     0
+    ],
+    [
+     "2026-05-09",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-05-10",
+     0,
+     0
+    ],
+    [
+     "2026-05-11",
+     0,
+     0
+    ],
+    [
+     "2026-05-12",
+     0,
+     0
+    ],
+    [
+     "2026-05-13",
+     0,
+     0
+    ],
+    [
+     "2026-05-14",
+     0,
+     0
+    ],
+    [
+     "2026-05-15",
+     0,
+     0
+    ],
+    [
+     "2026-05-16",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-05-17",
+     0,
+     0
+    ],
+    [
+     "2026-05-18",
+     0,
+     0
+    ],
+    [
+     "2026-05-19",
+     0,
+     0
+    ],
+    [
+     "2026-05-20",
+     0,
+     0
+    ],
+    [
+     "2026-05-21",
+     0,
+     0
+    ],
+    [
+     "2026-05-22",
+     0,
+     0
+    ],
+    [
+     "2026-05-23",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-05-24",
+     0,
+     0
+    ],
+    [
+     "2026-05-25",
+     0,
+     0
+    ],
+    [
+     "2026-05-26",
+     0,
+     0
+    ],
+    [
+     "2026-05-27",
+     0,
+     0
+    ],
+    [
+     "2026-05-28",
+     0,
+     0
+    ],
+    [
+     "2026-05-29",
+     0,
+     0
+    ],
+    [
+     "2026-05-30",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-05-31",
+     0,
+     0
+    ],
+    [
+     "2026-06-01",
+     0,
+     0
+    ],
+    [
+     "2026-06-02",
+     0,
+     0
+    ],
+    [
+     "2026-06-03",
+     0,
+     0
+    ],
+    [
+     "2026-06-04",
+     0,
+     0
+    ],
+    [
+     "2026-06-05",
+     0,
+     0
+    ],
+    [
+     "2026-06-06",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-06-07",
+     0,
+     0
+    ],
+    [
+     "2026-06-08",
+     0,
+     0
+    ],
+    [
+     "2026-06-09",
+     0,
+     0
+    ],
+    [
+     "2026-06-10",
+     0,
+     0
+    ],
+    [
+     "2026-06-11",
+     0,
+     0
+    ],
+    [
+     "2026-06-12",
+     0,
+     0
+    ],
+    [
+     "2026-06-13",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-06-14",
+     0,
+     0
+    ],
+    [
+     "2026-06-15",
+     0,
+     0
+    ],
+    [
+     "2026-06-16",
+     0,
+     0
+    ],
+    [
+     "2026-06-17",
+     0,
+     0
+    ],
+    [
+     "2026-06-18",
+     0,
+     0
+    ],
+    [
+     "2026-06-19",
+     0,
+     0
+    ],
+    [
+     "2026-06-20",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-06-21",
+     0,
+     0
+    ],
+    [
+     "2026-06-22",
+     0,
+     0
+    ],
+    [
+     "2026-06-23",
+     0,
+     0
+    ],
+    [
+     "2026-06-24",
+     0,
+     0
+    ],
+    [
+     "2026-06-25",
+     0,
+     0
+    ],
+    [
+     "2026-06-26",
+     0,
+     0
+    ],
+    [
+     "2026-06-27",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-06-28",
+     0,
+     0
+    ],
+    [
+     "2026-06-29",
+     0,
+     0
+    ],
+    [
+     "2026-06-30",
+     0,
+     0
+    ],
+    [
+     "2026-07-01",
+     0,
+     0
+    ],
+    [
+     "2026-07-02",
+     0,
+     0
+    ],
+    [
+     "2026-07-03",
+     0,
+     0
+    ],
+    [
+     "2026-07-04",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-07-05",
+     0,
+     0
+    ],
+    [
+     "2026-07-06",
+     0,
+     0
+    ],
+    [
+     "2026-07-07",
+     0,
+     0
+    ],
+    [
+     "2026-07-08",
+     0,
+     0
+    ],
+    [
+     "2026-07-09",
+     0,
+     0
+    ],
+    [
+     "2026-07-10",
+     0,
+     0
+    ],
+    [
+     "2026-07-11",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-07-12",
+     0,
+     0
+    ],
+    [
+     "2026-07-13",
+     0,
+     0
+    ],
+    [
+     "2026-07-14",
+     0,
+     0
+    ],
+    [
+     "2026-07-15",
+     0,
+     0
+    ],
+    [
+     "2026-07-16",
+     0,
+     0
+    ],
+    [
+     "2026-07-17",
+     0,
+     0
+    ],
+    [
+     "2026-07-18",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-07-19",
+     0,
+     0
+    ],
+    [
+     "2026-07-20",
+     0,
+     0
+    ],
+    [
+     "2026-07-21",
+     0,
+     0
+    ],
+    [
+     "2026-07-22",
+     0,
+     0
+    ],
+    [
+     "2026-07-23",
+     0,
+     0
+    ],
+    [
+     "2026-07-24",
+     0,
+     0
+    ],
+    [
+     "2026-07-25",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-07-26",
+     0,
+     0
+    ],
+    [
+     "2026-07-27",
+     0,
+     0
+    ],
+    [
+     "2026-07-28",
+     0,
+     0
+    ],
+    [
+     "2026-07-29",
+     0,
+     0
+    ],
+    [
+     "2026-07-30",
+     0,
+     0
+    ],
+    [
+     "2026-07-31",
+     0,
+     0
+    ],
+    [
+     "2026-08-01",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-08-02",
+     0,
+     0
+    ],
+    [
+     "2026-08-03",
+     0,
+     0
+    ],
+    [
+     "2026-08-04",
+     0,
+     0
+    ],
+    [
+     "2026-08-05",
+     0,
+     0
+    ],
+    [
+     "2026-08-06",
+     0,
+     0
+    ],
+    [
+     "2026-08-07",
+     0,
+     0
+    ],
+    [
+     "2026-08-08",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-08-09",
+     0,
+     0
+    ],
+    [
+     "2026-08-10",
+     0,
+     0
+    ],
+    [
+     "2026-08-11",
+     0,
+     0
+    ],
+    [
+     "2026-08-12",
+     0,
+     0
+    ],
+    [
+     "2026-08-13",
+     0,
+     0
+    ],
+    [
+     "2026-08-14",
+     0,
+     0
+    ],
+    [
+     "2026-08-15",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-08-16",
+     0,
+     0
+    ],
+    [
+     "2026-08-17",
+     0,
+     0
+    ],
+    [
+     "2026-08-18",
+     0,
+     0
+    ],
+    [
+     "2026-08-19",
+     0,
+     0
+    ],
+    [
+     "2026-08-20",
+     0,
+     0
+    ],
+    [
+     "2026-08-21",
+     0,
+     0
+    ],
+    [
+     "2026-08-22",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-08-23",
+     0,
+     0
+    ],
+    [
+     "2026-08-24",
+     0,
+     0
+    ],
+    [
+     "2026-08-25",
+     0,
+     0
+    ],
+    [
+     "2026-08-26",
+     0,
+     0
+    ],
+    [
+     "2026-08-27",
+     0,
+     0
+    ],
+    [
+     "2026-08-28",
+     0,
+     0
+    ],
+    [
+     "2026-08-29",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-08-30",
+     0,
+     0
+    ],
+    [
+     "2026-08-31",
+     0,
+     0
+    ],
+    [
+     "2026-09-01",
+     0,
+     0
+    ],
+    [
+     "2026-09-02",
+     0,
+     0
+    ],
+    [
+     "2026-09-03",
+     0,
+     0
+    ],
+    [
+     "2026-09-04",
+     0,
+     0
+    ],
+    [
+     "2026-09-05",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-09-06",
+     0,
+     0
+    ],
+    [
+     "2026-09-07",
+     0,
+     0
+    ],
+    [
+     "2026-09-08",
+     0,
+     0
+    ],
+    [
+     "2026-09-09",
+     0,
+     0
+    ],
+    [
+     "2026-09-10",
+     0,
+     0
+    ],
+    [
+     "2026-09-11",
+     0,
+     0
+    ],
+    [
+     "2026-09-12",
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     "2026-09-13",
+     0,
+     0
+    ],
+    [
+     "2026-09-14",
+     7,
+     4
+    ],
+    [
+     "2026-09-15",
+     2,
+     2
+    ],
+    null,
+    null,
+    null,
+    null
+   ]
+  ],
+  "totalInRange": 15,
+  "maxCount": 7,
+  "monthLabels": [
+   {
+    "weekIndex": 0,
+    "label": "Sep"
+   },
+   {
+    "weekIndex": 3,
+    "label": "Oct"
+   },
+   {
+    "weekIndex": 7,
+    "label": "Nov"
+   },
+   {
+    "weekIndex": 12,
+    "label": "Dec"
+   },
+   {
+    "weekIndex": 16,
+    "label": "Jan"
+   },
+   {
+    "weekIndex": 20,
+    "label": "Feb"
+   },
+   {
+    "weekIndex": 24,
+    "label": "Mar"
+   },
+   {
+    "weekIndex": 29,
+    "label": "Apr"
+   },
+   {
+    "weekIndex": 33,
+    "label": "May"
+   },
+   {
+    "weekIndex": 38,
+    "label": "Jun"
+   },
+   {
+    "weekIndex": 42,
+    "label": "Jul"
+   },
+   {
+    "weekIndex": 46,
+    "label": "Aug"
+   },
+   {
+    "weekIndex": 51,
+    "label": "Sep"
+   }
+  ],
+  "rangeDays": 365,
+  "window": [
+   "2025-09-16",
+   "2026-09-15"
+  ]
+ },
+ "fundraiser": {
+  "totals": [
+   {
+    "parsed": null,
+    "progress": null,
+    "checkpoints": [],
+    "note": null
+   },
+   {
+    "parsed": {
+     "raisedUsd": 1219,
+     "goalUsd": 2000,
+     "pastGoalsUsd": [
+      1000
+     ],
+     "source": "live"
+    },
+    "progress": 61,
+    "checkpoints": [
+     {
+      "amountUsd": 1000,
+      "percent": 50,
+      "passed": true
+     }
+    ],
+    "note": "Past our $1,000 goal."
+   },
+   {
+    "parsed": {
+     "raisedUsd": 1219,
+     "goalUsd": 5000,
+     "pastGoalsUsd": [
+      1000,
+      2500,
+      7000
+     ],
+     "source": "record",
+     "updatedAt": "2026-08-03T10:00:00Z"
+    },
+    "progress": 24,
+    "checkpoints": [
+     {
+      "amountUsd": 1000,
+      "percent": 20,
+      "passed": true
+     },
+     {
+      "amountUsd": 2500,
+      "percent": 50,
+      "passed": false
+     }
+    ],
+    "note": "Past our $1,000 goal."
+   },
+   {
+    "parsed": null,
+    "progress": null,
+    "checkpoints": [],
+    "note": null
+   },
+   {
+    "parsed": {
+     "raisedUsd": 2500,
+     "goalUsd": 1000,
+     "pastGoalsUsd": [
+      500,
+      1000
+     ],
+     "source": "record"
+    },
+    "progress": 100,
+    "checkpoints": [
+     {
+      "amountUsd": 500,
+      "percent": 50,
+      "passed": true
+     }
+    ],
+    "note": "Past our $500 goal."
+   }
+  ],
+  "records": [
+   {
+    "raisedUsd": 12,
+    "goalUsd": 1000,
+    "pastGoalsUsd": [
+     500
+    ],
+    "updatedAt": "2026-08-03T10:00:00Z"
+   },
+   null,
+   null
+  ],
+  "usd": [
+   [
+    0,
+    "$0"
+   ],
+   [
+    1,
+    "$1"
+   ],
+   [
+    999,
+    "$999"
+   ],
+   [
+    1000,
+    "$1,000"
+   ],
+   [
+    1219.6,
+    "$1,220"
+   ],
+   [
+    -5,
+    "$0"
+   ],
+   [
+    1234567,
+    "$1,234,567"
+   ]
+  ]
+ },
+ "donors": {
+  "parsed": [
+   {
+    "subject": "did:plc:b",
+    "createdAt": "2026-08-01T00:00:00Z",
+    "handle": "Bee.Example"
+   },
+   {
+    "subject": "did:plc:a",
+    "createdAt": "2026-08-01T00:00:00Z"
+   },
+   {
+    "subject": "did:plc:c",
+    "createdAt": "2026-09-01T00:00:00Z"
+   },
+   null,
+   null
+  ],
+  "sorted": [
+   "did:plc:c",
+   "did:plc:a",
+   "did:plc:b"
+  ],
+  "isDid": [
+   [
+    "did:plc:abc",
+    true
+   ],
+   [
+    "did:web:example.com",
+    true
+   ],
+   [
+    "did:PLC:abc",
+    false
+   ],
+   [
+    "did:plc:",
+    false
+   ],
+   [
+    "nope",
+    false
+   ]
+  ],
+  "isHandle": [
+   [
+    "a.b",
+    true
+   ],
+   [
+    "Alice.Example",
+    true
+   ],
+   [
+    "nodot",
+    false
+   ],
+   [
+    "-a.com",
+    false
+   ],
+   [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com",
+    false
+   ]
+  ]
+ },
+ "feedback": {
+  "top": [
+   "at://x/d/5",
+   "at://x/d/3",
+   "at://x/d/2",
+   "at://x/d/1",
+   "at://x/d/4"
+  ],
+  "new": [
+   "at://x/d/5",
+   "at://x/d/3",
+   "at://x/d/2",
+   "at://x/d/1",
+   "at://x/d/4"
+  ],
+  "discussed": [
+   "at://x/d/3",
+   "at://x/d/2",
+   "at://x/d/4",
+   "at://x/d/5",
+   "at://x/d/1"
+  ]
+ },
+ "update": {
+  "lines": [
+   {
+    "id": "lead",
+    "label": "Header line",
+    "text": "Flushes update 🚽"
+   },
+   {
+    "id": "scale",
+    "label": "Flushes and flushers",
+    "text": "3,324 flushes from 271 people, all of it on the Atmosphere."
+   },
+   {
+    "id": "pace",
+    "label": "Flushes per day",
+    "text": "6 flushes a day from 4.1 people, on an average day."
+   },
+   {
+    "id": "month",
+    "label": "Active and new this month",
+    "text": "21 people have flushed in the last 30 days, 9 of them for the first time."
+   },
+   {
+    "id": "emoji",
+    "label": "Top emoji",
+    "text": "Most-flushed emoji: 🚽, 859 times."
+   },
+   {
+    "id": "mover",
+    "label": "Biggest emoji mover",
+    "text": "Biggest mover: 💩, down 31% in 30 days."
+   },
+   {
+    "id": "board",
+    "label": "Top of the board",
+    "text": "@zschamis.com is top of the 30-day board with 46 flushes."
+   },
+   {
+    "id": "fundraiser",
+    "label": "Fundraiser total",
+    "text": "$1,219 of our $2,000 goal raised for The Trevor Project."
+   },
+   {
+    "id": "stance",
+    "label": "All-gender, always",
+    "text": "All-gender, always. 🏳️‍⚧️"
+   },
+   {
+    "id": "invite",
+    "label": "Invitation to flush",
+    "text": "Sign in with Bluesky and flush."
+   }
+  ],
+  "linesNoStats": [
+   {
+    "id": "lead",
+    "label": "Header line",
+    "text": "Flushes update 🚽"
+   },
+   {
+    "id": "stance",
+    "label": "All-gender, always",
+    "text": "All-gender, always. 🏳️‍⚧️"
+   },
+   {
+    "id": "invite",
+    "label": "Invitation to flush",
+    "text": "Sign in with Bluesky and flush."
+   }
+  ],
+  "draft": "Flushes update 🚽\n3,324 flushes from 271 people, all of it on the Atmosphere.\n21 people have flushed in the last 30 days, 9 of them for the first time.\nMost-flushed emoji: 🚽, 859 times.\n$1,219 of our $2,000 goal raised for The Trevor Project.\n\nhttps://flushes.app",
+  "measure": {
+   "used": 262,
+   "remaining": 38,
+   "overBy": 0,
+   "fits": true
+  }
+ },
+ "scopes": {
+  "scope": "atproto repo:im.flushing.right.now repo:im.flushing.reaction repo:im.flushing.reply repo:im.flushing.fundraiser repo:im.flushing.donor repo:im.flushing.preferences include:app.userinput.authBasic repo:app.userinput.space repo:app.userinput.status",
+  "grants": [
+   [
+    "atproto repo:im.flushing.right.now repo:im.flushing.reaction repo:im.flushing.reply repo:im.flushing.fundraiser repo:im.flushing.donor repo:im.flushing.preferences include:app.userinput.authBasic repo:app.userinput.space repo:app.userinput.status",
+    "im.flushing.preferences",
+    true
+   ],
+   [
+    "atproto repo:im.flushing.right.now",
+    "im.flushing.preferences",
+    false
+   ],
+   [
+    "repo:im.flushing.right.nowhere",
+    "im.flushing.right.now",
+    false
+   ],
+   [
+    "atproto repo:im.flushing.preferences?action=create",
+    "im.flushing.preferences",
+    true
+   ],
+   [
+    "  atproto\nrepo:im.flushing.preferences  ",
+    "im.flushing.preferences",
+    true
+   ],
+   [
+    "atproto repo:im.flushing.right.now repo:im.flushing.reaction repo:im.flushing.reply repo:im.flushing.fundraiser repo:im.flushing.donor repo:im.flushing.preferences include:app.userinput.authBasic repo:app.userinput.space repo:app.userinput.status",
+    "app.userinput.discussion",
+    false
+   ]
+  ]
+ }
+}

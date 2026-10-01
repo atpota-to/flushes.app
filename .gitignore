@@ -15,3 +15,10 @@ OAUTH_MIGRATION_GUIDE.md
 README_OAUTH_MIGRATION.md
 restore-oauth.js
 test-new-oauth.js
+# iOS app: Swift package build output and Xcode per-user state
+ios/**/.build/
+ios/**/.swiftpm/
+ios/FlushesKit/Package.resolved
+ios/**/xcuserdata/
+ios/**/DerivedData/
+*.xcuserstate

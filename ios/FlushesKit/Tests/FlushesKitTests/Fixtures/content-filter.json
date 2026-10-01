@@ -1,0 +1,3895 @@
+{
+ "generatedFrom": "src/lib/content-filter.ts",
+ "cases": [
+  {
+   "text": "content-filter",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "content-filter",
+   "moderated": "content-filter",
+   "postingRejection": null
+  },
+  {
+   "text": "vitest",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "vitest",
+   "moderated": "vitest",
+   "postingRejection": null
+  },
+  {
+   "text": "./content-filter",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "./content-filter",
+   "moderated": "./content-filter",
+   "postingRejection": null
+  },
+  {
+   "text": "hate speech",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "hate speech",
+   "moderated": "hate speech",
+   "postingRejection": null
+  },
+  {
+   "text": "nigger",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "nigger",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 5,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "******",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "kike",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "kike",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 3,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "****",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "chink",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "chink",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 4,
+     "matchLength": 5
+    }
+   ],
+   "sanitized": "*****",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "faggot",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "fag",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 2,
+     "matchLength": 3
+    }
+   ],
+   "sanitized": "***got",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "tranny",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "tranny",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 5,
+     "matchLength": 5
+    }
+   ],
+   "sanitized": "*****",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "coon",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "coon",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 3,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "****",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "gook",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "gook",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 3,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "****",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "spic",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "spic",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 3,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "****",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "beaner",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "beaner",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 5,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "******",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "wetback",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "wetback",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 6,
+     "matchLength": 7
+    }
+   ],
+   "sanitized": "*******",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "raghead",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "raghead",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 6,
+     "matchLength": 7
+    }
+   ],
+   "sanitized": "*******",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "paki",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "paki",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 3,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "****",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "chinaman",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "chinaman",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 7,
+     "matchLength": 8
+    }
+   ],
+   "sanitized": "********",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "jigaboo",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "jigaboo",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 6,
+     "matchLength": 7
+    }
+   ],
+   "sanitized": "*******",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "shemale",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "shemale",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 6,
+     "matchLength": 7
+    }
+   ],
+   "sanitized": "*******",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "retard",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "retard",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 5,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "******",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "hides %s",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "hides %s",
+   "moderated": "hides %s",
+   "postingRejection": null
+  },
+  {
+   "text": ")).toBe(true);\n  });\n\n  it.each(slurs)('reports %s as a slur specifically', (slur) => {\n    expect(containsExplicitSlurs(",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ")).toBe(true);\n  });\n\n  it.each(slurs)('reports %s as a slur specifically', (slur) => {\n    expect(containsExplicitSlurs(",
+   "moderated": ")).toBe(true);\n  });\n\n  it.each(slurs)('reports %s as a slur specifically', (slur) => {\n    expect(containsExplicitSlurs(",
+   "postingRejection": null
+  },
+  {
+   "text": "hides regardless of case",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "hides regardless of case",
+   "moderated": "hides regardless of case",
+   "postingRejection": null
+  },
+  {
+   "text": "NIGGER",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "nigger",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 5,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "******",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "NiGgEr",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "nigger",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 5,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "******",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "obfuscated hate speech",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "obfuscated hate speech",
+   "moderated": "obfuscated hate speech",
+   "postingRejection": null
+  },
+  {
+   "text": "n1gger",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "nigger",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 5,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "******",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "n1gg3r",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "nigger",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 5,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "******",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "f.a.g",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "f.a.g",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "f-a-g",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "f-a-g",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "n i g g e r",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "n i g g e r",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "tr4nny",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "tranny",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 5,
+     "matchLength": 5
+    }
+   ],
+   "sanitized": "*****",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "c00n",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "coon",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 3,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "****",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "niggerrrr",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "nigger",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 5,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "******rrr",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "ｎｉｇｇｅｒ",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "nigger",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 5,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "******",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "false positives",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "false positives",
+   "moderated": "false positives",
+   "postingRejection": null
+  },
+  {
+   "text": "is in class",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is in class",
+   "moderated": "is in class",
+   "postingRejection": null
+  },
+  {
+   "text": "is passing time",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is passing time",
+   "moderated": "is passing time",
+   "postingRejection": null
+  },
+  {
+   "text": "is brushing up on a skill",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is brushing up on a skill",
+   "moderated": "is brushing up on a skill",
+   "postingRejection": null
+  },
+  {
+   "text": "is doing an assignment",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is doing an assignment",
+   "moderated": "is doing an assignment",
+   "postingRejection": null
+  },
+  {
+   "text": "is from Scunthorpe",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is from Scunthorpe",
+   "moderated": "is from Scunthorpe",
+   "postingRejection": null
+  },
+  {
+   "text": "is bass fishing",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is bass fishing",
+   "moderated": "is bass fishing",
+   "postingRejection": null
+  },
+  {
+   "text": "is killing time before a meeting",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is killing time before a meeting",
+   "moderated": "is killing time before a meeting",
+   "postingRejection": null
+  },
+  {
+   "text": "is analysing the data",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is analysing the data",
+   "moderated": "is analysing the data",
+   "postingRejection": null
+  },
+  {
+   "text": "is looking at Uranus",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is looking at Uranus",
+   "moderated": "is looking at Uranus",
+   "postingRejection": null
+  },
+  {
+   "text": "is reading about assassins",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is reading about assassins",
+   "moderated": "is reading about assassins",
+   "postingRejection": null
+  },
+  {
+   "text": "is cutting the grass",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is cutting the grass",
+   "moderated": "is cutting the grass",
+   "postingRejection": null
+  },
+  {
+   "text": "is a massive fan",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is a massive fan",
+   "moderated": "is a massive fan",
+   "postingRejection": null
+  },
+  {
+   "text": "is a classic move",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is a classic move",
+   "moderated": "is a classic move",
+   "postingRejection": null
+  },
+  {
+   "text": "is in the cockpit",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is in the cockpit",
+   "moderated": "is in the cockpit",
+   "postingRejection": null
+  },
+  {
+   "text": "is cooking shiitake mushrooms",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is cooking shiitake mushrooms",
+   "moderated": "is cooking shiitake mushrooms",
+   "postingRejection": null
+  },
+  {
+   "text": "is adding cumin",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is adding cumin",
+   "moderated": "is adding cumin",
+   "postingRejection": null
+  },
+  {
+   "text": "is at a Pissarro exhibition",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is at a Pissarro exhibition",
+   "moderated": "is at a Pissarro exhibition",
+   "postingRejection": null
+  },
+  {
+   "text": "is reading Emily Dickinson",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is reading Emily Dickinson",
+   "moderated": "is reading Emily Dickinson",
+   "postingRejection": null
+  },
+  {
+   "text": "is driving through Penistone",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is driving through Penistone",
+   "moderated": "is driving through Penistone",
+   "postingRejection": null
+  },
+  {
+   "text": "is watching a raccoon",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is watching a raccoon",
+   "moderated": "is watching a raccoon",
+   "postingRejection": null
+  },
+  {
+   "text": "is being despicable",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is being despicable",
+   "moderated": "is being despicable",
+   "postingRejection": null
+  },
+  {
+   "text": "is flying to Pakistan",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is flying to Pakistan",
+   "moderated": "is flying to Pakistan",
+   "postingRejection": null
+  },
+  {
+   "text": "is going to Japan",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is going to Japan",
+   "moderated": "is going to Japan",
+   "postingRejection": null
+  },
+  {
+   "text": "is hurt",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is hurt",
+   "moderated": "is hurt",
+   "postingRejection": null
+  },
+  {
+   "text": "is attacking the crossword",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is attacking the crossword",
+   "moderated": "is attacking the crossword",
+   "postingRejection": null
+  },
+  {
+   "text": "is being a bit stupid",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is being a bit stupid",
+   "moderated": "is being a bit stupid",
+   "postingRejection": null
+  },
+  {
+   "text": "is talking about bitcoin",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is talking about bitcoin",
+   "moderated": "is talking about bitcoin",
+   "postingRejection": null
+  },
+  {
+   "text": "is watching a documentary",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is watching a documentary",
+   "moderated": "is watching a documentary",
+   "postingRejection": null
+  },
+  {
+   "text": "is eating a hot dog",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is eating a hot dog",
+   "moderated": "is eating a hot dog",
+   "postingRejection": null
+  },
+  {
+   "text": "is on the shuttlecock court",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is on the shuttlecock court",
+   "moderated": "is on the shuttlecock court",
+   "postingRejection": null
+  },
+  {
+   "text": "allows %s",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "allows %s",
+   "moderated": "allows %s",
+   "postingRejection": null
+  },
+  {
+   "text": "allow",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "allow",
+   "moderated": "allow",
+   "postingRejection": null
+  },
+  {
+   "text": "leaves %s untouched",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "leaves %s untouched",
+   "moderated": "leaves %s untouched",
+   "postingRejection": null
+  },
+  {
+   "text": "bathroom vocabulary",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "bathroom vocabulary",
+   "moderated": "bathroom vocabulary",
+   "postingRejection": null
+  },
+  {
+   "text": "is taking a shit",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is taking a shit",
+   "moderated": "is taking a shit",
+   "postingRejection": null
+  },
+  {
+   "text": "is having a piss",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is having a piss",
+   "moderated": "is having a piss",
+   "postingRejection": null
+  },
+  {
+   "text": "is dropping a turd",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is dropping a turd",
+   "moderated": "is dropping a turd",
+   "postingRejection": null
+  },
+  {
+   "text": "my anus hurts",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "my anus hurts",
+   "moderated": "my anus hurts",
+   "postingRejection": null
+  },
+  {
+   "text": "profanity is masked, not hidden",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "profanity is masked, not hidden",
+   "moderated": "profanity is masked, not hidden",
+   "postingRejection": null
+  },
+  {
+   "text": "is fucking exhausted",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "fuck",
+     "severity": "profanity",
+     "startIndex": 3,
+     "endIndex": 6,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "is ****ing exhausted",
+   "moderated": "is ****ing exhausted",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "is being a bitch",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "bitch",
+     "severity": "profanity",
+     "startIndex": 11,
+     "endIndex": 15,
+     "matchLength": 5
+    }
+   ],
+   "sanitized": "is being a *****",
+   "moderated": "is being a *****",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "is damn tired",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "damn",
+     "severity": "profanity",
+     "startIndex": 3,
+     "endIndex": 6,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "is **** tired",
+   "moderated": "is **** tired",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "is having sex",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "sex",
+     "severity": "profanity",
+     "startIndex": 10,
+     "endIndex": 12,
+     "matchLength": 3
+    }
+   ],
+   "sanitized": "is having ***",
+   "moderated": "is having ***",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "masks %s rather than dropping it",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "masks %s rather than dropping it",
+   "moderated": "masks %s rather than dropping it",
+   "postingRejection": null
+  },
+  {
+   "text": "mask",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "mask",
+   "moderated": "mask",
+   "postingRejection": null
+  },
+  {
+   "text": "asterisks the word and nothing else",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "asterisks the word and nothing else",
+   "moderated": "asterisks the word and nothing else",
+   "postingRejection": null
+  },
+  {
+   "text": "is **** tired",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is **** tired",
+   "moderated": "is **** tired",
+   "postingRejection": null
+  },
+  {
+   "text": "is having ***",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is having ***",
+   "moderated": "is having ***",
+   "postingRejection": null
+  },
+  {
+   "text": "preserves the length of the original string",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "preserves the length of the original string",
+   "moderated": "preserves the length of the original string",
+   "postingRejection": null
+  },
+  {
+   "text": "masks every occurrence",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "masks every occurrence",
+   "moderated": "masks every occurrence",
+   "postingRejection": null
+  },
+  {
+   "text": "is damn damn tired",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "damn",
+     "severity": "profanity",
+     "startIndex": 3,
+     "endIndex": 6,
+     "matchLength": 4
+    },
+    {
+     "term": "damn",
+     "severity": "profanity",
+     "startIndex": 8,
+     "endIndex": 11,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "is **** **** tired",
+   "moderated": "is **** **** tired",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "is **** **** tired",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is **** **** tired",
+   "moderated": "is **** **** tired",
+   "postingRejection": null
+  },
+  {
+   "text": "leaks nothing when a hidden-tier term is sanitised without gating first",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "leaks nothing when a hidden-tier term is sanitised without gating first",
+   "moderated": "leaks nothing when a hidden-tier term is sanitised without gating first",
+   "postingRejection": null
+  },
+  {
+   "text": "is a nigger",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "nigger",
+     "severity": "hate",
+     "startIndex": 5,
+     "endIndex": 10,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "is a ******",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is idempotent",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is idempotent",
+   "moderated": "is idempotent",
+   "postingRejection": null
+  },
+  {
+   "text": "spam",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "spam",
+   "moderated": "spam",
+   "postingRejection": null
+  },
+  {
+   "text": "join discord.gg/whatever",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "join discord.gg/whatever",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "dm me on telegram.me now",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "dm me on telegram.me now",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "buy viagra here",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "buy viagra here",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "get rich quick with this",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "get rich quick with this",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "free bitcoin for everyone",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "free bitcoin for everyone",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "make money fast online",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "make money fast online",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "click here to win",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "click here to win",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is not a slur",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is not a slur",
+   "moderated": "is not a slur",
+   "postingRejection": null
+  },
+  {
+   "text": "does not fire on the bare nouns the old list banned",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "does not fire on the bare nouns the old list banned",
+   "moderated": "does not fire on the bare nouns the old list banned",
+   "postingRejection": null
+  },
+  {
+   "text": "bitcoin",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "bitcoin",
+   "moderated": "bitcoin",
+   "postingRejection": null
+  },
+  {
+   "text": "ethereum",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "ethereum",
+   "moderated": "ethereum",
+   "postingRejection": null
+  },
+  {
+   "text": "cryptocurrency",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "cryptocurrency",
+   "moderated": "cryptocurrency",
+   "postingRejection": null
+  },
+  {
+   "text": "pyramid",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "pyramid",
+   "moderated": "pyramid",
+   "postingRejection": null
+  },
+  {
+   "text": "scheme",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "scheme",
+   "moderated": "scheme",
+   "postingRejection": null
+  },
+  {
+   "text": "is reading about ethereum",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is reading about ethereum",
+   "moderated": "is reading about ethereum",
+   "postingRejection": null
+  },
+  {
+   "text": "is at the pyramid",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is at the pyramid",
+   "moderated": "is at the pyramid",
+   "postingRejection": null
+  },
+  {
+   "text": "is planning a colour scheme",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is planning a colour scheme",
+   "moderated": "is planning a colour scheme",
+   "postingRejection": null
+  },
+  {
+   "text": "the write path is stricter than the read path",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "the write path is stricter than the read path",
+   "moderated": "the write path is stricter than the read path",
+   "postingRejection": null
+  },
+  {
+   "text": "rejects profanity at write time but shows it at read time",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "rejects profanity at write time but shows it at read time",
+   "moderated": "rejects profanity at write time but shows it at read time",
+   "postingRejection": null
+  },
+  {
+   "text": "rejects hate speech at both",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "rejects hate speech at both",
+   "moderated": "rejects hate speech at both",
+   "postingRejection": null
+  },
+  {
+   "text": "accepts ordinary text at both",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "accepts ordinary text at both",
+   "moderated": "accepts ordinary text at both",
+   "postingRejection": null
+  },
+  {
+   "text": "moderateText",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "moderateText",
+   "moderated": "moderateText",
+   "postingRejection": null
+  },
+  {
+   "text": "returns null for hidden content",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "returns null for hidden content",
+   "moderated": "returns null for hidden content",
+   "postingRejection": null
+  },
+  {
+   "text": "returns the original string when nothing matched",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "returns the original string when nothing matched",
+   "moderated": "returns the original string when nothing matched",
+   "postingRejection": null
+  },
+  {
+   "text": "returns the censored string for the mask tier",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "returns the censored string for the mask tier",
+   "moderated": "returns the censored string for the mask tier",
+   "postingRejection": null
+  },
+  {
+   "text": "edge cases",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "edge cases",
+   "moderated": "edge cases",
+   "postingRejection": null
+  },
+  {
+   "text": "allows empty and whitespace input",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "allows empty and whitespace input",
+   "moderated": "allows empty and whitespace input",
+   "postingRejection": null
+  },
+  {
+   "text": ")).toBe(false);\n    expect(containsBannedWords(",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ")).toBe(false);\n    expect(containsBannedWords(",
+   "moderated": ")).toBe(false);\n    expect(containsBannedWords(",
+   "postingRejection": null
+  },
+  {
+   "text": ")).toBe(false);\n    expect(sanitizeText(",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ")).toBe(false);\n    expect(sanitizeText(",
+   "moderated": ")).toBe(false);\n    expect(sanitizeText(",
+   "postingRejection": null
+  },
+  {
+   "text": ")).toBe(",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ")).toBe(",
+   "moderated": ")).toBe(",
+   "postingRejection": null
+  },
+  {
+   "text": ");\n    expect(moderateText(",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ");\n    expect(moderateText(",
+   "moderated": ");\n    expect(moderateText(",
+   "postingRejection": null
+  },
+  {
+   "text": ");\n  });\n\n  it(",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ");\n  });\n\n  it(",
+   "moderated": ");\n  });\n\n  it(",
+   "postingRejection": null
+  },
+  {
+   "text": ", () => {\n    expect(containsBannedWords(",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ", () => {\n    expect(containsBannedWords(",
+   "moderated": ", () => {\n    expect(containsBannedWords(",
+   "postingRejection": null
+  },
+  {
+   "text": ", () => {\n    const text = ",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ", () => {\n    const text = ",
+   "moderated": ", () => {\n    const text = ",
+   "postingRejection": null
+  },
+  {
+   "text": ";\n    const [match] = evaluateContent(text).matches;\n    expect(text.slice(match.startIndex, match.endIndex + 1)).toBe(",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ";\n    const [match] = evaluateContent(text).matches;\n    expect(text.slice(match.startIndex, match.endIndex + 1)).toBe(",
+   "moderated": ";\n    const [match] = evaluateContent(text).matches;\n    expect(text.slice(match.startIndex, match.endIndex + 1)).toBe(",
+   "postingRejection": null
+  },
+  {
+   "text": ");\n    expect(match.term).toBe(",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ");\n    expect(match.term).toBe(",
+   "moderated": ");\n    expect(match.term).toBe(",
+   "postingRejection": null
+  },
+  {
+   "text": ");\n    expect(match.severity).toBe(",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ");\n    expect(match.severity).toBe(",
+   "moderated": ");\n    expect(match.severity).toBe(",
+   "postingRejection": null
+  },
+  {
+   "text": ", () => {\n    // matchLength counts code points; String.slice counts UTF-16 units.\n    expect(sanitizeText(",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ", () => {\n    // matchLength counts code points; String.slice counts UTF-16 units.\n    expect(sanitizeText(",
+   "moderated": ", () => {\n    // matchLength counts code points; String.slice counts UTF-16 units.\n    expect(sanitizeText(",
+   "postingRejection": null
+  },
+  {
+   "text": ", () => {\n    expect(evaluateContent(",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ", () => {\n    expect(evaluateContent(",
+   "moderated": ", () => {\n    expect(evaluateContent(",
+   "postingRejection": null
+  },
+  {
+   "text": ").matches[0]?.term).toBe(",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ").matches[0]?.term).toBe(",
+   "moderated": ").matches[0]?.term).toBe(",
+   "postingRejection": null
+  },
+  {
+   "text": ", () => {\n    // The module memoises; a second call must not see a mutated verdict.\n    const first = evaluateContent(",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ", () => {\n    // The module memoises; a second call must not see a mutated verdict.\n    const first = evaluateContent(",
+   "moderated": ", () => {\n    // The module memoises; a second call must not see a mutated verdict.\n    const first = evaluateContent(",
+   "postingRejection": null
+  },
+  {
+   "text": ");\n    const second = evaluateContent(",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ");\n    const second = evaluateContent(",
+   "moderated": ");\n    const second = evaluateContent(",
+   "postingRejection": null
+  },
+  {
+   "text": ");\n    expect(second).toEqual(first);\n    expect(sanitizeText(",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ");\n    expect(second).toEqual(first);\n    expect(sanitizeText(",
+   "moderated": ");\n    expect(second).toEqual(first);\n    expect(sanitizeText(",
+   "postingRejection": null
+  },
+  {
+   "text": "is on an us bound flight",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is on an us bound flight",
+   "moderated": "is on an us bound flight",
+   "postingRejection": null
+  },
+  {
+   "text": "is watching s hit tv",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is watching s hit tv",
+   "moderated": "is watching s hit tv",
+   "postingRejection": null
+  },
+  {
+   "text": "isAllowedEmoji",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "isAllowedEmoji",
+   "moderated": "isAllowedEmoji",
+   "postingRejection": null
+  },
+  {
+   "text": "accepts the flush palette and rejects everything else",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "accepts the flush palette and rejects everything else",
+   "moderated": "accepts the flush palette and rejects everything else",
+   "postingRejection": null
+  },
+  {
+   "text": "🚽",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "🚽",
+   "moderated": "🚽",
+   "postingRejection": null
+  },
+  {
+   "text": "💩",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "💩",
+   "moderated": "💩",
+   "postingRejection": null
+  },
+  {
+   "text": "🍕",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "🍕",
+   "moderated": "🍕",
+   "postingRejection": null
+  },
+  {
+   "text": ")).toBe(false);\n  });\n});\n\ndescribe(",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ")).toBe(false);\n  });\n});\n\ndescribe(",
+   "moderated": ")).toBe(false);\n  });\n});\n\ndescribe(",
+   "postingRejection": null
+  },
+  {
+   "text": ", () => {\n  it(",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ", () => {\n  it(",
+   "moderated": ", () => {\n  it(",
+   "postingRejection": null
+  },
+  {
+   "text": ", () => {\n    expect(postingRejection(",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ", () => {\n    expect(postingRejection(",
+   "moderated": ", () => {\n    expect(postingRejection(",
+   "postingRejection": null
+  },
+  {
+   "text": ")).toBeNull();\n    expect(postingRejection(",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ")).toBeNull();\n    expect(postingRejection(",
+   "moderated": ")).toBeNull();\n    expect(postingRejection(",
+   "postingRejection": null
+  },
+  {
+   "text": ")).toBeNull();\n  });\n\n  it(",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ")).toBeNull();\n  });\n\n  it(",
+   "moderated": ")).toBeNull();\n  });\n\n  it(",
+   "postingRejection": null
+  },
+  {
+   "text": ", () => {\n    const message = postingRejection(",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ", () => {\n    const message = postingRejection(",
+   "moderated": ", () => {\n    const message = postingRejection(",
+   "postingRejection": null
+  },
+  {
+   "text": ");\n    expect(message).toContain(",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ");\n    expect(message).toContain(",
+   "moderated": ");\n    expect(message).toContain(",
+   "postingRejection": null
+  },
+  {
+   "text": "is a fucking n1gger",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "fuck",
+     "severity": "profanity",
+     "startIndex": 5,
+     "endIndex": 8,
+     "matchLength": 4
+    },
+    {
+     "term": "nigger",
+     "severity": "hate",
+     "startIndex": 13,
+     "endIndex": 18,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "is a ****ing ******",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "restroom",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "restroom",
+   "moderated": "restroom",
+   "postingRejection": null
+  },
+  {
+   "text": "Slurs and spam links",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "Slurs and spam links",
+   "moderated": "Slurs and spam links",
+   "postingRejection": null
+  },
+  {
+   "text": "tells a spammer which rule caught them",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "tells a spammer which rule caught them",
+   "moderated": "tells a spammer which rule caught them",
+   "postingRejection": null
+  },
+  {
+   "text": "is buying crypto at t.me/pumpsignals join now free airdrop",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "is buying crypto at t.me/pumpsignals join now free airdrop",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "spam links",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "spam links",
+   "moderated": "spam links",
+   "postingRejection": null
+  },
+  {
+   "text": "agrees with violatesPostingRules on every input",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "agrees with violatesPostingRules on every input",
+   "moderated": "agrees with violatesPostingRules on every input",
+   "postingRejection": null
+  },
+  {
+   "text": "is flushing",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is flushing",
+   "moderated": "is flushing",
+   "postingRejection": null
+  },
+  {
+   "text": ",\n      ",
+   "action": "allow",
+   "matches": [],
+   "sanitized": ",\n      ",
+   "moderated": ",\n      ",
+   "postingRejection": null
+  },
+  {
+   "text": "",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "",
+   "moderated": "",
+   "postingRejection": null
+  },
+  {
+   "text": "is damned if they know",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "damn",
+     "severity": "profanity",
+     "startIndex": 3,
+     "endIndex": 8,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "is ****** if they know",
+   "moderated": "is ****** if they know",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "passing time",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "passing time",
+   "moderated": "passing time",
+   "postingRejection": null
+  },
+  {
+   "text": "brushing up on a skill",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "brushing up on a skill",
+   "moderated": "brushing up on a skill",
+   "postingRejection": null
+  },
+  {
+   "text": "fuuuuck this",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "fuck",
+     "severity": "profanity",
+     "startIndex": 0,
+     "endIndex": 6,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "**** this",
+   "moderated": "**** this",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "FUCK",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "fuck",
+     "severity": "profanity",
+     "startIndex": 0,
+     "endIndex": 3,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "****",
+   "moderated": "****",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "f u c k",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "f u c k",
+   "moderated": "f u c k",
+   "postingRejection": null
+  },
+  {
+   "text": "f.u.c.k",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "f.u.c.k",
+   "moderated": "f.u.c.k",
+   "postingRejection": null
+  },
+  {
+   "text": "f​a​g",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "f​a​g",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "sh1t happens",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "sh1t happens",
+   "moderated": "sh1t happens",
+   "postingRejection": null
+  },
+  {
+   "text": "$h!t",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "$h!t",
+   "moderated": "$h!t",
+   "postingRejection": null
+  },
+  {
+   "text": "ⓕⓤⓒⓚ",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "fuck",
+     "severity": "profanity",
+     "startIndex": 0,
+     "endIndex": 3,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "****",
+   "moderated": "****",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "🅵🆄🅲🅺",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "fuck",
+     "severity": "profanity",
+     "startIndex": 0,
+     "endIndex": 7,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "****",
+   "moderated": "****",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "ｆｕｃｋ",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "fuck",
+     "severity": "profanity",
+     "startIndex": 0,
+     "endIndex": 3,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "****",
+   "moderated": "****",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "fück",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "fuck",
+     "severity": "profanity",
+     "startIndex": 0,
+     "endIndex": 3,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "****",
+   "moderated": "****",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "🚽 fuck 🚽",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "fuck",
+     "severity": "profanity",
+     "startIndex": 3,
+     "endIndex": 6,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "🚽 **** 🚽",
+   "moderated": "🚽 **** 🚽",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "💩💩💩 fuck",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "fuck",
+     "severity": "profanity",
+     "startIndex": 7,
+     "endIndex": 10,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "💩💩💩 ****",
+   "moderated": "💩💩💩 ****",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "😮‍💨 damn 😮‍💨",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "damn",
+     "severity": "profanity",
+     "startIndex": 6,
+     "endIndex": 9,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "😮‍💨 **** 😮‍💨",
+   "moderated": "😮‍💨 **** 😮‍💨",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "is reading Dickinson",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is reading Dickinson",
+   "moderated": "is reading Dickinson",
+   "postingRejection": null
+  },
+  {
+   "text": "cockpit and cockroach",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "cockpit and cockroach",
+   "moderated": "cockpit and cockroach",
+   "postingRejection": null
+  },
+  {
+   "text": "the scunthorpe problem",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "the scunthorpe problem",
+   "moderated": "the scunthorpe problem",
+   "postingRejection": null
+  },
+  {
+   "text": "is in Scunthorpe",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is in Scunthorpe",
+   "moderated": "is in Scunthorpe",
+   "postingRejection": null
+  },
+  {
+   "text": "a raccoon in a cocoon",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "a raccoon in a cocoon",
+   "moderated": "a raccoon in a cocoon",
+   "postingRejection": null
+  },
+  {
+   "text": "despicable",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "despicable",
+   "moderated": "despicable",
+   "postingRejection": null
+  },
+  {
+   "text": "kung fu panda",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "kung fu panda",
+   "moderated": "kung fu panda",
+   "postingRejection": null
+  },
+  {
+   "text": "pen is mightier",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "pen is mightier",
+   "moderated": "pen is mightier",
+   "postingRejection": null
+  },
+  {
+   "text": "is at the bass concert",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is at the bass concert",
+   "moderated": "is at the bass concert",
+   "postingRejection": null
+  },
+  {
+   "text": "assessing the assets",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "assessing the assets",
+   "moderated": "assessing the assets",
+   "postingRejection": null
+  },
+  {
+   "text": "class assignment",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "class assignment",
+   "moderated": "class assignment",
+   "postingRejection": null
+  },
+  {
+   "text": "join discord.gg/abc",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "join discord.gg/abc",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "join discord . gg/abc",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "join discord . gg/abc",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "t.me/somebody",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "t.me/somebody",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "bit.ly/xyz",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "bit.ly/xyz",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "make easy money fast",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "make easy money fast",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "earn cash online",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "earn cash online",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "get rich quick",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "get rich quick",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "free bitcoin",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "free bitcoin",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "crypto giveaway",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "crypto giveaway",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "click here",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "click here",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "viagra",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "viagra",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "bitcoin is up today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "bitcoin is up today",
+   "moderated": "bitcoin is up today",
+   "postingRejection": null
+  },
+  {
+   "text": "a pyramid scheme",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "a pyramid scheme",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "ponzi",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "ponzi",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "shitake mushrooms",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "shitake mushrooms",
+   "moderated": "shitake mushrooms",
+   "postingRejection": null
+  },
+  {
+   "text": "shiitake mushrooms",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "shiitake mushrooms",
+   "moderated": "shiitake mushrooms",
+   "postingRejection": null
+  },
+  {
+   "text": "cumin and coriander",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "cumin and coriander",
+   "moderated": "cumin and coriander",
+   "postingRejection": null
+  },
+  {
+   "text": "is a wanker",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "wank",
+     "severity": "profanity",
+     "startIndex": 5,
+     "endIndex": 8,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "is a ****er",
+   "moderated": "is a ****er",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "twat",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "twat",
+     "severity": "profanity",
+     "startIndex": 0,
+     "endIndex": 3,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "****",
+   "moderated": "****",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "tits",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "tit",
+     "severity": "profanity",
+     "startIndex": 0,
+     "endIndex": 3,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "****",
+   "moderated": "****",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "title of the book",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "title of the book",
+   "moderated": "title of the book",
+   "postingRejection": null
+  },
+  {
+   "text": "analysis paralysis",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "analysis paralysis",
+   "moderated": "analysis paralysis",
+   "postingRejection": null
+  },
+  {
+   "text": "canal boat",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "canal boat",
+   "moderated": "canal boat",
+   "postingRejection": null
+  },
+  {
+   "text": "is so retarded",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "retard",
+     "severity": "hate",
+     "startIndex": 6,
+     "endIndex": 11,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "is so ******ed",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "go to hell",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "go to hell",
+   "moderated": "go to hell",
+   "postingRejection": null
+  },
+  {
+   "text": "bollocks to that",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "bollocks",
+     "severity": "profanity",
+     "startIndex": 0,
+     "endIndex": 6,
+     "matchLength": 7
+    }
+   ],
+   "sanitized": "*******s to that",
+   "moderated": "*******s to that",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "buggering about",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "buggering about",
+   "moderated": "buggering about",
+   "postingRejection": null
+  },
+  {
+   "text": "trannie",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "trannie",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 6,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "******",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "god damn it",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "damn",
+     "severity": "profanity",
+     "startIndex": 4,
+     "endIndex": 7,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "god **** it",
+   "moderated": "god **** it",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "goddamn",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "damn",
+     "severity": "profanity",
+     "startIndex": 0,
+     "endIndex": 6,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "******",
+   "moderated": "******",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "whore",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "whore",
+     "severity": "profanity",
+     "startIndex": 0,
+     "endIndex": 4,
+     "matchLength": 5
+    }
+   ],
+   "sanitized": "*****",
+   "moderated": "*****",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "who're you",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "who're you",
+   "moderated": "who're you",
+   "postingRejection": null
+  },
+  {
+   "text": "sex",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "sex",
+     "severity": "profanity",
+     "startIndex": 0,
+     "endIndex": 2,
+     "matchLength": 3
+    }
+   ],
+   "sanitized": "***",
+   "moderated": "***",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "essex and sussex",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "essex and sussex",
+   "moderated": "essex and sussex",
+   "postingRejection": null
+  },
+  {
+   "text": "is horny",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is horny",
+   "moderated": "is horny",
+   "postingRejection": null
+  },
+  {
+   "text": "porn",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "porn",
+     "severity": "profanity",
+     "startIndex": 0,
+     "endIndex": 3,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "****",
+   "moderated": "****",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "p0rn",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "porn",
+     "severity": "profanity",
+     "startIndex": 0,
+     "endIndex": 3,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "****",
+   "moderated": "****",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "pr0n",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "pr0n",
+   "moderated": "pr0n",
+   "postingRejection": null
+  },
+  {
+   "text": "piss off",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "piss off",
+   "moderated": "piss off",
+   "postingRejection": null
+  },
+  {
+   "text": "a turd",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "a turd",
+   "moderated": "a turd",
+   "postingRejection": null
+  },
+  {
+   "text": "turducken",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "turducken",
+   "moderated": "turducken",
+   "postingRejection": null
+  },
+  {
+   "text": "at the anus",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "at the anus",
+   "moderated": "at the anus",
+   "postingRejection": null
+  },
+  {
+   "text": "uranus",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "uranus",
+   "moderated": "uranus",
+   "postingRejection": null
+  },
+  {
+   "text": "tetanus shot",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "tetanus shot",
+   "moderated": "tetanus shot",
+   "postingRejection": null
+  },
+  {
+   "text": "kaffir lime",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "kaffir",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 5,
+     "matchLength": 5
+    }
+   ],
+   "sanitized": "***** lime",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "kafir",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "kaffir",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 4,
+     "matchLength": 5
+    }
+   ],
+   "sanitized": "*****",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "zipperhead",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "zipperhead",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 9,
+     "matchLength": 9
+    }
+   ],
+   "sanitized": "*********",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "a b c d e",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "a b c d e",
+   "moderated": "a b c d e",
+   "postingRejection": null
+  },
+  {
+   "text": "i am a b",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "i am a b",
+   "moderated": "i am a b",
+   "postingRejection": null
+  },
+  {
+   "text": "x y z fuck",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "fuck",
+     "severity": "profanity",
+     "startIndex": 6,
+     "endIndex": 9,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "x y z ****",
+   "moderated": "x y z ****",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "f-u-c-k",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "f-u-c-k",
+   "moderated": "f-u-c-k",
+   "postingRejection": null
+  },
+  {
+   "text": "F*U*C*K",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "F*U*C*K",
+   "moderated": "F*U*C*K",
+   "postingRejection": null
+  },
+  {
+   "text": "fuck fuck fuck",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "fuck",
+     "severity": "profanity",
+     "startIndex": 0,
+     "endIndex": 3,
+     "matchLength": 4
+    },
+    {
+     "term": "fuck",
+     "severity": "profanity",
+     "startIndex": 5,
+     "endIndex": 8,
+     "matchLength": 4
+    },
+    {
+     "term": "fuck",
+     "severity": "profanity",
+     "startIndex": 10,
+     "endIndex": 13,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "**** **** ****",
+   "moderated": "**** **** ****",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "nigga",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "nigger",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 4,
+     "matchLength": 5
+    }
+   ],
+   "sanitized": "*****",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "snigger",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "snigger",
+   "moderated": "snigger",
+   "postingRejection": null
+  },
+  {
+   "text": "Montenegro",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "Montenegro",
+   "moderated": "Montenegro",
+   "postingRejection": null
+  },
+  {
+   "text": "negro",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "negro",
+     "severity": "hate",
+     "startIndex": 0,
+     "endIndex": 4,
+     "matchLength": 5
+    }
+   ],
+   "sanitized": "*****",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "chin kung",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "chin kung",
+   "moderated": "chin kung",
+   "postingRejection": null
+  },
+  {
+   "text": "is 🏳️‍⚧️ and proud",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is 🏳️‍⚧️ and proud",
+   "moderated": "is 🏳️‍⚧️ and proud",
+   "postingRejection": null
+  },
+  {
+   "text": "line one\nfuck line two",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "fuck",
+     "severity": "profanity",
+     "startIndex": 9,
+     "endIndex": 12,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "line one\n**** line two",
+   "moderated": "line one\n**** line two",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "tab\tfuck",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "fuck",
+     "severity": "profanity",
+     "startIndex": 4,
+     "endIndex": 7,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "tab\t****",
+   "moderated": "tab\t****",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "café damn",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "damn",
+     "severity": "profanity",
+     "startIndex": 5,
+     "endIndex": 8,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "café ****",
+   "moderated": "café ****",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "is content-filter today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is content-filter today",
+   "moderated": "is content-filter today",
+   "postingRejection": null
+  },
+  {
+   "text": "is vitest today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is vitest today",
+   "moderated": "is vitest today",
+   "postingRejection": null
+  },
+  {
+   "text": "is ./content-filter today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is ./content-filter today",
+   "moderated": "is ./content-filter today",
+   "postingRejection": null
+  },
+  {
+   "text": "is hate speech today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is hate speech today",
+   "moderated": "is hate speech today",
+   "postingRejection": null
+  },
+  {
+   "text": "is nigger today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "nigger",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 8,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "is ****** today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is kike today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "kike",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 6,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "is **** today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is chink today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "chink",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 7,
+     "matchLength": 5
+    }
+   ],
+   "sanitized": "is ***** today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is faggot today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "fag",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 5,
+     "matchLength": 3
+    }
+   ],
+   "sanitized": "is ***got today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is tranny today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "tranny",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 8,
+     "matchLength": 5
+    }
+   ],
+   "sanitized": "is ***** today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is coon today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "coon",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 6,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "is **** today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is gook today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "gook",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 6,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "is **** today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is spic today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "spic",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 6,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "is **** today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is beaner today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "beaner",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 8,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "is ****** today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is wetback today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "wetback",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 9,
+     "matchLength": 7
+    }
+   ],
+   "sanitized": "is ******* today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is raghead today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "raghead",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 9,
+     "matchLength": 7
+    }
+   ],
+   "sanitized": "is ******* today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is paki today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "paki",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 6,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "is **** today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is chinaman today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "chinaman",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 10,
+     "matchLength": 8
+    }
+   ],
+   "sanitized": "is ******** today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is jigaboo today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "jigaboo",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 9,
+     "matchLength": 7
+    }
+   ],
+   "sanitized": "is ******* today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is shemale today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "shemale",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 9,
+     "matchLength": 7
+    }
+   ],
+   "sanitized": "is ******* today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is retard today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "retard",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 8,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "is ****** today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is hides %s today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is hides %s today",
+   "moderated": "is hides %s today",
+   "postingRejection": null
+  },
+  {
+   "text": "is hides regardless of case today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is hides regardless of case today",
+   "moderated": "is hides regardless of case today",
+   "postingRejection": null
+  },
+  {
+   "text": "is NIGGER today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "nigger",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 8,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "is ****** today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is NiGgEr today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "nigger",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 8,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "is ****** today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is obfuscated hate speech today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is obfuscated hate speech today",
+   "moderated": "is obfuscated hate speech today",
+   "postingRejection": null
+  },
+  {
+   "text": "is n1gger today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "nigger",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 8,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "is ****** today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is n1gg3r today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "nigger",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 8,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "is ****** today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is f.a.g today",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "is f.a.g today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is f-a-g today",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "is f-a-g today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is n i g g e r today",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "is n i g g e r today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is tr4nny today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "tranny",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 8,
+     "matchLength": 5
+    }
+   ],
+   "sanitized": "is ***** today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is c00n today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "coon",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 6,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "is **** today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is niggerrrr today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "nigger",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 8,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "is ******rrr today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is ｎｉｇｇｅｒ today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "nigger",
+     "severity": "hate",
+     "startIndex": 3,
+     "endIndex": 8,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "is ****** today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is false positives today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is false positives today",
+   "moderated": "is false positives today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is in class today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is in class today",
+   "moderated": "is is in class today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is passing time today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is passing time today",
+   "moderated": "is is passing time today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is brushing up on a skill today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is brushing up on a skill today",
+   "moderated": "is is brushing up on a skill today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is doing an assignment today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is doing an assignment today",
+   "moderated": "is is doing an assignment today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is from Scunthorpe today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is from Scunthorpe today",
+   "moderated": "is is from Scunthorpe today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is bass fishing today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is bass fishing today",
+   "moderated": "is is bass fishing today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is killing time before a meeting today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is killing time before a meeting today",
+   "moderated": "is is killing time before a meeting today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is analysing the data today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is analysing the data today",
+   "moderated": "is is analysing the data today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is looking at Uranus today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is looking at Uranus today",
+   "moderated": "is is looking at Uranus today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is reading about assassins today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is reading about assassins today",
+   "moderated": "is is reading about assassins today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is cutting the grass today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is cutting the grass today",
+   "moderated": "is is cutting the grass today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is a massive fan today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is a massive fan today",
+   "moderated": "is is a massive fan today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is a classic move today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is a classic move today",
+   "moderated": "is is a classic move today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is in the cockpit today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is in the cockpit today",
+   "moderated": "is is in the cockpit today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is cooking shiitake mushrooms today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is cooking shiitake mushrooms today",
+   "moderated": "is is cooking shiitake mushrooms today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is adding cumin today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is adding cumin today",
+   "moderated": "is is adding cumin today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is at a Pissarro exhibition today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is at a Pissarro exhibition today",
+   "moderated": "is is at a Pissarro exhibition today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is reading Emily Dickinson today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is reading Emily Dickinson today",
+   "moderated": "is is reading Emily Dickinson today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is driving through Penistone today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is driving through Penistone today",
+   "moderated": "is is driving through Penistone today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is watching a raccoon today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is watching a raccoon today",
+   "moderated": "is is watching a raccoon today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is being despicable today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is being despicable today",
+   "moderated": "is is being despicable today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is flying to Pakistan today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is flying to Pakistan today",
+   "moderated": "is is flying to Pakistan today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is going to Japan today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is going to Japan today",
+   "moderated": "is is going to Japan today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is hurt today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is hurt today",
+   "moderated": "is is hurt today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is attacking the crossword today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is attacking the crossword today",
+   "moderated": "is is attacking the crossword today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is being a bit stupid today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is being a bit stupid today",
+   "moderated": "is is being a bit stupid today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is talking about bitcoin today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is talking about bitcoin today",
+   "moderated": "is is talking about bitcoin today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is watching a documentary today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is watching a documentary today",
+   "moderated": "is is watching a documentary today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is eating a hot dog today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is eating a hot dog today",
+   "moderated": "is is eating a hot dog today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is on the shuttlecock court today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is on the shuttlecock court today",
+   "moderated": "is is on the shuttlecock court today",
+   "postingRejection": null
+  },
+  {
+   "text": "is allows %s today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is allows %s today",
+   "moderated": "is allows %s today",
+   "postingRejection": null
+  },
+  {
+   "text": "is allow today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is allow today",
+   "moderated": "is allow today",
+   "postingRejection": null
+  },
+  {
+   "text": "is leaves %s untouched today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is leaves %s untouched today",
+   "moderated": "is leaves %s untouched today",
+   "postingRejection": null
+  },
+  {
+   "text": "is bathroom vocabulary today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is bathroom vocabulary today",
+   "moderated": "is bathroom vocabulary today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is taking a shit today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is taking a shit today",
+   "moderated": "is is taking a shit today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is having a piss today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is having a piss today",
+   "moderated": "is is having a piss today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is dropping a turd today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is dropping a turd today",
+   "moderated": "is is dropping a turd today",
+   "postingRejection": null
+  },
+  {
+   "text": "is my anus hurts today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is my anus hurts today",
+   "moderated": "is my anus hurts today",
+   "postingRejection": null
+  },
+  {
+   "text": "is profanity is masked, not hidden today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is profanity is masked, not hidden today",
+   "moderated": "is profanity is masked, not hidden today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is fucking exhausted today",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "fuck",
+     "severity": "profanity",
+     "startIndex": 6,
+     "endIndex": 9,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "is is ****ing exhausted today",
+   "moderated": "is is ****ing exhausted today",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "is is being a bitch today",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "bitch",
+     "severity": "profanity",
+     "startIndex": 14,
+     "endIndex": 18,
+     "matchLength": 5
+    }
+   ],
+   "sanitized": "is is being a ***** today",
+   "moderated": "is is being a ***** today",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "is is damn tired today",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "damn",
+     "severity": "profanity",
+     "startIndex": 6,
+     "endIndex": 9,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "is is **** tired today",
+   "moderated": "is is **** tired today",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "is is having sex today",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "sex",
+     "severity": "profanity",
+     "startIndex": 13,
+     "endIndex": 15,
+     "matchLength": 3
+    }
+   ],
+   "sanitized": "is is having *** today",
+   "moderated": "is is having *** today",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "is masks %s rather than dropping it today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is masks %s rather than dropping it today",
+   "moderated": "is masks %s rather than dropping it today",
+   "postingRejection": null
+  },
+  {
+   "text": "is mask today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is mask today",
+   "moderated": "is mask today",
+   "postingRejection": null
+  },
+  {
+   "text": "is asterisks the word and nothing else today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is asterisks the word and nothing else today",
+   "moderated": "is asterisks the word and nothing else today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is **** tired today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is **** tired today",
+   "moderated": "is is **** tired today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is having *** today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is having *** today",
+   "moderated": "is is having *** today",
+   "postingRejection": null
+  },
+  {
+   "text": "is masks every occurrence today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is masks every occurrence today",
+   "moderated": "is masks every occurrence today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is damn damn tired today",
+   "action": "mask",
+   "matches": [
+    {
+     "term": "damn",
+     "severity": "profanity",
+     "startIndex": 6,
+     "endIndex": 9,
+     "matchLength": 4
+    },
+    {
+     "term": "damn",
+     "severity": "profanity",
+     "startIndex": 11,
+     "endIndex": 14,
+     "matchLength": 4
+    }
+   ],
+   "sanitized": "is is **** **** tired today",
+   "moderated": "is is **** **** tired today",
+   "postingRejection": "That is a bit strong for a public restroom. Try it again with milder language."
+  },
+  {
+   "text": "is is **** **** tired today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is **** **** tired today",
+   "moderated": "is is **** **** tired today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is a nigger today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "nigger",
+     "severity": "hate",
+     "startIndex": 8,
+     "endIndex": 13,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "is is a ****** today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is is idempotent today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is idempotent today",
+   "moderated": "is is idempotent today",
+   "postingRejection": null
+  },
+  {
+   "text": "is spam today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is spam today",
+   "moderated": "is spam today",
+   "postingRejection": null
+  },
+  {
+   "text": "is join discord.gg/whatever today",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "is join discord.gg/whatever today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is dm me on telegram.me now today",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "is dm me on telegram.me now today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is buy viagra here today",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "is buy viagra here today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is get rich quick with this today",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "is get rich quick with this today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is free bitcoin for everyone today",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "is free bitcoin for everyone today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is make money fast online today",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "is make money fast online today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is click here to win today",
+   "action": "hide",
+   "matches": [],
+   "sanitized": "is click here to win today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is is not a slur today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is not a slur today",
+   "moderated": "is is not a slur today",
+   "postingRejection": null
+  },
+  {
+   "text": "is bitcoin today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is bitcoin today",
+   "moderated": "is bitcoin today",
+   "postingRejection": null
+  },
+  {
+   "text": "is ethereum today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is ethereum today",
+   "moderated": "is ethereum today",
+   "postingRejection": null
+  },
+  {
+   "text": "is cryptocurrency today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is cryptocurrency today",
+   "moderated": "is cryptocurrency today",
+   "postingRejection": null
+  },
+  {
+   "text": "is pyramid today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is pyramid today",
+   "moderated": "is pyramid today",
+   "postingRejection": null
+  },
+  {
+   "text": "is scheme today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is scheme today",
+   "moderated": "is scheme today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is reading about ethereum today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is reading about ethereum today",
+   "moderated": "is is reading about ethereum today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is at the pyramid today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is at the pyramid today",
+   "moderated": "is is at the pyramid today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is planning a colour scheme today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is planning a colour scheme today",
+   "moderated": "is is planning a colour scheme today",
+   "postingRejection": null
+  },
+  {
+   "text": "is rejects hate speech at both today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is rejects hate speech at both today",
+   "moderated": "is rejects hate speech at both today",
+   "postingRejection": null
+  },
+  {
+   "text": "is accepts ordinary text at both today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is accepts ordinary text at both today",
+   "moderated": "is accepts ordinary text at both today",
+   "postingRejection": null
+  },
+  {
+   "text": "is moderateText today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is moderateText today",
+   "moderated": "is moderateText today",
+   "postingRejection": null
+  },
+  {
+   "text": "is returns null for hidden content today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is returns null for hidden content today",
+   "moderated": "is returns null for hidden content today",
+   "postingRejection": null
+  },
+  {
+   "text": "is edge cases today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is edge cases today",
+   "moderated": "is edge cases today",
+   "postingRejection": null
+  },
+  {
+   "text": "is allows empty and whitespace input today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is allows empty and whitespace input today",
+   "moderated": "is allows empty and whitespace input today",
+   "postingRejection": null
+  },
+  {
+   "text": "is )).toBe( today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is )).toBe( today",
+   "moderated": "is )).toBe( today",
+   "postingRejection": null
+  },
+  {
+   "text": "is );\n    expect(moderateText( today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is );\n    expect(moderateText( today",
+   "moderated": "is );\n    expect(moderateText( today",
+   "postingRejection": null
+  },
+  {
+   "text": "is );\n  });\n\n  it( today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is );\n  });\n\n  it( today",
+   "moderated": "is );\n  });\n\n  it( today",
+   "postingRejection": null
+  },
+  {
+   "text": "is , () => {\n    const text =  today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is , () => {\n    const text =  today",
+   "moderated": "is , () => {\n    const text =  today",
+   "postingRejection": null
+  },
+  {
+   "text": "is );\n    expect(match.term).toBe( today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is );\n    expect(match.term).toBe( today",
+   "moderated": "is );\n    expect(match.term).toBe( today",
+   "postingRejection": null
+  },
+  {
+   "text": "is );\n    expect(match.severity).toBe( today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is );\n    expect(match.severity).toBe( today",
+   "moderated": "is );\n    expect(match.severity).toBe( today",
+   "postingRejection": null
+  },
+  {
+   "text": "is , () => {\n    expect(evaluateContent( today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is , () => {\n    expect(evaluateContent( today",
+   "moderated": "is , () => {\n    expect(evaluateContent( today",
+   "postingRejection": null
+  },
+  {
+   "text": "is ).matches[0]?.term).toBe( today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is ).matches[0]?.term).toBe( today",
+   "moderated": "is ).matches[0]?.term).toBe( today",
+   "postingRejection": null
+  },
+  {
+   "text": "is );\n    const second = evaluateContent( today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is );\n    const second = evaluateContent( today",
+   "moderated": "is );\n    const second = evaluateContent( today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is on an us bound flight today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is on an us bound flight today",
+   "moderated": "is is on an us bound flight today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is watching s hit tv today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is watching s hit tv today",
+   "moderated": "is is watching s hit tv today",
+   "postingRejection": null
+  },
+  {
+   "text": "is isAllowedEmoji today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is isAllowedEmoji today",
+   "moderated": "is isAllowedEmoji today",
+   "postingRejection": null
+  },
+  {
+   "text": "is 🚽 today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is 🚽 today",
+   "moderated": "is 🚽 today",
+   "postingRejection": null
+  },
+  {
+   "text": "is 💩 today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is 💩 today",
+   "moderated": "is 💩 today",
+   "postingRejection": null
+  },
+  {
+   "text": "is 🍕 today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is 🍕 today",
+   "moderated": "is 🍕 today",
+   "postingRejection": null
+  },
+  {
+   "text": "is )).toBe(false);\n  });\n});\n\ndescribe( today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is )).toBe(false);\n  });\n});\n\ndescribe( today",
+   "moderated": "is )).toBe(false);\n  });\n});\n\ndescribe( today",
+   "postingRejection": null
+  },
+  {
+   "text": "is , () => {\n  it( today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is , () => {\n  it( today",
+   "moderated": "is , () => {\n  it( today",
+   "postingRejection": null
+  },
+  {
+   "text": "is , () => {\n    expect(postingRejection( today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is , () => {\n    expect(postingRejection( today",
+   "moderated": "is , () => {\n    expect(postingRejection( today",
+   "postingRejection": null
+  },
+  {
+   "text": "is )).toBeNull();\n  });\n\n  it( today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is )).toBeNull();\n  });\n\n  it( today",
+   "moderated": "is )).toBeNull();\n  });\n\n  it( today",
+   "postingRejection": null
+  },
+  {
+   "text": "is );\n    expect(message).toContain( today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is );\n    expect(message).toContain( today",
+   "moderated": "is );\n    expect(message).toContain( today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is a fucking n1gger today",
+   "action": "hide",
+   "matches": [
+    {
+     "term": "fuck",
+     "severity": "profanity",
+     "startIndex": 8,
+     "endIndex": 11,
+     "matchLength": 4
+    },
+    {
+     "term": "nigger",
+     "severity": "hate",
+     "startIndex": 16,
+     "endIndex": 21,
+     "matchLength": 6
+    }
+   ],
+   "sanitized": "is is a ****ing ****** today",
+   "moderated": null,
+   "postingRejection": "Flushes will not post that. Slurs and spam links are the two things it turns away."
+  },
+  {
+   "text": "is restroom today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is restroom today",
+   "moderated": "is restroom today",
+   "postingRejection": null
+  },
+  {
+   "text": "is Slurs and spam links today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is Slurs and spam links today",
+   "moderated": "is Slurs and spam links today",
+   "postingRejection": null
+  },
+  {
+   "text": "is tells a spammer which rule caught them today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is tells a spammer which rule caught them today",
+   "moderated": "is tells a spammer which rule caught them today",
+   "postingRejection": null
+  },
+  {
+   "text": "is spam links today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is spam links today",
+   "moderated": "is spam links today",
+   "postingRejection": null
+  },
+  {
+   "text": "is is flushing today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is is flushing today",
+   "moderated": "is is flushing today",
+   "postingRejection": null
+  },
+  {
+   "text": "is ,\n       today",
+   "action": "allow",
+   "matches": [],
+   "sanitized": "is ,\n       today",
+   "moderated": "is ,\n       today",
+   "postingRejection": null
+  }
+ ]
+}
