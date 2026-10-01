@@ -8,17 +8,8 @@ struct ProfileScreen: View {
     var body: some View { Text("Profile") }
 }
 
-struct StatsScreen: View {
-    var body: some View { Text("Stats") }
-}
 
-struct AboutScreen: View {
-    var body: some View { Text("About") }
-}
 
-struct DonateScreen: View {
-    var body: some View { Text("Donate") }
-}
 
 struct FeedbackScreen: View {
     var body: some View { Text("Feedback") }
