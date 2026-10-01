@@ -32,20 +32,21 @@ shoot() {
 xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 || true
 xcrun simctl install "$UDID" "$APP"
 
-# A real flush for its own page: the newest one in the feed.
-FLUSH=$(curl -fsS https://flushes.app/api/bluesky/feed-simple | python3 -c '
+# A real flush for its own page, and its author for a profile with data in
+# it: the newest one in the feed.
+NEWEST=$(curl -fsS https://flushes.app/api/bluesky/feed-simple | python3 -c '
 import json, sys
 for entry in json.load(sys.stdin).get("entries", []):
     handle = entry.get("authorHandle")
     uri = entry.get("uri", "")
     if handle and "/im.flushing.right.now/" in uri:
         rkey = uri.rsplit("/", 1)[1]
-        print("flush/" + handle + "/" + rkey)
+        print("flush/" + handle + "/" + rkey + " profile/" + handle)
         break
 ' || true)
 
 n=1
-for link in feed stats search about donate feedback settings profile/flushes.app $FLUSH login shortcuts; do
+for link in feed stats search about donate feedback settings $NEWEST login shortcuts; do
   name=$(printf '%02d-%s' "$n" "$link" | tr '/.' '--' | cut -c1-44)
   limit 30 xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
   if limit 60 xcrun simctl launch "$UDID" "$BUNDLE" -FlushesOpenURL "flushes://$link" >/dev/null; then
