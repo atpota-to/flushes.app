@@ -59,6 +59,7 @@ jobs:
           -derivedDataPath build
           CODE_SIGNING_ALLOWED=NO
       - name: Open each screen and take screenshots
+        timeout-minutes: 15
         run: >
           ios/Scripts/simulator-screenshots.sh
           "${{ steps.sim.outputs.udid }}"

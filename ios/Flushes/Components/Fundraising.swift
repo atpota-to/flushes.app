@@ -28,12 +28,12 @@ struct FundraiserBar: View {
             // the lead short.
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline) {
-                    leadText
+                    leadText.fixedSize()
                     Spacer(minLength: 8)
                     amounts(raised: raised, goal: goal)
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    leadText
+                    leadText.fixedSize(horizontal: false, vertical: true)
                     amounts(raised: raised, goal: goal)
                 }
             }
@@ -82,7 +82,6 @@ struct FundraiserBar: View {
         Text(lead)
             .font(.flushes(.subheadline, .bold))
             .foregroundStyle(Palette.ink2)
-            .fixedSize()
     }
 
     @ViewBuilder
