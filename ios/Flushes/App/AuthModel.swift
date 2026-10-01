@@ -213,20 +213,3 @@ final class AuthModel {
         "consent_required": "Your server needs you to approve the request before it can finish.",
     ]
 }
-
-extension Error {
-    /// The message to show for a failed write, with the scope upgrade kept as
-    /// its own case so screens can offer to fix it.
-    var isScopeUpgrade: Bool {
-        (self as? FlushesError) == .scopeUpgradeRequired
-    }
-
-    var isSessionExpired: Bool {
-        (self as? OAuthError) == .sessionExpired
-    }
-
-    var displayMessage: String {
-        if let local = self as? LocalizedError, let description = local.errorDescription { return description }
-        return localizedDescription
-    }
-}

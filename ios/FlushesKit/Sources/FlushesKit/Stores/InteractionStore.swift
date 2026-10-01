@@ -1,4 +1,3 @@
-import FlushesKit
 import Foundation
 import Observation
 
@@ -13,51 +12,51 @@ import Observation
 /// believes", which gives the same numbers without the reconciliation step.
 @MainActor
 @Observable
-final class InteractionStore {
-    struct ViewerReaction: Hashable {
-        var uri: String
-        var emoji: String
+public final class InteractionStore {
+    public struct ViewerReaction: Hashable {
+        public var uri: String
+        public var emoji: String
     }
 
     /// The viewer's reaction while a write is in the air.
-    struct PendingReaction: Hashable {
-        var seq: Int
-        var emoji: String?
+    public struct PendingReaction: Hashable {
+        public var seq: Int
+        public var emoji: String?
     }
 
-    enum Failure: Equatable {
+    public enum Failure: Equatable {
         case scopeUpgrade
         case message(String)
 
-        init(_ error: Error) {
+        public init(_ error: Error) {
             self = error.isScopeUpgrade ? .scopeUpgrade : .message(error.displayMessage)
         }
     }
 
     /// What a sheet learned about one flush's reactions, with the viewer's own
     /// records taken out (they are added back from what the viewer believes).
-    struct ReactionDetail: Hashable {
-        var others: [HydratedReaction]
-        var othersTotal: Int
-        var othersByEmoji: [String: Int]
+    public struct ReactionDetail: Hashable {
+        public var others: [HydratedReaction]
+        public var othersTotal: Int
+        public var othersByEmoji: [String: Int]
     }
 
-    struct Thread: Hashable {
-        var replies: [HydratedReply] = []
-        var loading = false
-        var loaded = false
+    public struct Thread: Hashable {
+        public var replies: [HydratedReply] = []
+        public var loading = false
+        public var loaded = false
     }
 
     private let api: FlushesAPI
     @ObservationIgnored private var writer: RepoWriter?
 
-    private(set) var counts: [String: InteractionCounts] = [:]
-    private(set) var ordinals: [String: Int] = [:]
-    private(set) var myReactions: [String: ViewerReaction] = [:]
-    private(set) var pending: [String: PendingReaction] = [:]
-    private(set) var failures: [String: Failure] = [:]
-    private(set) var details: [String: ReactionDetail] = [:]
-    private(set) var threads: [String: Thread] = [:]
+    public private(set) var counts: [String: InteractionCounts] = [:]
+    public private(set) var ordinals: [String: Int] = [:]
+    public private(set) var myReactions: [String: ViewerReaction] = [:]
+    public private(set) var pending: [String: PendingReaction] = [:]
+    public private(set) var failures: [String: Failure] = [:]
+    public private(set) var details: [String: ReactionDetail] = [:]
+    public private(set) var threads: [String: Thread] = [:]
 
     /// The viewer's reactions as their repo held them when the session began.
     /// The index has had time to count these, so they are subtracted from the
@@ -77,15 +76,15 @@ final class InteractionStore {
     @ObservationIgnored private var localReplies: [String: [HydratedReply]] = [:]
     @ObservationIgnored private var deletedReplies: Set<String> = []
 
-    init(api: FlushesAPI) {
+    public init(api: FlushesAPI) {
         self.api = api
     }
 
-    var viewerDid: String? { writer?.did }
+    public var viewerDid: String? { writer?.did }
 
     // MARK: Session
 
-    func viewerChanged(writer: RepoWriter?) {
+    public func viewerChanged(writer: RepoWriter?) {
         let previous = self.writer?.did
         self.writer = writer
         guard previous != writer?.did else { return }
@@ -123,7 +122,7 @@ final class InteractionStore {
 
     /// Ask about any flush on screen not yet asked about. Pending rows (written
     /// on this device a moment ago) are skipped: the index has nothing yet.
-    func queue(_ entries: [FlushEntry]) {
+    public func queue(_ entries: [FlushEntry]) {
         for entry in entries {
             guard !askedFor.contains(entry.uri), AtURI(entry.uri)?.collection == NSID.flush else { continue }
             askedFor.insert(entry.uri)
@@ -159,7 +158,7 @@ final class InteractionStore {
     }
 
     /// Forget which rows were asked about, so pull-to-refresh re-reads them.
-    func refresh(_ entries: [FlushEntry]) {
+    public func refresh(_ entries: [FlushEntry]) {
         for entry in entries { askedFor.remove(entry.uri) }
         queue(entries)
     }
@@ -168,12 +167,12 @@ final class InteractionStore {
 
     /// What the viewer believes their reaction is: the write in flight, or the
     /// confirmed record.
-    func viewerEmoji(_ uri: String) -> String? {
+    public func viewerEmoji(_ uri: String) -> String? {
         if let flight = pending[uri] { return flight.emoji }
         return myReactions[uri]?.emoji
     }
 
-    func isPending(_ uri: String) -> Bool { pending[uri] != nil }
+    public func isPending(_ uri: String) -> Bool { pending[uri] != nil }
 
     private func viewerCount(_ uri: String) -> Int { viewerEmoji(uri) == nil ? 0 : 1 }
 
@@ -185,12 +184,12 @@ final class InteractionStore {
     }
 
     /// The reaction total to show, or nil when it is not known.
-    func reactionTotal(_ uri: String) -> Int? {
+    public func reactionTotal(_ uri: String) -> Int? {
         othersTotal(uri).map { $0 + viewerCount(uri) }
     }
 
     /// Distinct people who reacted, as far as anybody knows.
-    func reactorTotal(_ uri: String) -> Int? {
+    public func reactorTotal(_ uri: String) -> Int? {
         guard let row = counts[uri] else {
             return details[uri].map { Set($0.others.map(\.authorDid)).count + viewerCount(uri) }
         }
@@ -199,12 +198,12 @@ final class InteractionStore {
         return max(others, fromDetail) + viewerCount(uri)
     }
 
-    func replyTotal(_ uri: String) -> Int? {
+    public func replyTotal(_ uri: String) -> Int? {
         counts[uri]?.replies
     }
 
     /// Per-emoji tally including the viewer's current belief.
-    func tally(_ uri: String) -> [String: Int] {
+    public func tally(_ uri: String) -> [String: Int] {
         var tally: [String: Int]
         if let detail = details[uri] {
             tally = detail.othersByEmoji
@@ -222,7 +221,7 @@ final class InteractionStore {
     }
 
     /// The counts a sheet shows, assembled from the pieces above.
-    func displayCounts(_ uri: String) -> InteractionCounts? {
+    public func displayCounts(_ uri: String) -> InteractionCounts? {
         guard let total = reactionTotal(uri) else { return nil }
         let byEmoji = tally(uri)
             .map { EmojiCount(emoji: $0.key, count: $0.value) }
@@ -235,17 +234,17 @@ final class InteractionStore {
         )
     }
 
-    func reactors(_ uri: String) -> [HydratedReaction] {
+    public func reactors(_ uri: String) -> [HydratedReaction] {
         details[uri]?.others ?? []
     }
 
-    func milestone(_ uri: String) -> Milestone? {
+    public func milestone(_ uri: String) -> Milestone? {
         Milestone.forOrdinal(ordinals[uri])
     }
 
     // MARK: Reacting
 
-    func clearFailure(_ uri: String) {
+    public func clearFailure(_ uri: String) {
         failures[uri] = nil
     }
 
@@ -264,7 +263,7 @@ final class InteractionStore {
 
     /// React to a flush, or swap the reaction already on it. Optimistic: the
     /// row shows the new reaction at once and goes back if the write fails.
-    func react(_ subject: StrongRef, emoji: String) async {
+    public func react(_ subject: StrongRef, emoji: String) async {
         guard let writer else { return }
         let uri = subject.uri
         let previous = myReactions[uri]
@@ -310,7 +309,7 @@ final class InteractionStore {
     }
 
     /// Take back the reaction on a flush, confirmed or still in the air.
-    func unreact(_ subject: StrongRef) async {
+    public func unreact(_ subject: StrongRef) async {
         guard let writer else { return }
         let uri = subject.uri
         guard viewerEmoji(uri) != nil else { return }
@@ -338,7 +337,7 @@ final class InteractionStore {
     }
 
     /// The dial and the wells: pressing your own reaction takes it back.
-    func toggle(_ subject: StrongRef, emoji: String) async {
+    public func toggle(_ subject: StrongRef, emoji: String) async {
         if viewerEmoji(subject.uri) == emoji {
             await unreact(subject)
         } else {
@@ -350,7 +349,7 @@ final class InteractionStore {
 
     /// One flush's replies and reactors, read when its sheet opens. A failed
     /// half leaves the thread un-asked so opening the sheet again retries.
-    func loadThread(_ uri: String, force: Bool = false) async {
+    public func loadThread(_ uri: String, force: Bool = false) async {
         if !force, let thread = threads[uri], thread.loaded || thread.loading { return }
         threads[uri, default: Thread()].loading = true
         async let repliesResult = try? api.replies(to: uri)
@@ -403,7 +402,7 @@ final class InteractionStore {
 
     /// Post a reply and show it straight away. Throws so the composer can keep
     /// the draft and explain.
-    func reply(to root: StrongRef, text: String, emoji: String? = nil, parent: StrongRef) async throws {
+    public func reply(to root: StrongRef, text: String, emoji: String? = nil, parent: StrongRef) async throws {
         guard let writer else { throw OAuthError.notSignedIn }
         let created = try await writer.createReply(text: text, emoji: emoji, root: root, parent: parent)
         let thread = threads[root.uri]?.replies ?? []
@@ -426,7 +425,7 @@ final class InteractionStore {
         if parent.uri == root.uri { nudgeReplies(root.uri, by: 1) }
     }
 
-    func deleteReply(_ replyUri: String, root: String) async throws {
+    public func deleteReply(_ replyUri: String, root: String) async throws {
         guard let writer else { throw OAuthError.notSignedIn }
         try await writer.deleteReply(uri: replyUri)
         deletedReplies.insert(replyUri)
@@ -443,7 +442,7 @@ final class InteractionStore {
     }
 
     /// A flush deleted on this device: drop what is held about it.
-    func forget(_ uri: String) {
+    public func forget(_ uri: String) {
         counts[uri] = nil
         details[uri] = nil
         threads[uri] = nil
