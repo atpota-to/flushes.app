@@ -11,18 +11,8 @@ struct ProfileScreen: View {
 
 
 
-struct FeedbackScreen: View {
-    var body: some View { Text("Feedback") }
-}
 
-struct FeedbackThreadScreen: View {
-    init(handle: String, rkey: String) {}
-    var body: some View { Text("Feedback thread") }
-}
 
-struct AdminScreen: View {
-    var body: some View { Text("Admin") }
-}
 
 
 
