@@ -34,9 +34,6 @@ shoot() {
 }
 
 xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 || true
-# A fresh simulator introduces swipe typing the first time the keyboard
-# comes up, which would cover the search screen. Mark it as already shown.
-xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
 xcrun simctl install "$UDID" "$APP"
 
 # The app icon: the home screen in light and dark appearance, then the icons
