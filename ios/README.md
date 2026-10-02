@@ -76,9 +76,10 @@ buttons on both look as they did before iOS 26.
 
 `Flushes/AppIcon.icon` is an Icon Composer file: the brand blue as the
 background fill, and the roll from `public/flushes-logo-tp.png` as one glass
-layer above it. In dark appearance the fill is the system's dark background.
-Xcode makes the iOS 17 and 18 icons from the same file. To regenerate it
-from the website's art:
+layer above it. For dark appearance the file asks for the system's dark
+background as the fill. Xcode builds the dark and tinted versions, and the
+flat icons for iOS 17 and 18, from the same file. To regenerate it from the
+website's art:
 
 ```sh
 # from the repository root
@@ -225,4 +226,7 @@ these still need a person to check:
 - The press video on About, which embeds YouTube's player in a web view.
 - Siri phrases and the Shortcuts actions on a real device.
 - Layout on small phones and on iPad.
+- The app icon's dark, clear and tinted looks. CI shows the light icon on
+  the simulator's home screen, but the simulator kept light icons for every
+  app when switched to dark appearance.
 
