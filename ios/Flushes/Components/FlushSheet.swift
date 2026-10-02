@@ -27,10 +27,7 @@ struct FlushSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .background(Palette.panel2.ignoresSafeArea())
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(Radius.xl)
+        .sheetChrome([.medium, .large])
         .task { await app.interactions.loadThread(entry.uri) }
     }
 
@@ -44,17 +41,7 @@ struct FlushSheet: View {
                 .truncationMode(.middle)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
-            Button {
-                SoundPlayer.shared.play(.tapSoft)
-                dismiss()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(Palette.ink2)
-                    .frame(width: 36, height: 36)
-                    .background(Circle().fill(Palette.skySofter))
-            }
-            .accessibilityLabel("Close")
+            CloseButton { dismiss() }
         }
         .padding(.horizontal, 16)
         .padding(.top, 20)

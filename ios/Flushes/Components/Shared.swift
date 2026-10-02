@@ -152,3 +152,35 @@ extension View {
         frame(maxWidth: width).frame(maxWidth: .infinity)
     }
 }
+
+extension View {
+    /// How every sheet in the app is presented.
+    ///
+    /// On iOS 26 the system draws the sheet's shape. A sheet that can rest at
+    /// part height also takes the system's Liquid Glass background, inset from
+    /// the screen edges, which turns opaque as it is pulled to full height.
+    /// Sheets that only ever open at full height would get an opaque system
+    /// background, so they keep the panel colour instead, which matches the
+    /// app's own dark theme where the system's would not.
+    ///
+    /// Before iOS 26 every sheet keeps the panel colour and the website's
+    /// rounder corners.
+    @ViewBuilder
+    func sheetChrome(_ detents: Set<PresentationDetent>) -> some View {
+        if #available(iOS 26.0, *) {
+            if detents == [.large] {
+                background(Palette.panel2.ignoresSafeArea())
+                    .presentationDetents(detents)
+                    .presentationDragIndicator(.visible)
+            } else {
+                presentationDetents(detents)
+                    .presentationDragIndicator(.visible)
+            }
+        } else {
+            background(Palette.panel2.ignoresSafeArea())
+                .presentationDetents(detents)
+                .presentationDragIndicator(.visible)
+                .presentationCornerRadius(Radius.xl)
+        }
+    }
+}

@@ -70,10 +70,7 @@ struct EditFlushSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .background(Palette.panel2.ignoresSafeArea())
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(Radius.xl)
+        .sheetChrome([.large])
         .interactiveDismissDisabled(submitting)
         .onAppear {
             var text = entry.text

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Installs a simulator build of the app on a booted simulator, opens each
-# screen through its flushes:// link, and saves a screenshot of each one.
+# screen through its flushes:// link, and saves a screenshot of each one,
+# plus the home screen with the app icon and a flush's sheet.
 # Used by the iOS workflow so a change can be looked at, not only compiled.
 #
 #   ios/Scripts/simulator-screenshots.sh <simulator udid> <path to Flushes.app> <output dir>
@@ -35,6 +36,19 @@ shoot() {
 xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 || true
 xcrun simctl install "$UDID" "$APP"
 
+# The app icon: the home screen in light and dark appearance, then the icons
+# Xcode rendered from AppIcon.icon for the bundle, and what the compiled
+# asset catalog says it holds.
+sleep 5
+shoot "$OUT/00-home-light.png"
+xcrun simctl ui "$UDID" appearance dark || true
+sleep 4
+shoot "$OUT/00-home-dark.png"
+xcrun simctl ui "$UDID" appearance light || true
+mkdir -p "$OUT/icon"
+cp "$APP"/AppIcon*.png "$OUT/icon/" 2>/dev/null || echo "No AppIcon PNGs in the bundle."
+xcrun assetutil --info "$APP/Assets.car" > "$OUT/icon/assets-car.json" 2>&1 || true
+
 # A real flush for its own page, and its author for a profile with data in
 # it: the newest one in the feed.
 NEWEST=$(curl -fsS https://flushes.app/api/bluesky/feed-simple | python3 -c '
@@ -62,5 +76,15 @@ for link in feed stats search about donate feedback settings $NEWEST login short
   shoot "$OUT/$name.png"
   n=$((n + 1))
 done
+
+# A flush's sheet at its resting half height, over the feed.
+limit 30 xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
+if limit 60 xcrun simctl launch "$UDID" "$BUNDLE" -FlushesOpenFirstFlush YES >/dev/null; then
+  sleep 12
+else
+  echo "Launching with the flush sheet did not finish within 60 seconds."
+  failures=$((failures + 1))
+fi
+shoot "$OUT/$(printf '%02d' "$n")-flush-sheet.png"
 
 exit "$failures"

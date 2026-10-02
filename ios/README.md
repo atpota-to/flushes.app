@@ -13,6 +13,7 @@ ios/
   Config/Info.plist    the keys the build settings cannot express
   Flushes/             the app target, a synchronized folder: any .swift file
                        added under it is compiled without editing the project
+    AppIcon.icon       the app icon, made by Scripts/generate-app-icon.mjs
     App/               the app entry point, tab shell, and shared models
     Components/        views used on more than one screen
     Design/            colours, type, buttons and decoration (from globals.css)
@@ -56,11 +57,38 @@ for its navigation:
 - On iPad the tabs can turn into a sidebar (`.sidebarAdaptable`).
 - No screen paints its own background behind the bars, and toolbar buttons
   are hidden by removing the item rather than emptying it.
+- Sheets take the system's shape. A flush's sheet, which opens at half
+  height, also takes the system's glass background and turns opaque when
+  pulled up. Sheets that only open at full height (the composer, editing a
+  flush, sign-in) keep the app's panel colour, since the system's opaque
+  background there would not match the app's dark theme.
+- Close buttons in sheet headers are the glass button style
+  (`.buttonStyle(.glass)`) in a circle.
+- The app icon is an Icon Composer file, so iOS 26 lights it as glass and
+  makes its dark, clear and tinted versions (see below).
 
-The one iOS 26-only call is behind a compiler check, so Xcode 16 should
-still build the project, with the pre-iOS 26 look everywhere; CI only builds
-with Xcode 26. On older devices, iOS 17 gets the earlier tab bar and iOS 18
-shows Search as an ordinary tab with its field at the top.
+Because of the icon file and the glass button style, the project needs
+Xcode 26. On older devices, iOS 17 gets the earlier tab bar and iOS 18
+shows Search as an ordinary tab with its field at the top; sheets and close
+buttons on both look as they did before iOS 26.
+
+### App icon
+
+`Flushes/AppIcon.icon` is an Icon Composer file: the brand blue as the
+background fill, and the roll from `public/flushes-logo-tp.png` as one glass
+layer above it. In dark appearance the fill is the system's dark background.
+Xcode makes the iOS 17 and 18 icons from the same file. To regenerate it
+from the website's art:
+
+```sh
+# from the repository root
+npm i --no-save sharp && node ios/Scripts/generate-app-icon.mjs
+```
+
+Apple does not document the file's `icon.json` format, so the script writes
+the keys Icon Composer itself writes. To change how the glass looks, open the
+file in Icon Composer (Xcode > Open Developer Tool) rather than editing the
+JSON.
 
 ### Before sign-in can work
 
@@ -169,8 +197,8 @@ those links (that would need an associated-domains entitlement and an
   footer, and a Shortcuts & Siri screen in place of the `/shortcut` page.
 - Search uses the system search field rather than the website's own pill
   field.
-- The sheets keep the website's panel colour rather than taking the iOS 26
-  glass background, so a half-height flush sheet is opaque.
+- On iOS 26 a flush's sheet has the system's glass background at half
+  height rather than the website's panel colour.
 - Hover-only details (chart tooltips, cell titles) are not ported; the
   VoiceOver descriptions carry the same information. Desktop two-column
   layouts are a single column.

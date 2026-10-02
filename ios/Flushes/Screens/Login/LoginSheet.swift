@@ -68,10 +68,7 @@ struct LoginSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .background(Palette.panel2.ignoresSafeArea())
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(Radius.xl)
+        .sheetChrome([.large])
         .task { await app.auth.loadRecentAvatars() }
         .task(id: focusWanted) {
             guard focusWanted else { return }

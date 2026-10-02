@@ -100,19 +100,14 @@ struct RootView: View {
 
 private extension View {
     /// The tab bar shrinks while a list scrolls down and comes back when it
-    /// scrolls up, which gives a feed more room. iOS 26 only, and only when
-    /// built with its SDK.
+    /// scrolls up, which gives a feed more room. iOS 26 only.
     @ViewBuilder
     func minimizingTabBarOnScroll() -> some View {
-        #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             tabBarMinimizeBehavior(.onScrollDown)
         } else {
             self
         }
-        #else
-        self
-        #endif
     }
 }
 

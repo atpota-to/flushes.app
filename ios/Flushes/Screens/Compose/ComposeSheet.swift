@@ -48,10 +48,7 @@ struct ComposeSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .background(Palette.panel2.ignoresSafeArea())
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(Radius.xl)
+        .sheetChrome([.large])
         .interactiveDismissDisabled(submitting)
         .onAppear(perform: reset)
     }
@@ -226,22 +223,38 @@ struct EmojiGrid: View {
 }
 
 /// The round close control in every sheet's header.
+/// The close button in a sheet's header: a Liquid Glass circle on iOS 26,
+/// as the system's own sheets have, and the website's pale circle before it.
 struct CloseButton: View {
     var action: () -> Void
 
     var body: some View {
-        Button {
-            SoundPlayer.shared.play(.tapSoft)
-            action()
-        } label: {
-            Image(systemName: "xmark")
-                .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(Palette.ink2)
-                .frame(width: 36, height: 36)
-                .background(Circle().fill(Palette.skySofter))
-                .frame(width: 44, height: 44)
+        if #available(iOS 26.0, *) {
+            Button(role: .close, action: tap) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Palette.ink)
+                    .frame(width: 30, height: 30)
+            }
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+            .accessibilityLabel("Close")
+        } else {
+            Button(action: tap) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(Palette.ink2)
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(Palette.skySofter))
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Close")
         }
-        .accessibilityLabel("Close")
+    }
+
+    private func tap() {
+        SoundPlayer.shared.play(.tapSoft)
+        action()
     }
 }
 

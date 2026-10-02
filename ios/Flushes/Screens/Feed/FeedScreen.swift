@@ -84,7 +84,17 @@ struct FeedScreen: View {
                 }
             )
         }
-        .task { await feed.loadIfNeeded() }
+        .task {
+            await feed.loadIfNeeded()
+            #if DEBUG
+            // `-FlushesOpenFirstFlush YES` on the launch command line opens the
+            // newest flush's sheet, for the simulator screenshots in CI.
+            if UserDefaults.standard.bool(forKey: "FlushesOpenFirstFlush"), open == nil,
+               let row = feed.rows.first(where: { !$0.pending }) {
+                open = OpenFlush(entry: row.entry)
+            }
+            #endif
+        }
         .task(id: confirmedUris) {
             app.interactions.queue(feed.rows.filter { !$0.pending }.map(\.entry))
         }
