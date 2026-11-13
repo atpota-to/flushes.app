@@ -1,0 +1,47 @@
+name: Mirror to Tangled
+
+# Pushes main (and tags) to tangled.org/atpota.to/flushes.app whenever main
+# moves on GitHub. Needs a repository secret TANGLED_SSH_KEY holding a private
+# key whose public half is registered under Settings > Keys on tangled.org.
+on:
+  push:
+    branches: [main]
+    tags: ['*']
+  workflow_dispatch:
+
+concurrency:
+  group: tangled-mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configure SSH
+        env:
+          TANGLED_SSH_KEY: ${{ secrets.TANGLED_SSH_KEY }}
+        run: |
+          if [ -z "$TANGLED_SSH_KEY" ]; then
+            echo "::error::TANGLED_SSH_KEY secret is not set"
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$TANGLED_SSH_KEY" > ~/.ssh/tangled
+          chmod 600 ~/.ssh/tangled
+          ssh-keyscan -t ed25519 tangled.org >> ~/.ssh/known_hosts
+          cat >> ~/.ssh/config <<'CFG'
+          Host tangled.org
+            User git
+            IdentityFile ~/.ssh/tangled
+            IdentitiesOnly yes
+          CFG
+
+      - name: Push
+        run: |
+          git remote add tangled git@tangled.org:atpota.to/flushes.app
+          git push tangled origin/main:refs/heads/main
+          git push tangled --tags
