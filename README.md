@@ -923,6 +923,11 @@ Rendered per request: `/api/bluesky/feed-simple`, `/api/bluesky/profile`,
 
 Nothing about the ingest pipeline deploys from here.
 
+Every push to `main` is also mirrored to
+[tangled.org/atpota.to/flushes.app](https://tangled.org/atpota.to/flushes.app)
+by `.github/workflows/tangled-mirror.yml`. It pushes over SSH with the
+`TANGLED_SSH_KEY` repository secret, whose public half is registered on Tangled.
+
 ## Repo layout
 
 ```
