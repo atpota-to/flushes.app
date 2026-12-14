@@ -40,4 +40,4 @@ jobs:
           # present so module-level createClient() calls don't throw during
           # prerendering; the routes fall back to their mock branch.
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
-          SUPABASE_SERVICE_ROLE_KEY: ci-placeholder
+          SUPABASE_SECRET_KEY: ci-placeholder

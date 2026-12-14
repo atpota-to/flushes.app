@@ -26,7 +26,8 @@ import type { DayCount, ProfileStats } from '@/lib/types/stats';
 const CACHE_CONTROL = 'public, s-maxage=300, stale-while-revalidate=600';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+// The new secret key (sb_secret_...) first; the legacy service_role JWT is the fallback.
+const supabaseKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
 /**
  * What the RPC hands back. `handle` is filled in below rather than by SQL: the
