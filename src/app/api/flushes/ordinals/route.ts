@@ -23,7 +23,8 @@ const MAX_URIS = 25;
 const CACHE_CONTROL = 'public, s-maxage=60, stale-while-revalidate=600';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+// The new secret key (sb_secret_...) first; the legacy service_role JWT is the fallback.
+const supabaseKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
 export async function GET(request: NextRequest) {
   const raw = request.nextUrl.searchParams.get('uris') || '';

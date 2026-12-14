@@ -270,7 +270,7 @@ Three environment variables, all read only by server-side route handlers:
 | Variable | Used for |
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
-| `SUPABASE_SERVICE_ROLE_KEY` | Reading `flushing_records`; RLS is on and the anon key returns nothing |
+| `SUPABASE_SECRET_KEY` | Reading `flushing_records`; RLS is on and the publishable key returns nothing. A secret key (`sb_secret_...`). The older `SUPABASE_SERVICE_ROLE_KEY` (legacy service_role JWT) is still read when this is unset |
 | `SITE_ORIGIN` | Which origin this deployment is. Optional; see [Domains](#domains) |
 
 The `NEXT_PUBLIC_` prefix on the first is a misnomer worth fixing: nothing in

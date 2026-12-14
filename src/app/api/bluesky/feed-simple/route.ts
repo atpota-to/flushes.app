@@ -66,7 +66,8 @@ const OLDER_CACHE_CONTROL = 'public, s-maxage=300, stale-while-revalidate=3600';
 const ERROR_CACHE_CONTROL = 'no-store';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+// The new secret key (sb_secret_...) first; the legacy service_role JWT is the fallback.
+const supabaseKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
 /** `<iso8601>~<id>`. `~` is URL-unreserved and cannot occur in a timestamp. */
 type Cursor = { sortAt: string; id: number };

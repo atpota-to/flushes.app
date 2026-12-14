@@ -36,7 +36,7 @@ import type { DayCount } from '@/lib/types/stats';
  * Server-only, stated at runtime for the reason `src/lib/pds.ts` states it: a
  * client component that imports this typechecks, bundles and ships, and the
  * mistake surfaces only in the browser. It surfaces badly, too — Next inlines
- * `NEXT_PUBLIC_*` and nothing else, so `SUPABASE_SERVICE_ROLE_KEY` would read
+ * `NEXT_PUBLIC_*` and nothing else, so `SUPABASE_SECRET_KEY` would read
  * as `undefined` and the guard below it would take the no-credentials branch,
  * turning a security mistake into a silent "no data" that looks like an empty
  * profile. `server-only` is the usual package for this and this build adds no
@@ -47,7 +47,8 @@ if (typeof window !== 'undefined') {
 }
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+// The new secret key (sb_secret_...) first; the legacy service_role JWT is the fallback.
+const supabaseKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
 /**
  * Whole-lookup budget. A crawler that waits is a crawler that gives up: Slack
